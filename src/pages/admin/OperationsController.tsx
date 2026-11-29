@@ -40,6 +40,9 @@ const OperationsController = () => {
   const requestSeq = useRef(0);
   const appliedSeq = useRef(0);
   const mounted = useRef(true);
+  // The one transport request this controller may have in flight: starting a newer read, switching department,
+  // hitting the deadline or unmounting aborts the previous one (bounded active transport operations).
+  const activeRead = useRef<AbortController | null>(null);
   useEffect(() => {
     if (roleDepartment) setMyDepartment(roleDepartment);
   }, [roleDepartment]);
@@ -52,14 +55,21 @@ const OperationsController = () => {
     // A read that never settles is abandoned: the queue on screen stays (same department), the banner says the refresh
     // timed out, and a late answer is discarded.
     let expired = false;
+    activeRead.current?.abort(); // a newer read supersedes (and stops) the previous request
+    const controller = new AbortController();
+    activeRead.current = controller;
     const deadline = setTimeout(() => {
       if (!mounted.current || department !== departmentRef.current || seq < appliedSeq.current) return;
       expired = true;
       appliedSeq.current = seq;
+      controller.abort();
       setLoadError("Production queue refresh timed out");
       setLoading(false);
     }, FETCH_DEADLINE_MS);
-    const { data, error } = await productionJobsDb
+    let data: ProductionJob[] | null = null;
+    let error: { message?: string } | null = null;
+    try {
+      ({ data, error } = await productionJobsDb
       .from("production_jobs")
       .select("*, product:products(name, image_url, sku), order:orders(id, created_at, status)")
       // canonical_department is trigger-maintained server-side (see
@@ -69,9 +79,17 @@ const OperationsController = () => {
       // spelling created the job.
       .eq("canonical_department", myDepartment)
       .in("status", ["pending", "accepted", "in_production", "paused", "completed"])
-      .order("created_at", { ascending: true });
-    clearTimeout(deadline);
+      .order("created_at", { ascending: true })
+      .abortSignal(controller.signal));
+    } catch (e) {
+      error = { message: e instanceof Error ? e.message : undefined }; // a thrown transport error is a failed read
+    } finally {
+      clearTimeout(deadline);
+      if (activeRead.current === controller && expired) activeRead.current = null;
+    }
     if (expired) return;
+    // An aborted answer from a request that a newer read replaced is never an error to show.
+    if (controller.signal.aborted && seq !== requestSeq.current) return;
     // Discard an answer for a department that is no longer selected, an older answer than one already applied, or one
     // arriving after unmount.
     if (!mounted.current || department !== departmentRef.current || seq < appliedSeq.current) return;
@@ -96,6 +114,8 @@ const OperationsController = () => {
     mounted.current = true;
     return () => {
       mounted.current = false;
+      activeRead.current?.abort();
+      activeRead.current = null;
     };
   }, []);
 

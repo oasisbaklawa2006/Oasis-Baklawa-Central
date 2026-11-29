@@ -14,6 +14,7 @@ type Result = { data: unknown; error: { message: string } | null };
 const h = vi.hoisted(() => ({
   handler: ((_department: string) => Promise.resolve({ data: [], error: null })) as (department: string) => Promise<unknown>,
   queries: [] as Array<{ department: string; statuses: unknown; order: unknown[] }>,
+  signals: [] as AbortSignal[],
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
@@ -33,6 +34,10 @@ vi.mock("@/integrations/supabase/client", () => ({
       };
       c.order = (...args: unknown[]) => {
         q.order = args;
+        return c;
+      };
+      c.abortSignal = (signal: AbortSignal) => {
+        h.signals.push(signal);
         return c;
       };
       c.then = (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) => h.handler(q.department).then(resolve, reject);
@@ -74,6 +79,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-11-29T10:00:00Z"));
   h.handler = () => jobs("a1", "a2");
   h.queries = [];
+  h.signals = [];
 });
 afterEach(() => {
   cleanup();
@@ -227,5 +233,85 @@ describe("lifecycle", () => {
     await settle(POLL_MS);
     expect(ids()).toBe("a1,a2,a4");
     expect(screen.queryByText("Production queue unavailable")).toBeNull();
+  });
+
+  describe("transport cancellation", () => {
+    it("every queue read carries an abort signal", async () => {
+      render(<OperationsController />);
+      await settle(0);
+      expect(h.signals).toHaveLength(1);
+      expect(h.signals[0].aborted).toBe(false);
+    });
+
+    it("a hung poll is aborted at the deadline and the queue stays", async () => {
+      render(<OperationsController />);
+      await settle(0);
+      h.handler = () => new Promise<Result>(() => {});
+      await settle(POLL_MS);
+      const hung = h.signals[h.signals.length - 1];
+      expect(hung.aborted).toBe(false);
+      await settle(10_000);
+      expect(hung.aborted).toBe(true);
+      expect(ids()).toBe("a1,a2");
+    });
+
+    it("repeated hangs never leave more than one active transport request", async () => {
+      h.handler = () => new Promise<Result>(() => {});
+      render(<OperationsController />);
+      for (let i = 0; i < 4; i += 1) await settle(POLL_MS);
+      const active = h.signals.filter((signal) => !signal.aborted).length;
+      expect(active).toBeLessThanOrEqual(1);
+      expect(h.signals.length).toBeGreaterThanOrEqual(4);
+    });
+
+    it("switching department aborts the previous department's request", async () => {
+      let release: (r: Result) => void = () => {};
+      let n = 0;
+      h.handler = (department) => {
+        n += 1;
+        if (department === "ARABIC_SWEETS" && n > 1) return new Promise<Result>((resolve) => { release = resolve; });
+        return department === "ARABIC_SWEETS" ? jobs("a1") : jobs("b1");
+      };
+      render(<OperationsController />);
+      await settle(0);
+      await settle(POLL_MS); // slow Arabic Sweets poll in flight
+      const slow = h.signals[h.signals.length - 1];
+      await chooseDepartment("BAKERY");
+      expect(slow.aborted).toBe(true);
+      expect(ids()).toBe("b1");
+      release({ data: null, error: { message: "AbortError" } }); // the aborted request resolves with an error
+      await settle(0);
+      expect(ids()).toBe("b1");
+      expect(screen.queryByText("Production queue unavailable")).toBeNull();
+    });
+
+    it("a manual refresh aborts the running poll and an AbortError from it is not shown as a failure", async () => {
+      let releaseOld: (r: Result) => void = () => {};
+      let n = 0;
+      h.handler = () => {
+        n += 1;
+        return n === 2 ? new Promise<Result>((resolve) => { releaseOld = resolve; }) : jobs("a1", "a2");
+      };
+      render(<OperationsController />);
+      await settle(0);
+      await settle(POLL_MS); // poll #2 hangs
+      const old = h.signals[h.signals.length - 1];
+      fireEvent.click(screen.getByText("refresh-from-tab")); // manual refresh (job action)
+      await settle(0);
+      expect(old.aborted).toBe(true);
+      releaseOld({ data: null, error: { message: "AbortError" } });
+      await settle(0);
+      expect(screen.queryByText("Production queue unavailable")).toBeNull();
+      expect(ids()).toBe("a1,a2");
+    });
+
+    it("unmount aborts the active request", async () => {
+      h.handler = () => new Promise<Result>(() => {});
+      const { unmount } = render(<OperationsController />);
+      await settle(0);
+      const signal = h.signals[0];
+      unmount();
+      expect(signal.aborted).toBe(true);
+    });
   });
 });
