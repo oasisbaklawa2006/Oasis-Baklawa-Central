@@ -30,6 +30,8 @@ const world = vi.hoisted(() => ({
   rows: [] as unknown[],
   serverMaxRows: Number.POSITIVE_INFINITY,
   requests: [] as number[],
+  requestOrders: [] as string[],
+  signals: [] as AbortSignal[],
   onRequest: null as null | ((n: number) => void),
   gate: null as null | ((orderId: string) => Promise<void> | void),
 }));
@@ -41,6 +43,10 @@ function makeBuilder() {
   c.select = () => c;
   c.eq = (_col: string, v: string) => {
     st.orderId = v;
+    return c;
+  };
+  c.abortSignal = (signal: AbortSignal) => {
+    world.signals.push(signal);
     return c;
   };
   c.not = () => c;
@@ -62,6 +68,7 @@ function makeBuilder() {
   };
   c.then = (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) => {
     world.requests.push(world.requests.length + 1);
+    world.requestOrders.push(st.orderId ?? "");
     world.onRequest?.(world.requests.length);
     const run = async () => {
       if (world.gate && st.orderId) await world.gate(st.orderId);
@@ -136,6 +143,8 @@ beforeEach(() => {
   world.rows = [];
   world.serverMaxRows = Number.POSITIVE_INFINITY;
   world.requests = [];
+  world.requestOrders = [];
+  world.signals = [];
   world.onRequest = null;
   world.gate = null;
   counter = 0;
@@ -330,5 +339,61 @@ describe("useCustomerTimelinePreview — business outcomes beyond the original 5
     });
     expect(hook.result.current.projection).toBeNull();
     expect(hook.result.current.error).toBe("Enter an order ID");
+  });
+
+  describe("cancellation (not only publication guards)", () => {
+    const many = (orderId: string, n: number, offset = 0) =>
+      Array.from({ length: n }, (_, i) => event(offset + i, { order_id: orderId }));
+
+    it("starting a new read cancels the superseded read: no further page is requested for it, even if its stalled page returns", async () => {
+      world.rows = [...many(ORDER, 1500), ...many(OTHER, 3, 5000)];
+      let releaseSlow: () => void = () => {};
+      const slow = new Promise<void>((resolve) => { releaseSlow = resolve; });
+      world.gate = (orderId) => (orderId === ORDER ? slow : undefined);
+
+      const hook = renderHook(() => useCustomerTimelinePreview());
+      let first: Promise<void> = Promise.resolve();
+      await act(async () => {
+        first = hook.result.current.loadByOrderId(ORDER);
+        await hook.result.current.loadByOrderId(OTHER);
+      });
+      expect(world.signals[0]?.aborted).toBe(true); // the superseded read was told to stop
+      const firstReadRequests = world.requestOrders.filter((o) => o === ORDER).length;
+      expect(firstReadRequests).toBe(1); // page 1 only
+
+      await act(async () => {
+        releaseSlow(); // the stalled transport "ignores" cancellation and returns successfully
+        await first;
+      });
+      expect(world.requestOrders.filter((o) => o === ORDER).length).toBe(1); // pages 2.. never started
+      expect(hook.result.current.projection?.derivedFromEventCount).toBe(3);
+    });
+
+    it("unmount cancels the in-flight read and no further page is requested", async () => {
+      world.rows = many(ORDER, 1500);
+      let release: () => void = () => {};
+      const slow = new Promise<void>((resolve) => { release = resolve; });
+      world.gate = () => slow;
+      const hook = renderHook(() => useCustomerTimelinePreview());
+      let pending: Promise<void> = Promise.resolve();
+      await act(async () => {
+        pending = hook.result.current.loadByOrderId(ORDER);
+      });
+      hook.unmount();
+      expect(world.signals[0]?.aborted).toBe(true);
+      release();
+      await pending;
+      expect(world.requests.length).toBe(1);
+    });
+
+    it("loadAllOrderEvents stops before the next page when its signal is aborted between pages", async () => {
+      world.rows = many(ORDER, 1500);
+      const controller = new AbortController();
+      world.onRequest = (n) => {
+        if (n === 1) controller.abort(); // aborted while page 1 is in flight
+      };
+      await expect(loadAllOrderEvents(db, ORDER, controller.signal)).rejects.toThrow(/cancelled/);
+      expect(world.requests.length).toBe(1);
+    });
   });
 });
