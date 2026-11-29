@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Loader2, Monitor, AlertTriangle, Package, Activity } from "lucide-react";
 import TopNavBar from "@/components/TopNavBar";
 import { motion } from "framer-motion";
+import { applyKeysetWindow, loadKeysetPages } from "@/lib/rgs/rgsKeysetLoader";
 
 const DEPARTMENTS = [
   "arabic_sweets",
@@ -90,143 +91,198 @@ function LiveClock() {
   return <>{now.toLocaleTimeString("en-IN", { hour12: true, hour: "2-digit", minute: "2-digit", second: "2-digit" })}</>;
 }
 
+type RequisitionRow = {
+  id: string;
+  order_id: string;
+  target_store: string;
+  status: string | null;
+  created_at: string | null;
+  notes: string | null;
+  store_requisition_items: Array<{
+    id: string;
+    product_id: string;
+    requested_qty: number;
+    fulfilled_qty: number | null;
+    product: RequisitionItem["product"];
+  }> | null;
+};
+
+const mapRequisition = (r: RequisitionRow): Requisition => ({
+  id: r.id,
+  order_id: r.order_id,
+  target_store: r.target_store,
+  status: r.status,
+  created_at: r.created_at,
+  notes: r.notes,
+  items: (r.store_requisition_items || []).map((i) => ({
+    id: i.id,
+    product_id: i.product_id,
+    requested_qty: i.requested_qty,
+    fulfilled_qty: i.fulfilled_qty,
+    product: i.product,
+  })),
+});
+
+/** Oldest first; a missing created_at sorts last (the same placement PostgreSQL gives NULLs in an ascending order). */
+const byAgeThenId = (a: Requisition, b: Requisition) => {
+  const ta = a.created_at ? Date.parse(a.created_at) : Number.POSITIVE_INFINITY;
+  const tb = b.created_at ? Date.parse(b.created_at) : Number.POSITIVE_INFINITY;
+  if (ta !== tb) return ta < tb ? -1 : 1;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+};
+
+/** UTC calendar date. Core writes daily_production_logs.log_date with DEFAULT CURRENT_DATE (UTC); keep in step. */
+const utcDate = (ms: number) => new Date(ms).toISOString().split("T")[0];
+
+/** One refresh attempt. Results may be published only while it is neither cancelled nor expired. */
+type Cycle = { cancelled: boolean; expired: boolean; controller: AbortController; timer?: ReturnType<typeof setTimeout>; wake?: () => void };
+
+/** Freshness is tracked per dataset: requisitions and the production total can succeed or fail independently. */
+type Freshness = { failed: boolean; okAt: Date | null };
+const NEVER: Freshness = { failed: false, okAt: null };
+
 const AdminDepartment = () => {
-  const [requisitions, setRequisitions] = useState<Requisition[]>([]);
-  const [loading, setLoading] = useState(true);
+  // null = not read successfully yet (distinct from a genuine empty queue / zero production).
+  const [requisitions, setRequisitions] = useState<Requisition[] | null>(null);
+  const [produced, setProduced] = useState<{ total: number; date: string } | null>(null);
+  const [reqFresh, setReqFresh] = useState<Freshness>(NEVER);
+  const [prodFresh, setProdFresh] = useState<Freshness>(NEVER);
+  const [firstCycleDone, setFirstCycleDone] = useState(false);
   const [activeDept, setActiveDept] = useState("arabic_sweets");
   const [nowMs, setNowMs] = useState(() => Date.now());
-  // null = the production total has not been read successfully yet (distinct from a genuine 0).
-  const [todayProduced, setTodayProduced] = useState<number | null>(null);
-  // True once a requisition read has succeeded; until then a failure must not look like an empty queue.
-  const [hasLoadedRequisitions, setHasLoadedRequisitions] = useState(false);
-  // Whether the latest refresh cycle failed (any read), and when the last fully successful cycle finished.
-  const [refreshFailed, setRefreshFailed] = useState(false);
-  const [lastGoodAt, setLastGoodAt] = useState<Date | null>(null);
-  const inFlight = useRef(false);
-  const alive = useRef(true);
-  const cycleSeq = useRef(0);
+  const active = useRef<Cycle | null>(null);
 
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), POLL_MS);
     return () => clearInterval(timer);
   }, []);
 
-  const fetchData = useCallback(async () => {
-    // A slow request is never joined by another: skip this tick instead of overlapping.
-    if (inFlight.current) return;
-    inFlight.current = true;
-    // Each cycle owns a generation number. Only the newest cycle may publish results, so a late
-    // response from a cycle that already timed out can never overwrite newer authoritative data.
-    const cycle = ++cycleSeq.current;
-    const controller = new AbortController();
-    let failed = false;
-    let deadline: ReturnType<typeof setTimeout> | undefined;
-    let closed = false; // set once this cycle has settled or timed out; nothing may publish afterwards
-    const isCurrent = () => alive.current && !closed && cycle === cycleSeq.current;
+  const refresh = useCallback(async () => {
+    // A slow cycle is never joined by another: skip this tick instead of overlapping.
+    if (active.current) return;
+    const cycle: Cycle = { cancelled: false, expired: false, controller: new AbortController() };
+    active.current = cycle;
+    const { signal } = cycle.controller;
+    const open = () => !cycle.cancelled && !cycle.expired;
+    const reportDate = utcDate(Date.now());
+    const done = { req: false, prod: false };
 
-    const run = async () => {
-      // Fetch pending requisitions with items and product info
-      const { data: reqs, error: reqError } = await supabase
-        .from("store_requisitions")
-        .select("id, order_id, target_store, status, created_at, notes, store_requisition_items(id, product_id, requested_qty, fulfilled_qty, product:products(name, department, production_department))")
-        .eq("status", "pending")
-        .order("created_at", { ascending: true })
-        .abortSignal(controller.signal);
+    // Both reads start immediately and independently: one slow dataset can neither delay nor trigger the other.
+    // Each is read to completion with the fail-closed keyset loader (no implicit server row cap, no offset drift).
+    const requisitionTask = (async () => {
+      try {
+        const rows = await loadKeysetPages<RequisitionRow>({
+          label: "store_requisitions",
+          idOnly: true, // page by the primary key: one request while the queue fits a page, and no nullable-timestamp phase
+          getId: (r) => r.id,
+          getTimestamp: (r) => r.created_at,
+          fetchPage: (request) =>
+            applyKeysetWindow(
+              supabase
+                .from("store_requisitions")
+                .select("id, order_id, target_store, status, created_at, notes, store_requisition_items(id, product_id, requested_qty, fulfilled_qty, product:products(name, department, production_department))")
+                .eq("status", "pending")
+                .abortSignal(signal),
+              "id",
+              request,
+            ),
+        });
+        if (!open()) return;
+        setRequisitions(rows.map(mapRequisition).sort(byAgeThenId)); // oldest first, as before
+        setReqFresh({ failed: false, okAt: new Date() });
+      } catch {
+        if (open()) setReqFresh((f) => ({ ...f, failed: true })); // keep the last authoritative list
+      } finally {
+        done.req = true;
+      }
+    })();
 
-      if (reqError || !reqs) {
-        failed = true; // keep the last authoritative list
-      } else {
-        const mapped: Requisition[] = reqs.map((r) => ({
-          id: r.id,
-          order_id: r.order_id,
-          target_store: r.target_store,
-          status: r.status,
-          created_at: r.created_at,
-          notes: r.notes,
-          items: (r.store_requisition_items || []).map((i) => ({
-            id: i.id,
-            product_id: i.product_id,
-            requested_qty: i.requested_qty,
-            fulfilled_qty: i.fulfilled_qty,
-            product: i.product,
-          })),
-        }));
-        if (isCurrent()) {
-          setRequisitions(mapped);
-          setHasLoadedRequisitions(true);
+    const productionTask = (async () => {
+      try {
+        const rows = await loadKeysetPages<{ id: string; produced_qty: number | null }>({
+          label: "daily_production_logs",
+          idOnly: true,
+          getId: (r) => r.id,
+          getTimestamp: () => null,
+          fetchPage: (request) =>
+            applyKeysetWindow(
+              supabase.from("daily_production_logs").select("id, produced_qty").eq("log_date", reportDate).abortSignal(signal),
+              "log_date",
+              request,
+            ),
+        });
+        if (!open()) return;
+        setProduced({ total: rows.reduce((sum, l) => sum + (l.produced_qty || 0), 0), date: reportDate });
+        setProdFresh({ failed: false, okAt: new Date() });
+      } catch {
+        if (open()) setProdFresh((f) => ({ ...f, failed: true })); // keep the last total (shown only for its own date)
+      } finally {
+        done.prod = true;
+      }
+    })();
+
+    // Bound the WHOLE cycle (auth/session acquisition + both reads). The abort signal cancels network calls;
+    // the deadline also covers work that never settles at all.
+    const deadline = new Promise<void>((resolve) => {
+      cycle.wake = resolve;
+      cycle.timer = setTimeout(() => {
+        if (open()) {
+          if (!done.req) setReqFresh((f) => ({ ...f, failed: true }));
+          if (!done.prod) setProdFresh((f) => ({ ...f, failed: true }));
         }
-      }
+        cycle.expired = true;
+        cycle.controller.abort();
+        resolve();
+      }, FETCH_DEADLINE_MS);
+    });
 
-      // Fetch today's production total. daily_production_logs.log_date is written by Core with
-      // DEFAULT CURRENT_DATE (database session timezone, UTC) and no writer sets it explicitly, so the
-      // reader must use the same UTC calendar date. Do not switch this to Asia/Kolkata without a
-      // reconciliation of the stored dates (see PR description).
-      const today = new Date().toISOString().split("T")[0];
-      const { data: logs, error: logsError } = await supabase
-        .from("daily_production_logs")
-        .select("produced_qty")
-        .eq("log_date", today)
-        .abortSignal(controller.signal);
-
-      if (logsError || !logs) {
-        failed = true; // keep the last authoritative total
-      } else if (isCurrent()) {
-        setTodayProduced(logs.reduce((sum, l) => sum + (l.produced_qty || 0), 0));
-      }
-    };
-
-    try {
-      // Bound the WHOLE operation (auth/session acquisition + both reads). The abort signal cancels the
-      // network calls; the race guarantees the poll slot is released even if auth acquisition never settles.
-      await Promise.race([
-        run(),
-        new Promise<never>((_, reject) => {
-          deadline = setTimeout(() => {
-            controller.abort();
-            reject(new Error("factory floor refresh timed out"));
-          }, FETCH_DEADLINE_MS);
-        }),
-      ]);
-    } catch {
-      failed = true;
-    } finally {
-      if (deadline !== undefined) clearTimeout(deadline);
-      const publish = isCurrent();
-      closed = true; // a response arriving after this point is discarded
-      inFlight.current = false;
-      if (publish) {
-        setRefreshFailed(failed);
-        if (!failed) setLastGoodAt(new Date());
-        setLoading(false);
-      }
-    }
+    await Promise.race([Promise.allSettled([requisitionTask, productionTask]), deadline]);
+    clearTimeout(cycle.timer);
+    if (active.current === cycle) active.current = null; // never release a newer cycle's slot
+    if (!cycle.cancelled) setFirstCycleDone(true);
   }, []);
 
   useEffect(() => {
-    alive.current = true;
-    void fetchData();
+    void refresh();
     // Visibility-aware: a hidden tab does not poll; returning to the tab refreshes immediately.
     const interval = setInterval(() => {
-      if (typeof document !== "undefined" && document.hidden) return;
-      void fetchData();
+      if (!document.hidden) void refresh();
     }, POLL_MS);
     const onVisible = () => {
-      if (typeof document !== "undefined" && !document.hidden) {
+      if (!document.hidden) {
         setNowMs(Date.now());
-        void fetchData();
+        void refresh();
       }
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
-      alive.current = false;
       clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisible);
+      // Unmount (or StrictMode's simulated unmount): cancel the running cycle so it can neither publish nor hold the slot.
+      const cycle = active.current;
+      if (cycle) {
+        cycle.cancelled = true;
+        clearTimeout(cycle.timer);
+        cycle.controller.abort();
+        cycle.wake?.();
+        active.current = null;
+      }
     };
-  }, [fetchData]);
+  }, [refresh]);
+
+  const loading = !firstCycleDone && requisitions === null;
+  const hasLoadedRequisitions = requisitions !== null;
+  // "Produced today" is shown only if the stored total is for the CURRENT reporting date; after a rollover with
+  // a failed refresh, yesterday's total must not masquerade as today's.
+  const todayProduced = produced !== null && produced.date === utcDate(nowMs) ? produced.total : null;
+  const delayed: string[] = [];
+  const stamp = (f: Freshness) => (f.okAt ? `last updated ${f.okAt.toLocaleTimeString("en-IN", { hour12: true })}` : "not yet loaded");
+  if (reqFresh.failed) delayed.push(`requisitions (${stamp(reqFresh)})`);
+  if (prodFresh.failed) delayed.push(`production total (${stamp(prodFresh)})`);
 
   // Filter requisitions by department — match product's department or production_department (normalized)
   const filteredReqs = useMemo(() => {
-    return requisitions.filter((r) => r.items.some((i) => productDepartmentMatchesTab(activeDept, i.product)));
+    return (requisitions ?? []).filter((r) => r.items.some((i) => productDepartmentMatchesTab(activeDept, i.product)));
   }, [requisitions, activeDept]);
 
   // Split: URGENT = linked to sales orders (target_store typically != 'stock'), STANDBY = production for stock
@@ -259,13 +315,12 @@ const AdminDepartment = () => {
       <TopNavBar />
 
       <div className="flex-1 flex flex-col px-6 pt-24 pb-4 overflow-hidden">
-        {refreshFailed && (
+        {delayed.length > 0 && (
           <div
             role="status"
             className="mb-4 shrink-0 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm font-bold text-amber-300"
           >
-            Live data delayed — showing the last update
-            {lastGoodAt ? ` (last updated ${lastGoodAt.toLocaleTimeString("en-IN", { hour12: true })})` : ""}. Retrying…
+            Live data delayed — showing the last update: {delayed.join("; ")}. Retrying…
           </div>
         )}
         {/* HEADER & DEPARTMENT TABS */}

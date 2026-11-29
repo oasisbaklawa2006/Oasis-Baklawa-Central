@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -24,12 +25,15 @@ const h = vi.hoisted(() => ({
   calls: { store_requisitions: 0, daily_production_logs: 0 },
   orders: [] as unknown[][],
   signals: [] as AbortSignal[],
+  pageSizes: [] as number[],
   cardRenders: { count: 0 },
 }));
 
 vi.mock("@/integrations/supabase/client", () => {
   type Table = "store_requisitions" | "daily_production_logs";
+  /** Emulates the keyset window the loader applies: rows ordered by id, `id > cursor`, at most `limit` rows. */
   const chain = (table: Table) => {
+    const state: { afterId: string | null; limit: number } = { afterId: null, limit: Number.POSITIVE_INFINITY };
     const c: Record<string, unknown> = {};
     c.select = () => c;
     c.eq = () => c;
@@ -37,13 +41,31 @@ vi.mock("@/integrations/supabase/client", () => {
       h.signals.push(signal);
       return c;
     };
+    c.gt = (_column: string, value: string) => {
+      state.afterId = value;
+      return c;
+    };
     c.order = (...args: unknown[]) => {
       h.orders.push([table, ...args]);
       return c;
     };
+    c.limit = (count: number) => {
+      state.limit = count;
+      h.pageSizes.push(count);
+      return c;
+    };
     c.then = (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) => {
       const handler = table === "store_requisitions" ? h.handlers.store_requisitions : h.handlers.daily_production_logs;
-      return handler().then(resolve, reject);
+      return handler()
+        .then((result) => {
+          if (!Array.isArray(result.data)) return result;
+          const rows = (result.data as Array<{ id: string }>)
+            .filter((r) => state.afterId === null || r.id > state.afterId)
+            .sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0))
+            .slice(0, state.limit);
+          return { data: rows, error: null };
+        })
+        .then(resolve, reject);
     };
     return c;
   };
@@ -95,7 +117,7 @@ const goodReqs = (): Handler => async () => ({
   ],
   error: null,
 });
-const goodLogs = (): Handler => async () => ({ data: [{ produced_qty: 1200 }, { produced_qty: 300 }, { produced_qty: null }], error: null });
+const goodLogs = (): Handler => async () => ({ data: [{ id: "log-1", produced_qty: 1200 }, { id: "log-2", produced_qty: 300 }, { id: "log-3", produced_qty: null }], error: null });
 const failing = (): Handler => async () => ({ data: null, error: { message: "network down" } });
 
 const POLL_MS = 15_000;
@@ -114,6 +136,7 @@ beforeEach(() => {
   h.calls.daily_production_logs = 0;
   h.orders = [];
   h.signals = [];
+  h.pageSizes = [];
   h.cardRenders.count = 0;
 });
 
@@ -135,8 +158,25 @@ describe("AdminDepartment factory floor board", () => {
     expect(screen.queryByText("CCCCCCCC")).toBeNull();
     // 1200 + 300 + null(0)
     expect(screen.getByText("1,500")).toBeTruthy();
-    // Oldest requisition first is a query-level contract and must be preserved.
-    expect(h.orders).toContainEqual(["store_requisitions", "created_at", { ascending: true }]);
+    // Rows are read to completion by primary key; the oldest-first display order is applied client-side (test below).
+    expect(h.orders).toContainEqual(["store_requisitions", "id", { ascending: true }]);
+  });
+
+  it("lists the oldest requisition first, whatever order the server pages return", async () => {
+    h.handlers.store_requisitions = async () => ({
+      data: [
+        { ...requisition("aaaaaaaa-1", "Dispatch", "Arabic Sweets", "2026-11-29T09:00:00Z") }, // newer, lower id
+        { ...requisition("zzzzzzzz-2", "Dispatch", "Arabic Sweets", "2026-11-29T07:00:00Z") }, // older, higher id
+        { ...requisition("mmmmmmmm-3", "Dispatch", "Arabic Sweets", null as unknown as string) }, // no timestamp: last
+      ],
+      error: null,
+    });
+    render(<AdminDepartment />);
+    await settle(0);
+    const text = document.body.textContent ?? "";
+    expect(text.indexOf("ZZZZZZZZ")).toBeGreaterThan(-1);
+    expect(text.indexOf("ZZZZZZZZ")).toBeLessThan(text.indexOf("AAAAAAAA"));
+    expect(text.indexOf("AAAAAAAA")).toBeLessThan(text.indexOf("MMMMMMMM"));
   });
 
   it("does not re-render requisition cards on the one-second clock tick, while the clock keeps advancing", async () => {
@@ -305,5 +345,134 @@ describe("AdminDepartment factory floor board", () => {
     const calls = h.calls.store_requisitions;
     await settle(POLL_MS * 3);
     expect(h.calls.store_requisitions).toBe(calls);
+  });
+
+  describe("lifecycle ownership", () => {
+    it("unmount aborts the active request and a late response cannot publish or restart polling", async () => {
+      let release: (value: Result) => void = () => {};
+      h.handlers.store_requisitions = () => new Promise<Result>((resolve) => { release = resolve; });
+      const { unmount } = render(<AdminDepartment />);
+      await settle(0);
+      expect(h.signals[0]?.aborted).toBe(false);
+
+      unmount();
+      expect(h.signals.every((signal) => signal.aborted)).toBe(true);
+
+      const calls = h.calls.store_requisitions;
+      release({ data: [requisition("aaaaaaaa-1", "Dispatch", "Arabic Sweets", "2026-11-29T08:00:00Z")], error: null });
+      await settle(POLL_MS * 3);
+      expect(h.calls.store_requisitions).toBe(calls);
+    });
+
+    it("a timed-out cycle never starts a later production query when it eventually settles", async () => {
+      let release: (value: Result) => void = () => {};
+      h.handlers.store_requisitions = () => new Promise<Result>((resolve) => { release = resolve; });
+      render(<AdminDepartment />);
+      await settle(0);
+      expect(h.calls.daily_production_logs).toBe(1); // both datasets start together
+
+      await settle(10_000); // deadline
+      release(await goodReqs()());
+      await settle(0);
+      expect(h.calls.daily_production_logs).toBe(1); // no continuation from the expired cycle
+    });
+
+    it("is safe under React StrictMode: the simulated unmount cancels its cycle, ownership is not leaked", async () => {
+      render(
+        <StrictMode>
+          <AdminDepartment />
+        </StrictMode>,
+      );
+      await settle(0);
+      // Mount 1 was cancelled by StrictMode's cleanup; mount 2 owns the live cycle.
+      expect(h.signals.some((s) => s.aborted)).toBe(true);
+      expect(screen.getByText("AAAAAAAA")).toBeTruthy();
+
+      const before = { ...h.calls };
+      await settle(POLL_MS);
+      expect(h.calls.store_requisitions - before.store_requisitions).toBe(1); // a single interval survives, not two
+      expect(h.calls.daily_production_logs - before.daily_production_logs).toBe(1);
+    });
+  });
+
+  describe("freshness and reporting date", () => {
+    it("reports freshness per dataset: a production failure does not mark requisitions as delayed", async () => {
+      render(<AdminDepartment />);
+      await settle(0);
+      h.handlers.daily_production_logs = failing();
+      await settle(POLL_MS);
+      const text = screen.getByRole("status").textContent ?? "";
+      expect(text).toMatch(/production total \(last updated/i);
+      expect(text).not.toMatch(/requisitions/i);
+
+      h.handlers.store_requisitions = failing();
+      await settle(POLL_MS);
+      expect(screen.getByRole("status").textContent).toMatch(/requisitions \(last updated/i);
+    });
+
+    it("does not show yesterday's production total as Produced Today after a failed refresh across the date rollover", async () => {
+      vi.setSystemTime(new Date("2026-11-29T23:59:50Z"));
+      render(<AdminDepartment />);
+      await settle(0);
+      expect(screen.getByText("1,500")).toBeTruthy();
+
+      h.handlers.daily_production_logs = failing();
+      await settle(POLL_MS); // now 2026-11-30T00:00:05Z, a new UTC reporting date
+      expect(screen.queryByText("1,500")).toBeNull();
+      expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByRole("status")).toBeTruthy();
+
+      h.handlers.daily_production_logs = async () => ({ data: [{ id: "n-1", produced_qty: 40 }], error: null });
+      await settle(POLL_MS);
+      expect(screen.getByText("40")).toBeTruthy();
+    });
+  });
+
+  describe("data completeness (no implicit server row cap)", () => {
+    const logs = (n: number): Handler => async () => ({
+      data: Array.from({ length: n }, (_, i) => ({ id: "log-" + String(i).padStart(5, "0"), produced_qty: 1 })),
+      error: null,
+    });
+
+    it.each([
+      [249, 1],
+      [250, 2], // exactly one full page: a second request proves nothing was cut
+      [251, 2],
+      [1200, 5],
+    ])("sums all %i production rows using %i page request(s)", async (n, pages) => {
+      h.handlers.daily_production_logs = logs(n);
+      render(<AdminDepartment />);
+      await settle(0);
+      expect(h.calls.daily_production_logs).toBe(pages);
+      expect(screen.getByText(n.toLocaleString())).toBeTruthy();
+      expect(Math.max(...h.pageSizes)).toBeLessThanOrEqual(250);
+    });
+
+    it("reads a requisition queue larger than one page completely", async () => {
+      h.handlers.store_requisitions = async () => ({
+        data: Array.from({ length: 600 }, (_, i) =>
+          requisition("r-" + String(i).padStart(4, "0"), "Dispatch", "Arabic Sweets", "2026-11-29T08:00:00Z"),
+        ),
+        error: null,
+      });
+      render(<AdminDepartment />);
+      await settle(0);
+      expect(h.calls.store_requisitions).toBe(3); // 250 + 250 + 100
+      expect(screen.getByText("URGENT REQUIREMENTS").parentElement?.textContent).toContain("600");
+    });
+
+    it("never shows a partial total: a failing later page keeps the previous value", async () => {
+      let call = 0;
+      h.handlers.daily_production_logs = async () => {
+        call += 1;
+        return call === 2 ? { data: null, error: { message: "page 2 failed" } } : logs(600)();
+      };
+      render(<AdminDepartment />);
+      await settle(0);
+      expect(screen.queryByText("250")).toBeNull();
+      expect(screen.queryByText("500")).toBeNull();
+      expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByRole("status").textContent).toMatch(/production total/i);
+    });
   });
 });
