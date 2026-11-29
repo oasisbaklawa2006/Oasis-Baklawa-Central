@@ -1,6 +1,7 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { applyKeysetWindow, loadKeysetPages } from "@/lib/rgs/rgsKeysetLoader";
 import {
   projectCustomerTimelineFromEvents,
   toCustomerTimelinePublicContract,
@@ -59,32 +60,55 @@ function mapEventRow(row: EventRow): OperationalStoreEventRecord {
   };
 }
 
-/** Rows per request. PostgREST caps responses, so a full order history is read page by page. */
+/** Rows per request. Must stay at or below the API's max-rows (Supabase default 1000); verified at runtime below. */
 export const TIMELINE_PAGE_SIZE = 500;
-/** Hard ceiling for one order. Beyond this the preview fails loudly instead of showing a partial history. */
+/**
+ * Hard ceiling for ONE order's history. An order produces tens of events (queue, scan, dispatch, complaint
+ * milestones); 5,000 is two orders of magnitude above anything realistic and bounds this staff preview to about
+ * ten requests and a few MB. Exactly 5,000 events is allowed; 5,001 fails loudly instead of showing a partial history.
+ */
 export const TIMELINE_MAX_EVENTS = 5000;
 
 /**
- * Reads every operational event of one order in chronological order (created_at, then id for a
- * deterministic tie-break). The projection derives the CURRENT status from the newest events, so a
- * silently truncated tail would show a wrong status; exceeding the ceiling therefore throws.
+ * Reads every operational event of one order, oldest first (created_at, then id), with the fail-closed keyset loader.
+ *
+ * - Keyset, not offset: offsets over a live log can skip or duplicate rows when events commit during the read.
+ * - The projection derives the CURRENT status from the newest events, so a truncated tail would show a wrong status:
+ *   the read throws on any error, malformed/duplicate/non-monotonic page, ceiling breach, foreign-order row, or when
+ *   fewer rows were returned than the server reported (effective server row limit lower than the page size).
+ * - operational_events.created_at is NOT NULL, so the loader's trailing null-timestamp phase is an empty request.
  */
 export async function loadAllOrderEvents(db: SupabaseClient, orderId: string): Promise<EventRow[]> {
-  const rows: EventRow[] = [];
-  for (let from = 0; from < TIMELINE_MAX_EVENTS; from += TIMELINE_PAGE_SIZE) {
-    const { data, error } = await db
-      .from("operational_events")
-      .select("*")
-      .eq("order_id", orderId)
-      .order("created_at", { ascending: true })
-      .order("id", { ascending: true })
-      .range(from, from + TIMELINE_PAGE_SIZE - 1);
-    if (error) throw new Error(error.message);
-    const page = (data ?? []) as EventRow[];
-    rows.push(...page);
-    if (page.length < TIMELINE_PAGE_SIZE) return rows;
+  let reportedTotal: number | null = null;
+  let received = 0;
+  const rows = await loadKeysetPages<EventRow>({
+    label: "operational_events",
+    pageSize: TIMELINE_PAGE_SIZE,
+    getId: (r) => r.id,
+    getTimestamp: (r) => r.created_at,
+    fetchPage: async (request) => {
+      const result = await applyKeysetWindow(
+        db.from("operational_events").select("*", { count: "exact" }).eq("order_id", orderId),
+        "created_at",
+        request,
+      );
+      const count = (result as { count?: number | null }).count;
+      if (request.phase === "timestamped" && request.after === null && typeof count === "number") reportedTotal = count;
+      if (Array.isArray(result.data)) {
+        received += result.data.length;
+        if (received > TIMELINE_MAX_EVENTS) {
+          throw new Error(`Order has more than ${TIMELINE_MAX_EVENTS} timeline events; the preview cannot show a complete history.`);
+        }
+      }
+      return result;
+    },
+  });
+  if (rows.some((r) => r.order_id !== orderId)) throw new Error("Timeline read returned an event for another order");
+  if (reportedTotal === null) throw new Error("Timeline read could not verify completeness (no row count returned)");
+  if (rows.length < reportedTotal) {
+    throw new Error(`Timeline read incomplete: received ${rows.length} of ${reportedTotal} events`);
   }
-  throw new Error(`Order has more than ${TIMELINE_MAX_EVENTS} timeline events; the preview cannot show a complete history.`);
+  return rows;
 }
 
 /**
@@ -96,26 +120,35 @@ export function useCustomerTimelinePreview() {
   const [projection, setProjection] = useState<CustomerTimelineProjectionResult | null>(null);
   const [publicContract, setPublicContract] = useState<CustomerTimelinePublicContract | null>(null);
 
+  // Only the most recent request may publish: a superseded (older) read, whether it succeeds or fails, is discarded.
+  const latestRequest = useRef(0);
+
   const loadByOrderId = useCallback(async (orderId: string, publicOrderRef?: string) => {
     const trimmed = orderId.trim();
     if (!trimmed) {
+      latestRequest.current += 1; // also supersedes any read still in flight
+      setLoading(false);
       setError("Enter an order ID");
       return;
     }
+    const requestId = ++latestRequest.current;
+    const isLatest = () => requestId === latestRequest.current;
     setLoading(true);
     setError(null);
     try {
       const data = await loadAllOrderEvents(operationalDb, trimmed);
+      if (!isLatest()) return;
       const events = data.map(mapEventRow);
       const result = projectCustomerTimelineFromEvents({ orderId: trimmed, events });
       setProjection(result);
       setPublicContract(toCustomerTimelinePublicContract(result, publicOrderRef ?? null));
     } catch (e) {
+      if (!isLatest()) return;
       setError(e instanceof Error ? e.message : "Failed to load timeline");
       setProjection(null);
       setPublicContract(null);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
   }, []);
 
