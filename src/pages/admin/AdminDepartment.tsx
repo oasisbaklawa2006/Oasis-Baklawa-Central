@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Loader2, Monitor, AlertTriangle, Package, Activity } from "lucide-react";
 import TopNavBar from "@/components/TopNavBar";
@@ -67,69 +67,116 @@ interface Requisition {
   items: RequisitionItem[];
 }
 
-function getAgeHours(created_at: string | null): number {
+function getAgeHours(created_at: string | null, nowMs: number): number {
   if (!created_at) return 0;
-  return (Date.now() - new Date(created_at).getTime()) / (1000 * 60 * 60);
+  return (nowMs - new Date(created_at).getTime()) / (1000 * 60 * 60);
+}
+
+/** Data refresh cadence. Requisition ages are re-evaluated at the same cadence (minute-level labels). */
+const POLL_MS = 15_000;
+
+/**
+ * Wall clock isolated in its own component so the per-second tick re-renders only this text,
+ * not the whole department board (cards, tabs and ticker).
+ */
+function LiveClock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return <>{now.toLocaleTimeString("en-IN", { hour12: true, hour: "2-digit", minute: "2-digit", second: "2-digit" })}</>;
 }
 
 const AdminDepartment = () => {
   const [requisitions, setRequisitions] = useState<Requisition[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeDept, setActiveDept] = useState("arabic_sweets");
-  const [currentTime, setCurrentTime] = useState(new Date());
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [todayProduced, setTodayProduced] = useState(0);
+  // True once a requisition read has succeeded; until then a failure must not look like an empty queue.
+  const [hasLoadedRequisitions, setHasLoadedRequisitions] = useState(false);
+  // Whether the latest refresh cycle failed (any read), and when the last fully successful cycle finished.
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const [lastGoodAt, setLastGoodAt] = useState<Date | null>(null);
+  const inFlight = useRef(false);
+  const alive = useRef(true);
 
   useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    const timer = setInterval(() => setNowMs(Date.now()), POLL_MS);
     return () => clearInterval(timer);
   }, []);
 
-  const fetchData = async () => {
-    // Fetch pending requisitions with items and product info
-    const { data: reqs } = await supabase
-      .from("store_requisitions")
-      .select("id, order_id, target_store, status, created_at, notes, store_requisition_items(id, product_id, requested_qty, fulfilled_qty, product:products(name, department, production_department))")
-      .eq("status", "pending")
-      .order("created_at", { ascending: true });
+  const fetchData = useCallback(async () => {
+    // A slow request is never joined by another: skip this tick instead of overlapping.
+    if (inFlight.current) return;
+    inFlight.current = true;
+    let failed = false;
+    try {
+      // Fetch pending requisitions with items and product info
+      const { data: reqs, error: reqError } = await supabase
+        .from("store_requisitions")
+        .select("id, order_id, target_store, status, created_at, notes, store_requisition_items(id, product_id, requested_qty, fulfilled_qty, product:products(name, department, production_department))")
+        .eq("status", "pending")
+        .order("created_at", { ascending: true });
 
-    if (reqs) {
-      const mapped: Requisition[] = (reqs as any[]).map((r) => ({
-        id: r.id,
-        order_id: r.order_id,
-        target_store: r.target_store,
-        status: r.status,
-        created_at: r.created_at,
-        notes: r.notes,
-        items: (r.store_requisition_items || []).map((i: any) => ({
-          id: i.id,
-          product_id: i.product_id,
-          requested_qty: i.requested_qty,
-          fulfilled_qty: i.fulfilled_qty,
-          product: i.product,
-        })),
-      }));
-      setRequisitions(mapped);
+      if (reqError || !reqs) {
+        failed = true; // keep the last authoritative list
+      } else {
+        const mapped: Requisition[] = reqs.map((r) => ({
+          id: r.id,
+          order_id: r.order_id,
+          target_store: r.target_store,
+          status: r.status,
+          created_at: r.created_at,
+          notes: r.notes,
+          items: (r.store_requisition_items || []).map((i) => ({
+            id: i.id,
+            product_id: i.product_id,
+            requested_qty: i.requested_qty,
+            fulfilled_qty: i.fulfilled_qty,
+            product: i.product,
+          })),
+        }));
+        if (alive.current) {
+          setRequisitions(mapped);
+          setHasLoadedRequisitions(true);
+        }
+      }
+
+      // Fetch today's production total
+      const today = new Date().toISOString().split("T")[0];
+      const { data: logs, error: logsError } = await supabase
+        .from("daily_production_logs")
+        .select("produced_qty")
+        .eq("log_date", today);
+
+      if (logsError || !logs) {
+        failed = true; // keep the last authoritative total
+      } else if (alive.current) {
+        setTodayProduced(logs.reduce((sum, l) => sum + (l.produced_qty || 0), 0));
+      }
+    } catch {
+      failed = true;
+    } finally {
+      inFlight.current = false;
+      if (alive.current) {
+        setRefreshFailed(failed);
+        if (!failed) setLastGoodAt(new Date());
+        setLoading(false);
+      }
     }
-
-    // Fetch today's production total
-    const today = new Date().toISOString().split("T")[0];
-    const { data: logs } = await supabase
-      .from("daily_production_logs")
-      .select("produced_qty")
-      .eq("log_date", today);
-
-    if (logs) {
-      setTodayProduced(logs.reduce((sum, l) => sum + (l.produced_qty || 0), 0));
-    }
-
-    setLoading(false);
-  };
+  }, []);
 
   useEffect(() => {
-    fetchData();
-    const interval = setInterval(fetchData, 15000);
-    return () => clearInterval(interval);
-  }, []);
+    alive.current = true;
+    void fetchData();
+    const interval = setInterval(() => void fetchData(), POLL_MS);
+    return () => {
+      alive.current = false;
+      clearInterval(interval);
+    };
+  }, [fetchData]);
 
   // Filter requisitions by department — match product's department or production_department (normalized)
   const filteredReqs = useMemo(() => {
@@ -149,11 +196,32 @@ const AdminDepartment = () => {
       </div>
     );
 
+  // First load failed: never present that as "no requirements". Polling keeps retrying.
+  if (!hasLoadedRequisitions)
+    return (
+      <div className="flex h-screen items-center justify-center bg-[#0B101E] text-white">
+        <div role="alert" className="max-w-lg rounded-2xl border border-red-500/40 bg-[#161D2F] p-8 text-center">
+          <AlertTriangle size={40} className="mx-auto mb-4 text-red-500" />
+          <p className="text-2xl font-black tracking-wide">Unable to load factory floor data</p>
+          <p className="mt-2 text-slate-400">Retrying automatically every {POLL_MS / 1000} seconds.</p>
+        </div>
+      </div>
+    );
+
   return (
     <div className="bg-[#0B101E] min-h-screen text-white font-sans overflow-hidden flex flex-col">
       <TopNavBar />
 
       <div className="flex-1 flex flex-col px-6 pt-24 pb-4 overflow-hidden">
+        {refreshFailed && (
+          <div
+            role="status"
+            className="mb-4 shrink-0 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm font-bold text-amber-300"
+          >
+            Live data delayed — showing the last update
+            {lastGoodAt ? ` (last updated ${lastGoodAt.toLocaleTimeString("en-IN", { hour12: true })})` : ""}. Retrying…
+          </div>
+        )}
         {/* HEADER & DEPARTMENT TABS */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6 shrink-0">
           <div className="flex items-center gap-4">
@@ -163,8 +231,7 @@ const AdminDepartment = () => {
             <div>
               <h1 className="text-3xl font-bold tracking-wide text-white">FACTORY FLOOR — LIVE</h1>
               <p className="text-slate-400 font-medium">
-                Department Queue •{" "}
-                {currentTime.toLocaleTimeString("en-IN", { hour12: true, hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+                Department Queue • <LiveClock />
               </p>
             </div>
           </div>
@@ -203,7 +270,7 @@ const AdminDepartment = () => {
                   No urgent requirements.
                 </div>
               ) : (
-                urgentReqs.map((req) => <RequisitionCard key={req.id} req={req} />)
+                urgentReqs.map((req) => <RequisitionCard key={req.id} req={req} nowMs={nowMs} />)
               )}
             </div>
           </section>
@@ -223,7 +290,7 @@ const AdminDepartment = () => {
                   No standby production tasks.
                 </div>
               ) : (
-                standbyReqs.map((req) => <RequisitionCard key={req.id} req={req} />)
+                standbyReqs.map((req) => <RequisitionCard key={req.id} req={req} nowMs={nowMs} />)
               )}
             </div>
           </section>
@@ -267,8 +334,8 @@ const AdminDepartment = () => {
 
 /* ── Sub-Components ── */
 
-function RequisitionCard({ req }: { req: Requisition }) {
-  const ageHours = getAgeHours(req.created_at);
+const RequisitionCard = memo(function RequisitionCard({ req, nowMs }: { req: Requisition; nowMs: number }) {
+  const ageHours = getAgeHours(req.created_at, nowMs);
   const isOverdue = ageHours > 4;
 
   const borderClass = isOverdue
@@ -315,7 +382,7 @@ function RequisitionCard({ req }: { req: Requisition }) {
       </div>
     </motion.div>
   );
-}
+});
 
 function TickerItem({ label, value, color }: { label: string; value: number; color: string }) {
   return (
