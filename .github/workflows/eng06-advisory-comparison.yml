@@ -62,3 +62,36 @@ jobs:
             for (const [k,v] of a) console.log((b.has(k)?'ADVISORY_RETAINED ':'ADVISORY_NEW ')+scope+' '+JSON.stringify(v));
           }
           NODE
+      - name: Resolve minimal Vitest 4.1.12 advisory patch with strict peer checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          git show 514f5c2df9afa576324287f7a0767e1b23b0934c:package.json > "$work/package.json"
+          git show 514f5c2df9afa576324287f7a0767e1b23b0934c:package-lock.json > "$work/package-lock.json"
+          cp "$work/package-lock.json" "$work/before.json"
+          cd "$work"
+          npm pkg set 'devDependencies.vitest=4.1.12'
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --force=false --legacy-peer-deps=false
+          npm ci --ignore-scripts --no-audit --no-fund --force=false --legacy-peer-deps=false
+          set +e
+          npm audit --json > audit.json
+          rc=$?
+          set -e
+          test "$rc" -le 1
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const a=JSON.parse(fs.readFileSync('audit.json','utf8'));
+          if(a.error||!a.metadata?.vulnerabilities) throw Error('Invalid audit');
+          console.log('PATCH_AUDIT '+JSON.stringify(a.metadata.vulnerabilities));
+          for(const [p,v] of Object.entries(a.vulnerabilities)) if(p.startsWith('@vitest/')||p==='vitest') console.log('PATCH_VITEST_REMAINING '+JSON.stringify({p,via:v.via}));
+          const before=JSON.parse(fs.readFileSync('before.json','utf8')), after=JSON.parse(fs.readFileSync('package-lock.json','utf8'));
+          const {packages,...top}=after;
+          console.log('PATCH_LOCK_TOP '+JSON.stringify(top));
+          console.log('PATCH_LOCK_KEYS '+JSON.stringify(Object.keys(packages)));
+          for (const key of new Set([...Object.keys(before.packages),...Object.keys(packages)])) if(JSON.stringify(before.packages[key])!==JSON.stringify(packages[key])) console.log('PATCH_LOCK_CHANGE '+JSON.stringify([key,packages[key]??null]));
+          console.log('PATCH_MANIFEST '+JSON.stringify(JSON.parse(fs.readFileSync('package.json','utf8'))));
+          NODE
+          printf 'PATCH_LOCK_BLOB '; git hash-object package-lock.json
+          printf 'PATCH_MANIFEST_BLOB '; git hash-object package.json
