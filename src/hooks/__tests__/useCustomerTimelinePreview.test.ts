@@ -173,6 +173,19 @@ describe("loadAllOrderEvents — completeness and ceiling", () => {
     }
   });
 
+  it("events sharing ONE created_at (nonsequential ids) are paged by the id tiebreaker: each returned exactly once across page boundaries", async () => {
+    const n = P * 2 + 37;
+    const sameInstant = new Date(BASE).toISOString();
+    // ids are deliberately not in insertion order, so only the (created_at, id) keyset can walk them without gaps or repeats
+    const ids = Array.from({ length: n }, (_, i) => `tie-${pad((i * 7919) % n)}`);
+    world.rows = ids.map((id, i) => ({ ...event(i), id, created_at: sameInstant }));
+    const rows = await loadAllOrderEvents(db, ORDER);
+    expect(rows).toHaveLength(n);
+    expect(new Set(rows.map((r) => r.id)).size).toBe(n);
+    expect(new Set(rows.map((r) => r.id))).toEqual(new Set(ids));
+    expect(world.requests.length).toBeGreaterThan(2); // really crossed page boundaries
+  });
+
   it("fails loudly when the server's effective row limit is below the page size (silent truncation)", async () => {
     world.rows = filler(300);
     world.serverMaxRows = 100; // short page would otherwise look like "the end"
