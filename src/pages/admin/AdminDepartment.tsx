@@ -131,6 +131,34 @@ const byAgeThenId = (a: Requisition, b: Requisition) => {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 };
 
+/**
+ * Reads every row matching `query()` with the fail-closed keyset loader and PROVES completeness independently of it:
+ * the loader treats a short page as the end, so a server/API row limit below the page size would otherwise look like a
+ * complete (but truncated) result. The exact total reported with the first page must be reached, else the read fails.
+ * No page request starts once the owning cycle is closed (cancelled or expired), even if an earlier request that
+ * ignored cancellation eventually returns.
+ */
+async function readAllRows<T extends { id: string }>(label: string, query: () => unknown, isOpen: () => boolean): Promise<T[]> {
+  const expected: { total: number | null } = { total: null };
+  const rows = await loadKeysetPages<T>({
+    label,
+    idOnly: true, // page by the primary key: one request while the dataset fits a page, no nullable-timestamp phase
+    getId: (r) => r.id,
+    getTimestamp: () => null,
+    fetchPage: async (request) => {
+      if (!isOpen()) throw new Error(`${label}: read cancelled`);
+      const result = await applyKeysetWindow(query(), "id", request);
+      if (!isOpen()) throw new Error(`${label}: read cancelled`);
+      const count = (result as { count?: number | null }).count;
+      if (request.after === null && typeof count === "number") expected.total = count;
+      return result;
+    },
+  });
+  if (expected.total === null) throw new Error(`${label}: completeness could not be verified`);
+  if (rows.length < expected.total) throw new Error(`${label}: incomplete read (${rows.length} of ${expected.total})`);
+  return rows;
+}
+
 /** UTC calendar date. Core writes daily_production_logs.log_date with DEFAULT CURRENT_DATE (UTC); keep in step. */
 const utcDate = (ms: number) => new Date(ms).toISOString().split("T")[0];
 
@@ -150,12 +178,21 @@ const AdminDepartment = () => {
   const [firstCycleDone, setFirstCycleDone] = useState(false);
   const [activeDept, setActiveDept] = useState("arabic_sweets");
   const [nowMs, setNowMs] = useState(() => Date.now());
+  // The reporting day (UTC) the board is currently in. It flips exactly at UTC midnight (timer below), not at the next poll.
+  const [reportDay, setReportDay] = useState(() => utcDate(Date.now()));
   const active = useRef<Cycle | null>(null);
 
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), POLL_MS);
     return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    const now = Date.now();
+    const nextMidnight = Date.parse(`${utcDate(now)}T00:00:00Z`) + 24 * 60 * 60 * 1000;
+    const timer = setTimeout(() => setReportDay(utcDate(Date.now())), nextMidnight - now + 50);
+    return () => clearTimeout(timer);
+  }, [reportDay]);
 
   const refresh = useCallback(async () => {
     // A slow cycle is never joined by another: skip this tick instead of overlapping.
@@ -171,22 +208,16 @@ const AdminDepartment = () => {
     // Each is read to completion with the fail-closed keyset loader (no implicit server row cap, no offset drift).
     const requisitionTask = (async () => {
       try {
-        const rows = await loadKeysetPages<RequisitionRow>({
-          label: "store_requisitions",
-          idOnly: true, // page by the primary key: one request while the queue fits a page, and no nullable-timestamp phase
-          getId: (r) => r.id,
-          getTimestamp: (r) => r.created_at,
-          fetchPage: (request) =>
-            applyKeysetWindow(
-              supabase
-                .from("store_requisitions")
-                .select("id, order_id, target_store, status, created_at, notes, store_requisition_items(id, product_id, requested_qty, fulfilled_qty, product:products(name, department, production_department))")
-                .eq("status", "pending")
-                .abortSignal(signal),
-              "id",
-              request,
-            ),
-        });
+        const rows = await readAllRows<RequisitionRow>(
+          "store_requisitions",
+          () =>
+            supabase
+              .from("store_requisitions")
+              .select("id, order_id, target_store, status, created_at, notes, store_requisition_items(id, product_id, requested_qty, fulfilled_qty, product:products(name, department, production_department))", { count: "exact" })
+              .eq("status", "pending")
+              .abortSignal(signal),
+          open,
+        );
         if (!open()) return;
         setRequisitions(rows.map(mapRequisition).sort(byAgeThenId)); // oldest first, as before
         setReqFresh({ failed: false, okAt: new Date() });
@@ -199,18 +230,11 @@ const AdminDepartment = () => {
 
     const productionTask = (async () => {
       try {
-        const rows = await loadKeysetPages<{ id: string; produced_qty: number | null }>({
-          label: "daily_production_logs",
-          idOnly: true,
-          getId: (r) => r.id,
-          getTimestamp: () => null,
-          fetchPage: (request) =>
-            applyKeysetWindow(
-              supabase.from("daily_production_logs").select("id, produced_qty").eq("log_date", reportDate).abortSignal(signal),
-              "log_date",
-              request,
-            ),
-        });
+        const rows = await readAllRows<{ id: string; produced_qty: number | null }>(
+          "daily_production_logs",
+          () => supabase.from("daily_production_logs").select("id, produced_qty", { count: "exact" }).eq("log_date", reportDate).abortSignal(signal),
+          open,
+        );
         if (!open()) return;
         setProduced({ total: rows.reduce((sum, l) => sum + (l.produced_qty || 0), 0), date: reportDate });
         setProdFresh({ failed: false, okAt: new Date() });
@@ -251,6 +275,7 @@ const AdminDepartment = () => {
     const onVisible = () => {
       if (!document.hidden) {
         setNowMs(Date.now());
+        setReportDay(utcDate(Date.now()));
         void refresh();
       }
     };
@@ -274,7 +299,7 @@ const AdminDepartment = () => {
   const hasLoadedRequisitions = requisitions !== null;
   // "Produced today" is shown only if the stored total is for the CURRENT reporting date; after a rollover with
   // a failed refresh, yesterday's total must not masquerade as today's.
-  const todayProduced = produced !== null && produced.date === utcDate(nowMs) ? produced.total : null;
+  const todayProduced = produced !== null && produced.date === reportDay ? produced.total : null;
   const delayed: string[] = [];
   const stamp = (f: Freshness) => (f.okAt ? `last updated ${f.okAt.toLocaleTimeString("en-IN", { hour12: true })}` : "not yet loaded");
   if (reqFresh.failed) delayed.push(`requisitions (${stamp(reqFresh)})`);

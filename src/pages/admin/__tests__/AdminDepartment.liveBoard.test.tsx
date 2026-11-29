@@ -26,6 +26,7 @@ const h = vi.hoisted(() => ({
   orders: [] as unknown[][],
   signals: [] as AbortSignal[],
   pageSizes: [] as number[],
+  serverMaxRows: Number.POSITIVE_INFINITY,
   cardRenders: { count: 0 },
 }));
 
@@ -33,9 +34,12 @@ vi.mock("@/integrations/supabase/client", () => {
   type Table = "store_requisitions" | "daily_production_logs";
   /** Emulates the keyset window the loader applies: rows ordered by id, `id > cursor`, at most `limit` rows. */
   const chain = (table: Table) => {
-    const state: { afterId: string | null; limit: number } = { afterId: null, limit: Number.POSITIVE_INFINITY };
+    const state: { afterId: string | null; limit: number; count: boolean } = { afterId: null, limit: Number.POSITIVE_INFINITY, count: false };
     const c: Record<string, unknown> = {};
-    c.select = () => c;
+    c.select = (_columns?: string, options?: { count?: string }) => {
+      state.count = options?.count === "exact";
+      return c;
+    };
     c.eq = () => c;
     c.abortSignal = (signal: AbortSignal) => {
       h.signals.push(signal);
@@ -59,11 +63,11 @@ vi.mock("@/integrations/supabase/client", () => {
       return handler()
         .then((result) => {
           if (!Array.isArray(result.data)) return result;
-          const rows = (result.data as Array<{ id: string }>)
+          const matching = (result.data as Array<{ id: string }>)
             .filter((r) => state.afterId === null || r.id > state.afterId)
-            .sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0))
-            .slice(0, state.limit);
-          return { data: rows, error: null };
+            .sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+          // The API may cap a response below the requested limit (server max-rows); the exact count is still the full match.
+          return { data: matching.slice(0, Math.min(state.limit, h.serverMaxRows)), error: null, count: state.count ? matching.length : null };
         })
         .then(resolve, reject);
     };
@@ -137,6 +141,7 @@ beforeEach(() => {
   h.orders = [];
   h.signals = [];
   h.pageSizes = [];
+  h.serverMaxRows = Number.POSITIVE_INFINITY;
   h.cardRenders.count = 0;
 });
 
@@ -473,6 +478,98 @@ describe("AdminDepartment factory floor board", () => {
       expect(screen.queryByText("500")).toBeNull();
       expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(1);
       expect(screen.getByRole("status").textContent).toMatch(/production total/i);
+    });
+  });
+
+  describe("independent completeness proof and cancellation between pages", () => {
+    const logRows = (n: number) => Array.from({ length: n }, (_, i) => ({ id: "log-" + String(i).padStart(5, "0"), produced_qty: 1 }));
+    const pagedLogs = (n: number): Handler => async () => ({ data: logRows(n), error: null });
+
+    it("a server limit below the page size (100 < 250) is detected: no partial production total is shown", async () => {
+      h.serverMaxRows = 100;
+      h.handlers.daily_production_logs = pagedLogs(400);
+      render(<AdminDepartment />);
+      await settle(0);
+      expect(screen.queryByText("100")).toBeNull();
+      expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByRole("status").textContent).toMatch(/production total/i);
+    });
+
+    it("a server limit below the page size is detected for requisitions: the first load fails loudly, not as a short queue", async () => {
+      h.serverMaxRows = 100;
+      h.handlers.store_requisitions = async () => ({
+        data: Array.from({ length: 300 }, (_, i) =>
+          requisition("r-" + String(i).padStart(4, "0"), "Dispatch", "Arabic Sweets", "2026-11-29T08:00:00Z"),
+        ),
+        error: null,
+      });
+      render(<AdminDepartment />);
+      await settle(0);
+      expect(screen.getByRole("alert").textContent).toMatch(/unable to load/i);
+    });
+
+    it("keeps the previous complete total when a later read is truncated by a server limit", async () => {
+      render(<AdminDepartment />);
+      await settle(0);
+      expect(screen.getByText("1,500")).toBeTruthy();
+      h.serverMaxRows = 1;
+      await settle(POLL_MS);
+      expect(screen.getByText("1,500")).toBeTruthy();
+      expect(screen.getByRole("status").textContent).toMatch(/production total \(last updated/i);
+    });
+
+    it("unmount between pages: the next page is never requested even if the in-flight page later returns", async () => {
+      let n = 0;
+      let release: () => void = () => {};
+      const gate = new Promise<void>((resolve) => { release = resolve; });
+      h.handlers.daily_production_logs = async () => {
+        n += 1;
+        if (n === 1) await gate; // page 1 ignores cancellation and returns late
+        return { data: logRows(600), error: null };
+      };
+      const { unmount } = render(<AdminDepartment />);
+      await settle(0);
+      unmount();
+      release();
+      await settle(0);
+      expect(h.calls.daily_production_logs).toBe(1);
+    });
+
+    it("an expired multi-page read starts no further page when a stalled page eventually succeeds, and the next cycle recovers", async () => {
+      let n = 0;
+      let release: () => void = () => {};
+      const gate = new Promise<void>((resolve) => { release = resolve; });
+      h.handlers.daily_production_logs = async () => {
+        n += 1;
+        if (n === 2) await gate; // page 2 of cycle 1 stalls past the deadline
+        return { data: logRows(600), error: null };
+      };
+      render(<AdminDepartment />);
+      await settle(0);
+      expect(h.calls.daily_production_logs).toBe(2); // pages 1 and 2 requested
+      await settle(10_000); // deadline: cycle 1 expires
+      expect(screen.getByRole("status").textContent).toMatch(/production total/i);
+
+      release(); // the stalled transport now returns successfully
+      await settle(0);
+      expect(h.calls.daily_production_logs).toBe(2); // page 3 never started
+      expect(screen.queryByText("600")).toBeNull(); // and nothing stale was published
+
+      await settle(POLL_MS); // next tick: a fresh cycle reads all three pages (3 requests)
+      expect(h.calls.daily_production_logs).toBe(2 + 3);
+      expect(screen.getByText("600")).toBeTruthy();
+    });
+
+    it("flips the reporting day exactly at UTC midnight, not at the next poll", async () => {
+      vi.setSystemTime(new Date("2026-11-29T23:59:50Z"));
+      render(<AdminDepartment />);
+      await settle(0);
+      expect(screen.getByText("1,500")).toBeTruthy();
+
+      await settle(11_000); // 00:00:01 UTC; the 15 s poll has not fired yet
+      expect(h.calls.daily_production_logs).toBe(1);
+      expect(screen.queryByText("1,500")).toBeNull();
+      expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(1);
     });
   });
 });
