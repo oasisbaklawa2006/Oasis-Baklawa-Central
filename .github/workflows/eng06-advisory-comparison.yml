@@ -1,0 +1,64 @@
+name: ENG-06 exact-lock advisory comparison (evidence only)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/eng06-advisory-comparison.yml'
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.head_ref == 'cert/eng06-advisory-comparison-20261130'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Compare base and owner-verified locks against the same registry
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          for side in base candidate; do
+            case "$side" in
+              base) sha=fc1dda2f96d74cb4f570be92e7e19df55773aac6 ;;
+              candidate) sha=514f5c2df9afa576324287f7a0767e1b23b0934c ;;
+            esac
+            mkdir "$work/$side"
+            git show "$sha:package.json" > "$work/$side/package.json"
+            git show "$sha:package-lock.json" > "$work/$side/package-lock.json"
+            echo "$side $sha"
+            git hash-object "$work/$side/package-lock.json"
+            cd "$work/$side"
+            for scope in all production; do
+              args=()
+              if [[ "$scope" = production ]]; then args+=(--omit=dev); fi
+              set +e
+              npm audit --package-lock-only --ignore-scripts --json --registry=https://registry.npmjs.org/ "${args[@]}" > "$work/$side-$scope.json"
+              rc=$?
+              set -e
+              test "$rc" -le 1
+            done
+            cd "$GITHUB_WORKSPACE"
+          done
+          WORK="$work" node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const read = (name) => {
+            const a = JSON.parse(fs.readFileSync(process.env.WORK+'/'+name+'.json','utf8'));
+            if (a.error || !a.metadata?.vulnerabilities || !a.vulnerabilities) throw Error('Incomplete audit: '+name);
+            return a;
+          };
+          for (const scope of ['all','production']) {
+            const before=read('base-'+scope), after=read('candidate-'+scope);
+            console.log('AUDIT_COUNTS '+scope+' '+JSON.stringify({before:before.metadata.vulnerabilities,after:after.metadata.vulnerabilities}));
+            const advisory = (r) => new Map(Object.entries(r.vulnerabilities).flatMap(([pkg,v]) => (v.via??[]).filter(x=>typeof x==='object').map(x=>[pkg+':'+x.source,{pkg,severity:x.severity,title:x.title,url:x.url,range:x.range,fixAvailable:v.fixAvailable}])));
+            const b=advisory(before), a=advisory(after);
+            for (const [k,v] of b) if(!a.has(k)) console.log('ADVISORY_REMOVED '+scope+' '+JSON.stringify(v));
+            for (const [k,v] of a) console.log((b.has(k)?'ADVISORY_RETAINED ':'ADVISORY_NEW ')+scope+' '+JSON.stringify(v));
+          }
+          NODE
