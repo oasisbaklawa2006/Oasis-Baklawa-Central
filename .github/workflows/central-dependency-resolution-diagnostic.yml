@@ -57,7 +57,24 @@ jobs:
           // Retain the Zod 3 and React 18 contracts; do not mix migrations.
           fs.writeFileSync('package.json', JSON.stringify(p, null, 2) + '\n');
           NODE
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --force=false --legacy-peer-deps=false
+          # Retry npm's Arborist internal error only with a separately pinned resolver.
+          # Preserve the original lock and strict peer checks; never regenerate the entire graph silently.
+          npm --version | tee "$evidence/npm-version.txt"
+          set +e
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --force=false --legacy-peer-deps=false > "$evidence/resolve-first.log" 2>&1
+          rc=$?
+          set -e
+          cat "$evidence/resolve-first.log"
+          if [ "$rc" -ne 0 ]; then
+            if ! grep -Fq "Cannot read properties of null (reading 'edgesOut')" "$evidence/resolve-first.log"; then
+              exit "$rc"
+            fi
+            cp "$evidence/original-package-lock.json" package-lock.json
+            # npm 10 and 11 use distinct Arborist versions. Use a pinned npm 10
+            # resolver only for this disposable diagnostic; no application change.
+            npx --yes --package=npm@10.9.4 -- npm --version | tee "$evidence/fallback-npm-version.txt"
+            npx --yes --package=npm@10.9.4 -- npm install --package-lock-only --ignore-scripts --no-audit --no-fund --force=false --legacy-peer-deps=false
+          fi
           npm ci --ignore-scripts --no-audit --no-fund --force=false --legacy-peer-deps=false
           set +e
           npm audit --json > "$evidence/candidate-audit.json" 2> "$evidence/candidate-audit.stderr"
