@@ -23,6 +23,7 @@ const h = vi.hoisted(() => ({
   },
   calls: { store_requisitions: 0, daily_production_logs: 0 },
   orders: [] as unknown[][],
+  signals: [] as AbortSignal[],
   cardRenders: { count: 0 },
 }));
 
@@ -32,6 +33,10 @@ vi.mock("@/integrations/supabase/client", () => {
     const c: Record<string, unknown> = {};
     c.select = () => c;
     c.eq = () => c;
+    c.abortSignal = (signal: AbortSignal) => {
+      h.signals.push(signal);
+      return c;
+    };
     c.order = (...args: unknown[]) => {
       h.orders.push([table, ...args]);
       return c;
@@ -108,6 +113,7 @@ beforeEach(() => {
   h.calls.store_requisitions = 0;
   h.calls.daily_production_logs = 0;
   h.orders = [];
+  h.signals = [];
   h.cardRenders.count = 0;
 });
 
@@ -145,20 +151,107 @@ describe("AdminDepartment factory floor board", () => {
     expect(screen.getByText(/Department Queue/).textContent).not.toBe(clockBefore);
   });
 
-  it("never overlaps polls: a slow request is not joined by new requests", async () => {
+  it("never overlaps polls: a slow request inside the deadline is not joined by new requests", async () => {
     let release: (value: Result) => void = () => {};
     h.handlers.store_requisitions = () => new Promise<Result>((resolve) => { release = resolve; });
     render(<AdminDepartment />);
     await settle(0);
     expect(h.calls.store_requisitions).toBe(1);
 
-    await settle(POLL_MS * 3);
+    await settle(9_000); // still inside the 10 s deadline; the 15 s tick has not fired yet
     expect(h.calls.store_requisitions).toBe(1);
 
     release({ data: [], error: null });
     await settle(0);
     await settle(POLL_MS);
     expect(h.calls.store_requisitions).toBe(2);
+  });
+
+  it("a permanently stalled request (e.g. auth acquisition never settles) cannot block all future polling", async () => {
+    let attempt = 0;
+    h.handlers.store_requisitions = () => {
+      attempt += 1;
+      return attempt === 1 ? new Promise<Result>(() => {}) : goodReqs()();
+    };
+    render(<AdminDepartment />);
+    await settle(0);
+    expect(h.calls.store_requisitions).toBe(1);
+    // First load is stuck; before the deadline it is still the loading state.
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    await settle(10_000); // deadline elapses: the cycle is abandoned and its network calls are aborted
+    expect(h.signals[0]?.aborted).toBe(true);
+    expect(screen.getByRole("alert").textContent).toMatch(/unable to load/i);
+
+    await settle(POLL_MS); // next tick starts a fresh cycle and recovers
+    expect(h.calls.store_requisitions).toBe(2);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("AAAAAAAA")).toBeTruthy();
+  });
+
+  it("a late response from a timed-out cycle cannot overwrite newer authoritative data", async () => {
+    let releaseStale: (value: Result) => void = () => {};
+    let attempt = 0;
+    h.handlers.store_requisitions = () => {
+      attempt += 1;
+      return attempt === 1 ? new Promise<Result>((resolve) => { releaseStale = resolve; }) : goodReqs()();
+    };
+    render(<AdminDepartment />);
+    await settle(0);
+    await settle(10_000 + POLL_MS); // cycle 1 times out; cycle 2 (good data) publishes
+    expect(screen.getByText("AAAAAAAA")).toBeTruthy();
+
+    // The abandoned cycle finally answers with different (older) data.
+    releaseStale({
+      data: [requisition("zzzzzzzz-9", "Dispatch", "Arabic Sweets", "2026-11-28T08:00:00Z")],
+      error: null,
+    });
+    await settle(0);
+
+    expect(screen.getByText("AAAAAAAA")).toBeTruthy();
+    expect(screen.queryByText("ZZZZZZZZ")).toBeNull();
+  });
+
+  it("shows an unavailable initial production total as unavailable, not as a genuine zero", async () => {
+    h.handlers.daily_production_logs = failing();
+    render(<AdminDepartment />);
+    await settle(0);
+
+    expect(screen.queryByText("0")).toBeNull();
+    expect(screen.queryByText("0%")).toBeNull();
+    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(2);
+
+    h.handlers.daily_production_logs = goodLogs();
+    await settle(POLL_MS);
+    expect(screen.getByText("1,500")).toBeTruthy();
+  });
+
+  it("still shows a genuine zero when production is read successfully and is empty", async () => {
+    h.handlers.daily_production_logs = async () => ({ data: [], error: null });
+    render(<AdminDepartment />);
+    await settle(0);
+    expect(screen.getByText("0")).toBeTruthy();
+    expect(screen.getByText("0%")).toBeTruthy();
+  });
+
+  it("does not poll while the page is hidden and refreshes immediately when it becomes visible", async () => {
+    const hidden = vi.spyOn(document, "hidden", "get");
+    hidden.mockReturnValue(false);
+    render(<AdminDepartment />);
+    await settle(0);
+    expect(h.calls.store_requisitions).toBe(1);
+
+    hidden.mockReturnValue(true);
+    await settle(POLL_MS * 3);
+    expect(h.calls.store_requisitions).toBe(1);
+
+    hidden.mockReturnValue(false);
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(h.calls.store_requisitions).toBe(2);
+    hidden.mockRestore();
   });
 
   it("keeps the last good data visible, and says so, when a later poll fails; recovers on the next success", async () => {

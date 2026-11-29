@@ -74,6 +74,8 @@ function getAgeHours(created_at: string | null, nowMs: number): number {
 
 /** Data refresh cadence. Requisition ages are re-evaluated at the same cadence (minute-level labels). */
 const POLL_MS = 15_000;
+/** Upper bound for one whole refresh cycle (auth acquisition + both reads); shorter than one poll interval. */
+const FETCH_DEADLINE_MS = 10_000;
 
 /**
  * Wall clock isolated in its own component so the per-second tick re-renders only this text,
@@ -93,7 +95,8 @@ const AdminDepartment = () => {
   const [loading, setLoading] = useState(true);
   const [activeDept, setActiveDept] = useState("arabic_sweets");
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [todayProduced, setTodayProduced] = useState(0);
+  // null = the production total has not been read successfully yet (distinct from a genuine 0).
+  const [todayProduced, setTodayProduced] = useState<number | null>(null);
   // True once a requisition read has succeeded; until then a failure must not look like an empty queue.
   const [hasLoadedRequisitions, setHasLoadedRequisitions] = useState(false);
   // Whether the latest refresh cycle failed (any read), and when the last fully successful cycle finished.
@@ -101,6 +104,7 @@ const AdminDepartment = () => {
   const [lastGoodAt, setLastGoodAt] = useState<Date | null>(null);
   const inFlight = useRef(false);
   const alive = useRef(true);
+  const cycleSeq = useRef(0);
 
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), POLL_MS);
@@ -111,14 +115,23 @@ const AdminDepartment = () => {
     // A slow request is never joined by another: skip this tick instead of overlapping.
     if (inFlight.current) return;
     inFlight.current = true;
+    // Each cycle owns a generation number. Only the newest cycle may publish results, so a late
+    // response from a cycle that already timed out can never overwrite newer authoritative data.
+    const cycle = ++cycleSeq.current;
+    const controller = new AbortController();
     let failed = false;
-    try {
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+    let closed = false; // set once this cycle has settled or timed out; nothing may publish afterwards
+    const isCurrent = () => alive.current && !closed && cycle === cycleSeq.current;
+
+    const run = async () => {
       // Fetch pending requisitions with items and product info
       const { data: reqs, error: reqError } = await supabase
         .from("store_requisitions")
         .select("id, order_id, target_store, status, created_at, notes, store_requisition_items(id, product_id, requested_qty, fulfilled_qty, product:products(name, department, production_department))")
         .eq("status", "pending")
-        .order("created_at", { ascending: true });
+        .order("created_at", { ascending: true })
+        .abortSignal(controller.signal);
 
       if (reqError || !reqs) {
         failed = true; // keep the last authoritative list
@@ -138,29 +151,50 @@ const AdminDepartment = () => {
             product: i.product,
           })),
         }));
-        if (alive.current) {
+        if (isCurrent()) {
           setRequisitions(mapped);
           setHasLoadedRequisitions(true);
         }
       }
 
-      // Fetch today's production total
+      // Fetch today's production total. daily_production_logs.log_date is written by Core with
+      // DEFAULT CURRENT_DATE (database session timezone, UTC) and no writer sets it explicitly, so the
+      // reader must use the same UTC calendar date. Do not switch this to Asia/Kolkata without a
+      // reconciliation of the stored dates (see PR description).
       const today = new Date().toISOString().split("T")[0];
       const { data: logs, error: logsError } = await supabase
         .from("daily_production_logs")
         .select("produced_qty")
-        .eq("log_date", today);
+        .eq("log_date", today)
+        .abortSignal(controller.signal);
 
       if (logsError || !logs) {
         failed = true; // keep the last authoritative total
-      } else if (alive.current) {
+      } else if (isCurrent()) {
         setTodayProduced(logs.reduce((sum, l) => sum + (l.produced_qty || 0), 0));
       }
+    };
+
+    try {
+      // Bound the WHOLE operation (auth/session acquisition + both reads). The abort signal cancels the
+      // network calls; the race guarantees the poll slot is released even if auth acquisition never settles.
+      await Promise.race([
+        run(),
+        new Promise<never>((_, reject) => {
+          deadline = setTimeout(() => {
+            controller.abort();
+            reject(new Error("factory floor refresh timed out"));
+          }, FETCH_DEADLINE_MS);
+        }),
+      ]);
     } catch {
       failed = true;
     } finally {
+      if (deadline !== undefined) clearTimeout(deadline);
+      const publish = isCurrent();
+      closed = true; // a response arriving after this point is discarded
       inFlight.current = false;
-      if (alive.current) {
+      if (publish) {
         setRefreshFailed(failed);
         if (!failed) setLastGoodAt(new Date());
         setLoading(false);
@@ -171,10 +205,22 @@ const AdminDepartment = () => {
   useEffect(() => {
     alive.current = true;
     void fetchData();
-    const interval = setInterval(() => void fetchData(), POLL_MS);
+    // Visibility-aware: a hidden tab does not poll; returning to the tab refreshes immediately.
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      void fetchData();
+    }, POLL_MS);
+    const onVisible = () => {
+      if (typeof document !== "undefined" && !document.hidden) {
+        setNowMs(Date.now());
+        void fetchData();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       alive.current = false;
       clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [fetchData]);
 
@@ -307,7 +353,7 @@ const AdminDepartment = () => {
             >
               <Activity size={28} className="text-[#C4A052] shrink-0" />
               <div className="flex items-center gap-6 overflow-hidden">
-                <TickerItem label="PRODUCED TODAY" value={todayProduced} color={todayProduced >= DAILY_TARGET ? "text-emerald-400" : "text-[#C4A052]"} />
+                <TickerItem label="PRODUCED TODAY" value={todayProduced} color={todayProduced !== null && todayProduced >= DAILY_TARGET ? "text-emerald-400" : "text-[#C4A052]"} />
                 <span className="text-slate-600 text-3xl font-thin">/</span>
                 <TickerItem label="DAILY TARGET" value={DAILY_TARGET} color="text-slate-300" />
                 <span className="text-slate-600 text-3xl font-thin">•</span>
@@ -315,13 +361,13 @@ const AdminDepartment = () => {
                   <span className="text-sm font-black tracking-widest text-slate-500 uppercase">Progress</span>
                   <div className="w-48 h-4 bg-[#0B101E] rounded-full overflow-hidden border border-white/5">
                     <motion.div
-                      className={`h-full rounded-full ${todayProduced >= DAILY_TARGET ? "bg-emerald-500" : "bg-[#C4A052]"}`}
+                      className={`h-full rounded-full ${todayProduced !== null && todayProduced >= DAILY_TARGET ? "bg-emerald-500" : "bg-[#C4A052]"}`}
                       initial={{ width: 0 }}
-                      animate={{ width: `${Math.min((todayProduced / DAILY_TARGET) * 100, 100)}%` }}
+                      animate={{ width: `${Math.min(((todayProduced ?? 0) / DAILY_TARGET) * 100, 100)}%` }}
                       transition={{ duration: 1, ease: "easeOut" }}
                     />
                   </div>
-                  <span className="text-xl font-black text-white">{Math.round((todayProduced / DAILY_TARGET) * 100)}%</span>
+                  <span className="text-xl font-black text-white">{todayProduced === null ? "—" : `${Math.round((todayProduced / DAILY_TARGET) * 100)}%`}</span>
                 </div>
               </div>
             </motion.div>
@@ -384,11 +430,11 @@ const RequisitionCard = memo(function RequisitionCard({ req, nowMs }: { req: Req
   );
 });
 
-function TickerItem({ label, value, color }: { label: string; value: number; color: string }) {
+function TickerItem({ label, value, color }: { label: string; value: number | null; color: string }) {
   return (
     <div className="flex items-center gap-3">
       <span className="text-sm font-black tracking-widest text-slate-500 uppercase">{label}</span>
-      <span className={`text-3xl font-black ${color}`}>{value.toLocaleString()}</span>
+      <span className={`text-3xl font-black ${color}`}>{value === null ? "—" : value.toLocaleString()}</span>
     </div>
   );
 }
