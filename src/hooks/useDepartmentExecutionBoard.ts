@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createSupabaseBarcodeExecutionBundle } from "@/lib/barcode-execution";
 import type { OperationalScanRecord } from "@/lib/barcode-execution/barcodeExecutionTypes";
@@ -108,7 +108,17 @@ export function useDepartmentExecutionBoard(boardId: DepartmentBoardId) {
     return scans.filter((s) => s.entityId === selectedItem.entityId || s.queueItemId === selectedItem.id);
   }, [scans, selectedItem]);
 
+  // Ownership of reads. Every refresh gets a number; only the newest may publish, and nothing publishes after unmount.
+  // The four reads are held back and published TOGETHER, so a failure part-way can never leave the board showing new
+  // queue items beside older scans/events/reservations (the previous behaviour published the first read immediately).
+  const refreshSeq = useRef(0);
+  const refreshing = useRef(false);
+  const mounted = useRef(true);
+
   const refresh = useCallback(async () => {
+    const seq = ++refreshSeq.current;
+    refreshing.current = true;
+    const isCurrent = () => mounted.current && seq === refreshSeq.current;
     setLoading(true);
     setError(null);
     try {
@@ -117,7 +127,6 @@ export function useDepartmentExecutionBoard(boardId: DepartmentBoardId) {
         includeCompletedToday: true,
         limit: 200,
       });
-      setItems(list);
 
       const { data: scanData, error: scanErr } = await operationalDb
         .from("operational_scan_records")
@@ -125,7 +134,7 @@ export function useDepartmentExecutionBoard(boardId: DepartmentBoardId) {
         .order("created_at", { ascending: false })
         .limit(150);
       if (scanErr && !scanErr.message.includes("does not exist")) throw new Error(scanErr.message);
-      setScans(((scanData ?? []) as ScanRow[]).map(mapScanRow));
+      const nextScans = ((scanData ?? []) as ScanRow[]).map(mapScanRow);
 
       const { data: eventData, error: eventErr } = await operationalDb
         .from("operational_events")
@@ -141,7 +150,7 @@ export function useDepartmentExecutionBoard(boardId: DepartmentBoardId) {
       if (resErr && !resErr.message.includes("does not exist") && !resErr.message.includes("inventory_reservations")) {
         throw new Error(resErr.message);
       }
-      setReservations(
+      const nextReservations: InventoryReservationRecord[] =
         ((resData ?? []) as Record<string, unknown>[]).map((row) => ({
           id: row.id as string,
           reservationNumber: row.reservation_number as string,
@@ -165,10 +174,9 @@ export function useDepartmentExecutionBoard(boardId: DepartmentBoardId) {
           version: row.version as number,
           createdAt: row.created_at as string,
           updatedAt: row.updated_at as string,
-        })),
-      );
+        }));
 
-      setEvents(
+      const nextEvents: OperationalStoreEventRecord[] =
         ((eventData ?? []) as Record<string, unknown>[]).map((row) => ({
           id: row.id as string,
           eventType: row.event_type as OperationalStoreEventRecord["eventType"],
@@ -190,20 +198,36 @@ export function useDepartmentExecutionBoard(boardId: DepartmentBoardId) {
           correlationId: row.correlation_id as string,
           idempotencyKey: (row.idempotency_key as string) ?? null,
           createdAt: row.created_at as string,
-        })),
-      );
+        }));
+
+      if (!isCurrent()) return; // superseded by a newer refresh, or unmounted
+      setItems(list);
+      setScans(nextScans);
+      setReservations(nextReservations);
+      setEvents(nextEvents);
       setLastLoadedAt(new Date().toISOString());
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load board");
+      if (isCurrent()) setError(e instanceof Error ? e.message : "Failed to load board"); // previous data stays
     } finally {
-      setLoading(false);
+      if (isCurrent()) {
+        refreshing.current = false;
+        setLoading(false);
+      }
     }
   }, [bundle.read, config.queueTypes]);
 
   useEffect(() => {
+    mounted.current = true;
     void refresh();
-    const t = setInterval(() => void refresh(), POLL_MS);
-    return () => clearInterval(t);
+    // The poll never starts a second read while one is running; an explicit refresh (after a write or scan) is
+    // never skipped - it supersedes the running one so the operator always sees the result of their own action.
+    const t = setInterval(() => {
+      if (!refreshing.current) void refresh();
+    }, POLL_MS);
+    return () => {
+      mounted.current = false;
+      clearInterval(t);
+    };
   }, [refresh]);
 
   const runWrite = useCallback(
