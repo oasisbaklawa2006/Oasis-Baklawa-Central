@@ -165,6 +165,28 @@ describe("FactoryTVModule polling", () => {
       expect(screen.queryByText(/Could not load/)).toBeNull();
     });
 
+    it("a dependency change BEFORE the deadline aborts the older request, and its late answer cannot replace the new board", async () => {
+      let releaseOld: (r: Result) => void = () => {};
+      let n = 0;
+      h.jobs = () => (++n === 1 ? new Promise<Result>((resolve) => { releaseOld = resolve; }) : jobs("new"));
+      const { rerender } = mount();
+      await settle(0);
+      const first = h.signals[0];
+      await settle(5_000); // well inside the 20 s deadline: the deadline cannot be what aborts it
+      expect(first.aborted).toBe(false);
+
+      rerender(<FactoryTVModule category="Chocolate" departmentFilter="Chocolates" title="Chocolate Line" />);
+      await settle(0);
+      expect(first.aborted).toBe(true);
+      expect(screen.getByText("Item new")).toBeTruthy();
+
+      releaseOld({ data: [row("old")], error: null });
+      await settle(0);
+      expect(screen.queryByText("Item old")).toBeNull();
+      expect(screen.getByText("Item new")).toBeTruthy();
+      expect(screen.queryByText(/Could not load/)).toBeNull();
+    });
+
     it("unmount aborts the active request", async () => {
       h.jobs = () => new Promise<Result>(() => {});
       const { unmount } = mount();
