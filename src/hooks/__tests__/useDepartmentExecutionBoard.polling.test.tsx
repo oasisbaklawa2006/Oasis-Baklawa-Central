@@ -9,11 +9,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 type Row = Record<string, unknown>;
-type Table = "operational_scan_records" | "operational_events" | "inventory_reservations";
+type TableRead = () => Promise<{ data: unknown; error: { message: string } | null }>;
 
 const h = vi.hoisted(() => ({
   list: (() => Promise.resolve([])) as () => Promise<unknown[]>,
-  tables: {} as Record<string, () => Promise<{ data: unknown; error: { message: string } | null }>>,
+  tables: {
+    operational_scan_records: (() => Promise.resolve({ data: [], error: null })) as TableRead,
+    operational_events: (() => Promise.resolve({ data: [], error: null })) as TableRead,
+    inventory_reservations: (() => Promise.resolve({ data: [], error: null })) as TableRead,
+  },
   listCalls: 0,
 }));
 
@@ -36,7 +40,12 @@ vi.mock("@/integrations/supabase/client", () => ({
       const c: Record<string, unknown> = {};
       c.select = () => c;
       c.order = () => c;
-      c.limit = () => h.tables[table]();
+      // Fixed table keys (no dynamic property access on a runtime string).
+      c.limit = () => {
+        if (table === "operational_scan_records") return h.tables.operational_scan_records();
+        if (table === "operational_events") return h.tables.operational_events();
+        return h.tables.inventory_reservations();
+      };
       return c;
     },
   },
@@ -64,11 +73,9 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-11-29T10:00:00Z"));
   h.listCalls = 0;
   h.list = () => Promise.resolve([item("i1")]);
-  h.tables = {
-    operational_scan_records: ok([scan("s1")]),
-    operational_events: ok([event("ev1")]),
-    inventory_reservations: ok([]),
-  } satisfies Record<Table, unknown>;
+  h.tables.operational_scan_records = ok([scan("s1")]);
+  h.tables.operational_events = ok([event("ev1")]);
+  h.tables.inventory_reservations = ok([]);
 });
 afterEach(() => vi.useRealTimers());
 
