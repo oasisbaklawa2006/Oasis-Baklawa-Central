@@ -11,9 +11,9 @@ import FactoryTVModule from "../FactoryTVModule";
 type Result = { data: unknown; error: { message: string } | null };
 
 const h = vi.hoisted(() => ({
+  jobs: (() => Promise.resolve({ data: [], error: null })) as () => Promise<unknown>,
   calls: 0,
   signals: [] as AbortSignal[],
-  calls: 0,
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
