@@ -1,11 +1,17 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Boxes, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { loadThreePgsCommandCentreSnapshotSafe, applyThreePgsSnapshotLoadResult } from "@/lib/threePgsSnapshotLoader";
+import {
+  loadThreePgsCommandCentreSnapshotSafe,
+  applyThreePgsSnapshotLoadResult,
+  type ThreePgsSnapshotLoadResult,
+} from "@/lib/threePgsSnapshotLoader";
 import { buildThreePgsTvLanes } from "@/lib/threePgsSatelliteModel";
 import { EMPTY_THREE_PGS_SNAPSHOT } from "./threePgsCommandCentreModel";
 
 const REFRESH_MS = 30000;
+/** Upper bound for one governed snapshot read; shorter than the refresh interval so a hung read cannot freeze the wall. */
+const LOAD_DEADLINE_MS = 20_000;
 
 export default function ThreePgsTV() {
   const [snapshot, setSnapshot] = useState(EMPTY_THREE_PGS_SNAPSHOT);
@@ -13,12 +19,42 @@ export default function ThreePgsTV() {
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(new Date());
 
+  // One read at a time. A read that never settles is abandoned at the deadline (the last good snapshot stays on
+  // screen with a visible "Stale / error" state) and its late answer is discarded, so it can neither stack up
+  // behind later polls nor overwrite fresher data.
+  const active = useRef<{ cancelled: boolean } | null>(null);
+
   const load = useCallback(async () => {
-    const result = await loadThreePgsCommandCentreSnapshotSafe();
-    setSnapshot((previous) => applyThreePgsSnapshotLoadResult(previous, result));
-    setError(result.error);
-    setLoading(false);
+    if (active.current) return;
+    const cycle = { cancelled: false };
+    active.current = cycle;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const result = await Promise.race([
+        loadThreePgsCommandCentreSnapshotSafe(),
+        new Promise<ThreePgsSnapshotLoadResult>((resolve) => {
+          timer = setTimeout(() => {
+            resolve({ snapshot: null, error: "Governed 3PGS read timed out; showing the last update." });
+          }, LOAD_DEADLINE_MS);
+        }),
+      ]);
+      if (cycle.cancelled) return;
+      setSnapshot((previous) => applyThreePgsSnapshotLoadResult(previous, result));
+      setError(result.error);
+      setLoading(false);
+    } finally {
+      clearTimeout(timer);
+      if (active.current === cycle) active.current = null;
+    }
   }, []);
+
+  useEffect(
+    () => () => {
+      if (active.current) active.current.cancelled = true;
+      active.current = null;
+    },
+    [],
+  );
 
   useEffect(() => {
     void load();
