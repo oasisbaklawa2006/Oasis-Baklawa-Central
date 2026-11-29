@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Loader2, ClipboardList, Play, Camera, AlertTriangle, Zap, ClipboardCheck } from "lucide-react";
@@ -31,6 +31,12 @@ const OperationsController = () => {
   const [jobs, setJobs] = useState<ProductionJob[]>([]);
   const [urgentCount, setUrgentCount] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [lastGoodAt, setLastGoodAt] = useState<Date | null>(null);
+  // Ordering/ownership of reads: only the newest answer may publish, and never for a department that is no longer selected.
+  const departmentRef = useRef(myDepartment);
+  const requestSeq = useRef(0);
+  const appliedSeq = useRef(0);
+  const mounted = useRef(true);
   useEffect(() => {
     if (roleDepartment) setMyDepartment(roleDepartment);
   }, [roleDepartment]);
@@ -38,6 +44,8 @@ const OperationsController = () => {
   const deptLabel = DEPARTMENTS.find((d) => d.value === myDepartment)?.label || myDepartment;
 
   const fetchJobs = useCallback(async () => {
+    const department = myDepartment;
+    const seq = ++requestSeq.current;
     const { data, error } = await productionJobsDb
       .from("production_jobs")
       .select("*, product:products(name, image_url, sku), order:orders(id, created_at, status)")
@@ -49,27 +57,45 @@ const OperationsController = () => {
       .eq("canonical_department", myDepartment)
       .in("status", ["pending", "accepted", "in_production", "paused", "completed"])
       .order("created_at", { ascending: true });
+    // Discard an answer for a department that is no longer selected, an older answer than one already applied, or one
+    // arriving after unmount.
+    if (!mounted.current || department !== departmentRef.current || seq < appliedSeq.current) return;
+    appliedSeq.current = seq;
     if (error) {
+      // Keep the last good queue of THIS department on screen (it is cleared on a department change); the banner
+      // below says the queue could not be refreshed.
       setLoadError(error.message || "Could not load production jobs");
-      setJobs([]);
-      setUrgentCount(0);
       setLoading(false);
       return;
     }
     setLoadError(null);
     const rows: ProductionJob[] = data ?? [];
     setJobs(rows);
+    setLastGoodAt(new Date());
     const urgent = rows.filter((j) => j.priority === "urgent" || j.priority === "red");
     setUrgentCount(urgent.length);
     setLoading(false);
   }, [myDepartment]);
 
   useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    // New department (or first mount): drop the previous department's queue before loading this one.
+    departmentRef.current = myDepartment;
+    appliedSeq.current = requestSeq.current;
+    setJobs([]);
+    setUrgentCount(0);
+    setLastGoodAt(null);
     setLoading(true);
     fetchJobs();
     const interval = setInterval(fetchJobs, 15000);
     return () => clearInterval(interval);
-  }, [fetchJobs]);
+  }, [fetchJobs, myDepartment]);
 
   const pendingCount = jobs.filter((j) => j.status === "pending").length;
   const activeCount = jobs.filter((j) => ["accepted", "in_production", "paused"].includes(j.status)).length;
@@ -97,6 +123,11 @@ const OperationsController = () => {
         <div className="mx-4 mt-20 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
           <p className="font-medium">Production queue unavailable</p>
           <p className="mt-1 text-xs">{loadError}</p>
+          {lastGoodAt ? (
+            <p className="mt-1 text-xs">
+              Showing the last update from {lastGoodAt.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}. Retrying automatically.
+            </p>
+          ) : null}
           <button
             type="button"
             className="mt-2 rounded border border-red-300 bg-white px-3 py-1 text-xs font-semibold"
