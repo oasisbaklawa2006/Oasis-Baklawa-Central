@@ -204,4 +204,28 @@ describe("lifecycle", () => {
     await settle(POLL_MS * 3);
     expect(h.queries.length).toBe(calls);
   });
+
+  it("a poll that never settles is abandoned at the deadline: the queue stays, the banner says so, a late answer is discarded, polling continues", async () => {
+    render(<OperationsController />);
+    await settle(0);
+    expect(ids()).toBe("a1,a2");
+
+    let releaseLate: (r: Result) => void = () => {};
+    h.handler = () => new Promise<Result>((resolve) => { releaseLate = resolve; });
+    await settle(POLL_MS); // hung poll starts
+    await settle(10_000); // deadline
+    expect(ids()).toBe("a1,a2");
+    expect(screen.getByText("Production queue unavailable")).toBeTruthy();
+    expect(screen.getByText("Production queue refresh timed out")).toBeTruthy();
+    expect(screen.getByText(/showing the last update/i)).toBeTruthy();
+
+    releaseLate({ data: [job("late")], error: null });
+    await settle(0);
+    expect(ids()).toBe("a1,a2");
+
+    h.handler = () => jobs("a1", "a2", "a4");
+    await settle(POLL_MS);
+    expect(ids()).toBe("a1,a2,a4");
+    expect(screen.queryByText("Production queue unavailable")).toBeNull();
+  });
 });

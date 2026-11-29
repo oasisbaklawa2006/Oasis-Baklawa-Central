@@ -17,6 +17,9 @@ import { ProductionJob, HOD_DEPARTMENT_MAP, DEPARTMENTS } from "@/components/phh
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const productionJobsDb = supabase as unknown as { from: (relation: string) => any };
 
+/** Upper bound for one queue read; inside the 15 s poll so a hung request cannot freeze the controller silently. */
+const FETCH_DEADLINE_MS = 10_000;
+
 const getDepartmentForRole = (role?: string | null) => {
   const n = normalizeRole(role);
   return n ? HOD_DEPARTMENT_MAP[n] ?? null : null;
@@ -46,6 +49,16 @@ const OperationsController = () => {
   const fetchJobs = useCallback(async () => {
     const department = myDepartment;
     const seq = ++requestSeq.current;
+    // A read that never settles is abandoned: the queue on screen stays (same department), the banner says the refresh
+    // timed out, and a late answer is discarded.
+    let expired = false;
+    const deadline = setTimeout(() => {
+      if (!mounted.current || department !== departmentRef.current || seq < appliedSeq.current) return;
+      expired = true;
+      appliedSeq.current = seq;
+      setLoadError("Production queue refresh timed out");
+      setLoading(false);
+    }, FETCH_DEADLINE_MS);
     const { data, error } = await productionJobsDb
       .from("production_jobs")
       .select("*, product:products(name, image_url, sku), order:orders(id, created_at, status)")
@@ -57,6 +70,8 @@ const OperationsController = () => {
       .eq("canonical_department", myDepartment)
       .in("status", ["pending", "accepted", "in_production", "paused", "completed"])
       .order("created_at", { ascending: true });
+    clearTimeout(deadline);
+    if (expired) return;
     // Discard an answer for a department that is no longer selected, an older answer than one already applied, or one
     // arriving after unmount.
     if (!mounted.current || department !== departmentRef.current || seq < appliedSeq.current) return;
