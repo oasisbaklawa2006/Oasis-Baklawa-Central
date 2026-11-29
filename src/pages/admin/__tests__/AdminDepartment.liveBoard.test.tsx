@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import AdminDepartment from "../AdminDepartment";
 
@@ -219,7 +219,7 @@ describe("AdminDepartment factory floor board", () => {
     expect(h.calls.store_requisitions).toBe(2);
   });
 
-  it("a permanently stalled request (e.g. auth acquisition never settles) cannot block all future polling", async () => {
+  it("a permanently stalled requisitions request cannot block all future polling", async () => {
     let attempt = 0;
     h.handlers.store_requisitions = () => {
       attempt += 1;
@@ -288,6 +288,7 @@ describe("AdminDepartment factory floor board", () => {
 
   it("does not poll while the page is hidden and refreshes immediately when it becomes visible", async () => {
     const hidden = vi.spyOn(document, "hidden", "get");
+    onTestFinished(() => hidden.mockRestore());
     hidden.mockReturnValue(false);
     render(<AdminDepartment />);
     await settle(0);
@@ -303,7 +304,6 @@ describe("AdminDepartment factory floor board", () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     expect(h.calls.store_requisitions).toBe(2);
-    hidden.mockRestore();
   });
 
   it("keeps the last good data visible, and says so, when a later poll fails; recovers on the next success", async () => {
@@ -432,7 +432,10 @@ describe("AdminDepartment factory floor board", () => {
       await settle(POLL_MS); // now 2026-11-30T00:00:05Z, a new UTC reporting date
       expect(screen.queryByText(L1500)).toBeNull();
       expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(1);
-      expect(screen.getByRole("status")).toBeTruthy();
+      // the hidden total is reported as unavailable, not as "showing the last update"
+      const banner = screen.getByRole("status").textContent ?? "";
+      expect(banner).toMatch(/unavailable: today's production total/i);
+      expect(banner).not.toMatch(/showing the last update/i);
 
       h.handlers.daily_production_logs = async () => ({ data: [{ id: "n-1", produced_qty: 40 }], error: null });
       await settle(POLL_MS);

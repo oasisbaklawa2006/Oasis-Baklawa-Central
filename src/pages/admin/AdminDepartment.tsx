@@ -328,8 +328,13 @@ const AdminDepartment = () => {
   const todayProduced = produced !== null && produced.date === reportDay ? produced.total : null;
   const delayed: string[] = [];
   const stamp = (f: Freshness) => (f.okAt ? `last updated ${f.okAt.toLocaleTimeString("en-IN", { hour12: true })}` : "not yet loaded");
+  const unavailable: string[] = [];
   if (reqFresh.failed) delayed.push(`requisitions (${stamp(reqFresh)})`);
-  if (prodFresh.failed) delayed.push(`production total (${stamp(prodFresh)})`);
+  if (prodFresh.failed) {
+    // A retained total is only shown for its own reporting date; otherwise the ticker hides it, so say so.
+    if (todayProduced !== null) delayed.push(`production total (${stamp(prodFresh)})`);
+    else unavailable.push("today's production total");
+  }
 
   // Filter requisitions by department — match product's department or production_department (normalized)
   const filteredReqs = useMemo(() => {
@@ -369,12 +374,14 @@ const AdminDepartment = () => {
       <TopNavBar />
 
       <div className="flex-1 flex flex-col px-6 pt-24 pb-4 overflow-hidden">
-        {delayed.length > 0 && (
+        {(delayed.length > 0 || unavailable.length > 0) && (
           <div
             role="status"
             className="mb-4 shrink-0 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm font-bold text-amber-300"
           >
-            Live data delayed — showing the last update: {delayed.join("; ")}. Retrying…
+            Live data delayed
+            {delayed.length > 0 && <> — showing the last update: {delayed.join("; ")}</>}
+            {unavailable.length > 0 && <>{delayed.length > 0 ? "; " : " — "}unavailable: {unavailable.join("; ")}</>}. Retrying…
           </div>
         )}
         {/* HEADER & DEPARTMENT TABS */}
