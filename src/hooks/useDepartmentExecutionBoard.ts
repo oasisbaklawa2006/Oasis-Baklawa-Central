@@ -39,6 +39,17 @@ const POLL_MS = EXECUTION_POLL_INTERVAL_MS;
 /** Upper bound for one whole refresh (four reads); well inside the poll interval so a hung read cannot stall polling. */
 const REFRESH_DEADLINE_MS = 20_000;
 
+/** Thrown by the read steps when their refresh was superseded, expired or unmounted: stops further sequential reads. */
+class RefreshCancelled extends Error {}
+
+type BoardRead = {
+  list: MappedQueueItem[];
+  scans: OperationalScanRecord[];
+  reservations: InventoryReservationRecord[];
+  events: OperationalStoreEventRecord[];
+};
+
+
 export function useDepartmentExecutionBoard(boardId: DepartmentBoardId) {
   const config = getDepartmentBoard(boardId);
   const { user, role } = useAuth();
@@ -122,23 +133,17 @@ export function useDepartmentExecutionBoard(boardId: DepartmentBoardId) {
     refreshing.current = true;
     let expired = false;
     const isCurrent = () => mounted.current && !expired && seq === refreshSeq.current;
-    // A read that never settles is abandoned: the previous snapshot stays, the board says so, the poll slot is freed,
-    // and the late answer (if any) is discarded by isCurrent().
-    const deadline = setTimeout(() => {
-      if (!isCurrent()) return;
-      expired = true;
-      refreshing.current = false;
-      setError("Board refresh timed out; showing the last update.");
-      setLoading(false);
-    }, REFRESH_DEADLINE_MS);
-    setLoading(true);
-    setError(null);
-    try {
+    const stillOwner = () => {
+      if (!isCurrent()) throw new RefreshCancelled(); // no further sequential read may start for a dead refresh
+    };
+
+    const readBoard = async (): Promise<BoardRead> => {
       const list = await bundle.read.listDepartmentQueueItems({
         queueTypes: config.queueTypes,
         includeCompletedToday: true,
         limit: 200,
       });
+      stillOwner();
 
       const { data: scanData, error: scanErr } = await operationalDb
         .from("operational_scan_records")
@@ -147,6 +152,7 @@ export function useDepartmentExecutionBoard(boardId: DepartmentBoardId) {
         .limit(150);
       if (scanErr && !scanErr.message.includes("does not exist")) throw new Error(scanErr.message);
       const nextScans = ((scanData ?? []) as ScanRow[]).map(mapScanRow);
+      stillOwner();
 
       const { data: eventData, error: eventErr } = await operationalDb
         .from("operational_events")
@@ -154,6 +160,7 @@ export function useDepartmentExecutionBoard(boardId: DepartmentBoardId) {
         .order("created_at", { ascending: false })
         .limit(250);
       if (eventErr && !eventErr.message.includes("does not exist")) throw new Error(eventErr.message);
+      stillOwner();
       const { data: resData, error: resErr } = await operationalDb
         .from("inventory_reservations")
         .select("*")
@@ -212,16 +219,40 @@ export function useDepartmentExecutionBoard(boardId: DepartmentBoardId) {
           createdAt: row.created_at as string,
         }));
 
+      return { list, scans: nextScans, reservations: nextReservations, events: nextEvents };
+    };
+
+    setLoading(true);
+    setError(null);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<"timeout">((resolve) => {
+      timer = setTimeout(() => resolve("timeout"), REFRESH_DEADLINE_MS);
+    });
+    try {
+      // The promise returned to callers (including runWrite/runScan, which await a refresh after a committed action)
+      // settles no later than the deadline, whatever the reads do. Expired/superseded reads publish nothing and start
+      // no further read; the previous consistent snapshot stays on screen.
+      const outcome = await Promise.race([readBoard(), timeout]);
+      if (outcome === "timeout") {
+        if (isCurrent()) {
+          expired = true;
+          refreshing.current = false;
+          setError("Board refresh timed out; showing the last update.");
+          setLoading(false);
+        }
+        return;
+      }
       if (!isCurrent()) return; // superseded by a newer refresh, or unmounted
-      setItems(list);
-      setScans(nextScans);
-      setReservations(nextReservations);
-      setEvents(nextEvents);
+      setItems(outcome.list);
+      setScans(outcome.scans);
+      setReservations(outcome.reservations);
+      setEvents(outcome.events);
       setLastLoadedAt(new Date().toISOString());
     } catch (e) {
+      if (e instanceof RefreshCancelled) return;
       if (isCurrent()) setError(e instanceof Error ? e.message : "Failed to load board"); // previous data stays
     } finally {
-      clearTimeout(deadline);
+      clearTimeout(timer);
       if (isCurrent()) {
         refreshing.current = false;
         setLoading(false);

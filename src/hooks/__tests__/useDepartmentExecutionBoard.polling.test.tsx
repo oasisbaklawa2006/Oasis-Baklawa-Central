@@ -196,4 +196,101 @@ describe("useDepartmentExecutionBoard polling", () => {
     for (let i = 0; i < 3; i += 1) await settle(POLL_MS);
     expect(h.listCalls).toBe(4);
   });
+
+  describe("committed write followed by a refresh (runWrite)", () => {
+    const loaded = async () => {
+      const hook = render();
+      await settle(0);
+      expect(hook.result.current.canWrite).toBe(true);
+      return hook;
+    };
+    const write = vi.fn(async () => ({ item: { version: 2 }, committed: true }));
+
+    beforeEach(() => write.mockClear());
+
+    it("a never-settling post-write refresh returns within its deadline with the TRUE result, no duplicate write, and the error names the refresh", async () => {
+      const hook = await loaded();
+      h.list = () => new Promise<unknown[]>(() => {}); // the refresh after the write hangs
+      let returned: unknown = "pending";
+      await act(async () => {
+        void hook.result.current.runWrite(write as never).then((r) => { returned = r; });
+        await vi.advanceTimersByTimeAsync(19_000);
+      });
+      expect(returned).toBe("pending"); // still inside the deadline
+      await settle(1_100);
+      expect(returned).toMatchObject({ committed: true }); // truthful acknowledgement of the committed write
+      expect(write).toHaveBeenCalledTimes(1);
+      expect(hook.result.current.error).toMatch(/Board refresh timed out/);
+      expect(hook.result.current.error).not.toMatch(/Action failed/);
+    });
+
+    it("a post-write refresh that FAILS still returns the committed result (the write is not reported as failed)", async () => {
+      const hook = await loaded();
+      h.tables.operational_events = fail("events unavailable");
+      let out: unknown;
+      await act(async () => {
+        out = await hook.result.current.runWrite(write as never);
+      });
+      expect(out).toMatchObject({ committed: true });
+      expect(write).toHaveBeenCalledTimes(1);
+      expect(hook.result.current.error).toBe("events unavailable");
+    });
+
+    it("automatic polling recovers after a hung post-write refresh", async () => {
+      const hook = await loaded();
+      h.list = () => new Promise<unknown[]>(() => {});
+      await act(async () => {
+        void hook.result.current.runWrite(write as never);
+        await vi.advanceTimersByTimeAsync(20_100);
+      });
+      h.list = () => Promise.resolve([item("after")]);
+      await settle(POLL_MS);
+      expect(ids(hook.result.current.items)).toBe("after");
+      expect(hook.result.current.error).toBeNull();
+    });
+  });
+
+  describe("sequential reads stop for dead refreshes", () => {
+    it("an expired refresh starts no later read even if its first read finally returns", async () => {
+      let releaseFirst: (rows: unknown[]) => void = () => {};
+      h.list = () => new Promise<unknown[]>((resolve) => { releaseFirst = resolve; });
+      let scanReads = 0;
+      h.tables.operational_scan_records = () => { scanReads += 1; return Promise.resolve({ data: [], error: null }); };
+      render();
+      await settle(20_100); // deadline
+      releaseFirst([item("late")]);
+      await settle(0);
+      expect(scanReads).toBe(0); // the sequential scan read never started
+    });
+
+    it("a superseded refresh starts no later read", async () => {
+      let releaseFirst: (rows: unknown[]) => void = () => {};
+      let n = 0;
+      h.list = () => (++n === 1 ? new Promise<unknown[]>((resolve) => { releaseFirst = resolve; }) : Promise.resolve([item("fresh")]));
+      let scanReads = 0;
+      h.tables.operational_scan_records = () => { scanReads += 1; return Promise.resolve({ data: [], error: null }); };
+      const { result } = render();
+      await settle(0);
+      await act(async () => { await result.current.refresh(); }); // supersedes the first
+      const readsAfterSecond = scanReads;
+      releaseFirst([item("stale")]);
+      await settle(0);
+      expect(scanReads).toBe(readsAfterSecond);
+      expect(ids(result.current.items)).toBe("fresh");
+    });
+
+    it("switching boards: a late answer for the previous board cannot publish", async () => {
+      let releaseOld: (rows: unknown[]) => void = () => {};
+      let n = 0;
+      h.list = () => (++n === 1 ? new Promise<unknown[]>((resolve) => { releaseOld = resolve; }) : Promise.resolve([item("assembly")]));
+      const hook = renderHook(({ board }) => useDepartmentExecutionBoard(board), { initialProps: { board: "production" as const } });
+      await settle(0);
+      hook.rerender({ board: "assembly" as never });
+      await settle(0);
+      expect(ids(hook.result.current.items)).toBe("assembly");
+      releaseOld([item("production-late")]);
+      await settle(0);
+      expect(ids(hook.result.current.items)).toBe("assembly");
+    });
+  });
 });
