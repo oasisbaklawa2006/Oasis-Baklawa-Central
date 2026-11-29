@@ -11,7 +11,7 @@ import type { OperationalStoreEventRecord } from "@/lib/operational-events/opera
 
 const operationalDb = supabase as unknown as SupabaseClient;
 
-type EventRow = {
+export type EventRow = {
   id: string;
   event_type: string;
   entity_type: string;
@@ -59,6 +59,34 @@ function mapEventRow(row: EventRow): OperationalStoreEventRecord {
   };
 }
 
+/** Rows per request. PostgREST caps responses, so a full order history is read page by page. */
+export const TIMELINE_PAGE_SIZE = 500;
+/** Hard ceiling for one order. Beyond this the preview fails loudly instead of showing a partial history. */
+export const TIMELINE_MAX_EVENTS = 5000;
+
+/**
+ * Reads every operational event of one order in chronological order (created_at, then id for a
+ * deterministic tie-break). The projection derives the CURRENT status from the newest events, so a
+ * silently truncated tail would show a wrong status; exceeding the ceiling therefore throws.
+ */
+export async function loadAllOrderEvents(db: SupabaseClient, orderId: string): Promise<EventRow[]> {
+  const rows: EventRow[] = [];
+  for (let from = 0; from < TIMELINE_MAX_EVENTS; from += TIMELINE_PAGE_SIZE) {
+    const { data, error } = await db
+      .from("operational_events")
+      .select("*")
+      .eq("order_id", orderId)
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + TIMELINE_PAGE_SIZE - 1);
+    if (error) throw new Error(error.message);
+    const page = (data ?? []) as EventRow[];
+    rows.push(...page);
+    if (page.length < TIMELINE_PAGE_SIZE) return rows;
+  }
+  throw new Error(`Order has more than ${TIMELINE_MAX_EVENTS} timeline events; the preview cannot show a complete history.`);
+}
+
 /**
  * Read-only staff preview — SELECT operational_events by order_id only.
  */
@@ -77,14 +105,8 @@ export function useCustomerTimelinePreview() {
     setLoading(true);
     setError(null);
     try {
-      const { data, error: qErr } = await operationalDb
-        .from("operational_events")
-        .select("*")
-        .eq("order_id", trimmed)
-        .order("created_at", { ascending: true })
-        .limit(500);
-      if (qErr) throw new Error(qErr.message);
-      const events = ((data ?? []) as EventRow[]).map(mapEventRow);
+      const data = await loadAllOrderEvents(operationalDb, trimmed);
+      const events = data.map(mapEventRow);
       const result = projectCustomerTimelineFromEvents({ orderId: trimmed, events });
       setProjection(result);
       setPublicContract(toCustomerTimelinePublicContract(result, publicOrderRef ?? null));
