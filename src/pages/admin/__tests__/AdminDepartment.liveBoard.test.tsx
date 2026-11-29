@@ -17,14 +17,18 @@ type Result = { data: unknown; error: unknown };
 type Handler = () => Promise<Result>;
 
 const h = vi.hoisted(() => ({
-  handlers: {} as Record<string, () => Promise<{ data: unknown; error: unknown }>>,
-  calls: {} as Record<string, number>,
+  handlers: {
+    store_requisitions: (() => Promise.resolve({ data: null, error: null })) as () => Promise<{ data: unknown; error: unknown }>,
+    daily_production_logs: (() => Promise.resolve({ data: null, error: null })) as () => Promise<{ data: unknown; error: unknown }>,
+  },
+  calls: { store_requisitions: 0, daily_production_logs: 0 },
   orders: [] as unknown[][],
   cardRenders: { count: 0 },
 }));
 
 vi.mock("@/integrations/supabase/client", () => {
-  const chain = (table: string) => {
+  type Table = "store_requisitions" | "daily_production_logs";
+  const chain = (table: Table) => {
     const c: Record<string, unknown> = {};
     c.select = () => c;
     c.eq = () => c;
@@ -32,14 +36,18 @@ vi.mock("@/integrations/supabase/client", () => {
       h.orders.push([table, ...args]);
       return c;
     };
-    c.then = (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) => h.handlers[table]().then(resolve, reject);
+    c.then = (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) => {
+      const handler = table === "store_requisitions" ? h.handlers.store_requisitions : h.handlers.daily_production_logs;
+      return handler().then(resolve, reject);
+    };
     return c;
   };
   return {
     supabase: {
       from: (table: string) => {
-        h.calls[table] = (h.calls[table] ?? 0) + 1;
-        return chain(table);
+        const known: Table = table === "store_requisitions" ? "store_requisitions" : "daily_production_logs";
+        h.calls[known] += 1;
+        return chain(known);
       },
     },
   };
@@ -95,8 +103,10 @@ const settle = async (ms: number) => {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout", "Date"] });
   vi.setSystemTime(new Date("2026-11-29T10:00:00Z"));
-  h.handlers = { store_requisitions: goodReqs(), daily_production_logs: goodLogs() };
-  h.calls = {};
+  h.handlers.store_requisitions = goodReqs();
+  h.handlers.daily_production_logs = goodLogs();
+  h.calls.store_requisitions = 0;
+  h.calls.daily_production_logs = 0;
   h.orders = [];
   h.cardRenders.count = 0;
 });
