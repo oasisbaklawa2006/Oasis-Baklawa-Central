@@ -36,6 +36,8 @@ import {
 const operationalDb = supabase as unknown as SupabaseClient;
 
 const POLL_MS = EXECUTION_POLL_INTERVAL_MS;
+/** Upper bound for one whole refresh (four reads); well inside the poll interval so a hung read cannot stall polling. */
+const REFRESH_DEADLINE_MS = 20_000;
 
 export function useDepartmentExecutionBoard(boardId: DepartmentBoardId) {
   const config = getDepartmentBoard(boardId);
@@ -118,7 +120,17 @@ export function useDepartmentExecutionBoard(boardId: DepartmentBoardId) {
   const refresh = useCallback(async () => {
     const seq = ++refreshSeq.current;
     refreshing.current = true;
-    const isCurrent = () => mounted.current && seq === refreshSeq.current;
+    let expired = false;
+    const isCurrent = () => mounted.current && !expired && seq === refreshSeq.current;
+    // A read that never settles is abandoned: the previous snapshot stays, the board says so, the poll slot is freed,
+    // and the late answer (if any) is discarded by isCurrent().
+    const deadline = setTimeout(() => {
+      if (!isCurrent()) return;
+      expired = true;
+      refreshing.current = false;
+      setError("Board refresh timed out; showing the last update.");
+      setLoading(false);
+    }, REFRESH_DEADLINE_MS);
     setLoading(true);
     setError(null);
     try {
@@ -209,6 +221,7 @@ export function useDepartmentExecutionBoard(boardId: DepartmentBoardId) {
     } catch (e) {
       if (isCurrent()) setError(e instanceof Error ? e.message : "Failed to load board"); // previous data stays
     } finally {
+      clearTimeout(deadline);
       if (isCurrent()) {
         refreshing.current = false;
         setLoading(false);

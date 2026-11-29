@@ -121,10 +121,10 @@ describe("useDepartmentExecutionBoard polling", () => {
     expect(ids(result.current.events)).toBe("ev2");
   });
 
-  it("the poll never starts a second read while one is running", async () => {
+  it("the poll never starts a second read while one is still within its deadline", async () => {
     h.list = () => new Promise<unknown[]>(() => {});
     render();
-    await settle(POLL_MS * 3);
+    await settle(19_000);
     expect(h.listCalls).toBe(1);
   });
 
@@ -165,5 +165,35 @@ describe("useDepartmentExecutionBoard polling", () => {
     const before = h.listCalls;
     await settle(POLL_MS);
     expect(h.listCalls - before).toBe(1);
+  });
+
+  it("a read that never settles is abandoned at the deadline: previous data stays, the error says so, polling resumes, a late answer is discarded", async () => {
+    const { result } = render();
+    await settle(0);
+    expect(ids(result.current.items)).toBe("i1");
+
+    let releaseLate: (rows: unknown[]) => void = () => {};
+    h.list = () => new Promise<unknown[]>((resolve) => { releaseLate = resolve; });
+    await settle(POLL_MS); // poll starts the hung read
+    await settle(20_000); // deadline
+    expect(result.current.error).toMatch(/timed out/i);
+    expect(ids(result.current.items)).toBe("i1");
+
+    releaseLate([item("late")]);
+    await settle(0);
+    expect(ids(result.current.items)).toBe("i1"); // not published
+
+    h.list = () => Promise.resolve([item("i3")]);
+    await settle(POLL_MS); // the poll slot was freed, so the next tick reads again
+    expect(ids(result.current.items)).toBe("i3");
+    expect(result.current.error).toBeNull();
+  });
+
+  it("repeated hangs never accumulate: each is abandoned and the next tick starts exactly one new read", async () => {
+    h.list = () => new Promise<unknown[]>(() => {});
+    render();
+    await settle(0);
+    for (let i = 0; i < 3; i += 1) await settle(POLL_MS);
+    expect(h.listCalls).toBe(4);
   });
 });
