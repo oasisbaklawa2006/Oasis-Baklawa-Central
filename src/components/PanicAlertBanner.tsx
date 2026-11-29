@@ -19,34 +19,39 @@ const PanicAlertBanner = () => {
   useEffect(() => {
     let disposed = false;
     let active: AbortController | null = null;
-    let requestTimer: ReturnType<typeof setTimeout> | undefined;
-
     const fetchCritical = async () => {
       if (disposed || active || document.hidden) return;
       const controller = new AbortController();
       active = controller;
-      requestTimer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+      const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+      const aborted = new Promise<never>((_, reject) => {
+        controller.signal.addEventListener("abort", () => reject(new Error("Critical alert read aborted")), { once: true });
+      });
       try {
-        const { data, error } = await supabase
-          .from("notification_outbox")
-          .select("id, message_body, event_type, created_at")
-          .eq("priority", "critical")
-          .in("status", ["pending", "failed"])
-          .order("created_at", { ascending: false })
-          .limit(5)
-          .abortSignal(controller.signal);
+        // Race the whole SDK operation, including token acquisition, not just fetch.
+        const { data, error } = await Promise.race([
+          supabase
+            .from("notification_outbox")
+            .select("id, message_body, event_type, created_at")
+            .eq("priority", "critical")
+            .in("status", ["pending", "failed"])
+            .order("created_at", { ascending: false })
+            .limit(5)
+            .abortSignal(controller.signal),
+          aborted,
+        ]);
         if (disposed) return;
-        if (error || !Array.isArray(data) || controller.signal.aborted) {
+        if (error || !Array.isArray(data)) {
           setFeedUnavailable(true);
           return;
         }
-        // Only an authoritative successful read may replace or clear alerts.
+        // A late result from a timed-out race cannot reach these state updates.
         setAlerts(data);
         setFeedUnavailable(false);
       } catch {
         if (!disposed) setFeedUnavailable(true);
       } finally {
-        clearTimeout(requestTimer);
+        clearTimeout(timer);
         active = null;
       }
     };
@@ -60,7 +65,6 @@ const PanicAlertBanner = () => {
     return () => {
       disposed = true;
       clearInterval(interval);
-      clearTimeout(requestTimer);
       active?.abort();
       document.removeEventListener("visibilitychange", onVisibility);
     };

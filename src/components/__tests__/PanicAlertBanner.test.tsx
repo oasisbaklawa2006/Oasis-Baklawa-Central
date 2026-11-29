@@ -56,6 +56,25 @@ describe("PanicAlertBanner", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Current alert status is unknown.");
   });
 
+  it("recovers after a deadline even when the SDK ignores abort and resolves late", async () => {
+    let resolveStalled!: (value: { data: typeof alert[]; error: null }) => void;
+    const stalled = new Promise<{ data: typeof alert[]; error: null }>(resolve => { resolveStalled = resolve; });
+    query.mockResolvedValueOnce({ data: [alert], error: null })
+      .mockReturnValueOnce(stalled)
+      .mockResolvedValueOnce({ data: [{ ...alert, message_body: "New authoritative alert" }], error: null });
+    await act(async () => { render(<PanicAlertBanner />); });
+    await tick();
+    await act(async () => { await vi.advanceTimersByTimeAsync(12_000); });
+    expect(screen.getByRole("alert")).toHaveTextContent("Showing last known alerts.");
+    expect(screen.getByText(/Critical dispatch delay/)).toBeInTheDocument();
+    expect((query.mock.calls[1][0] as AbortSignal).aborted).toBe(true);
+    await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
+    expect(screen.getByText(/New authoritative alert/)).toBeInTheDocument();
+    await act(async () => { resolveStalled({ data: [], error: null }); });
+    expect(screen.getByText(/New authoritative alert/)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("skips hidden polls and prevents overlap while a request is active", async () => {
     const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
     query.mockImplementation(() => new Promise(() => {}));
