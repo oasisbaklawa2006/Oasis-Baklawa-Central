@@ -181,6 +181,10 @@ const AdminDepartment = () => {
   // The reporting day (UTC) the board is currently in. It flips exactly at UTC midnight (timer below), not at the next poll.
   const [reportDay, setReportDay] = useState(() => utcDate(Date.now()));
   const active = useRef<Cycle | null>(null);
+  // A "tab became visible" refresh requested while a cycle was running: run it as soon as that cycle releases the slot,
+  // so data read before the tab was hidden cannot linger until the next scheduled poll.
+  const pendingVisibleRefresh = useRef(false);
+  const refreshRef = useRef<() => Promise<void>>();
 
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), POLL_MS);
@@ -188,9 +192,19 @@ const AdminDepartment = () => {
   }, []);
 
   useEffect(() => {
-    const now = Date.now();
-    const nextMidnight = Date.parse(`${utcDate(now)}T00:00:00Z`) + 24 * 60 * 60 * 1000;
-    const timer = setTimeout(() => setReportDay(utcDate(Date.now())), nextMidnight - now + 50);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Re-arms itself when it wakes up on the SAME day (e.g. the wall clock was corrected backwards before midnight), so a
+    // clock correction cannot leave the board on yesterday's reporting day.
+    const arm = () => {
+      const now = Date.now();
+      const nextMidnight = Date.parse(`${utcDate(now)}T00:00:00Z`) + 24 * 60 * 60 * 1000;
+      timer = setTimeout(() => {
+        const today = utcDate(Date.now());
+        if (today !== reportDay) setReportDay(today);
+        else arm();
+      }, nextMidnight - now + 50);
+    };
+    arm();
     return () => clearTimeout(timer);
   }, [reportDay]);
 
@@ -263,8 +277,18 @@ const AdminDepartment = () => {
     await Promise.race([Promise.allSettled([requisitionTask, productionTask]), deadline]);
     clearTimeout(cycle.timer);
     if (active.current === cycle) active.current = null; // never release a newer cycle's slot
-    if (!cycle.cancelled) setFirstCycleDone(true);
+    if (!cycle.cancelled) {
+      setFirstCycleDone(true);
+      if (pendingVisibleRefresh.current) {
+        pendingVisibleRefresh.current = false;
+        void refreshRef.current?.();
+      }
+    }
   }, []);
+
+  useEffect(() => {
+    refreshRef.current = refresh;
+  }, [refresh]);
 
   useEffect(() => {
     void refresh();
@@ -276,7 +300,8 @@ const AdminDepartment = () => {
       if (!document.hidden) {
         setNowMs(Date.now());
         setReportDay(utcDate(Date.now()));
-        void refresh();
+        if (active.current) pendingVisibleRefresh.current = true;
+        else void refresh();
       }
     };
     document.addEventListener("visibilitychange", onVisible);
@@ -284,6 +309,7 @@ const AdminDepartment = () => {
       clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisible);
       // Unmount (or StrictMode's simulated unmount): cancel the running cycle so it can neither publish nor hold the slot.
+      pendingVisibleRefresh.current = false;
       const cycle = active.current;
       if (cycle) {
         cycle.cancelled = true;
@@ -326,11 +352,14 @@ const AdminDepartment = () => {
   // First load failed: never present that as "no requirements". Polling keeps retrying.
   if (!hasLoadedRequisitions)
     return (
-      <div className="flex h-screen items-center justify-center bg-[#0B101E] text-white">
-        <div role="alert" className="max-w-lg rounded-2xl border border-red-500/40 bg-[#161D2F] p-8 text-center">
-          <AlertTriangle size={40} className="mx-auto mb-4 text-red-500" />
-          <p className="text-2xl font-black tracking-wide">Unable to load factory floor data</p>
-          <p className="mt-2 text-slate-400">Retrying automatically every {POLL_MS / 1000} seconds.</p>
+      <div className="flex min-h-screen flex-col bg-[#0B101E] text-white">
+        <TopNavBar />
+        <div className="flex flex-1 items-center justify-center px-6">
+          <div role="alert" className="max-w-lg rounded-2xl border border-red-500/40 bg-[#161D2F] p-8 text-center">
+            <AlertTriangle size={40} className="mx-auto mb-4 text-red-500" />
+            <p className="text-2xl font-black tracking-wide">Unable to load factory floor data</p>
+            <p className="mt-2 text-slate-400">Retrying automatically every {POLL_MS / 1000} seconds.</p>
+          </div>
         </div>
       </div>
     );

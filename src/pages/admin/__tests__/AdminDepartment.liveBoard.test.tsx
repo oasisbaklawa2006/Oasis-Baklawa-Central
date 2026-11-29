@@ -26,6 +26,7 @@ const h = vi.hoisted(() => ({
   orders: [] as unknown[][],
   signals: [] as AbortSignal[],
   pageSizes: [] as number[],
+  eqs: [] as Array<[string, string, unknown]>,
   serverMaxRows: Number.POSITIVE_INFINITY,
   cardRenders: { count: 0 },
 }));
@@ -40,7 +41,10 @@ vi.mock("@/integrations/supabase/client", () => {
       state.count = options?.count === "exact";
       return c;
     };
-    c.eq = () => c;
+    c.eq = (column: string, value: unknown) => {
+      h.eqs.push([table, column, value]);
+      return c;
+    };
     c.abortSignal = (signal: AbortSignal) => {
       h.signals.push(signal);
       return c;
@@ -84,7 +88,7 @@ vi.mock("@/integrations/supabase/client", () => {
   };
 });
 
-vi.mock("@/components/TopNavBar", () => ({ default: () => null }));
+vi.mock("@/components/TopNavBar", () => ({ default: () => <nav data-testid="topnav" /> }));
 
 // Count renders of requisition cards (the only motion.div with the card border classes).
 vi.mock("framer-motion", () => {
@@ -124,6 +128,8 @@ const goodReqs = (): Handler => async () => ({
 const goodLogs = (): Handler => async () => ({ data: [{ id: "log-1", produced_qty: 1200 }, { id: "log-2", produced_qty: 300 }, { id: "log-3", produced_qty: null }], error: null });
 const failing = (): Handler => async () => ({ data: null, error: { message: "network down" } });
 
+// TickerItem formats with the host locale; assert with the same formatter instead of a hard-coded separator.
+const L1500 = (1500).toLocaleString();
 const POLL_MS = 15_000;
 const settle = async (ms: number) => {
   await act(async () => {
@@ -141,6 +147,7 @@ beforeEach(() => {
   h.orders = [];
   h.signals = [];
   h.pageSizes = [];
+  h.eqs = [];
   h.serverMaxRows = Number.POSITIVE_INFINITY;
   h.cardRenders.count = 0;
 });
@@ -162,7 +169,7 @@ describe("AdminDepartment factory floor board", () => {
     expect(screen.getByText("BBBBBBBB")).toBeTruthy();
     expect(screen.queryByText("CCCCCCCC")).toBeNull();
     // 1200 + 300 + null(0)
-    expect(screen.getByText("1,500")).toBeTruthy();
+    expect(screen.getByText(L1500)).toBeTruthy();
     // Rows are read to completion by primary key; the oldest-first display order is applied client-side (test below).
     expect(h.orders).toContainEqual(["store_requisitions", "id", { ascending: true }]);
   });
@@ -268,7 +275,7 @@ describe("AdminDepartment factory floor board", () => {
 
     h.handlers.daily_production_logs = goodLogs();
     await settle(POLL_MS);
-    expect(screen.getByText("1,500")).toBeTruthy();
+    expect(screen.getByText(L1500)).toBeTruthy();
   });
 
   it("still shows a genuine zero when production is read successfully and is empty", async () => {
@@ -310,7 +317,7 @@ describe("AdminDepartment factory floor board", () => {
     await settle(POLL_MS);
 
     expect(screen.getByText("AAAAAAAA")).toBeTruthy();
-    expect(screen.getByText("1,500")).toBeTruthy();
+    expect(screen.getByText(L1500)).toBeTruthy();
     expect(screen.getByRole("status").textContent).toMatch(/last updated/i);
 
     h.handlers.store_requisitions = goodReqs();
@@ -325,7 +332,7 @@ describe("AdminDepartment factory floor board", () => {
     h.handlers.daily_production_logs = failing();
     await settle(POLL_MS);
     expect(screen.getByText("AAAAAAAA")).toBeTruthy();
-    expect(screen.getByText("1,500")).toBeTruthy();
+    expect(screen.getByText(L1500)).toBeTruthy();
     expect(screen.getByRole("status")).toBeTruthy();
   });
 
@@ -419,17 +426,19 @@ describe("AdminDepartment factory floor board", () => {
       vi.setSystemTime(new Date("2026-11-29T23:59:50Z"));
       render(<AdminDepartment />);
       await settle(0);
-      expect(screen.getByText("1,500")).toBeTruthy();
+      expect(screen.getByText(L1500)).toBeTruthy();
 
       h.handlers.daily_production_logs = failing();
       await settle(POLL_MS); // now 2026-11-30T00:00:05Z, a new UTC reporting date
-      expect(screen.queryByText("1,500")).toBeNull();
+      expect(screen.queryByText(L1500)).toBeNull();
       expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(1);
       expect(screen.getByRole("status")).toBeTruthy();
 
       h.handlers.daily_production_logs = async () => ({ data: [{ id: "n-1", produced_qty: 40 }], error: null });
       await settle(POLL_MS);
       expect(screen.getByText("40")).toBeTruthy();
+      // the board really asked for the NEW reporting date (the mock answer alone could not prove that)
+      expect(h.eqs.some(([table, column, value]) => table === "daily_production_logs" && column === "log_date" && value === "2026-11-30")).toBe(true);
     });
   });
 
@@ -511,10 +520,10 @@ describe("AdminDepartment factory floor board", () => {
     it("keeps the previous complete total when a later read is truncated by a server limit", async () => {
       render(<AdminDepartment />);
       await settle(0);
-      expect(screen.getByText("1,500")).toBeTruthy();
+      expect(screen.getByText(L1500)).toBeTruthy();
       h.serverMaxRows = 1;
       await settle(POLL_MS);
-      expect(screen.getByText("1,500")).toBeTruthy();
+      expect(screen.getByText(L1500)).toBeTruthy();
       expect(screen.getByRole("status").textContent).toMatch(/production total \(last updated/i);
     });
 
@@ -564,12 +573,73 @@ describe("AdminDepartment factory floor board", () => {
       vi.setSystemTime(new Date("2026-11-29T23:59:50Z"));
       render(<AdminDepartment />);
       await settle(0);
-      expect(screen.getByText("1,500")).toBeTruthy();
+      expect(screen.getByText(L1500)).toBeTruthy();
 
       await settle(11_000); // 00:00:01 UTC; the 15 s poll has not fired yet
       expect(h.calls.daily_production_logs).toBe(1);
-      expect(screen.queryByText("1,500")).toBeNull();
+      expect(screen.queryByText(L1500)).toBeNull();
       expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(1);
+    });
+  });
+
+  describe("review hardening", () => {
+    it("a failed FIRST load keeps the account navigation available", async () => {
+      h.handlers.store_requisitions = failing();
+      render(<AdminDepartment />);
+      await settle(0);
+      expect(screen.getByRole("alert")).toBeTruthy();
+      expect(screen.getByTestId("topnav")).toBeTruthy();
+    });
+
+    it("a visibility refresh requested while a cycle is active is retained and runs when the cycle releases (no overlap)", async () => {
+      let release: (value: Result) => void = () => {};
+      let n = 0;
+      h.handlers.store_requisitions = () => (++n === 1 ? new Promise<Result>((resolve) => { release = resolve; }) : goodReqs()());
+      render(<AdminDepartment />);
+      await settle(0);
+      expect(h.calls.store_requisitions).toBe(1);
+
+      await act(async () => {
+        document.dispatchEvent(new Event("visibilitychange")); // tab shown while the first cycle is still running
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(h.calls.store_requisitions).toBe(1); // not joined: no overlapping request
+
+      release(await goodReqs()());
+      await settle(0);
+      expect(h.calls.store_requisitions).toBe(2); // the retained request ran immediately, not at the next poll
+    });
+
+    it("a failed later page keeps the previously published total", async () => {
+      render(<AdminDepartment />);
+      await settle(0);
+      expect(screen.getByText(L1500)).toBeTruthy(); // known good total
+      let page = 0;
+      h.handlers.daily_production_logs = async () => {
+        page += 1;
+        return page === 2
+          ? { data: null, error: { message: "page 2 failed" } }
+          : { data: Array.from({ length: 600 }, (_, i) => ({ id: "x-" + String(i).padStart(5, "0"), produced_qty: 1 })), error: null };
+      };
+      await settle(POLL_MS);
+      expect(screen.getByText(L1500)).toBeTruthy(); // preserved, not replaced by a partial total
+      expect(screen.getByRole("status").textContent).toMatch(/production total \(last updated/i);
+    });
+
+    it("recovers the reporting day when the wall clock is corrected backwards before midnight", async () => {
+      vi.setSystemTime(new Date("2026-11-29T23:59:50Z"));
+      render(<AdminDepartment />);
+      await settle(0);
+      expect(screen.getByText(L1500)).toBeTruthy();
+      h.handlers.daily_production_logs = failing(); // refreshes cannot rescue the display: only the day flip can hide it
+
+      await settle(5_000); // 23:59:55
+      vi.setSystemTime(new Date("2026-11-29T23:58:55Z")); // clock stepped back one minute
+      await settle(5_100); // the midnight timer wakes on the same UTC day and must re-arm, not give up
+      expect(screen.getByText(L1500)).toBeTruthy();
+
+      await settle(70_000); // real midnight passes
+      expect(screen.queryByText(L1500)).toBeNull();
     });
   });
 });
