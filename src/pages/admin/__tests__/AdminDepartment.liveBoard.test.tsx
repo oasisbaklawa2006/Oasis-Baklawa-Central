@@ -35,7 +35,12 @@ vi.mock("@/integrations/supabase/client", () => {
   type Table = "store_requisitions" | "daily_production_logs";
   /** Emulates the keyset window the loader applies: rows ordered by id, `id > cursor`, at most `limit` rows. */
   const chain = (table: Table) => {
-    const state: { afterId: string | null; limit: number; count: boolean } = { afterId: null, limit: Number.POSITIVE_INFINITY, count: false };
+    const state: { afterId: string | null; limit: number; count: boolean; eqs: Array<[string, unknown]> } = {
+      afterId: null,
+      limit: Number.POSITIVE_INFINITY,
+      count: false,
+      eqs: [],
+    };
     const c: Record<string, unknown> = {};
     c.select = (_columns?: string, options?: { count?: string }) => {
       state.count = options?.count === "exact";
@@ -43,6 +48,7 @@ vi.mock("@/integrations/supabase/client", () => {
     };
     c.eq = (column: string, value: unknown) => {
       h.eqs.push([table, column, value]);
+      state.eqs.push([column, value]);
       return c;
     };
     c.abortSignal = (signal: AbortSignal) => {
@@ -67,7 +73,10 @@ vi.mock("@/integrations/supabase/client", () => {
       return handler()
         .then((result) => {
           if (!Array.isArray(result.data)) return result;
+          // Predicates are applied like the server would, before the cursor/count/limit. A row that does not carry the
+          // column (older fixtures) is not constrained by it; fixtures that declare the column are filtered faithfully.
           const matching = (result.data as Array<{ id: string }>)
+            .filter((r) => state.eqs.every(([column, value]) => !Object.prototype.hasOwnProperty.call(r, column) || (r as Record<string, unknown>)[column] === value))
             .filter((r) => state.afterId === null || r.id > state.afterId)
             .sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
           // The API may cap a response below the requested limit (server max-rows); the exact count is still the full match.
@@ -642,6 +651,80 @@ describe("AdminDepartment factory floor board", () => {
       expect(screen.getByText(L1500)).toBeTruthy();
 
       await settle(70_000); // real midnight passes
+      expect(screen.queryByText(L1500)).toBeNull();
+    });
+  });
+
+  describe("filter-faithful reads and refresh edge cases", () => {
+    it("asks the server for the pending requisitions and the CURRENT reporting date only (the mock enforces both predicates)", async () => {
+      vi.setSystemTime(new Date("2026-11-29T10:00:00Z"));
+      h.handlers.store_requisitions = async () => ({
+        data: [
+          { ...requisition("aaaaaaaa-1", "Dispatch", "Arabic Sweets", "2026-11-29T08:00:00Z"), status: "pending" },
+          { ...requisition("bbbbbbbb-2", "Dispatch", "Arabic Sweets", "2026-11-29T08:30:00Z"), status: "fulfilled" },
+        ],
+        error: null,
+      });
+      h.handlers.daily_production_logs = async () => ({
+        data: [
+          { id: "d1-a", log_date: "2026-11-28", produced_qty: 900 },
+          { id: "d2-a", log_date: "2026-11-29", produced_qty: 40 },
+          { id: "d2-b", log_date: "2026-11-29", produced_qty: 2 },
+        ],
+        error: null,
+      });
+      render(<AdminDepartment />);
+      await settle(0);
+      expect(screen.getByText("AAAAAAAA")).toBeTruthy();
+      expect(screen.queryByText("BBBBBBBB")).toBeNull(); // non-pending row excluded by the status predicate
+      expect(screen.getByText("42")).toBeTruthy(); // only 2026-11-29 rows (40 + 2), not 900
+      expect(screen.queryByText("942")).toBeNull();
+    });
+
+    it("a visibility refresh queued during a cycle is NOT replayed if the tab is hidden again by the time the cycle ends", async () => {
+      const hidden = vi.spyOn(document, "hidden", "get");
+      onTestFinished(() => hidden.mockRestore());
+      hidden.mockReturnValue(false);
+      let release: () => void = () => {};
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let n = 0;
+      h.handlers.store_requisitions = async () => {
+        n += 1;
+        if (n === 1) await gate;
+        return { data: [], error: null };
+      };
+      render(<AdminDepartment />);
+      await settle(0);
+      expect(h.calls.store_requisitions).toBe(1);
+
+      await act(async () => {
+        document.dispatchEvent(new Event("visibilitychange")); // visible while the first cycle is still running: queued
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      hidden.mockReturnValue(true); // hidden again before the cycle finishes
+      release();
+      await settle(0);
+      expect(h.calls.store_requisitions).toBe(1); // no replay while hidden
+
+      hidden.mockReturnValue(false);
+      await act(async () => {
+        document.dispatchEvent(new Event("visibilitychange"));
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(h.calls.store_requisitions).toBe(2); // visible again: refreshes immediately
+    });
+
+    it("a visible poll reconciles the reporting day after a forward wall-clock correction", async () => {
+      vi.setSystemTime(new Date("2026-11-29T10:00:00Z"));
+      render(<AdminDepartment />);
+      await settle(0);
+      expect(screen.getByText(L1500)).toBeTruthy();
+      h.handlers.daily_production_logs = failing(); // only the day flip can hide yesterday's total
+
+      vi.setSystemTime(new Date("2026-11-30T10:00:00Z")); // the clock jumps a day forward; the midnight timer is far behind
+      await settle(POLL_MS); // next visible poll must notice the new UTC day without waiting for the old timer
       expect(screen.queryByText(L1500)).toBeNull();
     });
   });
