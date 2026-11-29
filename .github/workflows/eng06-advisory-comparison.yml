@@ -8,7 +8,7 @@ permissions:
 jobs:
   audit:
     if: github.head_ref == 'cert/eng06-advisory-comparison-20261130'
-    runs-on: ubuntu-24.04
+    runs-on: windows-2025
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -17,7 +17,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '22'
+          node-version: '24.15.0'
       - name: Compare base and owner-verified locks against the same registry
         shell: bash
         run: |
@@ -72,6 +72,8 @@ jobs:
           git show 514f5c2df9afa576324287f7a0767e1b23b0934c:package-lock.json > "$work/package-lock.json"
           cp "$work/package-lock.json" "$work/before.json"
           cd "$work"
+          node --version
+          npm --version
           npm pkg set 'devDependencies.vitest=4.1.12'
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund --force=false --legacy-peer-deps=false
           npm ci --ignore-scripts --no-audit --no-fund --force=false --legacy-peer-deps=false
