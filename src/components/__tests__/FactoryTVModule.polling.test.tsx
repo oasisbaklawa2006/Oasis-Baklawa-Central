@@ -20,6 +20,10 @@ vi.mock("@/integrations/supabase/client", () => ({
     from: (relation: string) => {
       const c: Record<string, unknown> = {};
       for (const m of ["select", "eq", "in", "order"]) c[m] = () => c;
+      c.abortSignal = (signal: AbortSignal) => {
+        h.signals.push(signal);
+        return c;
+      };
       c.then = (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) => {
         if (relation !== "production_jobs") return Promise.resolve({ data: [], error: null }).then(resolve, reject);
         h.calls += 1;
@@ -47,6 +51,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout", "Date"] });
   vi.setSystemTime(new Date("2026-11-29T10:00:00Z"));
   h.calls = 0;
+  h.signals = [];
   h.jobs = () => jobs("a");
 });
 afterEach(() => {
@@ -117,5 +122,55 @@ describe("FactoryTVModule polling", () => {
     const calls = h.calls;
     await settle(REFRESH_MS * 3);
     expect(h.calls).toBe(calls);
+  });
+
+  describe("transport cancellation", () => {
+    it("each read carries an abort signal", async () => {
+      mount();
+      await settle(0);
+      expect(h.signals.length).toBeGreaterThanOrEqual(1);
+      expect(h.signals[0].aborted).toBe(false);
+    });
+
+    it("a hung read is aborted at the deadline", async () => {
+      h.jobs = () => new Promise<Result>(() => {});
+      mount();
+      await settle(19_000);
+      expect(h.signals[0].aborted).toBe(false);
+      await settle(1_100);
+      expect(h.signals[0].aborted).toBe(true);
+    });
+
+    it("repeated hangs never leave more than one active transport request", async () => {
+      h.jobs = () => new Promise<Result>(() => {});
+      mount();
+      for (let i = 0; i < 4; i += 1) await settle(REFRESH_MS);
+      expect(h.signals.filter((signal) => !signal.aborted).length).toBeLessThanOrEqual(1);
+      expect(h.calls).toBeGreaterThanOrEqual(4);
+    });
+
+    it("a newer poll aborts the older request and the older (aborted) answer is not shown", async () => {
+      let releaseOld: (r: Result) => void = () => {};
+      let n = 0;
+      h.jobs = () => (++n === 1 ? new Promise<Result>((resolve) => { releaseOld = resolve; }) : jobs("new"));
+      mount();
+      await settle(0);
+      const first = h.signals[0];
+      await settle(REFRESH_MS);
+      expect(first.aborted).toBe(true);
+      releaseOld({ data: null, error: { message: "AbortError" } });
+      await settle(0);
+      expect(screen.getByText("Item new")).toBeTruthy();
+      expect(screen.queryByText(/Could not load/)).toBeNull();
+    });
+
+    it("unmount aborts the active request", async () => {
+      h.jobs = () => new Promise<Result>(() => {});
+      const { unmount } = mount();
+      await settle(0);
+      const signal = h.signals[0];
+      unmount();
+      expect(signal.aborted).toBe(true);
+    });
   });
 });

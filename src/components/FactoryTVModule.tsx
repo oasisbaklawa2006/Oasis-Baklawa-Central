@@ -96,6 +96,9 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
   // Only the newest refresh may update the board: a slow older response must not overwrite a newer one, nor
   // re-stamp lastRefresh as fresh.
   const latestRequest = useRef(0);
+  // The one table-read transport request this wall may have in flight (the device RPC path is a protected contract and
+  // is not cancellable from here): a newer read, the deadline or unmount aborts the previous one.
+  const activeRead = useRef<AbortController | null>(null);
 
   const fetchJobs = useCallback(async () => {
     const requestId = ++latestRequest.current;
@@ -103,9 +106,17 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
     // spinning or sitting silently on stale data, and a late answer is discarded.
     let expired = false;
     const isLatest = () => requestId === latestRequest.current && !expired;
+    activeRead.current?.abort();
+    const controller = new AbortController();
+    activeRead.current = controller;
+    const withSignal = <Q,>(query: Q): Q =>
+      typeof (query as { abortSignal?: unknown }).abortSignal === "function"
+        ? (query as unknown as { abortSignal: (s: AbortSignal) => Q }).abortSignal(controller.signal)
+        : query;
     const deadline = setTimeout(() => {
       if (requestId !== latestRequest.current) return;
       expired = true;
+      controller.abort();
       setError("Production queue timed out");
       setLoading(false);
     }, FETCH_DEADLINE_MS);
@@ -148,14 +159,14 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
         return;
       }
 
-      const { data, error: jobsError } = await productionJobsDb
+      const { data, error: jobsError } = await withSignal(productionJobsDb
         .from("production_jobs")
         .select(
           "id, order_id, assigned_qty, produced_qty, priority, status, department, created_at, product:products(name, sku, image_url, uom, net_weight_grams, avg_weight_per_pack, category, sub_category, packs_per_master_carton, pcs_per_master_carton, moq)",
         )
         .eq("canonical_department", tvGroup)
         .in("status", OPEN_STATUSES)
-        .order("created_at", { ascending: true });
+        .order("created_at", { ascending: true }));
 
       if (!isLatest()) return;
       if (jobsError) {
@@ -171,10 +182,10 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
 
       const orderIds = Array.from(new Set(rows.map((r) => r.order_id).filter((id): id is string => !!id)));
       if (orderIds.length > 0) {
-        const { data: orderRows, error: orderErr } = await supabase
+        const { data: orderRows, error: orderErr } = await withSignal(supabase
           .from("orders")
           .select("id, company:companies(business_name)")
-          .in("id", orderIds);
+          .in("id", orderIds));
         if (!isLatest()) return;
         if (!orderErr && orderRows) {
           setOrderLookup(new Map((orderRows as unknown as OrderLookup[]).map((o) => [o.id, o])));
@@ -193,7 +204,11 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
   useEffect(() => {
     fetchJobs();
     const interval = setInterval(fetchJobs, REFRESH_INTERVAL);
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(interval);
+      activeRead.current?.abort();
+      activeRead.current = null;
+    };
   }, [fetchJobs]);
 
   const urgentJobs = jobs.filter((j) => j.priority === "urgent" || j.priority === "red");
