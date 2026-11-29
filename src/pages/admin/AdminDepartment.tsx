@@ -137,6 +137,12 @@ const byAgeThenId = (a: Requisition, b: Requisition) => {
  * complete (but truncated) result. The exact total reported with the first page must be reached, else the read fails.
  * No page request starts once the owning cycle is closed (cancelled or expired), even if an earlier request that
  * ignored cancellation eventually returns.
+ *
+ * Known limitation (documented, not hidden): a multi-page read is a series of independent requests, NOT one transactional
+ * snapshot. A commit between pages can change which rows are pending while the count still matches, so the board can
+ * briefly show a mix of two database states; the next 15 s cycle replaces it. A consistent snapshot would need a Core-side
+ * read (single RPC/view) - out of scope for Central, which must not create shadow read authority. Capped/short results are
+ * still rejected above.
  */
 async function readAllRows<T extends { id: string }>(label: string, query: () => unknown, isOpen: () => boolean): Promise<T[]> {
   const expected: { total: number | null } = { total: null };
@@ -216,6 +222,9 @@ const AdminDepartment = () => {
     const { signal } = cycle.controller;
     const open = () => !cycle.cancelled && !cycle.expired;
     const reportDate = utcDate(Date.now());
+    // Reconcile the reporting day on every refresh: the midnight timer handles normal rollovers, but a forward wall-clock
+    // correction would otherwise leave the board on yesterday's day until the timer fires. No-op when unchanged.
+    setReportDay(reportDate);
     const done = { req: false, prod: false };
 
     // Both reads start immediately and independently: one slow dataset can neither delay nor trigger the other.
@@ -281,7 +290,8 @@ const AdminDepartment = () => {
       setFirstCycleDone(true);
       if (pendingVisibleRefresh.current) {
         pendingVisibleRefresh.current = false;
-        void refreshRef.current?.();
+        // The tab may have been hidden again while the cycle ran: a hidden tab must not poll.
+        if (!document.hidden) void refreshRef.current?.();
       }
     }
   }, []);
