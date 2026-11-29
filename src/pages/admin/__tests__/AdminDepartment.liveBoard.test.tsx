@@ -433,6 +433,16 @@ describe("AdminDepartment factory floor board", () => {
 
     it("does not show yesterday's production total as Produced Today after a failed refresh across the date rollover", async () => {
       vi.setSystemTime(new Date("2026-11-29T23:59:50Z"));
+      // One dated fixture for BOTH reporting days; the mock applies the log_date predicate like the server.
+      const datedLogs: Handler = async () => ({
+        data: [
+          { id: "d29-a", log_date: "2026-11-29", produced_qty: 1200 },
+          { id: "d29-b", log_date: "2026-11-29", produced_qty: 300 },
+          { id: "d30-a", log_date: "2026-11-30", produced_qty: 40 },
+        ],
+        error: null,
+      });
+      h.handlers.daily_production_logs = datedLogs;
       render(<AdminDepartment />);
       await settle(0);
       expect(screen.getByText(L1500)).toBeTruthy();
@@ -446,11 +456,15 @@ describe("AdminDepartment factory floor board", () => {
       expect(banner).toMatch(/unavailable: today's production total/i);
       expect(banner).not.toMatch(/showing the last update/i);
 
-      h.handlers.daily_production_logs = async () => ({ data: [{ id: "n-1", produced_qty: 40 }], error: null });
+      h.eqs = [];
+      h.handlers.daily_production_logs = datedLogs; // recovery: the SAME fixture, so only the requested date can select the 40
       await settle(POLL_MS);
       expect(screen.getByText("40")).toBeTruthy();
-      // the board really asked for the NEW reporting date (the mock answer alone could not prove that)
-      expect(h.eqs.some(([table, column, value]) => table === "daily_production_logs" && column === "log_date" && value === "2026-11-30")).toBe(true);
+      expect(screen.queryByText(L1500)).toBeNull(); // the 29th's rows must not leak into the 30th's total
+      // the successful recovery query itself asked for the NEW reporting date, and only that date
+      const logDates = h.eqs.filter(([table, column]) => table === "daily_production_logs" && column === "log_date").map(([, , value]) => value);
+      expect(logDates.length).toBeGreaterThan(0);
+      expect(logDates.every((value) => value === "2026-11-30")).toBe(true);
     });
   });
 
