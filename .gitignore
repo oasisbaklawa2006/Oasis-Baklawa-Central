@@ -56,3 +56,4 @@ supabase/.temp/
 
 # WO-TB-02 server-only runtime attestation manifest (generated at build; never commit)
 server-only/
+.eslint-compare/
