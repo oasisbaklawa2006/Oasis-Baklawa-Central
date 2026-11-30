@@ -122,10 +122,27 @@ describe("useDepartmentExecutionBoard polling", () => {
   });
 
   it("the poll never starts a second read while one is still within its deadline", async () => {
-    h.list = () => new Promise<unknown[]>(() => {});
-    render();
-    await settle(19_000);
+    const { result } = render();
+    await settle(0); // the initial refresh completes, so only the poll guard can stop the 45 s tick below
     expect(h.listCalls).toBe(1);
+
+    await settle(POLL_MS - 1_000); // 44 s
+    let releaseExplicit: (rows: unknown[]) => void = () => {};
+    h.list = () => new Promise<unknown[]>((resolve) => { releaseExplicit = resolve; });
+    let explicit: Promise<void> = Promise.resolve();
+    await act(async () => {
+      explicit = result.current.refresh(); // an explicit refresh is now in flight (deferred read)
+    });
+    expect(h.listCalls).toBe(2);
+
+    await settle(1_000); // the 45 s poll tick fires while that refresh is still active
+    expect(h.listCalls).toBe(2); // the guard skipped the tick: no second concurrent read
+
+    releaseExplicit([item("explicit")]);
+    await act(async () => {
+      await explicit;
+    });
+    expect(ids(result.current.items)).toBe("explicit");
   });
 
   it("an explicit refresh (after a write) is not skipped while a poll is running, and the older result cannot overwrite it", async () => {
