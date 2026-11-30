@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Loader2, ClipboardList, Play, Camera, AlertTriangle, Zap, ClipboardCheck } from "lucide-react";
@@ -17,6 +17,9 @@ import { ProductionJob, HOD_DEPARTMENT_MAP, DEPARTMENTS } from "@/components/phh
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const productionJobsDb = supabase as unknown as { from: (relation: string) => any };
 
+/** Upper bound for one queue read; inside the 15 s poll so a hung request cannot freeze the controller silently. */
+const FETCH_DEADLINE_MS = 10_000;
+
 const getDepartmentForRole = (role?: string | null) => {
   const n = normalizeRole(role);
   return n ? HOD_DEPARTMENT_MAP[n] ?? null : null;
@@ -31,6 +34,15 @@ const OperationsController = () => {
   const [jobs, setJobs] = useState<ProductionJob[]>([]);
   const [urgentCount, setUrgentCount] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [lastGoodAt, setLastGoodAt] = useState<Date | null>(null);
+  // Ordering/ownership of reads: only the newest answer may publish, and never for a department that is no longer selected.
+  const departmentRef = useRef(myDepartment);
+  const requestSeq = useRef(0);
+  const appliedSeq = useRef(0);
+  const mounted = useRef(true);
+  // The one transport request this controller may have in flight: starting a newer read, switching department,
+  // hitting the deadline or unmounting aborts the previous one (bounded active transport operations).
+  const activeRead = useRef<AbortController | null>(null);
   useEffect(() => {
     if (roleDepartment) setMyDepartment(roleDepartment);
   }, [roleDepartment]);
@@ -38,7 +50,29 @@ const OperationsController = () => {
   const deptLabel = DEPARTMENTS.find((d) => d.value === myDepartment)?.label || myDepartment;
 
   const fetchJobs = useCallback(async () => {
-    const { data, error } = await productionJobsDb
+    const department = myDepartment;
+    // A refresh callback handed to a child tab for a department that is no longer selected (e.g. an accept that finished
+    // after the operator switched department) must not supersede or abort the CURRENT department's read.
+    if (department !== departmentRef.current) return;
+    const seq = ++requestSeq.current;
+    // A read that never settles is abandoned: the queue on screen stays (same department), the banner says the refresh
+    // timed out, and a late answer is discarded.
+    let expired = false;
+    activeRead.current?.abort(); // a newer read supersedes (and stops) the previous request
+    const controller = new AbortController();
+    activeRead.current = controller;
+    const deadline = setTimeout(() => {
+      if (!mounted.current || department !== departmentRef.current || seq < appliedSeq.current) return;
+      expired = true;
+      appliedSeq.current = seq;
+      controller.abort();
+      setLoadError("Production queue refresh timed out");
+      setLoading(false);
+    }, FETCH_DEADLINE_MS);
+    let data: ProductionJob[] | null = null;
+    let error: { message?: string } | null = null;
+    try {
+      ({ data, error } = await productionJobsDb
       .from("production_jobs")
       .select("*, product:products(name, image_url, sku), order:orders(id, created_at, status)")
       // canonical_department is trigger-maintained server-side (see
@@ -48,28 +82,58 @@ const OperationsController = () => {
       // spelling created the job.
       .eq("canonical_department", myDepartment)
       .in("status", ["pending", "accepted", "in_production", "paused", "completed"])
-      .order("created_at", { ascending: true });
+      .order("created_at", { ascending: true })
+      .abortSignal(controller.signal));
+    } catch (e) {
+      error = { message: e instanceof Error ? e.message : undefined }; // a thrown transport error is a failed read
+    } finally {
+      clearTimeout(deadline);
+      if (activeRead.current === controller && expired) activeRead.current = null;
+    }
+    if (expired) return;
+    // An aborted answer from a request that a newer read replaced is never an error to show.
+    if (controller.signal.aborted && seq !== requestSeq.current) return;
+    // Discard an answer for a department that is no longer selected, an older answer than one already applied, or one
+    // arriving after unmount.
+    if (!mounted.current || department !== departmentRef.current || seq < appliedSeq.current) return;
+    appliedSeq.current = seq;
     if (error) {
+      // Keep the last good queue of THIS department on screen (it is cleared on a department change); the banner
+      // below says the queue could not be refreshed.
       setLoadError(error.message || "Could not load production jobs");
-      setJobs([]);
-      setUrgentCount(0);
       setLoading(false);
       return;
     }
     setLoadError(null);
     const rows: ProductionJob[] = data ?? [];
     setJobs(rows);
+    setLastGoodAt(new Date());
     const urgent = rows.filter((j) => j.priority === "urgent" || j.priority === "red");
     setUrgentCount(urgent.length);
     setLoading(false);
   }, [myDepartment]);
 
   useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      activeRead.current?.abort();
+      activeRead.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    // New department (or first mount): drop the previous department's queue before loading this one.
+    departmentRef.current = myDepartment;
+    appliedSeq.current = requestSeq.current;
+    setJobs([]);
+    setUrgentCount(0);
+    setLastGoodAt(null);
     setLoading(true);
     fetchJobs();
     const interval = setInterval(fetchJobs, 15000);
     return () => clearInterval(interval);
-  }, [fetchJobs]);
+  }, [fetchJobs, myDepartment]);
 
   const pendingCount = jobs.filter((j) => j.status === "pending").length;
   const activeCount = jobs.filter((j) => ["accepted", "in_production", "paused"].includes(j.status)).length;
@@ -97,6 +161,11 @@ const OperationsController = () => {
         <div className="mx-4 mt-20 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
           <p className="font-medium">Production queue unavailable</p>
           <p className="mt-1 text-xs">{loadError}</p>
+          {lastGoodAt ? (
+            <p className="mt-1 text-xs">
+              Showing the last update from {lastGoodAt.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}. Retrying automatically.
+            </p>
+          ) : null}
           <button
             type="button"
             className="mt-2 rounded border border-red-300 bg-white px-3 py-1 text-xs font-semibold"
