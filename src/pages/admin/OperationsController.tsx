@@ -51,6 +51,9 @@ const OperationsController = () => {
 
   const fetchJobs = useCallback(async () => {
     const department = myDepartment;
+    // A refresh callback handed to a child tab for a department that is no longer selected (e.g. an accept that finished
+    // after the operator switched department) must not supersede or abort the CURRENT department's read.
+    if (department !== departmentRef.current) return;
     const seq = ++requestSeq.current;
     // A read that never settles is abandoned: the queue on screen stays (same department), the banner says the refresh
     // timed out, and a late answer is discarded.

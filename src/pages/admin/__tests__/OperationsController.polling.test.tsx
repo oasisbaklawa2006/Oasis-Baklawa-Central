@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
   handler: ((_department: string) => Promise.resolve({ data: [], error: null })) as (department: string) => Promise<unknown>,
   queries: [] as Array<{ department: string; statuses: unknown; order: unknown[] }>,
   signals: [] as AbortSignal[],
+  refreshes: [] as Array<() => void>,
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
@@ -49,11 +50,14 @@ vi.mock("@/integrations/supabase/client", () => ({
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "user-1" }, role: null }) }));
 vi.mock("@/components/TopNavBar", () => ({ default: () => null }));
 vi.mock("@/components/phh/JobIntakeTab", () => ({
-  default: ({ jobs, onRefresh }: { jobs: Array<{ id: string }>; onRefresh: () => void }) => (
+  default: ({ jobs, onRefresh }: { jobs: Array<{ id: string }>; onRefresh: () => void }) => {
+    h.refreshes.push(onRefresh); // lets a test keep a callback captured for an earlier department
+    return (
     <div data-testid="intake" data-ids={jobs.map((j) => j.id).join(",")}>
       <button type="button" onClick={() => onRefresh()}>refresh-from-tab</button>
     </div>
-  ),
+    );
+  },
 }));
 vi.mock("@/components/phh/JobExecutionTab", () => ({ default: () => null }));
 vi.mock("@/components/phh/QuickEntryTab", () => ({ default: () => null }));
@@ -77,6 +81,7 @@ const chooseDepartment = async (value: string) => {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout", "Date"] });
   vi.setSystemTime(new Date("2026-11-29T10:00:00Z"));
+  h.refreshes = [];
   h.handler = () => jobs("a1", "a2");
   h.queries = [];
   h.signals = [];
@@ -283,6 +288,30 @@ describe("lifecycle", () => {
       await settle(0);
       expect(ids()).toBe("b1");
       expect(screen.queryByText("Production queue unavailable")).toBeNull();
+    });
+
+    it("a refresh callback captured for the PREVIOUS department cannot abort the new department's load", async () => {
+      let releaseB: (r: Result) => void = () => {};
+      h.handler = (department) => (department === "BAKERY" ? new Promise<Result>((resolve) => { releaseB = resolve; }) : jobs("a1"));
+      render(<OperationsController />);
+      await settle(0);
+      const staleRefresh = h.refreshes[h.refreshes.length - 1]; // handed to the tab while Arabic Sweets was selected
+
+      await chooseDepartment("BAKERY"); // Bakery's read is now in flight
+      const bakeryRead = h.signals[h.signals.length - 1];
+      const readsBefore = h.queries.length;
+      expect(bakeryRead.aborted).toBe(false);
+
+      await act(async () => {
+        staleRefresh(); // e.g. an accept that finished after the operator switched department
+      });
+      await settle(0);
+      expect(bakeryRead.aborted).toBe(false); // the stale callback did not abort Bakery's read
+      expect(h.queries.length).toBe(readsBefore); // and started no read of its own
+
+      releaseB({ data: [job("b1")], error: null });
+      await settle(0);
+      expect(ids()).toBe("b1"); // Bakery shows as soon as its own read answers, not after the next 15 s poll
     });
 
     it("a manual refresh aborts the running poll and an AbortError from it is not shown as a failure", async () => {
