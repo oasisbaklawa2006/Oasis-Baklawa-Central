@@ -15,7 +15,7 @@ const h = vi.hoisted(() => ({
   handler: ((_department: string) => Promise.resolve({ data: [], error: null })) as (department: string) => Promise<unknown>,
   queries: [] as Array<{ department: string; statuses: unknown; order: unknown[] }>,
   signals: [] as AbortSignal[],
-  refreshes: [] as Array<() => void>,
+  latestRefresh: null as null | (() => void),
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
@@ -51,7 +51,7 @@ vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "user-1" }, ro
 vi.mock("@/components/TopNavBar", () => ({ default: () => null }));
 vi.mock("@/components/phh/JobIntakeTab", () => ({
   default: ({ jobs, onRefresh }: { jobs: Array<{ id: string }>; onRefresh: () => void }) => {
-    h.refreshes.push(onRefresh); // lets a test keep a callback captured for an earlier department
+    h.latestRefresh = onRefresh; // lets a test keep a callback captured for an earlier department
     return (
     <div data-testid="intake" data-ids={jobs.map((j) => j.id).join(",")}>
       <button type="button" onClick={() => onRefresh()}>refresh-from-tab</button>
@@ -81,7 +81,7 @@ const chooseDepartment = async (value: string) => {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout", "Date"] });
   vi.setSystemTime(new Date("2026-11-29T10:00:00Z"));
-  h.refreshes = [];
+  h.latestRefresh = null;
   h.handler = () => jobs("a1", "a2");
   h.queries = [];
   h.signals = [];
@@ -295,7 +295,8 @@ describe("lifecycle", () => {
       h.handler = (department) => (department === "BAKERY" ? new Promise<Result>((resolve) => { releaseB = resolve; }) : jobs("a1"));
       render(<OperationsController />);
       await settle(0);
-      const staleRefresh = h.refreshes[h.refreshes.length - 1]; // handed to the tab while Arabic Sweets was selected
+      const staleRefresh = h.latestRefresh; // handed to the tab while Arabic Sweets was selected
+      expect(staleRefresh).not.toBeNull();
 
       await chooseDepartment("BAKERY"); // Bakery's read is now in flight
       const bakeryRead = h.signals[h.signals.length - 1];
@@ -303,7 +304,7 @@ describe("lifecycle", () => {
       expect(bakeryRead.aborted).toBe(false);
 
       await act(async () => {
-        staleRefresh(); // e.g. an accept that finished after the operator switched department
+        staleRefresh?.(); // e.g. an accept that finished after the operator switched department
       });
       await settle(0);
       expect(bakeryRead.aborted).toBe(false); // the stale callback did not abort Bakery's read
