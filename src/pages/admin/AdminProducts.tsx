@@ -502,8 +502,17 @@ const AdminProducts = () => {
     setIsAiLoading(null);
   };
 
+  // The backing `generate-product-attributes` Edge Function is retired (returns HTTP 410 in
+  // production), so this generator cannot succeed. Kept disabled with an explicit message;
+  // do NOT re-point at another AI function without a governed Core change.
+  const aiAttributeGenerationRetired = true;
+
   // AI compliance attributes (HSN/GST/allergens/ingredients) — nutrition excluded from auto-truth.
   const handleAiFullGenerate = async () => {
+    if (aiAttributeGenerationRetired) {
+      toast.info("AI attribute generation is unavailable. Enter HSN, GST, allergens and ingredients manually.");
+      return;
+    }
     if (!formData.name) return toast.error("Enter Product Name first.");
     setIsAiLoading("full");
     try {
@@ -1913,8 +1922,9 @@ const AdminProducts = () => {
                   <button
                     type="button"
                     onClick={handleAiFullGenerate}
-                    disabled={isAiLoading === "full" || !formData.name}
-                    className="w-full flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-sm bg-gradient-to-r from-purple-600 to-blue-600 text-white hover:from-purple-700 hover:to-blue-700 transition-all shadow-md disabled:opacity-50 active:scale-[0.98]"
+                    disabled={aiAttributeGenerationRetired || isAiLoading === "full" || !formData.name}
+                    title={aiAttributeGenerationRetired ? "AI attribute generation is currently unavailable" : undefined}
+                    className="w-full flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-sm bg-gradient-to-r from-purple-600 to-blue-600 text-white hover:from-purple-700 hover:to-blue-700 transition-all shadow-md disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98]"
                   >
                     {isAiLoading === "full" ? (
                       <Loader2 size={16} className="animate-spin" />
@@ -1923,6 +1933,12 @@ const AdminProducts = () => {
                     )}
                     {isAiLoading === "full" ? "Generating AI Attributes..." : "⚡ Generate AI Details (Allergens, HSN, GST, Ingredients)"}
                   </button>
+                  {aiAttributeGenerationRetired && (
+                    <p className="text-xs text-muted-foreground" data-testid="ai-attributes-unavailable">
+                      AI attribute generation is currently unavailable. Enter HSN, GST, allergens and
+                      ingredients manually and have them reviewed before saving.
+                    </p>
+                  )}
 
                   {aiComplianceUnreviewed && (
                     <div className="flex items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-3">

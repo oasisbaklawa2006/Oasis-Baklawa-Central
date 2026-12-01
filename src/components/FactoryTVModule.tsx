@@ -73,6 +73,8 @@ interface FactoryTVModuleProps {
 }
 
 const REFRESH_INTERVAL = 30_000;
+/** Upper bound for one queue read; inside the refresh interval so hung reads cannot pile up or hide staleness. */
+const FETCH_DEADLINE_MS = 20_000;
 const OPEN_STATUSES = ["pending", "accepted", "in_production", "paused"];
 
 const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleProps) => {
@@ -94,91 +96,119 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
   // Only the newest refresh may update the board: a slow older response must not overwrite a newer one, nor
   // re-stamp lastRefresh as fresh.
   const latestRequest = useRef(0);
+  // The one table-read transport request this wall may have in flight (the device RPC path is a protected contract and
+  // is not cancellable from here): a newer read, the deadline or unmount aborts the previous one.
+  const activeRead = useRef<AbortController | null>(null);
 
   const fetchJobs = useCallback(async () => {
     const requestId = ++latestRequest.current;
-    const isLatest = () => requestId === latestRequest.current;
-    if (!tvGroup) {
-      setError(`Unrecognised department filter: ${departmentFilter}`);
+    // A read that never settles is abandoned at the deadline: the wall shows the (existing) error state instead of
+    // spinning or sitting silently on stale data, and a late answer is discarded.
+    let expired = false;
+    const isLatest = () => requestId === latestRequest.current && !expired;
+    activeRead.current?.abort();
+    const controller = new AbortController();
+    activeRead.current = controller;
+    const withSignal = <Q,>(query: Q): Q =>
+      typeof (query as { abortSignal?: unknown }).abortSignal === "function"
+        ? (query as unknown as { abortSignal: (s: AbortSignal) => Q }).abortSignal(controller.signal)
+        : query;
+    const deadline = setTimeout(() => {
+      if (requestId !== latestRequest.current) return;
+      expired = true;
+      controller.abort();
+      setError("Production queue timed out");
       setLoading(false);
-      return;
-    }
-
-    if (deviceSession) {
-      try {
-        const queue = await fetchTvDepartmentProductionQueue(supabase as unknown as TvRpcClient);
-        if (!isLatest()) return;
-        setJobs(
-          queue.map((row) => ({
-            id: row.id,
-            order_id: row.order_id,
-            assigned_qty: row.assigned_qty ?? 0,
-            produced_qty: row.produced_qty ?? 0,
-            priority: row.priority ?? "normal",
-            status: row.status ?? "pending",
-            department: row.department ?? "",
-            created_at: row.created_at ?? "",
-            product_id: row.product_id,
-            device_product_name: row.product_name ?? null,
-            device_sku: row.sku ?? null,
-            product: null,
-          })) as unknown as ProductionJobRow[],
-        );
-        setOrderLookup(new Map());
-        setError(null);
-        setLastRefresh(new Date());
-      } catch (queueError) {
-        if (!isLatest()) return;
-        console.error("TV device queue error:", queueError);
-        setError(queueError instanceof Error ? queueError.message : "TV production queue unavailable");
+    }, FETCH_DEADLINE_MS);
+    try {
+      if (!tvGroup) {
+        setError(`Unrecognised department filter: ${departmentFilter}`);
+        setLoading(false);
+        return;
       }
-      setLoading(false);
-      return;
-    }
 
-    const { data, error: jobsError } = await productionJobsDb
-      .from("production_jobs")
-      .select(
-        "id, order_id, assigned_qty, produced_qty, priority, status, department, created_at, product:products(name, sku, image_url, uom, net_weight_grams, avg_weight_per_pack, category, sub_category, packs_per_master_carton, pcs_per_master_carton, moq)",
-      )
-      .eq("canonical_department", tvGroup)
-      .in("status", OPEN_STATUSES)
-      .order("created_at", { ascending: true });
+      if (deviceSession) {
+        try {
+          const queue = await fetchTvDepartmentProductionQueue(supabase as unknown as TvRpcClient);
+          if (!isLatest()) return;
+          setJobs(
+            queue.map((row) => ({
+              id: row.id,
+              order_id: row.order_id,
+              assigned_qty: row.assigned_qty ?? 0,
+              produced_qty: row.produced_qty ?? 0,
+              priority: row.priority ?? "normal",
+              status: row.status ?? "pending",
+              department: row.department ?? "",
+              created_at: row.created_at ?? "",
+              product_id: row.product_id,
+              device_product_name: row.product_name ?? null,
+              device_sku: row.sku ?? null,
+              product: null,
+            })) as unknown as ProductionJobRow[],
+          );
+          setOrderLookup(new Map());
+          setError(null);
+          setLastRefresh(new Date());
+        } catch (queueError) {
+          if (!isLatest()) return;
+          console.error("TV device queue error:", queueError);
+          setError(queueError instanceof Error ? queueError.message : "TV production queue unavailable");
+        }
+        setLoading(false);
+        return;
+      }
 
-    if (!isLatest()) return;
-    if (jobsError) {
-      console.error("TV fetch error:", jobsError);
-      setError(jobsError.message);
-      setLoading(false);
-      return;
-    }
+      const { data, error: jobsError } = await withSignal(productionJobsDb
+        .from("production_jobs")
+        .select(
+          "id, order_id, assigned_qty, produced_qty, priority, status, department, created_at, product:products(name, sku, image_url, uom, net_weight_grams, avg_weight_per_pack, category, sub_category, packs_per_master_carton, pcs_per_master_carton, moq)",
+        )
+        .eq("canonical_department", tvGroup)
+        .in("status", OPEN_STATUSES)
+        .order("created_at", { ascending: true }));
 
-    const rows = (data as unknown as ProductionJobRow[]) ?? [];
-    setJobs(rows);
-    setError(null);
-
-    const orderIds = Array.from(new Set(rows.map((r) => r.order_id).filter((id): id is string => !!id)));
-    if (orderIds.length > 0) {
-      const { data: orderRows, error: orderErr } = await supabase
-        .from("orders")
-        .select("id, company:companies(business_name)")
-        .in("id", orderIds);
       if (!isLatest()) return;
-      if (!orderErr && orderRows) {
-        setOrderLookup(new Map((orderRows as unknown as OrderLookup[]).map((o) => [o.id, o])));
+      if (jobsError) {
+        console.error("TV fetch error:", jobsError);
+        setError(jobsError.message);
+        setLoading(false);
+        return;
       }
-    } else {
-      setOrderLookup(new Map());
-    }
 
-    setLastRefresh(new Date());
-    setLoading(false);
+      const rows = (data as unknown as ProductionJobRow[]) ?? [];
+      setJobs(rows);
+      setError(null);
+
+      const orderIds = Array.from(new Set(rows.map((r) => r.order_id).filter((id): id is string => !!id)));
+      if (orderIds.length > 0) {
+        const { data: orderRows, error: orderErr } = await withSignal(supabase
+          .from("orders")
+          .select("id, company:companies(business_name)")
+          .in("id", orderIds));
+        if (!isLatest()) return;
+        if (!orderErr && orderRows) {
+          setOrderLookup(new Map((orderRows as unknown as OrderLookup[]).map((o) => [o.id, o])));
+        }
+      } else {
+        setOrderLookup(new Map());
+      }
+
+      setLastRefresh(new Date());
+      setLoading(false);
+    } finally {
+      clearTimeout(deadline);
+    }
   }, [tvGroup, departmentFilter, deviceSession]);
 
   useEffect(() => {
     fetchJobs();
     const interval = setInterval(fetchJobs, REFRESH_INTERVAL);
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(interval);
+      activeRead.current?.abort();
+      activeRead.current = null;
+    };
   }, [fetchJobs]);
 
   const urgentJobs = jobs.filter((j) => j.priority === "urgent" || j.priority === "red");
