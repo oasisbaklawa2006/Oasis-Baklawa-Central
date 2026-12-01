@@ -1,7 +1,7 @@
 {
   "authority": "OBJECTIVE_GITHUB_EVIDENCE_ONLY",
   "clearance_warning": "This file MUST NOT autonomously mark ASM stages CLEARED.",
-  "generated_at": "2026-11-30T22:31:15Z",
+  "generated_at": "2026-12-01T11:46:35Z",
   "repositories": {
     "oasisbaklawa2006/Oasis-Baklawa-Central": {
       "access_status": "readable",
@@ -13,8 +13,138 @@
           "base": "main",
           "combined_status": "SUCCESS",
           "draft": false,
+          "head": "e6858d77ef24d46d68001b9b4b57e93ac99277e6",
+          "mergeable": "MERGEABLE",
+          "number": 718,
+          "status_checks": [
+            {
+              "conclusion": "SUCCESS",
+              "context": "Analyze (actions)",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/46597155035/job/142469020000",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Enforce oasis-supabase-core backend authority (trusted)",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/46597157238/job/142469024207",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Enforce oasis-supabase-core backend authority (advisory)",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/46597163568/job/142469041049",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Typecheck, unit test, production build, and Playwright smoke",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/46597163648/job/142469041974",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Enforce Catalogue AI-Studio repo ownership boundaries",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/46597163623/job/142469041984",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Scan tracked files for secret values (trusted)",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/46597157232/job/142469024134",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Scan tracked files for secret values (advisory)",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/46597163550/job/142469042233",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Analyze (javascript-typescript)",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/46597155035/job/142469020107",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Analyze (python)",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/46597155035/job/142469019856",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SKIPPED",
+              "context": "Enforce oasis-supabase-core backend authority",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/46597157238/job/142469026178",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SKIPPED",
+              "context": "Scan tracked files for secret values",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/46597157232/job/142469026468",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Codacy Static Code Analysis",
+              "status": "COMPLETED",
+              "target_url": "https://app.codacy.com/gh/oasisbaklawa2006/Oasis-Baklawa-Central/pull-requests/718",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "CodeQL",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/runs/142469296178",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "CodeRabbit",
+              "status": "COMPLETED",
+              "target_url": "https://app.coderabbit.ai/change-stack/oasisbaklawa2006/Oasis-Baklawa-Central/pull/718?scope=ghh_OusAJGA4HG8ljoOV0wJvVx8NmnZIjc2DdjmxOu0xZWA",
+              "type": "check_run"
+            },
+            {
+              "context": "Vercel",
+              "state": "SUCCESS",
+              "target_url": "https://vercel.com/oasisbaklawa2006-6222s-projects/oasis-baklawa-central/zrgCFX7EPwH3q5LJvbKxbgbdjntk",
+              "type": "status_context"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Vercel Preview Comments",
+              "status": "COMPLETED",
+              "target_url": "https://vercel.com/github",
+              "type": "check_run"
+            },
+            {
+              "context": "security/snyk (oasisbaklawa2006)",
+              "state": "SUCCESS",
+              "target_url": "https://app.snyk.io/org/oasisbaklawa2006/pr-checks/1f148aa5-3006-4181-a193-5531acf1fd36",
+              "type": "status_context"
+            }
+          ],
+          "title": "fix(deps): ENG-06 Vite 7 / Vitest 4 compatible Central implementation",
+          "updated_at": "2026-12-01T07:20:51Z",
+          "url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/pull/718"
+        },
+        {
+          "base": "main",
+          "combined_status": "SUCCESS",
+          "draft": false,
           "head": "baaa8053167e0063b4aa80179a72e408f5e5f36e",
-          "mergeable": "UNKNOWN",
+          "mergeable": "MERGEABLE",
           "number": 720,
           "status_checks": [
             {
@@ -143,138 +273,8 @@
           "base": "main",
           "combined_status": "SUCCESS",
           "draft": false,
-          "head": "b3c12e3b7bd0cd29218f302f47cb2ae6b51d09a9",
-          "mergeable": "MERGEABLE",
-          "number": 718,
-          "status_checks": [
-            {
-              "conclusion": "SUCCESS",
-              "context": "Analyze (actions)",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/46311299275/job/141498070001",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SUCCESS",
-              "context": "Enforce oasis-supabase-core backend authority (trusted)",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/46311300512/job/141498092958",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SUCCESS",
-              "context": "Enforce oasis-supabase-core backend authority (advisory)",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/46311300627/job/141498194402",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SUCCESS",
-              "context": "Typecheck, unit test, production build, and Playwright smoke",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/46311300519/job/141498173218",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SUCCESS",
-              "context": "Enforce Catalogue AI-Studio repo ownership boundaries",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/46311300768/job/141498073188",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SUCCESS",
-              "context": "Scan tracked files for secret values (trusted)",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/46311300515/job/141498081861",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SUCCESS",
-              "context": "Scan tracked files for secret values (advisory)",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/46311300553/job/141498077434",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SUCCESS",
-              "context": "Analyze (javascript-typescript)",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/46311299275/job/141498069815",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SUCCESS",
-              "context": "Analyze (python)",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/46311299275/job/141498070063",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SKIPPED",
-              "context": "Enforce oasis-supabase-core backend authority",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/46311300512/job/141498094275",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SKIPPED",
-              "context": "Scan tracked files for secret values",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/46311300515/job/141498083266",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "NEUTRAL",
-              "context": "CodeRabbit",
-              "status": "COMPLETED",
-              "target_url": "https://coderabbit.ai?utm_source=cr_app&utm_medium=github",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SUCCESS",
-              "context": "Codacy Static Code Analysis",
-              "status": "COMPLETED",
-              "target_url": "https://app.codacy.com/gh/oasisbaklawa2006/Oasis-Baklawa-Central/pull-requests/718",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SUCCESS",
-              "context": "CodeQL",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/runs/141498223972",
-              "type": "check_run"
-            },
-            {
-              "context": "Vercel",
-              "state": "SUCCESS",
-              "target_url": "https://vercel.com/oasisbaklawa2006-6222s-projects/oasis-baklawa-central/FuSV46F8LtrZUueQQwPoYyFKzqkg",
-              "type": "status_context"
-            },
-            {
-              "conclusion": "SUCCESS",
-              "context": "Vercel Preview Comments",
-              "status": "COMPLETED",
-              "target_url": "https://vercel.com/github",
-              "type": "check_run"
-            },
-            {
-              "context": "security/snyk (oasisbaklawa2006)",
-              "state": "SUCCESS",
-              "target_url": "https://app.snyk.io/org/oasisbaklawa2006/pr-checks/337afaff-0148-4957-a312-ced7a1493418",
-              "type": "status_context"
-            }
-          ],
-          "title": "fix(deps): ENG-06 Vite 7 / Vitest 4 compatible Central implementation",
-          "updated_at": "2026-11-29T23:39:39Z",
-          "url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/pull/718"
-        },
-        {
-          "base": "main",
-          "combined_status": "SUCCESS",
-          "draft": false,
           "head": "3eb01c9ae2bce33fd22ad9c3886325e4ae1d4fa5",
-          "mergeable": "UNKNOWN",
+          "mergeable": "MERGEABLE",
           "number": 656,
           "status_checks": [
             {
@@ -471,7 +471,7 @@
           "combined_status": "FAILURE",
           "draft": true,
           "head": "b1bc18d7125a02d8f0ab8c131bbf70af3091ffce",
-          "mergeable": "UNKNOWN",
+          "mergeable": "MERGEABLE",
           "number": 705,
           "status_checks": [
             {
@@ -601,7 +601,7 @@
           "combined_status": "SUCCESS",
           "draft": true,
           "head": "8347161b586f8aac6dbb9e78981a1ab0666a175d",
-          "mergeable": "UNKNOWN",
+          "mergeable": "MERGEABLE",
           "number": 717,
           "status_checks": [
             {
@@ -724,7 +724,7 @@
           "combined_status": "SUCCESS",
           "draft": true,
           "head": "c66a2a7c8be52578fc961172e21d76c22de53e60",
-          "mergeable": "UNKNOWN",
+          "mergeable": "MERGEABLE",
           "number": 716,
           "status_checks": [
             {
@@ -977,7 +977,7 @@
           "combined_status": "SUCCESS",
           "draft": true,
           "head": "d08f8d599c97a9cf7f8bdf1ef36e2b0fc9a6b4e6",
-          "mergeable": "UNKNOWN",
+          "mergeable": "MERGEABLE",
           "number": 713,
           "status_checks": [
             {
@@ -1100,7 +1100,7 @@
           "combined_status": "SUCCESS",
           "draft": true,
           "head": "060e0c1a5d769301194fe6a008b6f171c53e0b70",
-          "mergeable": "UNKNOWN",
+          "mergeable": "MERGEABLE",
           "number": 711,
           "status_checks": [
             {
@@ -1223,7 +1223,7 @@
           "combined_status": "FAILURE",
           "draft": false,
           "head": "b5717cc3e99c059775c3bbd1c5f1f32f51d61266",
-          "mergeable": "UNKNOWN",
+          "mergeable": "MERGEABLE",
           "number": 701,
           "status_checks": [
             {
@@ -1332,7 +1332,7 @@
           "combined_status": "SUCCESS",
           "draft": false,
           "head": "be3ce8e5b3d472d71c96dbaccea33c1074b3eedd",
-          "mergeable": "UNKNOWN",
+          "mergeable": "MERGEABLE",
           "number": 661,
           "status_checks": [
             {
@@ -1462,7 +1462,7 @@
           "combined_status": "FAILURE",
           "draft": true,
           "head": "08ae71a73d187c83266afaec976e7ad5606ace6b",
-          "mergeable": "UNKNOWN",
+          "mergeable": "CONFLICTING",
           "number": 462,
           "status_checks": [
             {
@@ -2228,7 +2228,7 @@
           "combined_status": "SUCCESS",
           "draft": false,
           "head": "12dd8410a386e4f586151164f33bbf43a86bd117",
-          "mergeable": "UNKNOWN",
+          "mergeable": "MERGEABLE",
           "number": 498,
           "status_checks": [
             {
