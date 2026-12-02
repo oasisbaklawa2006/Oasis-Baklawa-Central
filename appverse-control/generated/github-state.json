@@ -1,7 +1,7 @@
 {
   "authority": "OBJECTIVE_GITHUB_EVIDENCE_ONLY",
   "clearance_warning": "This file MUST NOT autonomously mark ASM stages CLEARED.",
-  "generated_at": "2026-12-01T11:46:35Z",
+  "generated_at": "2026-12-02T10:49:02Z",
   "repositories": {
     "oasisbaklawa2006/Oasis-Baklawa-Central": {
       "access_status": "readable",
@@ -136,7 +136,7 @@
             }
           ],
           "title": "fix(deps): ENG-06 Vite 7 / Vitest 4 compatible Central implementation",
-          "updated_at": "2026-12-01T07:20:51Z",
+          "updated_at": "2026-12-01T19:32:29Z",
           "url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/pull/718"
         },
         {
@@ -2006,7 +2006,7 @@
           "combined_status": "FAILURE",
           "draft": true,
           "head": "683c14cd52f9d977f47f21cab9ab8515d9186a2a",
-          "mergeable": "MERGEABLE",
+          "mergeable": "UNKNOWN",
           "number": 632,
           "status_checks": [
             {
@@ -2117,7 +2117,7 @@
           "combined_status": "SUCCESS",
           "draft": true,
           "head": "b41facc02bc61f3e7458f090baf3b46100ce1b4e",
-          "mergeable": "MERGEABLE",
+          "mergeable": "UNKNOWN",
           "number": 586,
           "status_checks": [
             {
@@ -2228,7 +2228,7 @@
           "combined_status": "SUCCESS",
           "draft": false,
           "head": "12dd8410a386e4f586151164f33bbf43a86bd117",
-          "mergeable": "MERGEABLE",
+          "mergeable": "UNKNOWN",
           "number": 498,
           "status_checks": [
             {
