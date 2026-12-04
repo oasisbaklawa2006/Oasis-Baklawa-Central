@@ -110,7 +110,7 @@ import {
   packetPlainStatus,
 } from "@/components/whatsapp/operatorInboxTriage";
 import { fetchPacketOwnership } from "@/components/whatsapp/workQueue/workQueueData";
-import { humanize } from "@/components/whatsapp/workQueue/workQueueModel";
+import { buildOwnerLabels } from "@/components/whatsapp/workQueue/workQueueModel";
 import { fetchWhatsAppStaffDirectory } from "@/lib/wa-governance/caseDecisionDesk";
 import { OperatorInboxDraftOrderPanel } from "@/components/whatsapp/OperatorInboxDraftOrderPanel";
 import { OperatorInboxSalesOrderDraftSection } from "@/components/whatsapp/OperatorInboxSalesOrderDraftSection";
@@ -1031,24 +1031,18 @@ export function WhatsAppInbox() {
         ]);
         if (staff) staffDirectoryRef.current = new Map(staff.map((m) => [m.userId, m.displayName]));
         const names = staffDirectoryRef.current ?? new Map<string, string>();
-        const labels = new Map<string, string>();
-        for (const packetId of ids) {
-          const owned = ownership.get(packetId);
-          // Confirmed unassigned only when the lookup was complete; a capped lookup may have cut off its owner.
-          if (!owned) {
-            if (complete) labels.set(packetId, "Unassigned");
-            continue;
-          }
-          const owner = !owned.ownerUserId
-            ? "Unassigned"
-            : owned.ownerUserId === user?.id
-              ? "You"
-              : names.get(owned.ownerUserId) ?? "Another colleague";
-          labels.set(packetId, owned.department ? `${humanize(owned.department)} · ${owner}` : owner);
-        }
+        const labels = buildOwnerLabels({
+          packetIds: ids,
+          ownership,
+          complete,
+          meUserId: user?.id ?? null,
+          staffNames: names,
+        });
         if (!run.cancelled) setTeamOwnerLabels(labels);
       } catch {
-        // Team/owner is a read-only convenience; the list still works and shows "Unassigned".
+        // Ownership could not be read. Drop the previous labels so a stale owner (or a stale "Unassigned") is
+        // never shown as current; rows simply omit the owner line until the next successful lookup.
+        if (!run.cancelled) setTeamOwnerLabels(new Map());
       }
     })();
     return () => {

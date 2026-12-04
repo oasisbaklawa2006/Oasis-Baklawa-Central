@@ -4,6 +4,7 @@ import {
   applyWorkQueueFilters,
   availableActions,
   needsOverrideReason,
+  buildOwnerLabels,
   buildQueueItems,
   classifyView,
   countByView,
@@ -306,5 +307,33 @@ describe("unanswered customer message classification", () => {
     const shown = applyWorkQueueFilters(items, { ...DEFAULT_WORK_QUEUE_FILTERS });
     expect(shown.map((item) => item.taskId)).toEqual(["m2", "m1"]);
     expect(countByView(items).needs_action).toBe(2);
+  });
+});
+
+describe("buildOwnerLabels", () => {
+  const ownership = new Map([
+    ["p-mine", { department: "CUSTOMER_SERVICE", ownerUserId: ME }],
+    ["p-other", { department: "SALES", ownerUserId: OTHER }],
+    ["p-open", { department: "CUSTOMER_SERVICE", ownerUserId: null }],
+  ]);
+  const base = { packetIds: ["p-mine", "p-other", "p-open", "p-none"], ownership, meUserId: ME, staffNames: new Map([[OTHER, "Asha"]]) };
+
+  it("labels owners and confirms Unassigned only after a complete lookup", () => {
+    const labels = buildOwnerLabels({ ...base, complete: true });
+    expect(labels.get("p-mine")).toBe("Customer Service · You");
+    expect(labels.get("p-other")).toBe("Sales · Asha");
+    expect(labels.get("p-open")).toBe("Customer Service · Unassigned");
+    expect(labels.get("p-none")).toBe("Unassigned");
+  });
+
+  it("never calls a packet Unassigned when the lookup was capped", () => {
+    const labels = buildOwnerLabels({ ...base, complete: false });
+    expect(labels.has("p-none")).toBe(false);
+    expect(labels.get("p-mine")).toBe("Customer Service · You");
+  });
+
+  it("falls back to a neutral name for an owner missing from the staff directory", () => {
+    const labels = buildOwnerLabels({ ...base, complete: true, staffNames: new Map() });
+    expect(labels.get("p-other")).toBe("Sales · Another colleague");
   });
 });

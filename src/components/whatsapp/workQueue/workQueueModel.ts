@@ -309,3 +309,34 @@ export function ownershipErrorMessage(raw: string): string {
   if (/assignee is not an active user/i.test(raw)) return "That person cannot take WhatsApp tasks.";
   return "The action could not be completed. Nothing was changed. Please try again.";
 }
+
+export type OwnedPacket = { department: string; ownerUserId: string | null };
+
+/**
+ * "Team · Owner" labels for the conversation list. A packet is labelled "Unassigned" only when the lookup was
+ * complete and found no open task; when it was capped (`complete` false) a packet with no entry gets no label
+ * at all, because its real owner may simply have been cut off.
+ */
+export function buildOwnerLabels(input: {
+  packetIds: readonly string[];
+  ownership: ReadonlyMap<string, OwnedPacket>;
+  complete: boolean;
+  meUserId: string | null;
+  staffNames: ReadonlyMap<string, string>;
+}): Map<string, string> {
+  const labels = new Map<string, string>();
+  for (const packetId of input.packetIds) {
+    const owned = input.ownership.get(packetId);
+    if (!owned) {
+      if (input.complete) labels.set(packetId, "Unassigned");
+      continue;
+    }
+    const owner = !owned.ownerUserId
+      ? "Unassigned"
+      : owned.ownerUserId === input.meUserId
+        ? "You"
+        : input.staffNames.get(owned.ownerUserId) ?? "Another colleague";
+    labels.set(packetId, owned.department ? `${humanize(owned.department)} · ${owner}` : owner);
+  }
+  return labels;
+}

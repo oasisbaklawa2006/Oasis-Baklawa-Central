@@ -23,4 +23,11 @@ describe("WhatsAppInbox order-tools placeholder layout", () => {
     const next = source.slice(at, at + 400).split("\n")[1] ?? "";
     expect(next).toContain("lg:w-80");
   });
+
+  it("drops stale owner labels when the ownership lookup fails", () => {
+    const at = source.indexOf("setTeamOwnerLabels(labels)");
+    expect(at).toBeGreaterThan(-1);
+    const afterLookup = source.slice(at, at + 700);
+    expect(afterLookup).toContain("setTeamOwnerLabels(new Map())");
+  });
 });
