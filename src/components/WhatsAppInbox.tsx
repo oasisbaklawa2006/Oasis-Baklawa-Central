@@ -979,7 +979,7 @@ export function WhatsAppInbox() {
       ) {
         return false;
       }
-      if (unansweredOnly && !isLastMessageInboundUnanswered(p.messages ?? [])) return false;
+      if (unansweredOnly && !packetNeedsReview(p.messages)) return false;
       if (!q) return true;
       const preview = operatorInboxPacketPreviewSummary(p).toLowerCase();
       const fullText = packetSearchIndex.get(p.id) ?? "";
@@ -1023,7 +1023,7 @@ export function WhatsAppInbox() {
     void (async () => {
       try {
         const ids = ownershipPacketKey.split(",");
-        const [ownership, staff] = await Promise.all([
+        const [{ ownership, complete }, staff] = await Promise.all([
           fetchPacketOwnership(supabase, ids),
           staffDirectoryRef.current
             ? Promise.resolve(null)
@@ -1034,9 +1034,9 @@ export function WhatsAppInbox() {
         const labels = new Map<string, string>();
         for (const packetId of ids) {
           const owned = ownership.get(packetId);
-          // The lookup succeeded for every requested id, so a packet with no open task is confirmed unassigned.
+          // Confirmed unassigned only when the lookup was complete; a capped lookup may have cut off its owner.
           if (!owned) {
-            labels.set(packetId, "Unassigned");
+            if (complete) labels.set(packetId, "Unassigned");
             continue;
           }
           const owner = !owned.ownerUserId

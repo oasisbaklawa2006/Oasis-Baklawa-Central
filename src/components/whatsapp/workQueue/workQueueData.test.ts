@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
-import { fetchNeedsActionCount, fetchReplyStates, readReplyStates } from "./workQueueData";
+import { fetchNeedsActionCount, fetchPacketOwnership, fetchReplyStates, readReplyStates } from "./workQueueData";
 
 type Row = { packet_id: string; direction: string; content: string | null; created_at: string; status?: string; provider?: string };
 
@@ -189,5 +189,22 @@ describe("fetchNeedsActionCount", () => {
     const tasks = Array.from({ length: 500 }, (_, i) => taskRow(`t${i}`));
     const client = badgeClient({ tasks, messages: [] });
     expect(await fetchNeedsActionCount(client, "me")).toBeNull();
+  });
+});
+
+describe("fetchPacketOwnership", () => {
+  it("returns owners for packets with an open task and marks the lookup complete", async () => {
+    const client = badgeClient({ tasks: [{ ...taskRow("a"), assigned_user_id: "u-1" }], messages: [] });
+    const { ownership, complete } = await fetchPacketOwnership(client, ["packet-a", "packet-b"]);
+    expect(complete).toBe(true);
+    expect(ownership.get("packet-a")).toMatchObject({ ownerUserId: "u-1", department: "CUSTOMER_SERVICE" });
+    expect(ownership.has("packet-b")).toBe(false);
+  });
+
+  it("marks the lookup incomplete when the row cap is reached, so absent packets are not 'Unassigned'", async () => {
+    const tasks = Array.from({ length: 500 }, (_, i) => taskRow(`t${i}`));
+    const client = badgeClient({ tasks, messages: [] });
+    const { complete } = await fetchPacketOwnership(client, ["packet-t0"]);
+    expect(complete).toBe(false);
   });
 });

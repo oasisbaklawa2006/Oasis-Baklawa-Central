@@ -264,15 +264,17 @@ export type PacketOwnership = { department: string; ownerUserId: string | null }
 
 /**
  * Team and owner for the conversation list, from the open department task of each packet's case.
- * Only open tasks are selected before the limit applies. Packets without an open task are absent from the result;
- * the caller decides how to label them, and only after a successful lookup.
+ * Only open tasks are selected before the limit applies. Packets without an open task are absent from the
+ * result. `complete` is false when a chunk hit the row cap, in which case an absent packet may still have an
+ * owner, so the caller must not label it "Unassigned".
  */
 export async function fetchPacketOwnership(
   client: SupabaseClient,
   packetIds: readonly string[],
-): Promise<Map<string, PacketOwnership>> {
+): Promise<{ ownership: Map<string, PacketOwnership>; complete: boolean }> {
   const db = untyped(client);
   const out = new Map<string, PacketOwnership>();
+  let complete = true;
   for (const ids of chunk(packetIds, ID_CHUNK)) {
     const { data, error } = await (db
       .from("whatsapp_case_department_tasks")
@@ -282,11 +284,13 @@ export async function fetchPacketOwnership(
       .order("created_at", { ascending: false })
       .limit(ACTIVE_LIMIT) as unknown as QueryResult);
     if (error) throw new Error(error.message || "PACKET_OWNERSHIP_FAILED");
-    for (const row of (data as Row[] | null) ?? []) {
+    const rows = (data as Row[] | null) ?? [];
+    // The cap applies to the whole chunk, not per packet: older tasks may have been cut off.
+    if (rows.length >= ACTIVE_LIMIT) complete = false;
+    for (const row of rows) {
       const task = parseTask(row);
       const packetId = task?.whatsapp_communication_cases?.packet_id;
       if (!task || !packetId) continue;
-      if (task.status !== "OPEN" && task.status !== "IN_PROGRESS" && task.status !== "BLOCKED") continue;
       if (out.has(packetId)) continue; // newest open task wins
       out.set(packetId, {
         department: (task.department || task.whatsapp_communication_cases?.accountable_team || "").toUpperCase(),
@@ -294,7 +298,7 @@ export async function fetchPacketOwnership(
       });
     }
   }
-  return out;
+  return { ownership: out, complete };
 }
 
 export type WorkQueueSnapshot = {
