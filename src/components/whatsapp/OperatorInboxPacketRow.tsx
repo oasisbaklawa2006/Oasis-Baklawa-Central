@@ -22,7 +22,7 @@ export interface OperatorInboxPacketRowProps {
   rowId?: string;
   /** Denser layout for virtualized list */
   compact?: boolean;
-  /** Plain-English "Team · Owner" line, e.g. "Customer Service · Unassigned". */
+  /** Plain-English "Team · Owner" line. Omitted (no line) when ownership could not be read; never guessed. */
   teamOwnerLabel?: string;
 }
 
@@ -34,7 +34,7 @@ export function OperatorInboxPacketRow({
   onPin,
   rowId,
   compact = false,
-  teamOwnerLabel = "Unassigned",
+  teamOwnerLabel,
 }: OperatorInboxPacketRowProps) {
   const stitchedText = packetStitchedPlainText(packet.stitched_content);
   const intent = inferLocalIntentFromText(stitchedText);
@@ -111,9 +111,11 @@ export function OperatorInboxPacketRow({
           {formatDistanceToNow(new Date(packet.last_message_at), { addSuffix: true })}
         </span>
       </div>
-      <p className="mt-0.5 truncate text-xs text-gray-500" data-operator-inbox-team-owner>
-        {teamOwnerLabel}
-      </p>
+      {teamOwnerLabel ? (
+        <p className="mt-0.5 truncate text-xs text-gray-500" data-operator-inbox-team-owner>
+          {teamOwnerLabel}
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -1014,7 +1014,7 @@ export function WhatsAppInbox() {
   const [teamOwnerLabels, setTeamOwnerLabels] = useState<ReadonlyMap<string, string>>(() => new Map());
   const staffDirectoryRef = useRef<Map<string, string> | null>(null);
   const ownershipPacketKey = useMemo(
-    () => orderedPackets.slice(0, 150).map((p) => p.id).join(","),
+    () => orderedPackets.slice(0, 600).map((p) => p.id).join(","),
     [orderedPackets],
   );
   useEffect(() => {
@@ -1032,7 +1032,13 @@ export function WhatsAppInbox() {
         if (staff) staffDirectoryRef.current = new Map(staff.map((m) => [m.userId, m.displayName]));
         const names = staffDirectoryRef.current ?? new Map<string, string>();
         const labels = new Map<string, string>();
-        for (const [packetId, owned] of ownership) {
+        for (const packetId of ids) {
+          const owned = ownership.get(packetId);
+          // The lookup succeeded for every requested id, so a packet with no open task is confirmed unassigned.
+          if (!owned) {
+            labels.set(packetId, "Unassigned");
+            continue;
+          }
           const owner = !owned.ownerUserId
             ? "Unassigned"
             : owned.ownerUserId === user?.id
@@ -1048,7 +1054,8 @@ export function WhatsAppInbox() {
     return () => {
       run.cancelled = true;
     };
-  }, [ownershipPacketKey, user?.id]);
+    // obsRefreshKey changes on every inbox (re)load, so owners are re-read even when the packet ids are unchanged.
+  }, [ownershipPacketKey, user?.id, obsRefreshKey]);
 
 
   const selectPacketAtIndex = useCallback(
@@ -2148,7 +2155,7 @@ export function WhatsAppInbox() {
               </div>
 
               {!showOrderTools ? (
-                <div className="w-full shrink-0 border-t border-slate-200 bg-slate-100/90 px-3 py-2" data-operator-inbox-order-tools-closed>
+                <div className="w-full shrink-0 border-t border-slate-200 bg-slate-100/90 px-3 py-2 lg:w-80 lg:self-start lg:border-l lg:border-t-0" data-operator-inbox-order-tools-closed>
                   <Button
                     type="button"
                     variant="outline"
@@ -2162,7 +2169,7 @@ export function WhatsAppInbox() {
                   </Button>
                 </div>
               ) : !insightsAsideExpanded ? (
-                <div className="w-full shrink-0 border-t border-slate-200 bg-slate-100/90 px-3 py-2">
+                <div className="w-full shrink-0 border-t border-slate-200 bg-slate-100/90 px-3 py-2 lg:w-80 lg:self-start lg:border-l lg:border-t-0">
                   <Button
                     type="button"
                     variant="outline"

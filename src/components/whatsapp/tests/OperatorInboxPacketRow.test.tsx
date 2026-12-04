@@ -41,7 +41,8 @@ describe("OperatorInboxPacketRow", () => {
     expect(screen.queryByText("No reply yet")).toBeNull();
     expect(screen.getByText("Replied")).toBeTruthy();
     expect(container.textContent).not.toMatch(/in \d+ · out \d+|fragments|SLA /);
-    expect(screen.getByText("Unassigned")).toBeTruthy();
+    // Ownership was not read, so no owner line is shown: never a guessed "Unassigned".
+    expect(container.querySelector("[data-operator-inbox-team-owner]")).toBeNull();
   });
 
   it("clamps the snippet to two lines", () => {
