@@ -11,8 +11,8 @@ import {
   packetPlainStatus,
 } from "../operatorInboxTriage";
 
-function msg(id: string, direction: "inbound" | "outbound", at: string, content = id): Message {
-  return { id, content, message_type: "text", direction, created_at: at, packet_sequence: null };
+function msg(id: string, direction: "inbound" | "outbound", at: string, content = id, extra: Partial<Message> = {}): Message {
+  return { id, content, message_type: "text", direction, created_at: at, packet_sequence: null, ...extra };
 }
 
 const inboundOnly = [msg("a", "inbound", "2026-12-04T10:00:00Z", "Hello,\n  need 75  boxes")];
@@ -55,5 +55,21 @@ describe("operator inbox triage", () => {
     expect(orderToolsVisible(0, false)).toBe(false);
     expect(orderToolsVisible(0, true)).toBe(true);
     expect(orderToolsVisible(3, false)).toBe(true);
+  });
+
+  it("does not treat a hard-failed operator reply as a reply", () => {
+    const failed = msg("f", "outbound", "2026-12-04T10:05:00Z", "f", { provider: "operator_reply", status: "failed" });
+    const sent = msg("s", "outbound", "2026-12-04T10:05:00Z", "s", { provider: "operator_reply", status: "sent" });
+    const first = msg("a", "inbound", "2026-12-04T10:00:00Z");
+    expect(packetNeedsReview([first, failed])).toBe(true);
+    expect(packetPlainStatus([first, failed]).tone).toBe("needs_review");
+    expect(packetNeedsReview([first, sent])).toBe(false);
+    expect(packetNeedsReview([first, sent, msg("c", "inbound", "2026-12-04T10:10:00Z")])).toBe(true);
+  });
+
+  it("keeps a conversation visible when its history did not load", () => {
+    const base = { exceptionQueueOnly: true, requiresAttention: false };
+    expect(exceptionQueueKeepsPacket({ ...base, messages: [] })).toBe(true);
+    expect(exceptionQueueKeepsPacket({ ...base, messages: undefined })).toBe(true);
   });
 });

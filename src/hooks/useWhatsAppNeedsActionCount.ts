@@ -17,10 +17,13 @@ export function useWhatsAppNeedsActionCount(enabled: boolean, meUserId: string |
       return;
     }
     let cancelled = false;
+    let latest = 0;
     const load = async () => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      const request = ++latest;
       const next = await fetchNeedsActionCount(supabase, meUserId);
-      if (!cancelled) setCount(next);
+      // Only the newest request may write, so a slow older load cannot overwrite a fresher count.
+      if (!cancelled && request === latest) setCount(next);
     };
     void load();
     const timer = window.setInterval(() => void load(), POLL_MS);

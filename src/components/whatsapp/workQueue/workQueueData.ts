@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchWhatsAppOwnershipSupervisor, fetchWhatsAppStaffDirectory } from "@/lib/wa-governance/caseDecisionDesk";
+import type { Message } from "../operatorInboxTypes";
+import { isHardFailedOperatorReply } from "../operatorInboxUtils";
 import { buildQueueItems, countByView } from "./workQueueModel";
 import type { WorkQueueContact, WorkQueueReplyState, WorkQueueStaff, WorkQueueTaskRow } from "./workQueueModel";
 
@@ -18,15 +20,17 @@ const TASK_COLUMNS =
 
 type Row = Record<string, unknown>;
 type QueryResult = PromiseLike<{ data: unknown; error: { message?: string } | null }>;
+type InFilter = QueryResult & {
+  in: (column: string, values: readonly string[]) => InFilter;
+  order: (column: string, options?: { ascending?: boolean }) => {
+    limit: (count: number) => QueryResult;
+    range: (from: number, to: number) => QueryResult;
+  };
+};
 type UntypedClient = {
   from: (table: string) => {
     select: (columns: string) => {
-      in: (column: string, values: readonly string[]) => QueryResult & {
-        order: (column: string, options?: { ascending?: boolean }) => {
-          limit: (count: number) => QueryResult;
-          range: (from: number, to: number) => QueryResult;
-        };
-      };
+      in: (column: string, values: readonly string[]) => InFilter;
       eq: (column: string, value: string) => {
         order: (column: string, options?: { ascending?: boolean }) => { limit: (count: number) => QueryResult };
       };
@@ -122,37 +126,45 @@ const REPLY_MAX_PAGES = 3;
 
 /**
  * Newest-first read of messages to decide, per packet, whether the customer is waiting for a reply.
- * A packet is only reported when its newest message was actually seen; a failed or truncated read leaves it
- * out, so the queue falls back to the case status instead of guessing.
+ * A packet is only reported when its newest delivered message was actually seen. `complete` is false when
+ * any read failed or was cut short, so callers that must not show a wrong number (the nav badge) can bail
+ * out, while the queue itself falls back to the case status for packets that were not reported.
+ * A hard-failed operator reply never reached the customer, so it is ignored.
  */
-export async function fetchReplyStates(
+export async function readReplyStates(
   client: SupabaseClient,
   packetIds: readonly string[],
-): Promise<Map<string, WorkQueueReplyState>> {
+): Promise<{ states: Map<string, WorkQueueReplyState>; complete: boolean }> {
   const db = untyped(client);
   const states = new Map<string, WorkQueueReplyState>();
+  let complete = true;
   for (const ids of chunk(packetIds, REPLY_PACKET_CHUNK)) {
     const wanted = new Set(ids);
     const newestSeen = new Set<string>();
     const lastInbound = new Map<string, { at: string | null; content: string | null }>();
     try {
-      for (let page = 0; page < REPLY_MAX_PAGES; page += 1) {
+      let reachedEnd = false;
+      for (let page = 0; page < REPLY_MAX_PAGES && !reachedEnd; page += 1) {
         const from = page * REPLY_PAGE_SIZE;
         const { data, error } = await (db
           .from("whatsapp_messages")
-          .select("packet_id,direction,content,created_at")
+          .select("packet_id,direction,content,created_at,status,provider")
           .in("packet_id", ids)
           .order("created_at", { ascending: false })
           .range(from, from + REPLY_PAGE_SIZE - 1) as unknown as QueryResult);
-        if (error) break;
+        if (error) {
+          complete = false;
+          break;
+        }
         const rows = (data as Row[] | null) ?? [];
         for (const row of rows) {
           const packetId = str(row.packet_id);
           if (!packetId || !wanted.has(packetId)) continue;
           const direction = str(row.direction);
+          if (isHardFailedOperatorReply(asMessage(row, direction))) continue;
           if (!newestSeen.has(packetId)) {
             newestSeen.add(packetId);
-            // Newest message overall: inbound means nobody has replied since the customer wrote.
+            // Newest delivered message: inbound means nobody has replied since the customer wrote.
             states.set(packetId, {
               unanswered: direction === "inbound",
               lastInboundAt: direction === "inbound" ? str(row.created_at) : null,
@@ -163,10 +175,11 @@ export async function fetchReplyStates(
             lastInbound.set(packetId, { at: str(row.created_at), content: str(row.content) });
           }
         }
-        if (rows.length < REPLY_PAGE_SIZE) break;
+        if (rows.length < REPLY_PAGE_SIZE) reachedEnd = true;
+        else if (page === REPLY_MAX_PAGES - 1) complete = false; // more history than we are willing to page
       }
     } catch {
-      // Non-fatal: classification falls back to case status for this chunk.
+      complete = false;
     }
     for (const [packetId, state] of states) {
       if (!wanted.has(packetId) || state.unanswered) continue;
@@ -174,7 +187,28 @@ export async function fetchReplyStates(
       states.set(packetId, { ...state, lastInboundAt: inbound?.at ?? null, lastInboundSnippet: inbound?.content ?? null });
     }
   }
-  return states;
+  return { states, complete };
+}
+
+/** Queue view: unreported packets simply fall back to the case status. */
+export async function fetchReplyStates(
+  client: SupabaseClient,
+  packetIds: readonly string[],
+): Promise<Map<string, WorkQueueReplyState>> {
+  return (await readReplyStates(client, packetIds)).states;
+}
+
+function asMessage(row: Row, direction: string | null): Message {
+  return {
+    id: "",
+    content: null,
+    message_type: "",
+    direction: direction === "outbound" ? "outbound" : "inbound",
+    created_at: null,
+    packet_sequence: null,
+    status: str(row.status),
+    provider: str(row.provider),
+  };
 }
 
 /**
@@ -194,9 +228,14 @@ async function loadNeedsActionCount(client: SupabaseClient, meUserId: string | n
     .order("due_at", { ascending: true })
     .limit(ACTIVE_LIMIT) as unknown as QueryResult);
   if (error) return null;
-  const tasks = ((data as Row[] | null) ?? []).map(parseTask).filter((task): task is WorkQueueTaskRow => task !== null);
+  const rows = (data as Row[] | null) ?? [];
+  // A capped sample could hide actionable work behind earlier-due waiting tasks: unknown, not zero.
+  if (rows.length >= ACTIVE_LIMIT) return null;
+  const tasks = rows.map(parseTask).filter((task): task is WorkQueueTaskRow => task !== null);
   const packetIds = [...new Set(tasks.map((task) => task.whatsapp_communication_cases?.packet_id).filter((id): id is string => Boolean(id)))];
-  const replyStates = await fetchReplyStates(client, packetIds);
+  const { states: replyStates, complete } = await readReplyStates(client, packetIds);
+  // A partial read could leave a waiting-looking task uncounted: unknown, not zero.
+  if (!complete) return null;
   const contacts: WorkQueueContact[] = packetIds.map((packetId) => {
     const reply = replyStates.get(packetId);
     return { packetId, customerName: null, phoneNumber: null, ...(reply ? { reply } : {}) };
@@ -209,7 +248,8 @@ export type PacketOwnership = { department: string; ownerUserId: string | null }
 
 /**
  * Team and owner for the conversation list, from the open department task of each packet's case.
- * Packets without an open task are simply absent, so the list shows "Unassigned" rather than inventing a team.
+ * Only open tasks are selected before the limit applies. Packets without an open task are absent from the result;
+ * the caller decides how to label them, and only after a successful lookup.
  */
 export async function fetchPacketOwnership(
   client: SupabaseClient,
@@ -221,6 +261,7 @@ export async function fetchPacketOwnership(
     const { data, error } = await (db
       .from("whatsapp_case_department_tasks")
       .select(TASK_COLUMNS)
+      .in("status", ["OPEN", "IN_PROGRESS", "BLOCKED"])
       .in("whatsapp_communication_cases.packet_id", ids)
       .order("created_at", { ascending: false })
       .limit(ACTIVE_LIMIT) as unknown as QueryResult);
