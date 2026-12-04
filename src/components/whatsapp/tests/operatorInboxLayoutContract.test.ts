@@ -30,4 +30,15 @@ describe("WhatsAppInbox order-tools placeholder layout", () => {
     const afterLookup = source.slice(at, at + 700);
     expect(afterLookup).toContain("setTeamOwnerLabels(new Map())");
   });
+
+  it("keeps load warnings until replacement packets are ready, so a failed silent refresh stays flagged", () => {
+    const start = source.indexOf("const loadPackets = useCallback(");
+    const firstAwait = source.indexOf("await ", start);
+    expect(start).toBeGreaterThan(-1);
+    expect(firstAwait).toBeGreaterThan(start);
+    // No clearing of the warnings before the first await (i.e. before the refresh has succeeded).
+    expect(source.slice(start, firstAwait)).not.toContain("setMessagesBatchWarnings([])");
+    // On success the warnings are replaced unconditionally (an empty list clears them).
+    expect(source).toContain("setMessagesBatchWarnings([...batchMessageErrors, ...governanceWarnings]);");
+  });
 });
