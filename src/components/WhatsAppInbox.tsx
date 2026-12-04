@@ -1019,7 +1019,7 @@ export function WhatsAppInbox() {
   );
   useEffect(() => {
     if (!ownershipPacketKey) return;
-    let cancelled = false;
+    const run = { cancelled: false };
     void (async () => {
       try {
         const ids = ownershipPacketKey.split(",");
@@ -1040,13 +1040,13 @@ export function WhatsAppInbox() {
               : names.get(owned.ownerUserId) ?? "Another colleague";
           labels.set(packetId, owned.department ? `${humanize(owned.department)} · ${owner}` : owner);
         }
-        if (!cancelled) setTeamOwnerLabels(labels);
+        if (!run.cancelled) setTeamOwnerLabels(labels);
       } catch {
         // Team/owner is a read-only convenience; the list still works and shows "Unassigned".
       }
     })();
     return () => {
-      cancelled = true;
+      run.cancelled = true;
     };
   }, [ownershipPacketKey, user?.id]);
 
@@ -2154,7 +2154,9 @@ export function WhatsAppInbox() {
                     variant="outline"
                     size="sm"
                     className="h-9 w-full text-xs font-medium text-slate-800"
-                    onClick={() => setOrderToolsOpened(true)}
+                    onClick={() => {
+                      setOrderToolsOpened(true);
+                    }}
                   >
                     Open order tools (no order lines found in this conversation)
                   </Button>

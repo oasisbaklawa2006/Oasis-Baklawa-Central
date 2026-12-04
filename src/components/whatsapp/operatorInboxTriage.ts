@@ -40,8 +40,8 @@ export function packetPlainStatus(messages: readonly Message[] | null | undefine
 /** Newest customer message text, flattened to one line for a two-line list snippet. */
 export function latestInboundSnippet(messages: readonly Message[] | null | undefined, max = 160): string {
   const inbound = sortMessagesChronological([...(messages ?? [])]).filter((m) => m.direction === "inbound");
-  const last = inbound[inbound.length - 1];
-  const flat = (last?.content ?? "").replace(/\s+/g, " ").trim();
+  if (inbound.length === 0) return "";
+  const flat = (inbound[inbound.length - 1].content ?? "").replace(/\s+/g, " ").trim();
   if (!flat) return "";
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 }

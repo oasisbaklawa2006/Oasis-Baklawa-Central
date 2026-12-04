@@ -187,7 +187,9 @@ const AdminLayout = () => {
           {canSeeWhatsAppInbox && hasAccess("support") && (
             <NavLink
               to="/admin/operator-inbox"
-              onClick={() => setSidebarOpen(false)}
+              onClick={() => {
+                setSidebarOpen(false);
+              }}
               data-nav-primary-whatsapp-inbox
               className={({ isActive }) => `mb-4 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${isActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted"}`}
             >

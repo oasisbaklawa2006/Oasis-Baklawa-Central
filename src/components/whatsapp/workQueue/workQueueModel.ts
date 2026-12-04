@@ -166,9 +166,10 @@ export function buildQueueItems(input: {
     const caseRow = task.whatsapp_communication_cases;
     if (!caseRow) continue;
     const contact = contactByPacket.get(caseRow.packet_id);
-    const view = classifyView(task, caseRow, input.meUserId, contact?.reply?.unanswered === true);
+    const reply = contact?.reply;
+    const view = classifyView(task, caseRow, input.meUserId, reply?.unanswered === true);
     if (!view) continue;
-    const newMessage = contact?.reply?.unanswered === true && view !== "completed";
+    const newMessage = reply?.unanswered === true && view !== "completed";
     const phone = contact?.phoneNumber ?? null;
     const name = contact?.customerName?.trim() || null;
     const dueAt = task.due_at ?? caseRow.next_action_due_at;
@@ -179,7 +180,7 @@ export function buildQueueItems(input: {
       customerLabel: name ?? (phone ? `+${phone.replace(/^\+/, "")}` : "Unknown sender"),
       phoneNumber: phone,
       identity: caseRow.company_id ? "verified" : "unverified",
-      summary: oneLine(newMessage ? contact?.reply?.lastInboundSnippet || task.instructions || "" : task.instructions || "", 180),
+      summary: oneLine(newMessage && reply ? reply.lastInboundSnippet || task.instructions || "" : task.instructions || "", 180),
       caseType: caseRow.case_type,
       department: (task.department || caseRow.accountable_team || "").toUpperCase(),
       ownerUserId: task.assigned_user_id,
@@ -187,7 +188,7 @@ export function buildQueueItems(input: {
       nextAction: oneLine(newMessage ? "Assign or reply" : caseRow.next_action || humanize(task.task_type), 120),
       newMessage,
       statusLabel: view === "completed" ? "Completed" : newMessage ? NEW_MESSAGE_LABEL : humanize(caseRow.status) || "Open",
-      lastInboundAt: contact?.reply?.lastInboundAt ?? null,
+      lastInboundAt: reply?.lastInboundAt ?? null,
       dueAt,
       urgency: view === "completed" ? "normal" : urgencyOf(dueAt, input.now),
       taskStatus: task.status,

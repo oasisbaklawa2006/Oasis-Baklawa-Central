@@ -182,27 +182,27 @@ export async function fetchReplyStates(
  * (it reuses buildQueueItems), but skips names, staff and supervisor lookups. Returns null when unreadable
  * so the badge hides instead of showing a wrong number.
  */
-export async function fetchNeedsActionCount(client: SupabaseClient, meUserId: string | null): Promise<number | null> {
-  try {
-    const { data, error } = await (untyped(client)
-      .from("whatsapp_case_department_tasks")
-      .select(TASK_COLUMNS)
-      .in("status", ["OPEN", "IN_PROGRESS", "BLOCKED"])
-      .order("due_at", { ascending: true })
-      .limit(ACTIVE_LIMIT) as unknown as QueryResult);
-    if (error) return null;
-    const tasks = ((data as Row[] | null) ?? []).map(parseTask).filter((task): task is WorkQueueTaskRow => task !== null);
-    const packetIds = [...new Set(tasks.map((task) => task.whatsapp_communication_cases?.packet_id).filter((id): id is string => Boolean(id)))];
-    const replyStates = await fetchReplyStates(client, packetIds);
-    const contacts: WorkQueueContact[] = packetIds.map((packetId) => {
-      const reply = replyStates.get(packetId);
-      return { packetId, customerName: null, phoneNumber: null, ...(reply ? { reply } : {}) };
-    });
-    const items = buildQueueItems({ tasks, contacts, staff: [], meUserId, now: Date.now() });
-    return countByView(items).needs_action;
-  } catch {
-    return null;
-  }
+export function fetchNeedsActionCount(client: SupabaseClient, meUserId: string | null): Promise<number | null> {
+  return loadNeedsActionCount(client, meUserId).catch(() => null);
+}
+
+async function loadNeedsActionCount(client: SupabaseClient, meUserId: string | null): Promise<number | null> {
+  const { data, error } = await (untyped(client)
+    .from("whatsapp_case_department_tasks")
+    .select(TASK_COLUMNS)
+    .in("status", ["OPEN", "IN_PROGRESS", "BLOCKED"])
+    .order("due_at", { ascending: true })
+    .limit(ACTIVE_LIMIT) as unknown as QueryResult);
+  if (error) return null;
+  const tasks = ((data as Row[] | null) ?? []).map(parseTask).filter((task): task is WorkQueueTaskRow => task !== null);
+  const packetIds = [...new Set(tasks.map((task) => task.whatsapp_communication_cases?.packet_id).filter((id): id is string => Boolean(id)))];
+  const replyStates = await fetchReplyStates(client, packetIds);
+  const contacts: WorkQueueContact[] = packetIds.map((packetId) => {
+    const reply = replyStates.get(packetId);
+    return { packetId, customerName: null, phoneNumber: null, ...(reply ? { reply } : {}) };
+  });
+  const items = buildQueueItems({ tasks, contacts, staff: [], meUserId, now: Date.now() });
+  return countByView(items).needs_action;
 }
 
 export type PacketOwnership = { department: string; ownerUserId: string | null };
