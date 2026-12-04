@@ -12,6 +12,8 @@ import { canResolveCommercialComplaint, COMPLAINT_FINANCE_ROUTE } from "@/lib/su
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
 import { useApplicationBadge } from "@/hooks/useApplicationBadge";
+import { useWhatsAppNeedsActionCount } from "@/hooks/useWhatsAppNeedsActionCount";
+import { useWhatsAppPermissions } from "@/hooks/useWhatsAppPermissions";
 import { showsPendingApplicationBadge } from "@/components/adminNavBadges";
 import logoImg from "@/assets/logo-open.png";
 import PanicAlertBanner from "@/components/PanicAlertBanner";
@@ -45,6 +47,9 @@ const AdminLayout = () => {
   const isAdmin = role === "SUPER_ADMIN" || role === "ADMIN";
   const pendingApplications = useApplicationBadge(isAdmin);
   useAdminRealtimeToasts(!!user && !authLoading);
+  const waPermissions = useWhatsAppPermissions();
+  const canSeeWhatsAppInbox = !waPermissions.loading && waPermissions.has("wa.intake.read");
+  const whatsAppNeedsAction = useWhatsAppNeedsActionCount(canSeeWhatsAppInbox, user?.id ?? null);
 
   const navSections: { title: string; items: NavItem[] }[] = [
     {
@@ -121,7 +126,6 @@ const AdminLayout = () => {
         { to: "/admin/audit", icon: Shield, label: t("Audit Trail"), moduleKey: "audit" },
         { to: "/admin/inventory", icon: PackageCheck, label: t("Factory Stock"), moduleKey: "inventory" },
         { to: "/admin/support", icon: Headphones, label: t("Support"), moduleKey: "support" },
-        { to: "/admin/operator-inbox", icon: MessageCircle, label: "WhatsApp Inbox", moduleKey: "support" },
         { to: "/admin/logistics", icon: Truck, label: t("Logistics"), moduleKey: "settings" },
         { to: "/admin/notifications", icon: Bell, label: t("Notifications"), moduleKey: "settings" },
         { to: "/admin/announcements", icon: Megaphone, label: t("Announcements"), moduleKey: "settings" },
@@ -180,6 +184,28 @@ const AdminLayout = () => {
         </div>
 
         <div className="flex-1 overflow-y-auto px-3 py-4">
+          {canSeeWhatsAppInbox && hasAccess("support") && (
+            <NavLink
+              to="/admin/operator-inbox"
+              onClick={() => {
+                setSidebarOpen(false);
+              }}
+              data-nav-primary-whatsapp-inbox
+              className={({ isActive }) => `mb-4 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${isActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted"}`}
+            >
+              <MessageCircle size={18} />
+              <span className="flex-1">WhatsApp Inbox</span>
+              {whatsAppNeedsAction !== null && whatsAppNeedsAction > 0 && (
+                <span
+                  className="ml-auto flex h-[20px] min-w-[20px] items-center justify-center rounded-full bg-destructive px-1.5 text-[11px] font-bold text-destructive-foreground"
+                  aria-label={`${whatsAppNeedsAction} need action`}
+                  data-nav-whatsapp-needs-action
+                >
+                  {whatsAppNeedsAction > 99 ? "99+" : whatsAppNeedsAction}
+                </span>
+              )}
+            </NavLink>
+          )}
           <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Workspaces</p>
           <AppverseWorkspaceRail allowedModules={allowedModules} onNavigate={() => setSidebarOpen(false)} />
 
