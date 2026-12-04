@@ -975,6 +975,7 @@ export function WhatsAppInbox() {
           exceptionQueueOnly,
           requiresAttention: packetRequiresOperatorAttention(autonomyByPacketId.get(p.id) ?? null),
           messages: p.messages,
+          historyComplete: messagesBatchWarnings.length === 0,
         })
       ) {
         return false;
@@ -990,7 +991,7 @@ export function WhatsAppInbox() {
         fullText.includes(q)
       );
     });
-  }, [packets, filterQuery, unansweredOnly, exceptionQueueOnly, bulkFilters, packetSearchIndex, autonomyByPacketId, deepLinkPacketId]);
+  }, [packets, filterQuery, unansweredOnly, exceptionQueueOnly, bulkFilters, packetSearchIndex, autonomyByPacketId, deepLinkPacketId, messagesBatchWarnings]);
 
   const taskBanner = useMemo(() => conversationBanner(selectedPacket?.messages), [selectedPacket?.messages]);
   const needsReviewCount = useMemo(() => packets.filter((p) => packetNeedsReview(p.messages)).length, [packets]);

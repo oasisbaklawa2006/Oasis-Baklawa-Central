@@ -72,4 +72,12 @@ describe("operator inbox triage", () => {
     expect(exceptionQueueKeepsPacket({ ...base, messages: [] })).toBe(true);
     expect(exceptionQueueKeepsPacket({ ...base, messages: undefined })).toBe(true);
   });
+
+  it("keeps every conversation visible when a message page failed (partial, oldest-first history)", () => {
+    const base = { exceptionQueueOnly: true, requiresAttention: false };
+    // History ends on an outbound reply, but a newer inbound may be the page that failed to load.
+    expect(exceptionQueueKeepsPacket({ ...base, messages: answered })).toBe(false);
+    expect(exceptionQueueKeepsPacket({ ...base, messages: answered, historyComplete: true })).toBe(false);
+    expect(exceptionQueueKeepsPacket({ ...base, messages: answered, historyComplete: false })).toBe(true);
+  });
 });

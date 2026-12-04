@@ -26,8 +26,14 @@ export function exceptionQueueKeepsPacket(input: {
   exceptionQueueOnly: boolean;
   requiresAttention: boolean;
   messages: readonly Message[] | null | undefined;
+  /**
+   * False when any message page failed to load. History is read oldest-first, so a partial read can end on an
+   * outbound reply while a newer customer message is missing: every reply state is unknown, keep them all.
+   */
+  historyComplete?: boolean;
 }): boolean {
   if (!input.exceptionQueueOnly) return true;
+  if (input.historyComplete === false) return true;
   // No loaded history means the reply state is unknown (e.g. a message page failed): keep it visible.
   if (!input.messages || input.messages.length === 0) return true;
   return input.requiresAttention || packetNeedsReview(input.messages);
