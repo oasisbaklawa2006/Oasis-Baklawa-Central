@@ -130,18 +130,15 @@ export async function fetchReplyStates(
   client: SupabaseClient,
   packetIds: readonly string[],
 ): Promise<Map<string, WorkQueueReplyState>> {
-  const chunks = chunk(packetIds, REPLY_PACKET_CHUNK);
-  const results: Map<string, WorkQueueReplyState>[] = new Array(chunks.length);
-  let next = 0;
+  const pending = [...chunk(packetIds, REPLY_PACKET_CHUNK)];
+  const states = new Map<string, WorkQueueReplyState>();
   // Bounded parallelism: a few chunks in flight at once instead of one after another.
   const worker = async () => {
-    for (let index = next++; index < chunks.length; index = next++) {
-      results[index] = await fetchReplyStatesForChunk(client, chunks[index]);
+    for (let ids = pending.shift(); ids; ids = pending.shift()) {
+      for (const [packetId, state] of await fetchReplyStatesForChunk(client, ids)) states.set(packetId, state);
     }
   };
-  await Promise.all(Array.from({ length: Math.min(REPLY_PARALLEL_CHUNKS, chunks.length) }, worker));
-  const states = new Map<string, WorkQueueReplyState>();
-  for (const part of results) for (const [packetId, state] of part) states.set(packetId, state);
+  await Promise.all(Array.from({ length: Math.min(REPLY_PARALLEL_CHUNKS, pending.length) }, worker));
   return states;
 }
 
