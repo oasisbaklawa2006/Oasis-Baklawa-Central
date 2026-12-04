@@ -180,7 +180,7 @@ export function buildQueueItems(input: {
       customerLabel: name ?? (phone ? `+${phone.replace(/^\+/, "")}` : "Unknown sender"),
       phoneNumber: phone,
       identity: caseRow.company_id ? "verified" : "unverified",
-      summary: oneLine(newMessage && reply ? reply.lastInboundSnippet || task.instructions || "" : task.instructions || "", 180),
+      summary: oneLine(newMessage ? reply.lastInboundSnippet || task.instructions || "" : task.instructions || "", 180),
       caseType: caseRow.case_type,
       department: (task.department || caseRow.accountable_team || "").toUpperCase(),
       ownerUserId: task.assigned_user_id,
