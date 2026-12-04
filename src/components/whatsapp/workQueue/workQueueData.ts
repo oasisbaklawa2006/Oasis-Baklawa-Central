@@ -119,6 +119,7 @@ async function fetchContacts(client: SupabaseClient, packetIds: readonly string[
 const REPLY_PACKET_CHUNK = 55;
 const REPLY_PAGE_SIZE = 900;
 const REPLY_MAX_PAGES = 3;
+const REPLY_PARALLEL_CHUNKS = 3;
 
 /**
  * Newest-first read of messages to decide, per packet, whether the customer is waiting for a reply.
@@ -129,50 +130,65 @@ export async function fetchReplyStates(
   client: SupabaseClient,
   packetIds: readonly string[],
 ): Promise<Map<string, WorkQueueReplyState>> {
+  const chunks = chunk(packetIds, REPLY_PACKET_CHUNK);
+  const results: Map<string, WorkQueueReplyState>[] = new Array(chunks.length);
+  let next = 0;
+  // Bounded parallelism: a few chunks in flight at once instead of one after another.
+  const worker = async () => {
+    for (let index = next++; index < chunks.length; index = next++) {
+      results[index] = await fetchReplyStatesForChunk(client, chunks[index]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(REPLY_PARALLEL_CHUNKS, chunks.length) }, worker));
+  const states = new Map<string, WorkQueueReplyState>();
+  for (const part of results) for (const [packetId, state] of part) states.set(packetId, state);
+  return states;
+}
+
+async function fetchReplyStatesForChunk(
+  client: SupabaseClient,
+  ids: readonly string[],
+): Promise<Map<string, WorkQueueReplyState>> {
   const db = untyped(client);
   const states = new Map<string, WorkQueueReplyState>();
-  for (const ids of chunk(packetIds, REPLY_PACKET_CHUNK)) {
-    const wanted = new Set(ids);
-    const newestSeen = new Set<string>();
-    const lastInbound = new Map<string, { at: string | null; content: string | null }>();
-    try {
-      for (let page = 0; page < REPLY_MAX_PAGES; page += 1) {
-        const from = page * REPLY_PAGE_SIZE;
-        const { data, error } = await (db
-          .from("whatsapp_messages")
-          .select("packet_id,direction,content,created_at")
-          .in("packet_id", ids)
-          .order("created_at", { ascending: false })
-          .range(from, from + REPLY_PAGE_SIZE - 1) as unknown as QueryResult);
-        if (error) break;
-        const rows = (data as Row[] | null) ?? [];
-        for (const row of rows) {
-          const packetId = str(row.packet_id);
-          if (!packetId || !wanted.has(packetId)) continue;
-          const direction = str(row.direction);
-          if (!newestSeen.has(packetId)) {
-            newestSeen.add(packetId);
-            // Newest message overall: inbound means nobody has replied since the customer wrote.
-            states.set(packetId, {
-              unanswered: direction === "inbound",
-              lastInboundAt: direction === "inbound" ? str(row.created_at) : null,
-              lastInboundSnippet: direction === "inbound" ? str(row.content) : null,
-            });
-          }
-          if (direction === "inbound" && !lastInbound.has(packetId)) {
-            lastInbound.set(packetId, { at: str(row.created_at), content: str(row.content) });
-          }
+  const wanted = new Set(ids);
+  const lastInbound = new Map<string, { at: string | null; content: string | null }>();
+  try {
+    for (let page = 0; page < REPLY_MAX_PAGES; page += 1) {
+      const from = page * REPLY_PAGE_SIZE;
+      const { data, error } = await (db
+        .from("whatsapp_messages")
+        .select("packet_id,direction,content,created_at")
+        .in("packet_id", ids)
+        .order("created_at", { ascending: false })
+        .range(from, from + REPLY_PAGE_SIZE - 1) as unknown as QueryResult);
+      if (error) break;
+      const rows = (data as Row[] | null) ?? [];
+      for (const row of rows) {
+        const packetId = str(row.packet_id);
+        if (!packetId || !wanted.has(packetId)) continue;
+        const direction = str(row.direction);
+        if (!states.has(packetId)) {
+          // Newest message overall: inbound means nobody has replied since the customer wrote.
+          states.set(packetId, {
+            unanswered: direction === "inbound",
+            lastInboundAt: direction === "inbound" ? str(row.created_at) : null,
+            lastInboundSnippet: direction === "inbound" ? str(row.content) : null,
+          });
         }
-        if (rows.length < REPLY_PAGE_SIZE) break;
+        if (direction === "inbound" && !lastInbound.has(packetId)) {
+          lastInbound.set(packetId, { at: str(row.created_at), content: str(row.content) });
+        }
       }
-    } catch {
-      // Non-fatal: classification falls back to case status for this chunk.
+      if (rows.length < REPLY_PAGE_SIZE) break;
     }
-    for (const [packetId, state] of states) {
-      if (!wanted.has(packetId) || state.unanswered) continue;
-      const inbound = lastInbound.get(packetId);
-      states.set(packetId, { ...state, lastInboundAt: inbound?.at ?? null, lastInboundSnippet: inbound?.content ?? null });
-    }
+  } catch {
+    // Non-fatal: classification falls back to case status for this chunk.
+  }
+  for (const [packetId, state] of states) {
+    if (state.unanswered) continue;
+    const inbound = lastInbound.get(packetId);
+    states.set(packetId, { ...state, lastInboundAt: inbound?.at ?? null, lastInboundSnippet: inbound?.content ?? null });
   }
   return states;
 }
