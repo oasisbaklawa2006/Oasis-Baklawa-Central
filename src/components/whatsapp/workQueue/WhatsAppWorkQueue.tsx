@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { formatDistanceToNow } from "date-fns";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -513,7 +514,11 @@ function QueueCard({
   const has = (key: ReturnType<typeof availableActions>[number]) => actions.includes(key);
   const completedView = item.view === "completed";
   return (
-    <li className="rounded-lg border border-gray-200 bg-white p-3 shadow-sm" data-work-queue-task={item.taskId}>
+    <li
+      className={cn("rounded-lg border bg-white p-3 shadow-sm", item.newMessage ? "border-green-400 ring-1 ring-green-200" : "border-gray-200")}
+      data-work-queue-task={item.taskId}
+      data-work-queue-new-message={item.newMessage ? "true" : undefined}
+    >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate text-base font-semibold text-gray-900">{item.customerLabel}</p>
@@ -522,6 +527,11 @@ function QueueCard({
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
+          {item.newMessage ? (
+            <Badge variant="outline" className="gap-1 border-green-600 bg-green-600 text-white" data-work-queue-new-message-badge>
+              <MessageCircle className="h-3 w-3" aria-hidden /> {item.statusLabel}
+            </Badge>
+          ) : null}
           <Badge
             variant="outline"
             className={cn("gap-1", item.identity === "verified" ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-amber-300 bg-amber-50 text-amber-950")}
@@ -542,15 +552,28 @@ function QueueCard({
         </div>
       </div>
 
-      <p className="mt-2 text-sm text-gray-800">
-        <span
-          className="mr-1.5 inline-flex items-center gap-1 rounded border border-violet-200 bg-violet-50 px-1.5 py-0.5 align-middle text-[11px] font-medium text-violet-900"
-          title="Summary and next action are AI suggestions from the case routing. They are not approved until someone acts on them."
-        >
-          <Sparkles className="h-3 w-3" aria-hidden /> AI suggestion
-        </span>
-        {item.summary || "No summary available."}
-      </p>
+      {item.newMessage ? (
+        <>
+          <p className="mt-2 line-clamp-2 text-sm text-gray-900" data-work-queue-snippet>
+            {item.summary || "New message received."}
+          </p>
+          <p className="mt-1 text-xs text-gray-600" data-work-queue-reply-state>
+            <span className="font-medium text-amber-800">No reply yet</span>
+            {item.lastInboundAt ? ` · ${formatDistanceToNow(new Date(item.lastInboundAt), { addSuffix: true })}` : ""}
+            {` · ${humanize(item.department) || "Customer Service"} · ${item.ownerLabel}`}
+          </p>
+        </>
+      ) : (
+        <p className="mt-2 text-sm text-gray-800">
+          <span
+            className="mr-1.5 inline-flex items-center gap-1 rounded border border-violet-200 bg-violet-50 px-1.5 py-0.5 align-middle text-[11px] font-medium text-violet-900"
+            title="Summary and next action are AI suggestions from the case routing. They are not approved until someone acts on them."
+          >
+            <Sparkles className="h-3 w-3" aria-hidden /> AI suggestion
+          </span>
+          {item.summary || "No summary available."}
+        </p>
+      )}
 
       <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-gray-600 sm:grid-cols-4">
         <div>

@@ -42,7 +42,24 @@ export type WorkQueueCaseRow = {
   next_action_due_at: string | null;
 };
 
-export type WorkQueueContact = { packetId: string; customerName: string | null; phoneNumber: string | null };
+/**
+ * Whether the customer's latest message in a packet is still waiting for an operator reply.
+ * `unanswered` is true only when the newest message is inbound (no outbound after the latest inbound).
+ * When the message read fails the whole `reply` field is omitted, so classification falls back to the
+ * case/task status and never claims a state it could not read.
+ */
+export type WorkQueueReplyState = {
+  unanswered: boolean;
+  lastInboundAt: string | null;
+  lastInboundSnippet: string | null;
+};
+
+export type WorkQueueContact = {
+  packetId: string;
+  customerName: string | null;
+  phoneNumber: string | null;
+  reply?: WorkQueueReplyState;
+};
 export type WorkQueueStaff = { userId: string; displayName: string; department: string | null };
 
 export type WorkQueueItem = {
@@ -58,6 +75,11 @@ export type WorkQueueItem = {
   ownerUserId: string | null;
   ownerLabel: string;
   nextAction: string;
+  /** Customer wrote last and nobody has replied yet. Shown as "New message · Needs review". */
+  newMessage: boolean;
+  /** Plain-English status line for the card ("New message · Needs review", "No reply yet", ...). */
+  statusLabel: string;
+  lastInboundAt: string | null;
   dueAt: string | null;
   urgency: WorkQueueUrgency;
   taskStatus: string;
@@ -88,17 +110,28 @@ export function urgencyOf(dueAt: string | null, now: number): WorkQueueUrgency {
   return "normal";
 }
 
-/** Which tab a task belongs to; null means it should not be listed at all. */
+export const NEW_MESSAGE_LABEL = "New message · Needs review";
+export const NO_REPLY_LABEL = "No reply yet";
+
+/**
+ * Which tab a task belongs to; null means it should not be listed at all.
+ *
+ * `unanswered` (the customer's latest message has no reply after it) overrides the case/task "waiting"
+ * statuses: a conversation cannot be "waiting on the customer" while the customer is the one waiting on us.
+ * Work owned by the viewer still lands in My Tasks; everything else lands in Needs Action.
+ */
 export function classifyView(
   task: Pick<WorkQueueTaskRow, "status" | "assigned_user_id">,
   caseRow: Pick<WorkQueueCaseRow, "status"> | null,
   meUserId: string | null,
+  unanswered = false,
 ): WorkQueueView | null {
   if (task.status === "COMPLETED") return "completed";
   if (task.status === "CANCELLED") return null;
   if (caseRow && CLOSED_CASE_STATUSES.has(caseRow.status)) return null;
+  if (!ACTIVE_TASK_STATUSES.has(task.status) && task.status !== "BLOCKED") return null;
+  if (unanswered) return meUserId && task.assigned_user_id === meUserId ? "my_tasks" : "needs_action";
   if (task.status === "BLOCKED") return "waiting";
-  if (!ACTIVE_TASK_STATUSES.has(task.status)) return null;
   if (caseRow && WAITING_CASE_STATUSES.has(caseRow.status)) return "waiting";
   if (meUserId && task.assigned_user_id === meUserId) return "my_tasks";
   return "needs_action";
@@ -132,9 +165,10 @@ export function buildQueueItems(input: {
   for (const task of input.tasks) {
     const caseRow = task.whatsapp_communication_cases;
     if (!caseRow) continue;
-    const view = classifyView(task, caseRow, input.meUserId);
-    if (!view) continue;
     const contact = contactByPacket.get(caseRow.packet_id);
+    const view = classifyView(task, caseRow, input.meUserId, contact?.reply?.unanswered === true);
+    if (!view) continue;
+    const newMessage = contact?.reply?.unanswered === true && view !== "completed";
     const phone = contact?.phoneNumber ?? null;
     const name = contact?.customerName?.trim() || null;
     const dueAt = task.due_at ?? caseRow.next_action_due_at;
@@ -145,12 +179,15 @@ export function buildQueueItems(input: {
       customerLabel: name ?? (phone ? `+${phone.replace(/^\+/, "")}` : "Unknown sender"),
       phoneNumber: phone,
       identity: caseRow.company_id ? "verified" : "unverified",
-      summary: oneLine(task.instructions || "", 180),
+      summary: oneLine(newMessage ? contact?.reply?.lastInboundSnippet || task.instructions || "" : task.instructions || "", 180),
       caseType: caseRow.case_type,
       department: (task.department || caseRow.accountable_team || "").toUpperCase(),
       ownerUserId: task.assigned_user_id,
       ownerLabel: ownerLabelFor(task.assigned_user_id, input.meUserId, staffById),
-      nextAction: oneLine(caseRow.next_action || humanize(task.task_type), 120),
+      nextAction: oneLine(newMessage ? "Assign or reply" : caseRow.next_action || humanize(task.task_type), 120),
+      newMessage,
+      statusLabel: view === "completed" ? "Completed" : newMessage ? NEW_MESSAGE_LABEL : humanize(caseRow.status) || "Open",
+      lastInboundAt: contact?.reply?.lastInboundAt ?? null,
       dueAt,
       urgency: view === "completed" ? "normal" : urgencyOf(dueAt, input.now),
       taskStatus: task.status,
@@ -214,6 +251,8 @@ export function applyWorkQueueFilters(items: readonly WorkQueueItem[], filters: 
   return selected.sort((a, b) => {
     const byUrgency = URGENCY_RANK[a.urgency] - URGENCY_RANK[b.urgency];
     if (byUrgency !== 0) return byUrgency;
+    const byNew = Number(b.newMessage) - Number(a.newMessage);
+    if (byNew !== 0) return byNew;
     const byOwner = Number(a.ownerUserId !== null) - Number(b.ownerUserId !== null);
     if (byOwner !== 0) return byOwner;
     const byDue = ts(a.dueAt) - ts(b.dueAt);

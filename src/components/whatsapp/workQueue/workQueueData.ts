@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchWhatsAppOwnershipSupervisor, fetchWhatsAppStaffDirectory } from "@/lib/wa-governance/caseDecisionDesk";
-import type { WorkQueueContact, WorkQueueStaff, WorkQueueTaskRow } from "./workQueueModel";
+import { buildQueueItems, countByView } from "./workQueueModel";
+import type { WorkQueueContact, WorkQueueReplyState, WorkQueueStaff, WorkQueueTaskRow } from "./workQueueModel";
 
 /**
  * Read side of the work queue. Everything here is a plain SELECT through RLS
@@ -21,7 +22,10 @@ type UntypedClient = {
   from: (table: string) => {
     select: (columns: string) => {
       in: (column: string, values: readonly string[]) => QueryResult & {
-        order: (column: string, options?: { ascending?: boolean }) => { limit: (count: number) => QueryResult };
+        order: (column: string, options?: { ascending?: boolean }) => {
+          limit: (count: number) => QueryResult;
+          range: (from: number, to: number) => QueryResult;
+        };
       };
       eq: (column: string, value: string) => {
         order: (column: string, options?: { ascending?: boolean }) => { limit: (count: number) => QueryResult };
@@ -112,6 +116,130 @@ async function fetchContacts(client: SupabaseClient, packetIds: readonly string[
   }));
 }
 
+const REPLY_PACKET_CHUNK = 55;
+const REPLY_PAGE_SIZE = 900;
+const REPLY_MAX_PAGES = 3;
+
+/**
+ * Newest-first read of messages to decide, per packet, whether the customer is waiting for a reply.
+ * A packet is only reported when its newest message was actually seen; a failed or truncated read leaves it
+ * out, so the queue falls back to the case status instead of guessing.
+ */
+export async function fetchReplyStates(
+  client: SupabaseClient,
+  packetIds: readonly string[],
+): Promise<Map<string, WorkQueueReplyState>> {
+  const db = untyped(client);
+  const states = new Map<string, WorkQueueReplyState>();
+  for (const ids of chunk(packetIds, REPLY_PACKET_CHUNK)) {
+    const wanted = new Set(ids);
+    const newestSeen = new Set<string>();
+    const lastInbound = new Map<string, { at: string | null; content: string | null }>();
+    try {
+      for (let page = 0; page < REPLY_MAX_PAGES; page += 1) {
+        const from = page * REPLY_PAGE_SIZE;
+        const { data, error } = await (db
+          .from("whatsapp_messages")
+          .select("packet_id,direction,content,created_at")
+          .in("packet_id", ids)
+          .order("created_at", { ascending: false })
+          .range(from, from + REPLY_PAGE_SIZE - 1) as unknown as QueryResult);
+        if (error) break;
+        const rows = (data as Row[] | null) ?? [];
+        for (const row of rows) {
+          const packetId = str(row.packet_id);
+          if (!packetId || !wanted.has(packetId)) continue;
+          const direction = str(row.direction);
+          if (!newestSeen.has(packetId)) {
+            newestSeen.add(packetId);
+            // Newest message overall: inbound means nobody has replied since the customer wrote.
+            states.set(packetId, {
+              unanswered: direction === "inbound",
+              lastInboundAt: direction === "inbound" ? str(row.created_at) : null,
+              lastInboundSnippet: direction === "inbound" ? str(row.content) : null,
+            });
+          }
+          if (direction === "inbound" && !lastInbound.has(packetId)) {
+            lastInbound.set(packetId, { at: str(row.created_at), content: str(row.content) });
+          }
+        }
+        if (rows.length < REPLY_PAGE_SIZE) break;
+      }
+    } catch {
+      // Non-fatal: classification falls back to case status for this chunk.
+    }
+    for (const [packetId, state] of states) {
+      if (!wanted.has(packetId) || state.unanswered) continue;
+      const inbound = lastInbound.get(packetId);
+      states.set(packetId, { ...state, lastInboundAt: inbound?.at ?? null, lastInboundSnippet: inbound?.content ?? null });
+    }
+  }
+  return states;
+}
+
+/**
+ * Live "Needs Action" count for the primary navigation badge. Same classification as the work queue
+ * (it reuses buildQueueItems), but skips names, staff and supervisor lookups. Returns null when unreadable
+ * so the badge hides instead of showing a wrong number.
+ */
+export async function fetchNeedsActionCount(client: SupabaseClient, meUserId: string | null): Promise<number | null> {
+  try {
+    const { data, error } = await (untyped(client)
+      .from("whatsapp_case_department_tasks")
+      .select(TASK_COLUMNS)
+      .in("status", ["OPEN", "IN_PROGRESS", "BLOCKED"])
+      .order("due_at", { ascending: true })
+      .limit(ACTIVE_LIMIT) as unknown as QueryResult);
+    if (error) return null;
+    const tasks = ((data as Row[] | null) ?? []).map(parseTask).filter((task): task is WorkQueueTaskRow => task !== null);
+    const packetIds = [...new Set(tasks.map((task) => task.whatsapp_communication_cases?.packet_id).filter((id): id is string => Boolean(id)))];
+    const replyStates = await fetchReplyStates(client, packetIds);
+    const contacts: WorkQueueContact[] = packetIds.map((packetId) => {
+      const reply = replyStates.get(packetId);
+      return { packetId, customerName: null, phoneNumber: null, ...(reply ? { reply } : {}) };
+    });
+    const items = buildQueueItems({ tasks, contacts, staff: [], meUserId, now: Date.now() });
+    return countByView(items).needs_action;
+  } catch {
+    return null;
+  }
+}
+
+export type PacketOwnership = { department: string; ownerUserId: string | null };
+
+/**
+ * Team and owner for the conversation list, from the open department task of each packet's case.
+ * Packets without an open task are simply absent, so the list shows "Unassigned" rather than inventing a team.
+ */
+export async function fetchPacketOwnership(
+  client: SupabaseClient,
+  packetIds: readonly string[],
+): Promise<Map<string, PacketOwnership>> {
+  const db = untyped(client);
+  const out = new Map<string, PacketOwnership>();
+  for (const ids of chunk(packetIds, ID_CHUNK)) {
+    const { data, error } = await (db
+      .from("whatsapp_case_department_tasks")
+      .select(TASK_COLUMNS)
+      .in("whatsapp_communication_cases.packet_id", ids)
+      .order("created_at", { ascending: false })
+      .limit(ACTIVE_LIMIT) as unknown as QueryResult);
+    if (error) throw new Error(error.message || "PACKET_OWNERSHIP_FAILED");
+    for (const row of (data as Row[] | null) ?? []) {
+      const task = parseTask(row);
+      const packetId = task?.whatsapp_communication_cases?.packet_id;
+      if (!task || !packetId) continue;
+      if (task.status !== "OPEN" && task.status !== "IN_PROGRESS" && task.status !== "BLOCKED") continue;
+      if (out.has(packetId)) continue; // newest open task wins
+      out.set(packetId, {
+        department: (task.department || task.whatsapp_communication_cases?.accountable_team || "").toUpperCase(),
+        ownerUserId: task.assigned_user_id,
+      });
+    }
+  }
+  return out;
+}
+
 export type WorkQueueSnapshot = {
   tasks: WorkQueueTaskRow[];
   contacts: WorkQueueContact[];
@@ -148,6 +276,13 @@ export async function fetchWorkQueueSnapshot(client: SupabaseClient): Promise<Wo
     .map(parseTask)
     .filter((task): task is WorkQueueTaskRow => task !== null);
   const packetIds = [...new Set(tasks.map((task) => task.whatsapp_communication_cases?.packet_id).filter((id): id is string => Boolean(id)))];
-  const contacts = await fetchContacts(client, packetIds);
+  const [contactRows, replyStates] = await Promise.all([
+    fetchContacts(client, packetIds),
+    fetchReplyStates(client, packetIds).catch(() => new Map<string, WorkQueueReplyState>()),
+  ]);
+  const contacts = contactRows.map((contact) => {
+    const reply = replyStates.get(contact.packetId);
+    return reply ? { ...contact, reply } : contact;
+  });
   return { tasks, contacts, staff, isSupervisor, truncated: activeRows.length >= ACTIVE_LIMIT };
 }

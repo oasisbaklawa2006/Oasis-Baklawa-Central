@@ -102,6 +102,16 @@ import { OperatorInboxProductResolutionPanel } from "@/components/whatsapp/Opera
 import { useOperatorInboxProductResolution } from "@/components/whatsapp/useOperatorInboxProductResolution";
 import { OperatorInboxQuantityResolutionPanel } from "@/components/whatsapp/OperatorInboxQuantityResolutionPanel";
 import { useOperatorInboxQuantityResolution } from "@/components/whatsapp/useOperatorInboxQuantityResolution";
+import {
+  conversationBanner,
+  exceptionQueueKeepsPacket,
+  orderToolsVisible,
+  packetNeedsReview,
+  packetPlainStatus,
+} from "@/components/whatsapp/operatorInboxTriage";
+import { fetchPacketOwnership } from "@/components/whatsapp/workQueue/workQueueData";
+import { humanize } from "@/components/whatsapp/workQueue/workQueueModel";
+import { fetchWhatsAppStaffDirectory } from "@/lib/wa-governance/caseDecisionDesk";
 import { OperatorInboxDraftOrderPanel } from "@/components/whatsapp/OperatorInboxDraftOrderPanel";
 import { OperatorInboxSalesOrderDraftSection } from "@/components/whatsapp/OperatorInboxSalesOrderDraftSection";
 import {
@@ -191,7 +201,8 @@ export function WhatsAppInbox() {
   const [suggestionsError, setSuggestionsError] = useState<string | null>(null);
   const [filterQuery, setFilterQuery] = useState("");
   const [unansweredOnly, setUnansweredOnly] = useState(false);
-  const [exceptionQueueOnly, setExceptionQueueOnly] = useState(true);
+  /** Off by default: the exception queue must never hide normal incoming messages from the first view. */
+  const [exceptionQueueOnly, setExceptionQueueOnly] = useState(false);
   const [autonomyByPacketId, setAutonomyByPacketId] = useState<Map<string, PacketAutonomyView>>(new Map());
   const autonomyCacheRef = useRef<Map<string, PacketAutonomyView>>(new Map());
   const [autonomyRevalidateKey, setAutonomyRevalidateKey] = useState(0);
@@ -205,6 +216,8 @@ export function WhatsAppInbox() {
    * conversation workflow is not dominated by secondary/diagnostic content. */
   const [showObservabilityStrip, setShowObservabilityStrip] = useState(false);
   const [showAiPreviewPanel, setShowAiPreviewPanel] = useState(false);
+  /** Order tools stay closed until an order is extracted or the operator opens them. Reset per conversation. */
+  const [orderToolsOpened, setOrderToolsOpened] = useState(false);
   /** Collapsible read-only insights column (Esc when open; respects user collapse). */
   const [insightsAsideExpanded, setInsightsAsideExpanded] = useState(true);
   /** When true, do not auto-expand insights on packet change until user clicks Show. */
@@ -245,6 +258,13 @@ export function WhatsAppInbox() {
   const [draftOrderLineQuantities, setDraftOrderLineQuantities] = useState<Record<number, number>>(
     {},
   );
+
+  const extractedLineCount =
+    draftOrderExtractionState.status === "idle" ? 0 : draftOrderExtractionState.draft.lineItems.length;
+  const showOrderTools = orderToolsVisible(extractedLineCount, orderToolsOpened);
+  useEffect(() => {
+    setOrderToolsOpened(false);
+  }, [selectedPacket?.id]);
 
   useEffect(() => {
     if (!selectedPacket) {
@@ -950,7 +970,15 @@ export function WhatsAppInbox() {
     return packets.filter((p) => {
       if (deepLinkPacketId && p.id.toLowerCase() === deepLinkPacketId) return true;
       if (!packetMatchesBulkFilters(p, bulkFilters)) return false;
-      if (exceptionQueueOnly && !packetRequiresOperatorAttention(autonomyByPacketId.get(p.id) ?? null)) return false;
+      if (
+        !exceptionQueueKeepsPacket({
+          exceptionQueueOnly,
+          requiresAttention: packetRequiresOperatorAttention(autonomyByPacketId.get(p.id) ?? null),
+          messages: p.messages,
+        })
+      ) {
+        return false;
+      }
       if (unansweredOnly && !isLastMessageInboundUnanswered(p.messages ?? [])) return false;
       if (!q) return true;
       const preview = operatorInboxPacketPreviewSummary(p).toLowerCase();
@@ -964,6 +992,15 @@ export function WhatsAppInbox() {
     });
   }, [packets, filterQuery, unansweredOnly, exceptionQueueOnly, bulkFilters, packetSearchIndex, autonomyByPacketId, deepLinkPacketId]);
 
+  const taskBanner = useMemo(() => conversationBanner(selectedPacket?.messages), [selectedPacket?.messages]);
+  const needsReviewCount = useMemo(() => packets.filter((p) => packetNeedsReview(p.messages)).length, [packets]);
+  const activeFilterCount =
+    (unansweredOnly ? 1 : 0) +
+    (exceptionQueueOnly ? 1 : 0) +
+    bulkFilters.healthAnyOf.length +
+    bulkFilters.ageAnyOf.length +
+    bulkFilters.intentToneAnyOf.length;
+
   const orderedPackets = useMemo(() => {
     const pinSet = new Set(pinnedIds);
     return [...filteredPackets].sort((a, b) => {
@@ -973,6 +1010,46 @@ export function WhatsAppInbox() {
       return new Date(b.last_message_at).getTime() - new Date(a.last_message_at).getTime();
     });
   }, [filteredPackets, pinnedIds]);
+
+  const [teamOwnerLabels, setTeamOwnerLabels] = useState<ReadonlyMap<string, string>>(() => new Map());
+  const staffDirectoryRef = useRef<Map<string, string> | null>(null);
+  const ownershipPacketKey = useMemo(
+    () => orderedPackets.slice(0, 150).map((p) => p.id).join(","),
+    [orderedPackets],
+  );
+  useEffect(() => {
+    if (!ownershipPacketKey) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const ids = ownershipPacketKey.split(",");
+        const [ownership, staff] = await Promise.all([
+          fetchPacketOwnership(supabase, ids),
+          staffDirectoryRef.current
+            ? Promise.resolve(null)
+            : fetchWhatsAppStaffDirectory(supabase).catch(() => []),
+        ]);
+        if (staff) staffDirectoryRef.current = new Map(staff.map((m) => [m.userId, m.displayName]));
+        const names = staffDirectoryRef.current ?? new Map<string, string>();
+        const labels = new Map<string, string>();
+        for (const [packetId, owned] of ownership) {
+          const owner = !owned.ownerUserId
+            ? "Unassigned"
+            : owned.ownerUserId === user?.id
+              ? "You"
+              : names.get(owned.ownerUserId) ?? "Another colleague";
+          labels.set(packetId, owned.department ? `${humanize(owned.department)} · ${owner}` : owner);
+        }
+        if (!cancelled) setTeamOwnerLabels(labels);
+      } catch {
+        // Team/owner is a read-only convenience; the list still works and shows "Unassigned".
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [ownershipPacketKey, user?.id]);
+
 
   const selectPacketAtIndex = useCallback(
     (index: number) => {
@@ -1248,36 +1325,60 @@ export function WhatsAppInbox() {
             id="operator-inbox-filter-panel"
             data-operator-inbox-interactive
           >
-            <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-xl font-bold text-gray-900" id="operator-inbox-heading">
                 WhatsApp Inbox
               </h2>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="shrink-0 focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2"
-                onClick={handleExportVisibleCsv}
-                disabled={orderedPackets.length === 0}
-                aria-label="Download currently visible packet list as CSV"
-              >
-                <Download className="mr-1.5 h-4 w-4" aria-hidden />
-                Export CSV
-              </Button>
+              {needsReviewCount > 0 ? (
+                <span
+                  className="rounded-full bg-green-600 px-2.5 py-0.5 text-xs font-semibold text-white"
+                  data-operator-inbox-needs-review-count
+                  title="Customer messages with no reply yet"
+                >
+                  {needsReviewCount} need review
+                </span>
+              ) : null}
             </div>
             <p className="text-sm text-gray-500" aria-describedby="operator-inbox-heading">
               {orderedPackets.length} shown · {packets.length} loaded (open)
               {pinnedIds.length > 0 ? ` · ${pinnedIds.length} pinned` : ""}
               {hasMorePackets ? " · more available" : ""}
             </p>
-            <p className="text-[11px] text-gray-400">
-              Governed operator inbox: <span className="font-mono text-gray-500">/admin/whatsapp</span> (URL alias).
-            </p>
-            <p className="mt-1 text-[11px] text-gray-500">
-              Shortcuts: <kbd className="rounded border bg-gray-100 px-1">/</kbd>, <kbd className="rounded border bg-gray-100 px-1">Esc</kbd>,{" "}
-              <kbd className="rounded border bg-gray-100 px-1">j</kbd>/<kbd className="rounded border bg-gray-100 px-1">k</kbd>, arrows on list.
-              See help panel below.
-            </p>
+            <div className="mt-2">
+              <Input
+                ref={filterInputRef}
+                type="search"
+                placeholder="Search name, phone, message text, product…"
+                value={filterQuery}
+                onChange={(e) => setFilterQuery(e.target.value)}
+                className="h-9 text-sm"
+                aria-label="Filter packets by name, phone, message text, or decoded product/order hint — finds unknown-sender packets too"
+                autoComplete="off"
+              />
+            </div>
+            <details
+              data-operator-inbox-filters
+              className="group mt-2 rounded-md border border-gray-200 bg-gray-50/80 text-xs text-gray-700"
+            >
+              <summary className="cursor-pointer select-none px-2 py-1.5 text-xs font-semibold text-gray-800 outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2">
+                Filters, saved views &amp; export
+                {activeFilterCount > 0 ? <span className="ml-1.5 rounded-full bg-green-100 px-1.5 text-[10px] text-green-900">{activeFilterCount} on</span> : null}
+              </summary>
+              <div className="max-h-[45dvh] space-y-2 overflow-y-auto border-t border-gray-200 p-2">
+                <div className="flex justify-end">
+              <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0 focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2"
+                    onClick={handleExportVisibleCsv}
+                    disabled={orderedPackets.length === 0}
+                    aria-label="Download currently visible packet list as CSV"
+                  >
+                    <Download className="mr-1.5 h-4 w-4" aria-hidden />
+                    Export CSV
+                  </Button>
+                </div>
             <details className="mt-2 rounded-md border border-gray-200 bg-gray-50/90 p-2 text-[11px] text-gray-700">
               <summary className="cursor-pointer font-medium text-gray-800 outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2">
                 Keyboard and export help
@@ -1301,16 +1402,6 @@ export function WhatsAppInbox() {
               </ul>
             </details>
             <div className="mt-3 space-y-3">
-              <Input
-                ref={filterInputRef}
-                type="search"
-                placeholder="Search name, phone, message text, product…"
-                value={filterQuery}
-                onChange={(e) => setFilterQuery(e.target.value)}
-                className="h-9 text-sm"
-                aria-label="Filter packets by name, phone, message text, or decoded product/order hint — finds unknown-sender packets too"
-                autoComplete="off"
-              />
               <div className="flex items-center gap-2">
                 <Checkbox
                   id="operator-inbox-unanswered-only"
@@ -1546,6 +1637,8 @@ export function WhatsAppInbox() {
                 )}
               </div>
             </div>
+              </div>
+            </details>
             {isRefreshing ? (
               <p className="mt-1 text-xs text-green-700" role="status">
                 Syncing list…
@@ -1670,6 +1763,7 @@ export function WhatsAppInbox() {
                 onSelect={setSelectedPacket}
                 onPin={togglePin}
                 compact={compactMode}
+                teamOwnerLabels={teamOwnerLabels}
               />
             </div>
           ) : null}
@@ -1739,6 +1833,17 @@ export function WhatsAppInbox() {
                     Back to inbox
                   </Button>
                 ) : null}
+                {taskBanner ? (
+                  <div
+                    className="mb-2 flex flex-wrap items-center gap-2 rounded-md border border-green-600 bg-green-600 px-3 py-1.5 text-sm font-semibold text-white"
+                    role="status"
+                    data-operator-inbox-task-banner
+                  >
+                    <span>{taskBanner.title}</span>
+                    <span aria-hidden>·</span>
+                    <span>{taskBanner.nextAction}</span>
+                  </div>
+                ) : null}
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <p className="text-xs font-medium uppercase tracking-wide text-green-900/80">Contact / sender</p>
@@ -1762,13 +1867,21 @@ export function WhatsAppInbox() {
                     <span className="text-xs text-gray-500"> · WA id: {selectedPacket.wa_contact_id}</span>
                   ) : null}
                 </p>
-                <div className="mt-3">
-                  <OperatorInboxPacketBadges
-                    packetStatus={selectedPacket.status}
-                    fragmentCount={selectedPacket.fragment_count}
-                    messages={selectedPacket.messages ?? []}
-                  />
-                </div>
+                <p className="mt-2 text-sm font-medium text-gray-800" data-operator-inbox-plain-state>
+                  {packetPlainStatus(selectedPacket.messages).label}
+                </p>
+                <details className="mt-2 text-xs text-gray-600" data-operator-inbox-diagnostics>
+                  <summary className="cursor-pointer font-medium text-gray-700 outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2">
+                    Diagnostics
+                  </summary>
+                  <div className="mt-2">
+                    <OperatorInboxPacketBadges
+                      packetStatus={selectedPacket.status}
+                      fragmentCount={selectedPacket.fragment_count}
+                      messages={selectedPacket.messages ?? []}
+                    />
+                  </div>
+                </details>
               </div>
             </div>
 
@@ -2034,7 +2147,19 @@ export function WhatsAppInbox() {
                 </div>
               </div>
 
-              {!insightsAsideExpanded ? (
+              {!showOrderTools ? (
+                <div className="w-full shrink-0 border-t border-slate-200 bg-slate-100/90 px-3 py-2" data-operator-inbox-order-tools-closed>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-9 w-full text-xs font-medium text-slate-800"
+                    onClick={() => setOrderToolsOpened(true)}
+                  >
+                    Open order tools (no order lines found in this conversation)
+                  </Button>
+                </div>
+              ) : !insightsAsideExpanded ? (
                 <div className="w-full shrink-0 border-t border-slate-200 bg-slate-100/90 px-3 py-2">
                   <Button
                     type="button"
