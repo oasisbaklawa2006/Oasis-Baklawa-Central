@@ -455,7 +455,9 @@ export function WhatsAppInbox() {
     const silent = Boolean(opts?.silent);
     const gen = ++inboxLoadGenerationRef.current;
     try {
-      setMessagesBatchWarnings([]);
+      // Warnings are replaced only when the replacement packets are ready (below). Clearing them up front would
+      // let a failed silent refresh leave partial packets on screen with no warning, so the exception filter would
+      // wrongly treat their history as complete.
       setLoadMoreError(null);
       if (silent) {
         setIsRefreshing(true);
@@ -547,9 +549,7 @@ export function WhatsAppInbox() {
       setPotentialOrders(potentialData);
       setEvidenceLinks(evidenceData);
 
-      if (batchMessageErrors.length > 0 || governanceWarnings.length > 0) {
-        setMessagesBatchWarnings([...batchMessageErrors, ...governanceWarnings]);
-      }
+      setMessagesBatchWarnings([...batchMessageErrors, ...governanceWarnings]);
 
       setPackets(enrichedPackets);
       setHasMorePackets(rows.length === OPERATOR_INBOX_INITIAL_PACKET_LIMIT);
