@@ -1,0 +1,126 @@
+name: Central dependency compatibility evidence (diagnostic only)
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/central-dependency-resolution-diagnostic.yml'
+permissions:
+  contents: read
+jobs:
+  resolve:
+    if: github.repository == 'oasisbaklawa2006/Oasis-Baklawa-Central' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'cert/central-compatible-dependency-resolution-20261129'
+    name: Isolated compatible registry candidate — NOT release approval
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Resolve Vite 7 and Vitest 4 without forcing peer dependencies
+        shell: bash
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+          npm_config_registry: https://registry.npmjs.org/
+          npm_config_ignore_scripts: 'true'
+          npm_config_force: 'false'
+          npm_config_legacy_peer_deps: 'false'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          evidence="$RUNNER_TEMP/central-dependency-evidence"
+          mkdir -p "$evidence"
+          export EVIDENCE="$evidence"
+          printf '%s\n' "$EXPECTED_HEAD" > "$evidence/source-head.txt"
+          work=$(mktemp -d)
+          cp package.json package-lock.json "$work/"
+          cp package.json "$evidence/original-package.json"
+          cp package-lock.json "$evidence/original-package-lock.json"
+          cd "$work"
+          npm view @vitejs/plugin-react-swc@3.11.0 peerDependencies --json > "$evidence/swc-peer.json"
+          npm view vitest@4.1.11 peerDependencies --json > "$evidence/vitest-peer.json"
+          npm view vite@7.3.8 engines --json > "$evidence/vite-engines.json"
+          set +e
+          npm audit --json > "$evidence/baseline-audit.json" 2> "$evidence/baseline-audit.stderr"
+          rc=$?
+          set -e
+          test "$rc" -le 1
+          node -e 'const a=require(process.env.EVIDENCE+"/baseline-audit.json");if(a.error||!a.metadata?.vulnerabilities)throw Error("Invalid audit"); console.log("BASELINE",JSON.stringify(a.metadata.vulnerabilities));'
+          node <<'NODE'
+          const fs = require('node:fs');
+          const p = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          p.devDependencies.vite = '7.3.8';
+          p.devDependencies.vitest = '4.1.11';
+          // Retain the Zod 3 and React 18 contracts; do not mix migrations.
+          fs.writeFileSync('package.json', JSON.stringify(p, null, 2) + '\n');
+          NODE
+          # Retry npm's Arborist internal error only with a separately pinned resolver.
+          # Preserve the original lock and strict peer checks; never regenerate the entire graph silently.
+          npm --version | tee "$evidence/npm-version.txt"
+          set +e
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --force=false --legacy-peer-deps=false > "$evidence/resolve-first.log" 2>&1
+          rc=$?
+          set -e
+          cat "$evidence/resolve-first.log"
+          if [ "$rc" -ne 0 ]; then
+            if ! grep -Fq "Cannot read properties of null (reading 'edgesOut')" "$evidence/resolve-first.log"; then
+              exit "$rc"
+            fi
+            cp "$evidence/original-package-lock.json" package-lock.json
+            # npm 10 and 11 use distinct Arborist versions. Use a pinned npm 10
+            # resolver only for this disposable diagnostic; no application change.
+            npx --yes --package=npm@10.9.4 -- npm --version | tee "$evidence/fallback-npm-version.txt"
+            npx --yes --package=npm@10.9.4 -- npm install --package-lock-only --ignore-scripts --no-audit --no-fund --force=false --legacy-peer-deps=false
+          fi
+          npm ci --ignore-scripts --no-audit --no-fund --force=false --legacy-peer-deps=false
+          set +e
+          npm audit --json > "$evidence/candidate-audit.json" 2> "$evidence/candidate-audit.stderr"
+          rc=$?
+          set -e
+          test "$rc" -le 1
+          cp package.json "$evidence/candidate-package.json"
+          cp package-lock.json "$evidence/candidate-package-lock.json"
+          node <<'NODE'
+          const fs = require('node:fs');
+          const read = name => JSON.parse(fs.readFileSync(process.env.EVIDENCE + '/' + name, 'utf8'));
+          const audit = read('candidate-audit.json');
+          if(audit.error || !audit.metadata?.vulnerabilities) throw Error('Invalid candidate audit');
+          console.log('CANDIDATE_AUDIT ' + JSON.stringify(audit.metadata.vulnerabilities));
+          const original = read('original-package-lock.json');
+          const candidate = read('candidate-package-lock.json');
+          const { packages, ...root } = candidate;
+          const changes = Object.keys({...original.packages, ...packages}).filter(key => JSON.stringify(original.packages[key]) !== JSON.stringify(packages[key]));
+          console.log('LOCK_ROOT_JSON ' + JSON.stringify(root));
+          console.log('LOCK_ORDER_JSON ' + JSON.stringify(Object.keys(packages)));
+          for (const key of changes) console.log('LOCK_CHANGE_JSON ' + JSON.stringify([key, packages[key] ?? null]));
+          console.log('LOCK_DELTA_COUNT ' + changes.length);
+          console.log('MANIFEST_JSON ' + JSON.stringify(read('candidate-package.json')));
+          NODE
+          sha256sum "$evidence/candidate-package-lock.json" "$evidence/candidate-package.json"
+      - name: Test candidate source compatibility
+        shell: bash
+        env:
+          npm_config_ignore_scripts: 'true'
+          npm_config_force: 'false'
+          npm_config_legacy_peer_deps: 'false'
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/central-dependency-evidence"
+          cp "$evidence/candidate-package.json" package.json
+          cp "$evidence/candidate-package-lock.json" package-lock.json
+          npm ci --ignore-scripts --no-audit --no-fund --force=false --legacy-peer-deps=false
+          npm run typecheck
+          npm run test
+          npm run test:release-controller
+          # Ordinary protected CI must independently run build and browser smoke.
+      - name: Preserve diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: central-dependency-candidate-${{ github.event.pull_request.head.sha }}
+          path: ${{ runner.temp }}/central-dependency-evidence/
+          retention-days: 7
+          if-no-files-found: error
