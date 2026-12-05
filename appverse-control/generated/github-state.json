@@ -1,7 +1,7 @@
 {
   "authority": "OBJECTIVE_GITHUB_EVIDENCE_ONLY",
   "clearance_warning": "This file MUST NOT autonomously mark ASM stages CLEARED.",
-  "generated_at": "2026-12-05T09:01:06Z",
+  "generated_at": "2026-12-05T17:57:01Z",
   "repositories": {
     "oasisbaklawa2006/Oasis-Baklawa-Central": {
       "access_status": "readable",
@@ -14,7 +14,7 @@
           "combined_status": "SUCCESS",
           "draft": false,
           "head": "be3ce8e5b3d472d71c96dbaccea33c1074b3eedd",
-          "mergeable": "UNKNOWN",
+          "mergeable": "MERGEABLE",
           "number": 661,
           "status_checks": [
             {
@@ -144,7 +144,7 @@
           "combined_status": "SUCCESS",
           "draft": false,
           "head": "e6858d77ef24d46d68001b9b4b57e93ac99277e6",
-          "mergeable": "UNKNOWN",
+          "mergeable": "MERGEABLE",
           "number": 718,
           "status_checks": [
             {
@@ -274,7 +274,7 @@
           "combined_status": "SUCCESS",
           "draft": false,
           "head": "baaa8053167e0063b4aa80179a72e408f5e5f36e",
-          "mergeable": "UNKNOWN",
+          "mergeable": "MERGEABLE",
           "number": 720,
           "status_checks": [
             {
@@ -404,7 +404,7 @@
           "combined_status": "SUCCESS",
           "draft": false,
           "head": "3eb01c9ae2bce33fd22ad9c3886325e4ae1d4fa5",
-          "mergeable": "UNKNOWN",
+          "mergeable": "MERGEABLE",
           "number": 656,
           "status_checks": [
             {
@@ -601,7 +601,7 @@
           "combined_status": "FAILURE",
           "draft": true,
           "head": "b1bc18d7125a02d8f0ab8c131bbf70af3091ffce",
-          "mergeable": "UNKNOWN",
+          "mergeable": "MERGEABLE",
           "number": 705,
           "status_checks": [
             {
@@ -1353,7 +1353,7 @@
           "combined_status": "FAILURE",
           "draft": false,
           "head": "b5717cc3e99c059775c3bbd1c5f1f32f51d61266",
-          "mergeable": "UNKNOWN",
+          "mergeable": "MERGEABLE",
           "number": 701,
           "status_checks": [
             {
@@ -1462,7 +1462,7 @@
           "combined_status": "FAILURE",
           "draft": true,
           "head": "08ae71a73d187c83266afaec976e7ad5606ace6b",
-          "mergeable": "UNKNOWN",
+          "mergeable": "CONFLICTING",
           "number": 462,
           "status_checks": [
             {
