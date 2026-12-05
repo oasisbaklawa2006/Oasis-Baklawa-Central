@@ -94,19 +94,55 @@ export function createRealtimeSubscriptionController(
       clearInterval(pollingTimer);
       pollingTimer = null;
     }
+    releasePendingTick();
+  };
+
+  /**
+   * Polling-fallback tick accounting (no status change, nothing visible to consumers):
+   *  - a tick is skipped while the previous tick's snapshot is still pending, so a slow or hung snapshot can no
+   *    longer stack one more request per interval;
+   *  - a pending tick is abandoned for accounting after POLL_TICK_DEADLINE, so a snapshot that never settles
+   *    cannot block polling forever. The consumer's own request is not cancelled (the controller has no handle on it);
+   *    its late result is not consumed here either way.
+   */
+  let pendingTick: object | null = null;
+  let pendingTickTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const releasePendingTick = (tick?: object) => {
+    if (tick !== undefined && tick !== pendingTick) return; // a newer tick owns the slot
+    pendingTick = null;
+    if (pendingTickTimer) {
+      clearTimeout(pendingTickTimer);
+      pendingTickTimer = null;
+    }
+  };
+
+  const runPollingTick = () => {
+    if (pendingTick !== null) return;
+    const tick = {};
+    pendingTick = tick;
+    pendingTickTimer = setTimeout(() => releasePendingTick(tick), Math.max(60_000, pollingFallbackMs * 2));
+    let result: Promise<void>;
+    try {
+      result = snapshot();
+    } catch {
+      releasePendingTick(tick);
+      return;
+    }
+    void result.then(
+      () => releasePendingTick(tick),
+      () => releasePendingTick(tick), // snapshot errors surface via caller; polling keeps trying
+    );
   };
 
   const syncPollingFallback = () => {
     const shouldPoll = shouldRunPollingFallback(status, pollingFallbackMs);
     if (shouldPoll && !pollingTimer) {
-      pollingTimer = setInterval(() => {
-        void snapshot().catch(() => {
-          /* snapshot errors surface via caller; polling keeps trying */
-        });
-      }, pollingFallbackMs);
+      pollingTimer = setInterval(runPollingTick, pollingFallbackMs);
     } else if (!shouldPoll && pollingTimer) {
       clearInterval(pollingTimer);
       pollingTimer = null;
+      releasePendingTick();
     }
   };
 
