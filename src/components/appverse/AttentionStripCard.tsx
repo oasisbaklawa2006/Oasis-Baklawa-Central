@@ -102,7 +102,9 @@ export default function AttentionStripCard({
           onRestore && (
             <button
               type="button"
-              onClick={() => onRestore(item.id)}
+              onClick={() => {
+                onRestore(item.id);
+              }}
               className="text-xs font-semibold text-muted-foreground underline-offset-2 hover:underline"
             >
               Bring back
@@ -113,7 +115,9 @@ export default function AttentionStripCard({
           onSkip && (
             <button
               type="button"
-              onClick={() => onSkip(item.id)}
+              onClick={() => {
+                onSkip(item.id);
+              }}
               className="text-xs font-semibold text-muted-foreground underline-offset-2 hover:underline"
             >
               Skip for this session
