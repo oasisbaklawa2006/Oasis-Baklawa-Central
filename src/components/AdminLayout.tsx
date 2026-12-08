@@ -32,6 +32,7 @@ import { canAccessGoldenChainOperatorRoute } from "@/lib/appverse/routeAccess";
 import { canAccessCentralOrderPool } from "@/lib/centralOrderPool/centralOrderPoolAccess";
 import AdminRouteSuspense from "@/components/AdminRouteSuspense.tsx";
 import AppverseCommandPalette from "@/components/appverse/AppverseCommandPalette";
+import AppverseAlertsDrawer from "@/components/appverse/AppverseAlertsDrawer";
 
 interface NavItem {
   to: string; icon: React.ElementType; label: string; end?: boolean; moduleKey: AppVerseModuleKey;
@@ -277,11 +278,16 @@ const AdminLayout = () => {
             <span className="block text-ui-h5 text-primary">Oasis App-Verse</span>
             <span className="block text-[10px] text-muted-foreground">Role-based command view</span>
           </div>
+          <div className="ml-auto">
+            <AppverseAlertsDrawer />
+          </div>
         </header>
         <div className="hidden lg:flex items-center justify-end gap-3 px-5 h-7 bg-card/60 border-b border-border text-[10px] font-medium tracking-wide">
           <span className="flex items-center gap-1.5 text-emerald-700"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />Security: OTP verification active</span>
           <span className="text-muted-foreground/50">|</span>
           <span className="flex items-center gap-1.5 text-primary"><Sparkles size={10} /> AI Engine: 0.98 Disciplined</span>
+          <span className="text-muted-foreground/50">|</span>
+          <AppverseAlertsDrawer />
         </div>
         <PanicAlertBanner />
         <main className="flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:pb-6 overflow-y-auto overflow-x-hidden max-w-full">
