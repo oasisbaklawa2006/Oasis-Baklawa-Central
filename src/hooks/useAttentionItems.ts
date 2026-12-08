@@ -31,5 +31,11 @@ export function useAttentionItems() {
     };
   }, [refreshToken]);
 
-  return { ...result, loading, refresh: () => setRefreshToken((t) => t + 1) };
+  return {
+    ...result,
+    loading,
+    refresh: () => {
+      setRefreshToken((t) => t + 1);
+    },
+  };
 }
