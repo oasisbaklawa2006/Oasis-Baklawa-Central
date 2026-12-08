@@ -63,7 +63,9 @@ export default function AppverseCommandPalette({ open, onOpenChange, sections }:
                 <CommandItem
                   key={item.to}
                   value={`${section.title} ${item.label}`}
-                  onSelect={() => go(item.to)}
+                  onSelect={() => {
+                    go(item.to);
+                  }}
                 >
                   <Icon className="mr-2 h-4 w-4" aria-hidden="true" />
                   <span>{item.label}</span>

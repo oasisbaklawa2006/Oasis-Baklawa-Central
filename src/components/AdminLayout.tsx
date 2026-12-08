@@ -50,7 +50,9 @@ const AdminLayout = () => {
       }
     };
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+    };
   }, []);
   const { user, loading: authLoading, role: authRole } = useAuth();
   const role = authRole ? authRole.trim().toUpperCase() : null;
