@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Inbox, RotateCcw } from "lucide-react";
+import { AlertTriangle, Inbox, RotateCcw } from "lucide-react";
 import {
   bucketAttentionItems,
   canSkipForSession,
@@ -16,6 +16,8 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 /** The strip shows at most this many Needs You Now cards at once (3-5, per the design pack). */
 const STRIP_MAX_CARDS = 5;
@@ -24,6 +26,15 @@ interface AttentionStripProps {
   items: AttentionItem[];
   /** Snapshot from the previous load, for the Delta Briefing. Omit on first load. */
   previousSnapshot?: ReadonlyMap<string, AttentionItem>;
+  /** H02: still fetching the underlying domains. Renders a skeleton instead of the strip. */
+  isLoading?: boolean;
+  /**
+   * H04: one or more domains failed to load. `items` may still hold whatever
+   * domains succeeded, so the strip renders them alongside this warning
+   * rather than hiding everything behind the failure.
+   */
+  unavailableReason?: string | null;
+  onRetry?: () => void;
 }
 
 /**
@@ -34,7 +45,13 @@ interface AttentionStripProps {
  * src/lib/appverse/attentionStrip.ts -- it fetches nothing itself and
  * invents no status/owner/SLA state.
  */
-export default function AttentionStrip({ items, previousSnapshot }: AttentionStripProps) {
+export default function AttentionStrip({
+  items,
+  previousSnapshot,
+  isLoading = false,
+  unavailableReason = null,
+  onRetry,
+}: AttentionStripProps) {
   const [skippedIds, setSkippedIds] = useState<ReadonlySet<string>>(() => new Set());
   const [recallOpen, setRecallOpen] = useState(false);
 
@@ -58,8 +75,36 @@ export default function AttentionStrip({ items, previousSnapshot }: AttentionStr
 
   const strip = buckets.needsYouNow.slice(0, STRIP_MAX_CARDS);
 
+  if (isLoading) {
+    return (
+      <section aria-label="Attention strip" aria-busy="true" className="space-y-4" data-testid="attention-strip-loading">
+        <Skeleton className="h-4 w-48" />
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 3 }, (_, index) => (
+            <Skeleton key={index} className="h-32 rounded-2xl" />
+          ))}
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section aria-label="Attention strip" className="space-y-4">
+      {unavailableReason && (
+        <Alert variant="destructive" data-testid="attention-strip-unavailable">
+          <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+          <AlertTitle>Some priorities couldn&apos;t load</AlertTitle>
+          <AlertDescription className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <span>{unavailableReason}</span>
+            {onRetry && (
+              <Button variant="outline" size="sm" onClick={onRetry} className="self-start sm:self-auto">
+                Retry
+              </Button>
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
+
       {delta && (delta.movedOrChanged.length > 0 || delta.newlyStalled.length > 0) && (
         <p className="eyebrow">
           Since you last checked: {delta.movedOrChanged.length} moved
