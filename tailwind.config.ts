@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import tailwindcssAnimate from "tailwindcss-animate";
 
 export default {
   darkMode: ["class"],
@@ -63,6 +64,37 @@ export default {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
         },
+        // Operations design pack named palette (Olive/Earth "Quiet Arabian
+        // Luxury"). Only meaningful inside .appverse-shell, where these CSS
+        // variables are defined — see src/index.css.
+        ops: {
+          canvas: "var(--ops-canvas)",
+          panel: "var(--ops-panel)",
+          parchment: "var(--ops-parchment)",
+          cornsilk: "var(--ops-cornsilk)",
+          hover: "var(--ops-hover)",
+          neutral: "var(--ops-neutral)",
+          espresso: "var(--ops-espresso)",
+          "secondary-ink": "var(--ops-secondary-ink)",
+          "muted-ink": "var(--ops-muted-ink)",
+          champagne: "var(--ops-champagne)",
+          "gold-muted": "var(--ops-gold-muted)",
+          "gold-highlight": "var(--ops-gold-highlight)",
+          "olive-leaf": "var(--ops-olive-leaf)",
+          "black-forest": "var(--ops-black-forest)",
+          "sunlit-clay": "var(--ops-sunlit-clay)",
+          copperwood: "var(--ops-copperwood)",
+          border: "var(--ops-border)",
+          "olive-grey": "var(--ops-olive-grey)",
+          focus: "var(--ops-focus)",
+          "ready-ink": "var(--ops-ready-ink)",
+          "ready-bg": "var(--ops-ready-bg)",
+          "warning-ink": "var(--ops-warning-ink)",
+          "warning-bg": "var(--ops-warning-bg)",
+          "error-ink": "var(--ops-error-ink)",
+          "error-bg": "var(--ops-error-bg)",
+          inverse: "var(--ops-inverse)",
+        },
       },
       borderRadius: {
         lg: "var(--radius)",
@@ -93,5 +125,5 @@ export default {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [tailwindcssAnimate],
 } satisfies Config;
