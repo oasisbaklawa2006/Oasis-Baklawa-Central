@@ -29,9 +29,18 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => (
-  <DialogPortal>
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
+    /**
+     * Mounts this dialog's portal inside a specific DOM node instead of
+     * document.body. Needed for any dialog whose styling depends on CSS
+     * variables scoped to an ancestor class (e.g. .appverse-shell) --
+     * document.body is outside that scope, so variables defined only on
+     * the shell would otherwise fail to resolve for portaled content.
+     */
+    container?: HTMLElement | null;
+  }
+>(({ className, children, container, ...props }, ref) => (
+  <DialogPortal container={container}>
     <DialogOverlay />
     <DialogPrimitive.Content
       ref={ref}

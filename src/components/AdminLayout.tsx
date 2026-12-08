@@ -33,6 +33,7 @@ import { canAccessCentralOrderPool } from "@/lib/centralOrderPool/centralOrderPo
 import AdminRouteSuspense from "@/components/AdminRouteSuspense.tsx";
 import AppverseCommandPalette from "@/components/appverse/AppverseCommandPalette";
 import AppverseAlertsDrawer from "@/components/appverse/AppverseAlertsDrawer";
+import { AppverseShellContainerProvider } from "@/components/appverse/AppverseShellContainer";
 
 interface NavItem {
   to: string; icon: React.ElementType; label: string; end?: boolean; moduleKey: AppVerseModuleKey;
@@ -42,6 +43,7 @@ const AdminLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showAllTools, setShowAllTools] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [shellNode, setShellNode] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -185,7 +187,11 @@ const AdminLayout = () => {
   const isAppverseHome = location.pathname === "/admin" || location.pathname === "/admin/";
 
   return (
-    <div className="appverse-shell min-h-screen flex bg-background max-w-[100vw] overflow-x-hidden">
+    <div
+      ref={setShellNode}
+      className="appverse-shell min-h-screen flex bg-background max-w-[100vw] overflow-x-hidden"
+    >
+      <AppverseShellContainerProvider value={shellNode}>
       <AppverseCommandPalette
         open={commandPaletteOpen}
         onOpenChange={setCommandPaletteOpen}
@@ -305,6 +311,7 @@ const AdminLayout = () => {
       <AppverseMobileNav allowedModules={allowedModules} />
       <AdminHelpSidebar />
       <OnboardingOverlay />
+      </AppverseShellContainerProvider>
     </div>
   );
 };
