@@ -18,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { useAppverseShellContainer } from "./AppverseShellContainer";
 
 /** The strip shows at most this many Needs You Now cards at once (3-5, per the design pack). */
 const STRIP_MAX_CARDS = 5;
@@ -54,6 +55,7 @@ export default function AttentionStrip({
 }: AttentionStripProps) {
   const [skippedIds, setSkippedIds] = useState<ReadonlySet<string>>(() => new Set());
   const [recallOpen, setRecallOpen] = useState(false);
+  const shellContainer = useAppverseShellContainer();
 
   const buckets = useMemo(() => bucketAttentionItems(items, skippedIds), [items, skippedIds]);
   const delta = useMemo(
@@ -125,7 +127,7 @@ export default function AttentionStrip({
               )}
             </Button>
           </SheetTrigger>
-          <SheetContent data-testid="recall-drawer">
+          <SheetContent data-testid="recall-drawer" container={shellContainer}>
             <SheetHeader>
               <SheetTitle>Deferred &amp; Recall</SheetTitle>
               <SheetDescription>
