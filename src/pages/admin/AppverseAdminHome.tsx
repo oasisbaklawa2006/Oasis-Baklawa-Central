@@ -1,7 +1,9 @@
 import { Link } from "react-router-dom";
 import AppverseRoleHome from "@/components/appverse/AppverseRoleHome";
 import AppverseWave1Launchpad from "@/components/appverse/AppverseWave1Launchpad";
+import AttentionStrip from "@/components/appverse/AttentionStrip";
 import { useAuth } from "@/hooks/useAuth";
+import { useAttentionItems } from "@/hooks/useAttentionItems";
 import { getAllowedModulesForRole, hasModuleAccess } from "@/lib/appverse/roleAccess";
 import { getInternalApps } from "@/lib/appverse/appRegistry";
 import { getTvSurfacesForRole } from "@/lib/appverse/tvSurfaces";
@@ -14,9 +16,17 @@ export default function AppverseAdminHome() {
   const normalizedRole = role?.trim().toUpperCase() ?? null;
   const isExecutive = normalizedRole === "SUPER_ADMIN" || normalizedRole === "ADMIN";
   const canOpenManagementCmd = hasModuleAccess(allowedModules, "management_reporting");
+  const attention = useAttentionItems();
 
   return (
     <div className="space-y-8">
+      <AttentionStrip
+        items={attention.items}
+        isLoading={attention.loading}
+        unavailableReason={attention.error}
+        onRetry={attention.refresh}
+      />
+
       <AppverseRoleHome role={role} allowedModules={allowedModules} />
 
       <AppverseWave1Launchpad allowedModules={allowedModules} />
