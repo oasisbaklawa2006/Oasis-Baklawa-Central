@@ -68,12 +68,12 @@ type Props = {
   canViewAllConversations: boolean;
 };
 
-const PRIMARY_ACTION = "bg-green-700 text-white hover:bg-green-800 focus-visible:ring-green-700";
+const PRIMARY_ACTION = "bg-ops-olive-leaf text-white hover:bg-ops-black-forest focus-visible:ring-ops-focus";
 
 const URGENCY_STYLES: Record<WorkQueueUrgency, string> = {
-  overdue: "border-red-300 bg-red-50 text-red-800",
-  due_soon: "border-amber-300 bg-amber-50 text-amber-900",
-  normal: "border-gray-200 bg-gray-50 text-gray-700",
+  overdue: "border-ops-copperwood/50 bg-ops-copperwood/5 text-ops-copperwood",
+  due_soon: "border-ops-sunlit-clay/50 bg-ops-sunlit-clay/10 text-ops-sunlit-clay",
+  normal: "border-ops-border bg-ops-canvas text-ops-secondary-ink",
 };
 const URGENCY_LABELS: Record<WorkQueueUrgency, string> = { overdue: "Overdue", due_soon: "Due soon", normal: "On track" };
 
@@ -225,19 +225,19 @@ export function WhatsAppWorkQueue({ onOpenConversation, onOpenAllConversations, 
 
   if (wa.loading) {
     return (
-      <div className="flex h-full items-center justify-center p-8 text-sm text-gray-600" role="status">
+      <div className="flex h-full items-center justify-center p-8 text-sm text-ops-olive-grey" role="status">
         <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> Checking your WhatsApp access…
       </div>
     );
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-gray-50" data-whatsapp-work-queue>
-      <header className="shrink-0 border-b border-gray-200 bg-white px-4 py-3">
+    <div className="flex h-full min-h-0 flex-col bg-ops-canvas" data-whatsapp-work-queue>
+      <header className="shrink-0 border-b border-ops-border bg-ops-panel px-4 py-3">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <h1 className="text-lg font-semibold text-gray-900">WhatsApp work queue</h1>
-            <p className="text-xs text-gray-600">Claim a task, work it in the conversation, then complete it.</p>
+            <h1 className="text-lg font-semibold text-ops-espresso">WhatsApp work queue</h1>
+            <p className="text-xs text-ops-olive-grey">Claim a task, work it in the conversation, then complete it.</p>
           </div>
           <div className="flex items-center gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => void refresh()} disabled={loading} aria-label="Refresh work queue">
@@ -256,12 +256,12 @@ export function WhatsAppWorkQueue({ onOpenConversation, onOpenAllConversations, 
               aria-pressed={filters.view === view}
               data-work-queue-view={view}
               className={cn(
-                "shrink-0 rounded-full border px-3 py-1.5 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2",
-                filters.view === view ? "border-green-600 bg-green-600 text-white" : "border-gray-300 bg-white text-gray-800 hover:bg-gray-50",
+                "shrink-0 rounded-full border px-3 py-1.5 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ops-focus focus-visible:ring-offset-2",
+                filters.view === view ? "border-ops-olive-leaf bg-ops-olive-leaf text-white" : "border-ops-border bg-ops-panel text-ops-secondary-ink hover:bg-ops-canvas",
               )}
             >
               {WORK_QUEUE_VIEW_LABELS[view]}
-              <span className={cn("ml-1.5 rounded-full px-1.5 text-xs", filters.view === view ? "bg-white/25" : "bg-gray-100 text-gray-700")}>
+              <span className={cn("ml-1.5 rounded-full px-1.5 text-xs", filters.view === view ? "bg-ops-panel/25" : "bg-ops-hover text-ops-secondary-ink")}>
                 {counts[view]}
               </span>
             </button>
@@ -271,7 +271,7 @@ export function WhatsAppWorkQueue({ onOpenConversation, onOpenAllConversations, 
               type="button"
               onClick={onOpenAllConversations}
               data-work-queue-view="all"
-              className="shrink-0 rounded-full border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-800 outline-none hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2"
+              className="shrink-0 rounded-full border border-ops-border bg-ops-panel px-3 py-1.5 text-sm font-medium text-ops-secondary-ink outline-none hover:bg-ops-canvas focus-visible:ring-2 focus-visible:ring-ops-focus focus-visible:ring-offset-2"
             >
               All Conversations
             </button>
@@ -281,7 +281,7 @@ export function WhatsAppWorkQueue({ onOpenConversation, onOpenAllConversations, 
         <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto_auto_auto]">
           <div className="relative flex gap-2 sm:contents">
             <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-gray-400" aria-hidden />
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-ops-olive-grey" aria-hidden />
             <Input
               value={filters.search}
               onChange={(event) => setFilters((current) => ({ ...current, search: event.target.value }))}
@@ -329,7 +329,7 @@ export function WhatsAppWorkQueue({ onOpenConversation, onOpenAllConversations, 
               <SelectItem value="normal">On track</SelectItem>
             </SelectContent>
           </Select>
-          <label className="flex items-center gap-2 text-sm text-gray-700">
+          <label className="flex items-center gap-2 text-sm text-ops-secondary-ink">
             <Checkbox
               checked={filters.unverifiedOnly}
               onCheckedChange={(checked) => setFilters((current) => ({ ...current, unverifiedOnly: checked === true }))}
@@ -346,31 +346,31 @@ export function WhatsAppWorkQueue({ onOpenConversation, onOpenAllConversations, 
           role={notice.tone === "error" ? "alert" : "status"}
           className={cn(
             "mx-4 mt-3 rounded-md border px-3 py-2 text-sm",
-            notice.tone === "error" ? "border-red-200 bg-red-50 text-red-900" : "border-emerald-200 bg-emerald-50 text-emerald-900",
+            notice.tone === "error" ? "border-ops-copperwood/40 bg-ops-copperwood/5 text-ops-copperwood" : "border-ops-olive-leaf/40 bg-ops-olive-leaf/10 text-ops-olive-leaf",
           )}
         >
           {notice.message}
         </p>
       ) : null}
       {loadError ? (
-        <p role="alert" className="mx-4 mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">
+        <p role="alert" className="mx-4 mt-3 rounded-md border border-ops-copperwood/40 bg-ops-copperwood/5 px-3 py-2 text-sm text-ops-copperwood">
           {loadError}
         </p>
       ) : null}
       {snapshot?.truncated ? (
-        <p className="mx-4 mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950" role="status">
+        <p className="mx-4 mt-3 rounded-md border border-ops-sunlit-clay/40 bg-ops-sunlit-clay/10 px-3 py-2 text-sm text-ops-sunlit-clay" role="status">
           Showing the 500 most urgent open tasks. Use search or filters to narrow the list.
         </p>
       ) : null}
 
       <main className="min-h-0 flex-1 overflow-y-auto p-4" aria-live="polite">
         {loading && !snapshot ? (
-          <p className="flex items-center text-sm text-gray-600" role="status">
+          <p className="flex items-center text-sm text-ops-olive-grey" role="status">
             <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> Loading tasks…
           </p>
         ) : visible.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-gray-300 bg-white p-8 text-center text-sm text-gray-600" role="status">
-            <MessageCircle className="mx-auto mb-2 h-8 w-8 text-gray-300" aria-hidden />
+          <div className="rounded-lg border border-dashed border-ops-border bg-ops-panel p-8 text-center text-sm text-ops-olive-grey" role="status">
+            <MessageCircle className="mx-auto mb-2 h-8 w-8 text-ops-border" aria-hidden />
             {filters.view === "needs_action" ? "Nothing needs action right now." : `No tasks in ${WORK_QUEUE_VIEW_LABELS[filters.view]}.`}
           </div>
         ) : (
@@ -421,7 +421,7 @@ export function WhatsAppWorkQueue({ onOpenConversation, onOpenAllConversations, 
             </SelectContent>
           </Select>
           {snapshot && snapshot.staff.length === 0 ? (
-            <p className="text-xs text-amber-800">No eligible colleagues were returned, so assignment is unavailable.</p>
+            <p className="text-xs text-ops-sunlit-clay">No eligible colleagues were returned, so assignment is unavailable.</p>
           ) : null}
           <Textarea
             value={reason}
@@ -515,26 +515,26 @@ function QueueCard({
   const completedView = item.view === "completed";
   return (
     <li
-      className={cn("rounded-lg border bg-white p-3 shadow-sm", item.newMessage ? "border-green-400 ring-1 ring-green-200" : "border-gray-200")}
+      className={cn("rounded-lg border bg-ops-panel p-3 shadow-sm", item.newMessage ? "border-ops-olive-leaf/60 ring-1 ring-ops-olive-leaf/20" : "border-ops-border")}
       data-work-queue-task={item.taskId}
       data-work-queue-new-message={item.newMessage ? "true" : undefined}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate text-base font-semibold text-gray-900">{item.customerLabel}</p>
+          <p className="truncate text-base font-semibold text-ops-espresso">{item.customerLabel}</p>
           {item.phoneNumber && item.customerLabel !== `+${item.phoneNumber.replace(/^\+/, "")}` ? (
-            <p className="text-xs text-gray-500">+{item.phoneNumber.replace(/^\+/, "")}</p>
+            <p className="text-xs text-ops-olive-grey">+{item.phoneNumber.replace(/^\+/, "")}</p>
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {item.newMessage ? (
-            <Badge variant="outline" className="gap-1 border-green-600 bg-green-600 text-white" data-work-queue-new-message-badge>
+            <Badge variant="outline" className="gap-1 border-ops-olive-leaf bg-ops-olive-leaf text-white" data-work-queue-new-message-badge>
               <MessageCircle className="h-3 w-3" aria-hidden /> {item.statusLabel}
             </Badge>
           ) : null}
           <Badge
             variant="outline"
-            className={cn("gap-1", item.identity === "verified" ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-amber-300 bg-amber-50 text-amber-950")}
+            className={cn("gap-1", item.identity === "verified" ? "border-ops-olive-leaf/50 bg-ops-olive-leaf/10 text-ops-olive-leaf" : "border-ops-sunlit-clay/50 bg-ops-sunlit-clay/10 text-ops-sunlit-clay")}
           >
             {item.identity === "verified" ? <ShieldCheck className="h-3 w-3" aria-hidden /> : <ShieldQuestion className="h-3 w-3" aria-hidden />}
             {item.identity === "verified" ? "Customer verified" : "Customer not verified"}
@@ -545,7 +545,7 @@ function QueueCard({
               {URGENCY_LABELS[item.urgency]}
             </Badge>
           ) : (
-            <Badge variant="outline" className="gap-1 border-emerald-300 bg-emerald-50 text-emerald-900">
+            <Badge variant="outline" className="gap-1 border-ops-olive-leaf/50 bg-ops-olive-leaf/10 text-ops-olive-leaf">
               <CheckCircle2 className="h-3 w-3" aria-hidden /> Completed
             </Badge>
           )}
@@ -554,19 +554,19 @@ function QueueCard({
 
       {item.newMessage ? (
         <>
-          <p className="mt-2 line-clamp-2 text-sm text-gray-900" data-work-queue-snippet>
+          <p className="mt-2 line-clamp-2 text-sm text-ops-espresso" data-work-queue-snippet>
             {item.summary || "New message received."}
           </p>
-          <p className="mt-1 text-xs text-gray-600" data-work-queue-reply-state>
-            <span className="font-medium text-amber-800">No reply yet</span>
+          <p className="mt-1 text-xs text-ops-olive-grey" data-work-queue-reply-state>
+            <span className="font-medium text-ops-sunlit-clay">No reply yet</span>
             {item.lastInboundAt ? ` · ${formatDistanceToNow(new Date(item.lastInboundAt), { addSuffix: true })}` : ""}
             {` · ${humanize(item.department) || "Customer Service"} · ${item.ownerLabel}`}
           </p>
         </>
       ) : (
-        <p className="mt-2 text-sm text-gray-800">
+        <p className="mt-2 text-sm text-ops-secondary-ink">
           <span
-            className="mr-1.5 inline-flex items-center gap-1 rounded border border-violet-200 bg-violet-50 px-1.5 py-0.5 align-middle text-[11px] font-medium text-violet-900"
+            className="mr-1.5 inline-flex items-center gap-1 rounded border border-ops-gold-highlight/40 bg-ops-gold-highlight/10 px-1.5 py-0.5 align-middle text-[11px] font-medium text-ops-gold-highlight"
             title="Summary and next action are AI suggestions from the case routing. They are not approved until someone acts on them."
           >
             <Sparkles className="h-3 w-3" aria-hidden /> AI suggestion
@@ -575,21 +575,21 @@ function QueueCard({
         </p>
       )}
 
-      <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-gray-600 sm:grid-cols-4">
+      <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-ops-olive-grey sm:grid-cols-4">
         <div>
-          <dt className="font-medium text-gray-500">Department</dt>
+          <dt className="font-medium text-ops-olive-grey">Department</dt>
           <dd>{humanize(item.department) || "—"}</dd>
         </div>
         <div>
-          <dt className="font-medium text-gray-500">Owner</dt>
-          <dd className={cn(item.ownerUserId ? "text-gray-800" : "font-medium text-amber-800")}>{item.ownerLabel}</dd>
+          <dt className="font-medium text-ops-olive-grey">Owner</dt>
+          <dd className={cn(item.ownerUserId ? "text-ops-secondary-ink" : "font-medium text-ops-sunlit-clay")}>{item.ownerLabel}</dd>
         </div>
         <div>
-          <dt className="font-medium text-gray-500">Next action</dt>
+          <dt className="font-medium text-ops-olive-grey">Next action</dt>
           <dd>{item.nextAction || "—"}</dd>
         </div>
         <div>
-          <dt className="font-medium text-gray-500">{completedView ? "Completed" : "Due"}</dt>
+          <dt className="font-medium text-ops-olive-grey">{completedView ? "Completed" : "Due"}</dt>
           <dd>{formatDue(completedView ? item.completedAt : item.dueAt)}</dd>
         </div>
       </dl>
