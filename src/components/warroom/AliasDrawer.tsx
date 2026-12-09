@@ -4,13 +4,23 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Check, Loader2, Plus, Search, Sparkles, X } from "lucide-react";
+import { Check, Loader2, Plus, Search, Sparkles } from "lucide-react";
 import { toast } from "sonner";
+import { defaultCoreRpcClient } from "@/lib/core-contracts/coreRpc";
+import { describeAliasFailure, normalizeAliasKey, upsertProductAliasGoverned } from "@/lib/core-contracts/productAliasContract";
 
 interface ProductRow {
   id: string;
   name: string;
   aliases: string[] | null;
+}
+
+interface AliasReadClient {
+  from: (table: string) => {
+    select: (columns: string) => {
+      eq: (column: string, value: string) => PromiseLike<{ data: Array<{ alias_text?: unknown }> | null }>;
+    };
+  };
 }
 
 interface AliasDrawerProps {
@@ -28,7 +38,8 @@ interface AliasDrawerProps {
  * Flow:
  *   1. Search SKU → pick → see current aliases.
  *   2. Add new alias (pre-filled with `pendingToken` if provided).
- *   3. Save = (a) append to products.aliases[], (b) insert into product_aliases for parser pickup.
+ *   3. Save = Core's governed upsert_product_alias_governed(product, alias) (Admin/Super Admin, normalised collision
+ *      check, audited). Central performs no direct write to products.aliases or product_aliases.
  *   4. AI Suggest = ask edge function for 5–10 nicknames; admin one-click approves each.
  */
 export default function AliasDrawer({
@@ -44,6 +55,8 @@ export default function AliasDrawer({
   const [saving, setSaving] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
   const [suggestions, setSuggestions] = useState<string[]>([]);
+  // Aliases the parser uses: legacy products.aliases[] (read-only here) plus governed product_aliases rows.
+  const [shownAliases, setShownAliases] = useState<string[]>([]);
 
   useEffect(() => {
     if (!open) return;
@@ -65,6 +78,21 @@ export default function AliasDrawer({
     return products.filter((p) => p.name.toLowerCase().includes(q)).slice(0, 50);
   }, [products, search]);
 
+  /** Read-only: legacy array plus governed rows, de-duplicated by Core's normalisation. */
+  const loadShownAliases = async (product: ProductRow): Promise<string[]> => {
+    const merged = new Map<string, string>();
+    for (const alias of product.aliases ?? []) merged.set(normalizeAliasKey(alias), alias);
+    // Generated types lag this relation; this is a read-only select (no mutation path to product_aliases remains).
+    const { data } = await (supabase as unknown as AliasReadClient)
+      .from("product_aliases")
+      .select("alias_text")
+      .eq("product_id", product.id);
+    for (const row of data ?? []) {
+      if (typeof row.alias_text === "string") merged.set(normalizeAliasKey(row.alias_text), row.alias_text);
+    }
+    return [...merged.values()];
+  };
+
   const refreshSelected = async (id: string) => {
     const { data } = await supabase
       .from("products")
@@ -72,70 +100,41 @@ export default function AliasDrawer({
       .eq("id", id)
       .maybeSingle();
     if (data) {
-      setSelected(data as ProductRow);
-      setProducts((prev) => prev.map((p) => (p.id === id ? (data as ProductRow) : p)));
+      const product = data as ProductRow;
+      setSelected(product);
+      setProducts((prev) => prev.map((p) => (p.id === id ? product : p)));
+      setShownAliases(await loadShownAliases(product));
     }
+  };
+
+  const selectProduct = async (product: ProductRow) => {
+    setSelected(product);
+    setShownAliases(await loadShownAliases(product));
   };
 
   const saveAlias = async (alias: string) => {
     if (!selected) return;
-    const clean = alias.trim();
+    const clean = alias.replace(/\s+/g, " ").trim();
     if (!clean) return;
-    setSaving(true);
-    try {
-      const current = selected.aliases ?? [];
-      if (current.some((a) => a.toLowerCase() === clean.toLowerCase())) {
-        toast.info("Alias already exists for this SKU");
-        setSaving(false);
-        return;
-      }
-      const next = [...current, clean];
-
-      // 1) products.aliases[] — array column update. Generated types lag this column.
-      const { error: pErr } = await supabase
-        .from("products")
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        .update({ aliases: next } as any)
-        .eq("id", selected.id);
-      if (pErr) throw pErr;
-
-      // 2) product_aliases lookup — used by parser. Generated types lag this relation.
-      await supabase
-        .from("product_aliases")
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        .insert({ alias_text: clean, canonical_name: selected.name } as any);
-
-      toast.success(`"${clean}" → ${selected.name}`);
-      setNewAlias("");
-      setSuggestions((s) => s.filter((x) => x.toLowerCase() !== clean.toLowerCase()));
-      await refreshSelected(selected.id);
-      onAliasesChanged?.();
-    } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : "Failed to save alias");
-    }
-    setSaving(false);
-  };
-
-  const removeAlias = async (alias: string) => {
-    if (!selected) return;
-    const next = (selected.aliases ?? []).filter((a) => a !== alias);
-    const { error } = await supabase
-      .from("products")
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      .update({ aliases: next } as any)
-      .eq("id", selected.id);
-    if (error) {
-      toast.error("Failed to remove");
+    if (shownAliases.some((a) => normalizeAliasKey(a) === normalizeAliasKey(clean))) {
+      toast.info("Alias already exists for this SKU");
       return;
     }
-    await supabase
-      .from("product_aliases")
-      .delete()
-      .ilike("alias_text", alias)
-      .ilike("canonical_name", selected.name);
-    toast.success("Alias removed");
-    await refreshSelected(selected.id);
-    onAliasesChanged?.();
+    setSaving(true);
+    try {
+      const result = await upsertProductAliasGoverned(defaultCoreRpcClient(), selected.id, clean);
+      if (result.ok === false) {
+        toast.error(describeAliasFailure(result.failure, clean));
+        return;
+      }
+      toast.success(`"${result.row.aliasText}" → ${selected.name}`);
+      setNewAlias("");
+      setSuggestions((s) => s.filter((x) => normalizeAliasKey(x) !== normalizeAliasKey(clean)));
+      await refreshSelected(selected.id);
+      onAliasesChanged?.();
+    } finally {
+      setSaving(false);
+    }
   };
 
   const aiSuggest = async () => {
@@ -145,7 +144,7 @@ export default function AliasDrawer({
     try {
       const promptAliases: string[] = [];
       let promptAliasChars = 0;
-      for (const alias of (selected.aliases ?? []).slice(0, 50)) {
+      for (const alias of shownAliases.slice(0, 50)) {
         const separatorChars = promptAliases.length > 0 ? 2 : 0;
         const nextChars = promptAliasChars + separatorChars + alias.length;
         if (nextChars > 2000) break;
@@ -231,8 +230,8 @@ export default function AliasDrawer({
         .filter(Boolean)
         .filter(
           (value) =>
-            !(selected.aliases ?? []).some(
-              (alias) => alias.toLowerCase() === value.toLowerCase(),
+            !shownAliases.some(
+              (alias) => normalizeAliasKey(alias) === normalizeAliasKey(value),
             ),
         )
         .slice(0, 10);
@@ -270,7 +269,7 @@ export default function AliasDrawer({
               {filtered.map((product) => (
                 <button
                   key={product.id}
-                  onClick={() => setSelected(product)}
+                  onClick={() => void selectProduct(product)}
                   className="w-full text-left px-3 py-2 text-sm hover:bg-accent flex items-center justify-between border-b last:border-b-0"
                 >
                   <span className="truncate">{product.name}</span>
@@ -292,8 +291,8 @@ export default function AliasDrawer({
                 <div>
                   <p className="text-sm font-semibold">{selected.name}</p>
                   <p className="text-[10px] text-muted-foreground">
-                    {(selected.aliases ?? []).length} active alias
-                    {(selected.aliases ?? []).length !== 1 ? "es" : ""}
+                    {shownAliases.length} active alias
+                    {shownAliases.length !== 1 ? "es" : ""}
                   </p>
                 </div>
                 <Button
@@ -301,6 +300,7 @@ export default function AliasDrawer({
                   size="sm"
                   onClick={() => {
                     setSelected(null);
+                    setShownAliases([]);
                     setSuggestions([]);
                   }}
                 >
@@ -309,20 +309,21 @@ export default function AliasDrawer({
               </div>
 
               <div className="flex flex-wrap gap-1.5">
-                {(selected.aliases ?? []).map((alias) => (
-                  <Badge key={alias} variant="secondary" className="gap-1">
+                {shownAliases.map((alias) => (
+                  <Badge key={normalizeAliasKey(alias)} variant="secondary" className="gap-1">
                     {alias}
-                    <button onClick={() => void removeAlias(alias)} className="hover:text-destructive">
-                      <X className="h-3 w-3" />
-                    </button>
                   </Badge>
                 ))}
-                {(selected.aliases ?? []).length === 0 && (
+                {shownAliases.length === 0 && (
                   <p className="text-[11px] text-muted-foreground italic">
                     No aliases yet — add one below.
                   </p>
                 )}
               </div>
+              <p className="text-[10px] text-muted-foreground" data-testid="alias-removal-unavailable">
+                Adding is governed by Core (Admin / Super Admin only). Removing an alias is not available here yet:
+                Core has no governed remove contract.
+              </p>
 
               <div className="flex gap-2">
                 <Input

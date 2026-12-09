@@ -1,0 +1,41 @@
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { CoreRpcClient } from "@/lib/core-contracts/coreRpc";
+import { useTriageSnoozes } from "../useTriageSnoozes";
+
+const ITEM = "77777777-7777-4777-8777-777777777777";
+const future = () => new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString();
+
+describe("useTriageSnoozes", () => {
+  it("loads persisted snoozes from Core on mount (cross-session / cross-device)", async () => {
+    const client = { rpc: vi.fn().mockResolvedValue({ data: [{ item_id: ITEM, snoozed_until: future() }], error: null }) } as unknown as CoreRpcClient;
+    const { result } = renderHook(() => useTriageSnoozes(client));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.snoozedUntilByItemId.has(ITEM)).toBe(true);
+  });
+
+  it("re-reads after a snooze and after a recall, so Core invalidations show up", async () => {
+    let snoozed = false;
+    const client = {
+      rpc: vi.fn(async (name: string) => {
+        if (name === "snooze_ops_triage_item_v1") snoozed = true;
+        if (name === "recall_ops_triage_item_v1") snoozed = false;
+        if (name === "list_my_ops_triage_snoozes_v1") return { data: snoozed ? [{ item_id: ITEM, snoozed_until: future() }] : [], error: null };
+        return { data: null, error: null };
+      }),
+    } as unknown as CoreRpcClient;
+    const { result } = renderHook(() => useTriageSnoozes(client));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    await act(async () => void (await result.current.snooze(ITEM)));
+    await waitFor(() => expect(result.current.snoozedUntilByItemId.has(ITEM)).toBe(true));
+    await act(async () => void (await result.current.recall(ITEM)));
+    await waitFor(() => expect(result.current.snoozedUntilByItemId.has(ITEM)).toBe(false));
+  });
+
+  it("reports unavailable when the Core RPCs are not deployed", async () => {
+    const client = { rpc: vi.fn().mockResolvedValue({ data: null, error: { code: "PGRST202", message: "Could not find the function" } }) } as unknown as CoreRpcClient;
+    const { result } = renderHook(() => useTriageSnoozes(client));
+    await waitFor(() => expect(result.current.status).toBe("unavailable"));
+    expect(result.current.snoozedUntilByItemId.size).toBe(0);
+  });
+});

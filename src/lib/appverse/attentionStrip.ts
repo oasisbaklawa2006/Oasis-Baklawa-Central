@@ -42,6 +42,11 @@ export interface AttentionItem {
   dueAt: string | null;
   /** ISO 8601 when the record entered its current actionable state. */
   openedAt: string;
+  /**
+   * Core's ops_triage_items.id for this item, when a Core producer has registered it (Core PR #680). Only items that
+   * carry it can have a persistent, cross-device snooze; all others stay session-only.
+   */
+  triageItemId?: string;
   /** True when this item became visible to the current actor since their last check. */
   newlyAssigned: boolean;
   primaryAction: AttentionPrimaryAction | null;

@@ -1,0 +1,82 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { defaultCoreRpcClient, type CoreRpcClient } from "@/lib/core-contracts/coreRpc";
+import {
+  listMyTriageSnoozes,
+  recallTriageItem,
+  snoozeTriageItem,
+  type TriageActionResult,
+} from "@/lib/core-contracts/triageSnoozeContract";
+
+const REFRESH_MS = 60_000;
+
+export type TriageSnoozeStatus = "loading" | "ready" | "unavailable";
+
+export interface TriageSnoozeController {
+  status: TriageSnoozeStatus;
+  /** Server-owned, actor-scoped snoozes (Core PR #680): triage item id -> snoozed-until ISO. */
+  snoozedUntilByItemId: ReadonlyMap<string, string>;
+  snooze: (triageItemId: string) => Promise<TriageActionResult>;
+  recall: (triageItemId: string) => Promise<TriageActionResult>;
+}
+
+/**
+ * Loads the caller's persistent snoozes from Core and keeps them fresh. Core invalidates a snooze when an item's owner,
+ * hard-stop flag or resolution changes, so the list is re-read on an interval, on focus, and after every write.
+ * If the RPCs are not deployed the controller reports "unavailable" and callers fall back to session-only behaviour.
+ */
+export function useTriageSnoozes(client: CoreRpcClient = defaultCoreRpcClient(), enabled = true): TriageSnoozeController {
+  const [status, setStatus] = useState<TriageSnoozeStatus>("loading");
+  const [map, setMap] = useState<ReadonlyMap<string, string>>(() => new Map());
+  const alive = useRef(true);
+  const requestSeq = useRef(0);
+
+  const reload = useCallback(async () => {
+    const seq = ++requestSeq.current;
+    const result = await listMyTriageSnoozes(client);
+    // Only the newest read may update state: a slow older response must not resurrect a recalled snooze.
+    if (!alive.current || seq !== requestSeq.current) return;
+    if (result.ok === false) {
+      setMap(new Map());
+      setStatus(result.failure === "unavailable" ? "unavailable" : "ready");
+    } else {
+      setMap(result.snoozedUntilByItemId);
+      setStatus("ready");
+    }
+  }, [client]);
+
+  useEffect(() => {
+    alive.current = true;
+    if (!enabled) return () => undefined;
+    void reload();
+    const timer = window.setInterval(() => void reload(), REFRESH_MS);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void reload();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      alive.current = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [enabled, reload]);
+
+  const snooze = useCallback(
+    async (id: string) => {
+      const result = await snoozeTriageItem(client, id);
+      if (result.ok) await reload();
+      return result;
+    },
+    [client, reload],
+  );
+
+  const recall = useCallback(
+    async (id: string) => {
+      const result = await recallTriageItem(client, id);
+      if (result.ok) await reload();
+      return result;
+    },
+    [client, reload],
+  );
+
+  return { status, snoozedUntilByItemId: map, snooze, recall };
+}
