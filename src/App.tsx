@@ -126,6 +126,8 @@ const IntelligenceWhatsAppSupport = lazy(
 const IntelligenceComplianceGovernance = lazy(
   () => import("./pages/admin/intelligence/IntelligenceComplianceGovernance.tsx"),
 );
+const AppverseLaunch = lazy(() => import("./pages/admin/AppverseLaunch.tsx"));
+const AppverseLaunchHandoff = lazy(() => import("./pages/admin/AppverseLaunchHandoff.tsx"));
 const ExecutionRiskBoard = lazy(() => import("./pages/admin/ExecutionRiskBoard.tsx"));
 const ExecutionBottlenecks = lazy(() => import("./pages/admin/ExecutionBottlenecks.tsx"));
 // ProductionExecutionBoard / AssemblyExecutionBoard / ReadyGoodsExecutionBoard
@@ -435,6 +437,8 @@ const App = () => (
                         </AdminModuleRoute>
                       }
                     />
+                    <Route path="appverse-launch" element={<AppverseLaunch />} />
+                    <Route path="appverse-launch/handoff/:destinationKey" element={<AppverseLaunchHandoff />} />
                     <Route
                       path="intelligence"
                       element={
