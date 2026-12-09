@@ -32,6 +32,7 @@ import { canAccessGoldenChainOperatorRoute } from "@/lib/appverse/routeAccess";
 import { canAccessCentralOrderPool } from "@/lib/centralOrderPool/centralOrderPoolAccess";
 import AdminRouteSuspense from "@/components/AdminRouteSuspense.tsx";
 import AppverseCommandPalette from "@/components/appverse/AppverseCommandPalette";
+import { hasOpenModalDialog } from "@/lib/appverse/openModal";
 import AppverseAlertsDrawer from "@/components/appverse/AppverseAlertsDrawer";
 import { AppverseShellContainerProvider } from "@/components/appverse/AppverseShellContainer";
 
@@ -49,7 +50,8 @@ const AdminLayout = () => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setCommandPaletteOpen((isOpen) => !isOpen);
+        // Never open the palette over another modal: Radix hides the shell (aria-hidden) while one is open.
+        setCommandPaletteOpen((isOpen) => (isOpen ? false : !hasOpenModalDialog()));
       }
     };
     document.addEventListener("keydown", onKeyDown);
