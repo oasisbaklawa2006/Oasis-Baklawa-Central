@@ -9,11 +9,18 @@ import {
   type LaunchDestinationGroup,
 } from "@/lib/appverse/launchDestinations";
 
-const GROUP_LABELS: Record<LaunchDestinationGroup, string> = {
-  central: "Central",
-  operations_governance: "Operations and governance",
-  trace: "Trace · approved scope only",
-};
+// Exhaustive over the closed LaunchDestinationGroup union: a new group fails to compile here, and no
+// dynamic property lookup (object-injection pattern) is needed.
+function groupLabel(group: LaunchDestinationGroup): string {
+  switch (group) {
+    case "central":
+      return "Central";
+    case "operations_governance":
+      return "Operations and governance";
+    case "trace":
+      return "Trace · approved scope only";
+  }
+}
 
 const GROUP_ORDER: LaunchDestinationGroup[] = ["central", "operations_governance", "trace"];
 
@@ -60,7 +67,7 @@ export default function AppverseLaunch() {
         grouped.map(({ group, destinations }) => (
           <section key={group} aria-labelledby={`launch-group-${group}`}>
             <h2 id={`launch-group-${group}`} className="eyebrow mb-3">
-              {GROUP_LABELS[group]}
+              {groupLabel(group)}
             </h2>
             <div className="grid gap-3 sm:grid-cols-2">
               {destinations.map((destination) => (
