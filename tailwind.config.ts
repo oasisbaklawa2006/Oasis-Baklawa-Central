@@ -67,33 +67,41 @@ export default {
         // Operations design pack named palette (Olive/Earth "Quiet Arabian
         // Luxury"). Only meaningful inside .appverse-shell, where these CSS
         // variables are defined — see src/index.css.
+        // Resolved as rgb(var(--ops-x-channel) / <alpha-value>) rather than a
+        // bare var(--ops-x) so Tailwind 3.4.17 can generate alpha-modified
+        // utilities (bg-ops-x/10, border-ops-x/40, etc.) -- a bare hex custom
+        // property cannot carry an injected alpha channel, so Tailwind
+        // silently drops any such utility. The *-channel variables (space-
+        // separated RGB, src/index.css) are the alpha-compatible source of
+        // truth; the original hex variables stay for existing direct
+        // consumers (e.g. bg-[var(--ops-error-bg)]).
         ops: {
-          canvas: "var(--ops-canvas)",
-          panel: "var(--ops-panel)",
-          parchment: "var(--ops-parchment)",
-          cornsilk: "var(--ops-cornsilk)",
-          hover: "var(--ops-hover)",
-          neutral: "var(--ops-neutral)",
-          espresso: "var(--ops-espresso)",
-          "secondary-ink": "var(--ops-secondary-ink)",
-          "muted-ink": "var(--ops-muted-ink)",
-          champagne: "var(--ops-champagne)",
-          "gold-muted": "var(--ops-gold-muted)",
-          "gold-highlight": "var(--ops-gold-highlight)",
-          "olive-leaf": "var(--ops-olive-leaf)",
-          "black-forest": "var(--ops-black-forest)",
-          "sunlit-clay": "var(--ops-sunlit-clay)",
-          copperwood: "var(--ops-copperwood)",
-          border: "var(--ops-border)",
-          "olive-grey": "var(--ops-olive-grey)",
-          focus: "var(--ops-focus)",
-          "ready-ink": "var(--ops-ready-ink)",
-          "ready-bg": "var(--ops-ready-bg)",
-          "warning-ink": "var(--ops-warning-ink)",
-          "warning-bg": "var(--ops-warning-bg)",
-          "error-ink": "var(--ops-error-ink)",
-          "error-bg": "var(--ops-error-bg)",
-          inverse: "var(--ops-inverse)",
+          canvas: "rgb(var(--ops-canvas-channel) / <alpha-value>)",
+          panel: "rgb(var(--ops-panel-channel) / <alpha-value>)",
+          parchment: "rgb(var(--ops-parchment-channel) / <alpha-value>)",
+          cornsilk: "rgb(var(--ops-cornsilk-channel) / <alpha-value>)",
+          hover: "rgb(var(--ops-hover-channel) / <alpha-value>)",
+          neutral: "rgb(var(--ops-neutral-channel) / <alpha-value>)",
+          espresso: "rgb(var(--ops-espresso-channel) / <alpha-value>)",
+          "secondary-ink": "rgb(var(--ops-secondary-ink-channel) / <alpha-value>)",
+          "muted-ink": "rgb(var(--ops-muted-ink-channel) / <alpha-value>)",
+          champagne: "rgb(var(--ops-champagne-channel) / <alpha-value>)",
+          "gold-muted": "rgb(var(--ops-gold-muted-channel) / <alpha-value>)",
+          "gold-highlight": "rgb(var(--ops-gold-highlight-channel) / <alpha-value>)",
+          "olive-leaf": "rgb(var(--ops-olive-leaf-channel) / <alpha-value>)",
+          "black-forest": "rgb(var(--ops-black-forest-channel) / <alpha-value>)",
+          "sunlit-clay": "rgb(var(--ops-sunlit-clay-channel) / <alpha-value>)",
+          copperwood: "rgb(var(--ops-copperwood-channel) / <alpha-value>)",
+          border: "rgb(var(--ops-border-channel) / <alpha-value>)",
+          "olive-grey": "rgb(var(--ops-olive-grey-channel) / <alpha-value>)",
+          focus: "rgb(var(--ops-focus-channel) / <alpha-value>)",
+          "ready-ink": "rgb(var(--ops-ready-ink-channel) / <alpha-value>)",
+          "ready-bg": "rgb(var(--ops-ready-bg-channel) / <alpha-value>)",
+          "warning-ink": "rgb(var(--ops-warning-ink-channel) / <alpha-value>)",
+          "warning-bg": "rgb(var(--ops-warning-bg-channel) / <alpha-value>)",
+          "error-ink": "rgb(var(--ops-error-ink-channel) / <alpha-value>)",
+          "error-bg": "rgb(var(--ops-error-bg-channel) / <alpha-value>)",
+          inverse: "rgb(var(--ops-inverse-channel) / <alpha-value>)",
         },
       },
       borderRadius: {

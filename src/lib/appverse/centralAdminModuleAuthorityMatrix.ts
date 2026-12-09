@@ -51,7 +51,8 @@ export type ProgrammeOwnership =
   | "WA"
   | "R4_3PGS"
   | "TRACE"
-  | "BUYER_APP";
+  | "BUYER_APP"
+  | "OPS_DESIGN_PACK";
 
 export type CentralModuleAuthorityEntry = {
   /** Normalized absolute path (e.g. "/admin/clients") */
@@ -149,6 +150,8 @@ export const CENTRAL_ADMIN_MODULE_AUTHORITY_MATRIX: CentralModuleAuthorityEntry[
   { route: "/admin", label: "App-Verse home", surface: "CENTRAL_ADMIN", owner: "Central / Command", routeGuardModuleKey: "dashboard", disposition: "CANONICAL", guard: "ADMIN_ROUTE_GUARD", readAuthority: "MIXED", writeAuthority: "NONE", programmeOwnership: "POINT57" },
   { route: "/admin/heartbeat", label: "Executive dashboard (alias)", surface: "CENTRAL_ADMIN", owner: "Central / Command", routeGuardModuleKey: "cmd_war_room", disposition: "COMPATIBILITY_ALIAS", guard: "ADMIN_ROUTE_GUARD", readAuthority: "MIXED", writeAuthority: "NONE", programmeOwnership: "POINT57", notes: "Alias of AdminDashboard." },
   { route: "/admin/management-command-center", label: "Management command center", surface: "CENTRAL_ADMIN", owner: "Central / Management Reporting", routeGuardModuleKey: "management_reporting", adminModuleRouteKey: "management_reporting", disposition: "CANONICAL", guard: "COMPOSITE", readAuthority: "MIXED", writeAuthority: "NONE", programmeOwnership: "POINT57", notes: "MACRO-MGMT #554 — governed operational/finance/collections/Tally/EAN/compliance reporting. Core #255 read-only bindings." },
+  { route: "/admin/appverse-launch", label: "Appverse launch", surface: "CENTRAL_ADMIN", owner: "Central / Operations Design Pack", routeGuardModuleKey: null, disposition: "CANONICAL", guard: "ADMIN_ROUTE_GUARD", readAuthority: "LOCAL", writeAuthority: "NONE", programmeOwnership: "OPS_DESIGN_PACK", notes: "L01/L04 — self-filters its destination list per actor via launchDestinations.ts; not gated by a single moduleKey." },
+  { route: "/admin/appverse-launch/handoff/:destinationKey", label: "Appverse launch handoff", surface: "CENTRAL_ADMIN", owner: "Central / Operations Design Pack", routeGuardModuleKey: null, disposition: "CANONICAL", guard: "ADMIN_ROUTE_GUARD", readAuthority: "LOCAL", writeAuthority: "NONE", programmeOwnership: "OPS_DESIGN_PACK", notes: "L02 — separate-session destination sign-in notice before leaving this session." },
   { route: "/admin/execution-command-center", label: "Execution command center", surface: "CENTRAL_ADMIN", owner: "Central / CMD War Room", routeGuardModuleKey: "cmd_war_room", adminModuleRouteKey: "cmd_war_room", disposition: "QUARANTINED", guard: "COMPOSITE", readAuthority: "LOCAL", writeAuthority: "NONE", programmeOwnership: "POINT58", notes: "Reads operational_queue_items (dead data)." },
   { route: "/admin/execution-risk", label: "Execution risk board", surface: "CENTRAL_ADMIN", owner: "Central / CMD War Room", routeGuardModuleKey: "cmd_war_room", adminModuleRouteKey: "cmd_war_room", disposition: "QUARANTINED", guard: "COMPOSITE", readAuthority: "LOCAL", writeAuthority: "NONE", programmeOwnership: "POINT58" },
   { route: "/admin/execution-bottlenecks", label: "Execution bottlenecks", surface: "CENTRAL_ADMIN", owner: "Central / CMD War Room", routeGuardModuleKey: "cmd_war_room", adminModuleRouteKey: "cmd_war_room", disposition: "QUARANTINED", guard: "COMPOSITE", readAuthority: "LOCAL", writeAuthority: "NONE", programmeOwnership: "POINT58" },

@@ -26,6 +26,12 @@ export default function AppverseAdminHome() {
         unavailableReason={attention.error}
         onRetry={attention.refresh}
       />
+      <Link
+        to="/admin/appverse-launch"
+        className="inline-flex text-xs font-semibold text-[hsl(var(--appverse-olive))] hover:underline"
+      >
+        Open Appverse launch
+      </Link>
 
       <AppverseRoleHome role={role} allowedModules={allowedModules} />
 

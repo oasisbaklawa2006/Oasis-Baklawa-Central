@@ -111,6 +111,8 @@ const ProductIntelligencePrototype = lazy(
 );
 const ExecutionCommandCenter = lazy(() => import("./pages/admin/ExecutionCommandCenter.tsx"));
 const ManagementCommandCenter = lazy(() => import("./pages/admin/ManagementCommandCenterView.tsx"));
+const AppverseLaunch = lazy(() => import("./pages/admin/AppverseLaunch.tsx"));
+const AppverseLaunchHandoff = lazy(() => import("./pages/admin/AppverseLaunchHandoff.tsx"));
 const ExecutionRiskBoard = lazy(() => import("./pages/admin/ExecutionRiskBoard.tsx"));
 const ExecutionBottlenecks = lazy(() => import("./pages/admin/ExecutionBottlenecks.tsx"));
 // ProductionExecutionBoard / AssemblyExecutionBoard / ReadyGoodsExecutionBoard
@@ -420,6 +422,8 @@ const App = () => (
                         </AdminModuleRoute>
                       }
                     />
+                    <Route path="appverse-launch" element={<AppverseLaunch />} />
+                    <Route path="appverse-launch/handoff/:destinationKey" element={<AppverseLaunchHandoff />} />
                     <Route
                       path="execution-command-center" element={<Navigate to="/admin/live-work-queues" replace />}
                     />
