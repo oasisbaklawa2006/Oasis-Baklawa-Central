@@ -1,6 +1,17 @@
 import type { Config } from "tailwindcss";
 import tailwindcssAnimate from "tailwindcss-animate";
 
+/**
+ * Alpha-compatible colour for the Operations design pack (see the note at the `ops` palette below). Tailwind calls
+ * this with the opacity it wants applied; the *-channel CSS variables hold space-separated RGB (src/index.css).
+ * Expressed as a function rather than a Tailwind placeholder template string, so static analysers do not read the
+ * placeholder text as HTML.
+ */
+const opsColor =
+  (name: string) =>
+  ({ opacityValue }: { opacityValue?: string }): string =>
+    opacityValue === undefined ? `rgb(var(--ops-${name}-channel))` : `rgb(var(--ops-${name}-channel) / ${opacityValue})`;
+
 export default {
   darkMode: ["class"],
   content: ["./pages/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./app/**/*.{ts,tsx}", "./src/**/*.{ts,tsx}"],
@@ -67,7 +78,7 @@ export default {
         // Operations design pack named palette (Olive/Earth "Quiet Arabian
         // Luxury"). Only meaningful inside .appverse-shell, where these CSS
         // variables are defined — see src/index.css.
-        // Resolved as rgb(var(--ops-x-channel) / <alpha-value>) rather than a
+        // Resolved through opsColor() (rgb(var(--ops-x-channel) / alpha)) rather than a
         // bare var(--ops-x) so Tailwind 3.4.17 can generate alpha-modified
         // utilities (bg-ops-x/10, border-ops-x/40, etc.) -- a bare hex custom
         // property cannot carry an injected alpha channel, so Tailwind
@@ -76,32 +87,32 @@ export default {
         // truth; the original hex variables stay for existing direct
         // consumers (e.g. bg-[var(--ops-error-bg)]).
         ops: {
-          canvas: "rgb(var(--ops-canvas-channel) / <alpha-value>)",
-          panel: "rgb(var(--ops-panel-channel) / <alpha-value>)",
-          parchment: "rgb(var(--ops-parchment-channel) / <alpha-value>)",
-          cornsilk: "rgb(var(--ops-cornsilk-channel) / <alpha-value>)",
-          hover: "rgb(var(--ops-hover-channel) / <alpha-value>)",
-          neutral: "rgb(var(--ops-neutral-channel) / <alpha-value>)",
-          espresso: "rgb(var(--ops-espresso-channel) / <alpha-value>)",
-          "secondary-ink": "rgb(var(--ops-secondary-ink-channel) / <alpha-value>)",
-          "muted-ink": "rgb(var(--ops-muted-ink-channel) / <alpha-value>)",
-          champagne: "rgb(var(--ops-champagne-channel) / <alpha-value>)",
-          "gold-muted": "rgb(var(--ops-gold-muted-channel) / <alpha-value>)",
-          "gold-highlight": "rgb(var(--ops-gold-highlight-channel) / <alpha-value>)",
-          "olive-leaf": "rgb(var(--ops-olive-leaf-channel) / <alpha-value>)",
-          "black-forest": "rgb(var(--ops-black-forest-channel) / <alpha-value>)",
-          "sunlit-clay": "rgb(var(--ops-sunlit-clay-channel) / <alpha-value>)",
-          copperwood: "rgb(var(--ops-copperwood-channel) / <alpha-value>)",
-          border: "rgb(var(--ops-border-channel) / <alpha-value>)",
-          "olive-grey": "rgb(var(--ops-olive-grey-channel) / <alpha-value>)",
-          focus: "rgb(var(--ops-focus-channel) / <alpha-value>)",
-          "ready-ink": "rgb(var(--ops-ready-ink-channel) / <alpha-value>)",
-          "ready-bg": "rgb(var(--ops-ready-bg-channel) / <alpha-value>)",
-          "warning-ink": "rgb(var(--ops-warning-ink-channel) / <alpha-value>)",
-          "warning-bg": "rgb(var(--ops-warning-bg-channel) / <alpha-value>)",
-          "error-ink": "rgb(var(--ops-error-ink-channel) / <alpha-value>)",
-          "error-bg": "rgb(var(--ops-error-bg-channel) / <alpha-value>)",
-          inverse: "rgb(var(--ops-inverse-channel) / <alpha-value>)",
+          canvas: opsColor("canvas"),
+          panel: opsColor("panel"),
+          parchment: opsColor("parchment"),
+          cornsilk: opsColor("cornsilk"),
+          hover: opsColor("hover"),
+          neutral: opsColor("neutral"),
+          espresso: opsColor("espresso"),
+          "secondary-ink": opsColor("secondary-ink"),
+          "muted-ink": opsColor("muted-ink"),
+          champagne: opsColor("champagne"),
+          "gold-muted": opsColor("gold-muted"),
+          "gold-highlight": opsColor("gold-highlight"),
+          "olive-leaf": opsColor("olive-leaf"),
+          "black-forest": opsColor("black-forest"),
+          "sunlit-clay": opsColor("sunlit-clay"),
+          copperwood: opsColor("copperwood"),
+          border: opsColor("border"),
+          "olive-grey": opsColor("olive-grey"),
+          focus: opsColor("focus"),
+          "ready-ink": opsColor("ready-ink"),
+          "ready-bg": opsColor("ready-bg"),
+          "warning-ink": opsColor("warning-ink"),
+          "warning-bg": opsColor("warning-bg"),
+          "error-ink": opsColor("error-ink"),
+          "error-bg": opsColor("error-bg"),
+          inverse: opsColor("inverse"),
         },
       },
       borderRadius: {
