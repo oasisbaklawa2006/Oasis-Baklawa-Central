@@ -178,7 +178,7 @@ const OperationsController = () => {
 
       {/* Urgent Flash Banner */}
       {urgentCount > 0 && (
-        <div className="bg-ops-copperwood text-ops-inverse px-4 py-2.5 flex items-center gap-2 animate-pulse sticky top-16 z-20" style={{ animationDuration: "1.5s" }}>
+        <div className="bg-ops-copperwood text-ops-espresso px-4 py-2.5 flex items-center gap-2 animate-pulse sticky top-16 z-20" style={{ animationDuration: "1.5s" }}>
           <Zap size={16} />
           <span className="text-xs font-semibold uppercase tracking-wider font-ui">
             {urgentCount} URGENT/RED job{urgentCount > 1 ? "s" : ""} awaiting action
@@ -192,11 +192,11 @@ const OperationsController = () => {
         <div className="flex justify-between items-end mb-4">
           <div>
             <h1 className="font-ui text-2xl font-semibold tracking-wider uppercase">PHH Engine</h1>
-            <p className="text-xs text-ops-olive-grey font-semibold tracking-widest mt-1">Production Handheld • {deptLabel}</p>
+            <p className="text-xs text-ops-champagne font-semibold tracking-widest mt-1">Production Handheld • {deptLabel}</p>
           </div>
 
           <div className="flex flex-col items-end">
-            <span className="text-[9px] font-semibold text-ops-olive-grey uppercase tracking-widest mb-1">Department</span>
+            <span className="text-[9px] font-semibold text-ops-champagne uppercase tracking-widest mb-1">Department</span>
             {roleDepartment ? (
               <span className="text-xs font-semibold text-ops-gold-highlight bg-ops-inverse/10 px-3 py-2 rounded-lg">{deptLabel}</span>
             ) : (
@@ -223,14 +223,14 @@ const OperationsController = () => {
                 key={tab.key}
                 onClick={() => setActiveTab(tab.key)}
                 className={`flex-1 py-2.5 rounded-lg text-[11px] font-semibold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 relative font-ui ${
-                  active ? "bg-ops-inverse text-ops-espresso shadow-sm" : "text-ops-olive-grey hover:text-ops-inverse"
+                  active ? "bg-ops-inverse text-ops-espresso shadow-sm" : "text-ops-champagne hover:text-ops-inverse"
                 }`}
               >
                 <Icon size={14} />
                 {tab.label}
                 {tab.badge > 0 && (
                   <span className={`absolute -top-1 -right-1 w-5 h-5 rounded-full text-[9px] font-semibold flex items-center justify-center tabular-nums ${
-                    active ? "bg-ops-copperwood text-ops-inverse" : "bg-ops-copperwood/80 text-ops-inverse"
+                    active ? "bg-ops-copperwood text-ops-espresso" : "bg-ops-copperwood/80 text-ops-espresso"
                   }`}>
                     {tab.badge}
                   </span>

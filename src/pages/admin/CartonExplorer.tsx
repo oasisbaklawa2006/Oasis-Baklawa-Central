@@ -152,7 +152,7 @@ export default function CartonExplorer() {
                 }
               />
               {detail.contracts.partial.isPartial && (
-                <p className="text-[11px] text-ops-sunlit-clay">
+                <p className="text-[11px] text-ops-warning-ink">
                   Partial packing: {detail.contracts.partial.unresolvedLineIds.length} line(s) packed below accepted-ready qty.
                 </p>
               )}

@@ -202,12 +202,12 @@ const AdminB2bSecurityGate = () => {
   // bands from the approved palette -- duplicate is a warning (already handled), not the
   // same hard-stop severity as a genuine block.
   const visual = state === "success"
-    ? { bg: "bg-ops-olive-leaf", text: "text-ops-inverse", Icon: ShieldCheck, title: "AUTHORIZED" }
+    ? { bg: "bg-ops-olive-leaf", text: "text-ops-inverse", messageText: "text-ops-inverse/80", Icon: ShieldCheck, title: "AUTHORIZED" }
     : state === "duplicate"
-      ? { bg: "bg-ops-sunlit-clay", text: "text-ops-espresso", Icon: ShieldAlert, title: "DUPLICATE" }
+      ? { bg: "bg-ops-sunlit-clay", text: "text-ops-espresso", messageText: "text-ops-espresso/80", Icon: ShieldAlert, title: "DUPLICATE" }
       : state === "error"
-        ? { bg: "bg-ops-copperwood", text: "text-ops-inverse", Icon: ShieldAlert, title: "BLOCKED" }
-        : { bg: "bg-ops-secondary-ink", text: "text-ops-olive-grey", Icon: ScanLine, title: "SCAN B2B CARTON" };
+        ? { bg: "bg-ops-copperwood", text: "text-ops-inverse", messageText: "text-ops-inverse/80", Icon: ShieldAlert, title: "BLOCKED" }
+        : { bg: "bg-ops-secondary-ink", text: "text-ops-olive-grey", messageText: "text-ops-inverse/80", Icon: ScanLine, title: "SCAN B2B CARTON" };
 
   const sendCustomerDispatchCommunication = async () => {
     if (!DISPATCH_WHATSAPP_COMMISSIONED) {
@@ -247,7 +247,7 @@ const AdminB2bSecurityGate = () => {
       <section className={`flex min-h-[70vh] flex-1 flex-col items-center justify-center p-8 transition-colors ${visual.bg}`}>
         <visual.Icon className={`mb-6 h-28 w-28 ${visual.text}`} strokeWidth={1.5} />
         <h1 className={`text-center text-5xl font-semibold tracking-tight md:text-7xl ${visual.text}`}>{visual.title}</h1>
-        <p className="mt-5 max-w-3xl text-center text-lg font-medium text-ops-inverse/80">{message}</p>
+        <p className={`mt-5 max-w-3xl text-center text-lg font-medium ${visual.messageText}`}>{message}</p>
         <form onSubmit={(event) => { void handleScan(event); }} className="mt-10 w-full max-w-xl">
           <input ref={inputRef} value={input} onChange={(event) => { setInput(event.target.value); }} autoFocus autoComplete="off"
             data-testid="macro-security-gate-scanner"
