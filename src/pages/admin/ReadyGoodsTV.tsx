@@ -254,8 +254,8 @@ export default function ReadyGoodsTV() {
                     <td className="px-5 py-3 font-ui text-ops-inverse text-lg font-semibold">{s.name}</td>
                     <td className="px-5 py-3 font-ui text-ops-inverse/50 text-base">{s.sku || "N/A"}</td>
                     <td className="px-5 py-3 font-ui tabular-nums text-ops-inverse text-lg font-semibold text-right">{s.totalNeeded}</td>
-                    <td className="px-5 py-3 font-ui tabular-nums text-ops-olive-leaf text-lg font-semibold text-right">{s.totalReady}</td>
-                    <td className={`px-5 py-3 font-ui tabular-nums text-lg font-semibold text-right ${gap > 0 ? "text-ops-copperwood" : "text-ops-olive-leaf"}`}>{gap}</td>
+                    <td className="px-5 py-3 font-ui tabular-nums text-ops-inverse text-lg font-semibold text-right">{s.totalReady}</td>
+                    <td className={`px-5 py-3 font-ui tabular-nums text-lg font-semibold text-right ${gap > 0 ? "text-ops-copperwood" : "text-ops-gold-highlight"}`}>{gap}</td>
                     <td className="px-5 py-3 font-ui text-ops-inverse/50 text-base text-right">{s.orderCount}</td>
                   </tr>
                 );

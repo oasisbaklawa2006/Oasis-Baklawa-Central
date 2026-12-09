@@ -206,8 +206,8 @@ const AdminB2bSecurityGate = () => {
     : state === "duplicate"
       ? { bg: "bg-ops-sunlit-clay", text: "text-ops-espresso", messageText: "text-ops-espresso/80", Icon: ShieldAlert, title: "DUPLICATE" }
       : state === "error"
-        ? { bg: "bg-ops-copperwood", text: "text-ops-inverse", messageText: "text-ops-inverse/80", Icon: ShieldAlert, title: "BLOCKED" }
-        : { bg: "bg-ops-secondary-ink", text: "text-ops-olive-grey", messageText: "text-ops-inverse/80", Icon: ScanLine, title: "SCAN B2B CARTON" };
+        ? { bg: "bg-ops-error-ink", text: "text-ops-inverse", messageText: "text-ops-inverse/80", Icon: ShieldAlert, title: "BLOCKED" }
+        : { bg: "bg-ops-secondary-ink", text: "text-ops-inverse", messageText: "text-ops-inverse/80", Icon: ScanLine, title: "SCAN B2B CARTON" };
 
   const sendCustomerDispatchCommunication = async () => {
     if (!DISPATCH_WHATSAPP_COMMISSIONED) {

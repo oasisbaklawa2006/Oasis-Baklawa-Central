@@ -71,8 +71,8 @@ type Props = {
 const PRIMARY_ACTION = "bg-ops-olive-leaf text-white hover:bg-ops-black-forest focus-visible:ring-ops-focus";
 
 const URGENCY_STYLES: Record<WorkQueueUrgency, string> = {
-  overdue: "border-ops-copperwood/50 bg-ops-copperwood/5 text-ops-copperwood",
-  due_soon: "border-ops-sunlit-clay/50 bg-ops-sunlit-clay/10 text-ops-sunlit-clay",
+  overdue: "border-ops-copperwood/50 bg-ops-copperwood/5 text-ops-error-ink",
+  due_soon: "border-ops-sunlit-clay/50 bg-ops-sunlit-clay/10 text-ops-warning-ink",
   normal: "border-ops-border bg-ops-canvas text-ops-secondary-ink",
 };
 const URGENCY_LABELS: Record<WorkQueueUrgency, string> = { overdue: "Overdue", due_soon: "Due soon", normal: "On track" };
@@ -346,19 +346,19 @@ export function WhatsAppWorkQueue({ onOpenConversation, onOpenAllConversations, 
           role={notice.tone === "error" ? "alert" : "status"}
           className={cn(
             "mx-4 mt-3 rounded-md border px-3 py-2 text-sm",
-            notice.tone === "error" ? "border-ops-copperwood/40 bg-ops-copperwood/5 text-ops-copperwood" : "border-ops-olive-leaf/40 bg-ops-olive-leaf/10 text-ops-olive-leaf",
+            notice.tone === "error" ? "border-ops-copperwood/40 bg-ops-copperwood/5 text-ops-error-ink" : "border-ops-olive-leaf/40 bg-ops-olive-leaf/10 text-ops-olive-leaf",
           )}
         >
           {notice.message}
         </p>
       ) : null}
       {loadError ? (
-        <p role="alert" className="mx-4 mt-3 rounded-md border border-ops-copperwood/40 bg-ops-copperwood/5 px-3 py-2 text-sm text-ops-copperwood">
+        <p role="alert" className="mx-4 mt-3 rounded-md border border-ops-copperwood/40 bg-ops-copperwood/5 px-3 py-2 text-sm text-ops-error-ink">
           {loadError}
         </p>
       ) : null}
       {snapshot?.truncated ? (
-        <p className="mx-4 mt-3 rounded-md border border-ops-sunlit-clay/40 bg-ops-sunlit-clay/10 px-3 py-2 text-sm text-ops-sunlit-clay" role="status">
+        <p className="mx-4 mt-3 rounded-md border border-ops-sunlit-clay/40 bg-ops-sunlit-clay/10 px-3 py-2 text-sm text-ops-warning-ink" role="status">
           Showing the 500 most urgent open tasks. Use search or filters to narrow the list.
         </p>
       ) : null}
@@ -421,7 +421,7 @@ export function WhatsAppWorkQueue({ onOpenConversation, onOpenAllConversations, 
             </SelectContent>
           </Select>
           {snapshot && snapshot.staff.length === 0 ? (
-            <p className="text-xs text-ops-sunlit-clay">No eligible colleagues were returned, so assignment is unavailable.</p>
+            <p className="text-xs text-ops-warning-ink">No eligible colleagues were returned, so assignment is unavailable.</p>
           ) : null}
           <Textarea
             value={reason}
@@ -534,7 +534,7 @@ function QueueCard({
           ) : null}
           <Badge
             variant="outline"
-            className={cn("gap-1", item.identity === "verified" ? "border-ops-olive-leaf/50 bg-ops-olive-leaf/10 text-ops-olive-leaf" : "border-ops-sunlit-clay/50 bg-ops-sunlit-clay/10 text-ops-sunlit-clay")}
+            className={cn("gap-1", item.identity === "verified" ? "border-ops-olive-leaf/50 bg-ops-olive-leaf/10 text-ops-olive-leaf" : "border-ops-sunlit-clay/50 bg-ops-sunlit-clay/10 text-ops-warning-ink")}
           >
             {item.identity === "verified" ? <ShieldCheck className="h-3 w-3" aria-hidden /> : <ShieldQuestion className="h-3 w-3" aria-hidden />}
             {item.identity === "verified" ? "Customer verified" : "Customer not verified"}
@@ -558,7 +558,7 @@ function QueueCard({
             {item.summary || "New message received."}
           </p>
           <p className="mt-1 text-xs text-ops-olive-grey" data-work-queue-reply-state>
-            <span className="font-medium text-ops-sunlit-clay">No reply yet</span>
+            <span className="font-medium text-ops-warning-ink">No reply yet</span>
             {item.lastInboundAt ? ` · ${formatDistanceToNow(new Date(item.lastInboundAt), { addSuffix: true })}` : ""}
             {` · ${humanize(item.department) || "Customer Service"} · ${item.ownerLabel}`}
           </p>
@@ -566,7 +566,7 @@ function QueueCard({
       ) : (
         <p className="mt-2 text-sm text-ops-secondary-ink">
           <span
-            className="mr-1.5 inline-flex items-center gap-1 rounded border border-ops-gold-highlight/40 bg-ops-gold-highlight/10 px-1.5 py-0.5 align-middle text-[11px] font-medium text-ops-gold-highlight"
+            className="mr-1.5 inline-flex items-center gap-1 rounded border border-ops-gold-highlight/40 bg-ops-gold-highlight/10 px-1.5 py-0.5 align-middle text-[11px] font-medium text-ops-warning-ink"
             title="Summary and next action are AI suggestions from the case routing. They are not approved until someone acts on them."
           >
             <Sparkles className="h-3 w-3" aria-hidden /> AI suggestion
@@ -582,7 +582,7 @@ function QueueCard({
         </div>
         <div>
           <dt className="font-medium text-ops-olive-grey">Owner</dt>
-          <dd className={cn(item.ownerUserId ? "text-ops-secondary-ink" : "font-medium text-ops-sunlit-clay")}>{item.ownerLabel}</dd>
+          <dd className={cn(item.ownerUserId ? "text-ops-secondary-ink" : "font-medium text-ops-warning-ink")}>{item.ownerLabel}</dd>
         </div>
         <div>
           <dt className="font-medium text-ops-olive-grey">Next action</dt>

@@ -230,7 +230,7 @@ const OperationsController = () => {
                 {tab.label}
                 {tab.badge > 0 && (
                   <span className={`absolute -top-1 -right-1 w-5 h-5 rounded-full text-[9px] font-semibold flex items-center justify-center tabular-nums ${
-                    active ? "bg-ops-copperwood text-ops-espresso" : "bg-ops-copperwood/80 text-ops-espresso"
+                    active ? "bg-ops-copperwood text-ops-espresso" : "bg-ops-copperwood text-ops-espresso"
                   }`}>
                     {tab.badge}
                   </span>

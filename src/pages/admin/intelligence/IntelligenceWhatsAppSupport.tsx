@@ -25,10 +25,20 @@ export default function IntelligenceWhatsAppSupport() {
         <div className="rounded-xl border border-ops-border bg-ops-panel p-4">
           <p className="text-xs font-medium text-ops-olive-grey">Needs action (inbox)</p>
           <p className="mt-2 text-xl font-semibold tabular-nums text-ops-espresso">
-            {!canSeeWhatsAppInbox ? "Unavailable" : needsAction === null ? "Unavailable" : needsAction.toLocaleString("en-IN")}
+            {waPermissions.loading
+              ? "Loading..."
+              : !canSeeWhatsAppInbox || needsAction === null
+                ? "Unavailable"
+                : needsAction.toLocaleString("en-IN")}
           </p>
           <p className="mt-1 text-[10px] text-ops-olive-grey">
-            {canSeeWhatsAppInbox ? "WhatsApp Inbox (live)" : "Gated by wa.intake.read"}
+            {waPermissions.loading
+              ? "Checking permission..."
+              : waPermissions.error
+                ? "Permission check failed; count unavailable"
+                : canSeeWhatsAppInbox
+                  ? "WhatsApp Inbox (live)"
+                  : "Gated by wa.intake.read"}
           </p>
         </div>
         <div className="rounded-xl border border-ops-border bg-ops-panel p-4">

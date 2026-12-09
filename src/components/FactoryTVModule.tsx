@@ -82,7 +82,8 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
   const [orderLookup, setOrderLookup] = useState<Map<string, OrderLookup>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [lastRefresh, setLastRefresh] = useState(new Date());
+  // null until a request has actually succeeded: mount time is not a confirmed refresh.
+  const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
 
   const tvGroup = tvGroupOf(departmentFilter);
   // True only under TvDeviceRoute's ACTIVE device branch. A dedicated TV identity is denied every table by RLS, so it
@@ -231,10 +232,16 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
         <p className="font-ui text-5xl font-semibold tracking-wide">Could not load {title}</p>
         <p className="font-ui text-xl text-ops-inverse/70">{error}</p>
         <p className="font-ui text-2xl font-semibold uppercase tracking-[0.18em] text-ops-sunlit-clay">
-          Last confirmed{" "}
-          <span className="tabular-nums">
-            {lastRefresh.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
-          </span>
+          {lastRefresh ? (
+            <>
+              Last confirmed{" "}
+              <span className="tabular-nums">
+                {lastRefresh.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+              </span>
+            </>
+          ) : (
+            "No successful refresh yet"
+          )}
         </p>
         <p className="font-ui text-lg text-ops-inverse/60">Reconnecting · resumes automatically</p>
       </div>
@@ -253,17 +260,19 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
         </div>
         <div className="flex items-center gap-8">
           <div className="text-right">
-            <p className="font-ui text-xl font-semibold uppercase tracking-[0.18em] text-ops-olive-grey">Open Jobs</p>
+            <p className="font-ui text-xl font-semibold uppercase tracking-[0.18em] text-ops-inverse/70">Open Jobs</p>
             <p className="font-ui tabular-nums text-7xl font-semibold text-ops-gold-highlight">{jobs.length}</p>
           </div>
           <div className="text-right">
-            <p className="font-ui text-xl font-semibold uppercase tracking-[0.18em] text-ops-olive-grey">Total Assigned</p>
+            <p className="font-ui text-xl font-semibold uppercase tracking-[0.18em] text-ops-inverse/70">Total Assigned</p>
             <p className="font-ui tabular-nums text-7xl font-semibold text-ops-sunlit-clay">{totalAssigned}</p>
           </div>
-          <div className="flex items-center gap-2 text-ops-olive-grey text-lg ml-4">
+          <div className="flex items-center gap-2 text-ops-inverse/70 text-lg ml-4">
             <RefreshCw size={18} className="animate-spin" style={{ animationDuration: "4s" }} />
             <span className="tabular-nums">
-              {lastRefresh.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+              {lastRefresh
+                ? lastRefresh.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+                : "--:--:--"}
             </span>
           </div>
         </div>
@@ -293,7 +302,7 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
 
       <main className="flex-1 overflow-auto p-8">
         {jobs.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full text-ops-olive-grey">
+          <div className="flex flex-col items-center justify-center h-full text-ops-inverse/70">
             <Package size={96} className="mb-5 opacity-40" />
             <p className="font-ui text-4xl font-semibold">No Open Production Jobs</p>
             <p className="font-ui text-2xl mt-2">All caught up for {title}</p>
@@ -348,7 +357,7 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
                       <p className="font-ui tabular-nums text-4xl font-semibold text-ops-inverse tracking-wide">
                         #{job.id.slice(0, 8).toUpperCase()}
                       </p>
-                      <p className="font-ui text-xl text-ops-olive-grey mt-1">
+                      <p className="font-ui text-xl text-ops-inverse/70 mt-1">
                         {order?.company?.business_name ?? "RGS / Internal Demand"}
                       </p>
                     </div>
@@ -359,7 +368,7 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
                           <span className="font-ui text-base font-semibold">{job.priority.toUpperCase()}</span>
                         </div>
                       )}
-                      <div className="flex items-center gap-1 text-ops-olive-grey">
+                      <div className="flex items-center gap-1 text-ops-inverse/70">
                         <Clock size={16} />
                         <span className="font-ui tabular-nums text-base">{daysSince > 0 ? `${daysSince}d ago` : `${hoursSince}h ago`}</span>
                       </div>
@@ -372,7 +381,7 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
                         <p className="font-ui text-2xl font-semibold text-ops-inverse truncate">
                           {jobLabel(job, "Unknown Item")}
                         </p>
-                        <p className="font-ui text-base text-ops-olive-grey">
+                        <p className="font-ui text-base text-ops-inverse/70">
                           {job.product ? getPackDescription(job.product) : ""}
                         </p>
                       </div>
@@ -385,7 +394,7 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
                   </div>
 
                   <div className="bg-ops-espresso/60 rounded-xl px-5 py-4 flex items-center justify-between">
-                    <span className="font-ui text-xl text-ops-olive-grey">Assigned / Produced</span>
+                    <span className="font-ui text-xl text-ops-inverse/70">Assigned / Produced</span>
                     <span className="font-ui tabular-nums text-3xl font-semibold text-ops-gold-highlight">
                       {job.assigned_qty} / {job.produced_qty ?? 0}
                     </span>
@@ -404,10 +413,10 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
       </main>
 
       <footer className="bg-ops-secondary-ink border-t border-ops-border/30 px-10 py-4 flex items-center justify-between shrink-0">
-        <p className="font-ui text-base text-ops-olive-grey">
+        <p className="font-ui text-base text-ops-inverse/70">
           {title} • Factory TV Module • Auto-refreshes every 30s
         </p>
-        <p className="font-ui text-base text-ops-olive-grey">
+        <p className="font-ui text-base text-ops-inverse/70">
           Oasis Baklawa B2B Platform
         </p>
       </footer>

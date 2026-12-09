@@ -4,6 +4,12 @@ import { useManagementCommandCenter } from "@/hooks/useManagementCommandCenter";
 import { getAllowedModulesForRole } from "@/lib/appverse/roleAccess";
 import IntelligenceShell from "@/components/appverse/IntelligenceShell";
 
+/** AdminProducts selects a record from `?productId=`; the registry emits `?highlight=`. Company routes pass through. */
+function productRecordRoute(route: string): string {
+  const prefix = "/admin/products?highlight=";
+  return route.startsWith(prefix) ? `/admin/products?productId=${route.slice(prefix.length)}` : route;
+}
+
 export default function IntelligenceComplianceGovernance() {
   const { role } = useAuth();
   const { loading, error, projection } = useManagementCommandCenter();
@@ -49,7 +55,7 @@ export default function IntelligenceComplianceGovernance() {
                 >
                   {exception.severity}
                 </span>
-                <Link to={exception.drillRoute} className="text-xs font-medium text-ops-olive-leaf hover:underline">
+                <Link to={productRecordRoute(exception.drillRoute)} className="text-xs font-medium text-ops-olive-leaf hover:underline">
                   Review
                 </Link>
               </div>

@@ -15,7 +15,7 @@ export default function IntelligenceOverview() {
     <IntelligenceShell
       activeKey="I01"
       title="Intelligence overview"
-      subtitle="Governed operating position for the current period. Every figure below states its own provenance -- observed, forecast, or unavailable -- never inferred."
+      subtitle="Governed operating position as of now, across all actionable orders (not limited to a period). Every figure below states its own provenance -- observed, forecast, or unavailable -- never inferred."
       allowedModules={allowedModules}
     >
       {loading ? (
@@ -33,7 +33,11 @@ export default function IntelligenceOverview() {
           <GovernedMetricTile label="Production in flight" metric={projection.operational.productionInFlight} />
           <GovernedMetricTile label="Packed, awaiting dispatch" metric={projection.operational.packedAwaitingDispatch} />
           <GovernedMetricTile label="Dispatched" metric={projection.operational.dispatchedCount} />
-          <GovernedMetricTile label="Collections pending" metric={projection.operational.collectionsPending} />
+          <GovernedMetricTile
+            label="Collections pending"
+            metric={projection.operational.collectionsPending}
+            formatValue={format}
+          />
         </div>
       ) : (
         <p className="text-sm text-ops-olive-grey">No governed projection available.</p>

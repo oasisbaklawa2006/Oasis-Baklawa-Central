@@ -8,7 +8,7 @@ import GovernedMetricTile from "@/components/appverse/GovernedMetricTile";
 export default function IntelligenceProductionInventory() {
   const { role } = useAuth();
   const { loading, error, projection } = useManagementCommandCenter();
-  const { count: openJobsCount, error: openJobsError } = useOpenProductionJobsCount();
+  const { count: openJobsCount, error: openJobsError, loading: openJobsLoading } = useOpenProductionJobsCount();
   const allowedModules = getAllowedModulesForRole(role);
 
   return (
@@ -30,11 +30,11 @@ export default function IntelligenceProductionInventory() {
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-ops-olive-grey">Open production jobs</span>
               <span className="rounded-full border border-ops-border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-ops-secondary-ink">
-                {openJobsError ? "Unavailable" : "Observed"}
+                {openJobsLoading ? "Loading" : openJobsError ? "Unavailable" : "Observed"}
               </span>
             </div>
             <p className="mt-2 text-2xl font-semibold tabular-nums text-ops-espresso">
-              {openJobsError || openJobsCount === null ? "Unavailable" : openJobsCount.toLocaleString("en-IN")}
+              {openJobsLoading ? "Loading..." : openJobsError || openJobsCount === null ? "Unavailable" : openJobsCount.toLocaleString("en-IN")}
             </p>
             <p className="mt-1 text-[10px] text-ops-olive-grey">production_jobs (authoritative)</p>
           </div>

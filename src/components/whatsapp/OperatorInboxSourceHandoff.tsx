@@ -179,7 +179,7 @@ export function OperatorInboxSourceHandoff() {
             {busy ? "Finding…" : "Find packets"}
           </button>
         </form>
-        {error && <p role="alert" className="text-sm text-ops-copperwood">{error}</p>}
+        {error && <p role="alert" className="text-sm text-ops-error-ink">{error}</p>}
         {searched && results.length === 0 && (
           <p role="status" className="text-sm text-ops-secondary-ink">
             No governed packet was found. A debug-only record must not be used to create a draft.
@@ -204,7 +204,7 @@ export function OperatorInboxSourceHandoff() {
           </ul>
         )}
         {results.length === MAX_MATCHES && (
-          <p className="text-xs text-ops-sunlit-clay">
+          <p className="text-xs text-ops-warning-ink">
             Results are limited. Use the exact provider message ID if the expected packet is not listed.
           </p>
         )}
