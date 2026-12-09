@@ -5,9 +5,10 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function add(html: string) {
+function add(role: "dialog" | "alertdialog", state: "open" | "closed") {
   const host = document.createElement("div");
-  host.innerHTML = html;
+  host.setAttribute("role", role);
+  host.setAttribute("data-state", state);
   document.body.appendChild(host);
 }
 
@@ -17,15 +18,15 @@ describe("hasOpenModalDialog", () => {
   });
 
   it("is true for an open dialog and an open alert dialog", () => {
-    add('<div role="dialog" data-state="open"></div>');
+    add("dialog", "open");
     expect(hasOpenModalDialog()).toBe(true);
     document.body.replaceChildren();
-    add('<div role="alertdialog" data-state="open"></div>');
+    add("alertdialog", "open");
     expect(hasOpenModalDialog()).toBe(true);
   });
 
   it("ignores closed dialogs", () => {
-    add('<div role="dialog" data-state="closed"></div>');
+    add("dialog", "closed");
     expect(hasOpenModalDialog()).toBe(false);
   });
 });
