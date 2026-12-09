@@ -6,16 +6,31 @@ const calls = { from: [] as string[], mutations: [] as string[], rpc: [] as Arra
 let rpcResult: { data: unknown; error: { code?: string; message?: string } | null } = { data: null, error: null };
 
 function builder(table: string) {
-  const b: Record<string, unknown> = {};
+  // Explicit methods (no computed property writes): the mock records any mutation attempt.
+  const mutate = (name: string) => () => {
+    calls.mutations.push(`${table}.${name}`);
+    return b;
+  };
   const chain = () => b;
-  for (const m of ["select", "eq", "order", "ilike"]) b[m] = chain;
-  for (const m of ["update", "insert", "delete", "upsert"]) b[m] = () => { calls.mutations.push(`${table}.${m}`); return b; };
-  b.maybeSingle = async () => ({ data: { id: PRODUCT, name: "Pistachio Roll", aliases: ["legacy roll"] }, error: null });
-  b.then = (resolve: (v: unknown) => unknown) => {
-    const data = table === "products"
-      ? [{ id: PRODUCT, name: "Pistachio Roll", aliases: ["legacy roll"] }]
-      : table === "product_aliases" ? [{ alias_text: "governed roll" }] : [];
-    return Promise.resolve({ data, error: null }).then(resolve);
+  const b = {
+    select: chain,
+    eq: chain,
+    order: chain,
+    ilike: chain,
+    update: mutate("update"),
+    insert: mutate("insert"),
+    delete: mutate("delete"),
+    upsert: mutate("upsert"),
+    maybeSingle: async () => ({ data: { id: PRODUCT, name: "Pistachio Roll", aliases: ["legacy roll"] }, error: null }),
+    then: (resolve: (v: unknown) => unknown) => {
+      const data =
+        table === "products"
+          ? [{ id: PRODUCT, name: "Pistachio Roll", aliases: ["legacy roll"] }]
+          : table === "product_aliases"
+            ? [{ alias_text: "governed roll" }]
+            : [];
+      return Promise.resolve({ data, error: null }).then(resolve);
+    },
   };
   return b;
 }
