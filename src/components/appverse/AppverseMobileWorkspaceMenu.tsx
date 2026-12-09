@@ -12,6 +12,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { useAppverseShellContainer } from "./AppverseShellContainer";
 
 interface AppverseMobileWorkspaceMenuProps {
   allowedModules: readonly AppVerseGrantedModule[];
@@ -33,10 +34,16 @@ export default function AppverseMobileWorkspaceMenu({
   const location = useLocation();
   const activeWorkspace = getWorkspaceForPath(location.pathname);
   const visible = APPVERSE_WORKSPACES.filter((workspace) => canAccessWorkspace(workspace, allowedModules));
+  const shellContainer = useAppverseShellContainer();
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto" data-testid="mobile-workspace-menu">
+      <SheetContent
+        side="bottom"
+        className="max-h-[85vh] overflow-y-auto"
+        data-testid="mobile-workspace-menu"
+        container={shellContainer}
+      >
         <SheetHeader>
           <SheetTitle>Workspaces</SheetTitle>
           <SheetDescription>Permitted workspaces for your role.</SheetDescription>

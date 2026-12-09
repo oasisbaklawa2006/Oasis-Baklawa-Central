@@ -49,11 +49,20 @@ const sheetVariants = cva(
 
 interface SheetContentProps
   extends React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content>,
-    VariantProps<typeof sheetVariants> {}
+    VariantProps<typeof sheetVariants> {
+  /**
+   * Mounts this sheet's portal inside a specific DOM node instead of
+   * document.body. Needed for any sheet whose styling depends on CSS
+   * variables scoped to an ancestor class (e.g. .appverse-shell) --
+   * document.body is outside that scope, so variables defined only on
+   * the shell would otherwise fail to resolve for portaled content.
+   */
+  container?: HTMLElement | null;
+}
 
 const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Content>, SheetContentProps>(
-  ({ side = "right", className, children, ...props }, ref) => (
-    <SheetPortal>
+  ({ side = "right", className, children, container, ...props }, ref) => (
+    <SheetPortal container={container}>
       <SheetOverlay />
       <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)} {...props}>
         {children}

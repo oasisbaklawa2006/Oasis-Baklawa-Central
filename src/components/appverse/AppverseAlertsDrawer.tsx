@@ -11,6 +11,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
+import { useAppverseShellContainer } from "./AppverseShellContainer";
 
 /**
  * H07 (Alerts drawer). The on-demand, openable counterpart to
@@ -24,6 +25,7 @@ export default function AppverseAlertsDrawer() {
   const [items, setItems] = useState<AlertsDrawerItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const shellContainer = useAppverseShellContainer();
 
   useEffect(() => {
     if (!open) return;
@@ -47,7 +49,7 @@ export default function AppverseAlertsDrawer() {
           <Bell className="h-4 w-4" aria-hidden="true" />
         </Button>
       </SheetTrigger>
-      <SheetContent data-testid="alerts-drawer">
+      <SheetContent data-testid="alerts-drawer" container={shellContainer}>
         <SheetHeader>
           <SheetTitle>Alerts</SheetTitle>
           <SheetDescription>Critical alerts needing action across the organisation.</SheetDescription>

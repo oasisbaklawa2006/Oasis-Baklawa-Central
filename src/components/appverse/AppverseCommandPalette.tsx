@@ -7,6 +7,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { useAppverseShellContainer } from "./AppverseShellContainer";
 
 export interface CommandPaletteItem {
   to: string;
@@ -39,6 +40,7 @@ interface AppverseCommandPaletteProps {
  */
 export default function AppverseCommandPalette({ open, onOpenChange, sections }: AppverseCommandPaletteProps) {
   const navigate = useNavigate();
+  const shellContainer = useAppverseShellContainer();
 
   const go = (to: string) => {
     onOpenChange(false);
@@ -49,6 +51,7 @@ export default function AppverseCommandPalette({ open, onOpenChange, sections }:
     <CommandDialog
       open={open}
       onOpenChange={onOpenChange}
+      container={shellContainer}
       title="Command palette"
       description="Search for a workspace, board, or tool and press Enter to navigate."
     >

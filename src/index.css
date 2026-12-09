@@ -53,6 +53,94 @@
     --sidebar-border: 220 13% 91%;
     --sidebar-ring: 36 30% 63%;
   }
+
+  /*
+   * Operations design pack — Olive/Earth "Quiet Arabian Luxury" tokens.
+   * Scoped to .appverse-shell (the Central admin/operator shell) only.
+   * Buyer/Customer-facing surfaces render outside this class and keep the
+   * Champagne Gold / Deep Teal brand above untouched.
+   * Source of truth: Figma "Oasis Baklawa Central — Operations Design Pack"
+   * (CFrtImmUFHt3jZMnN6fSXQ), page "00 · Start here & foundations".
+   */
+  .appverse-shell {
+    --background: 36 33% 97%;        /* Canvas #FAF8F5 */
+    --foreground: 29 100% 7%;        /* Espresso #231100 */
+
+    --card: 43 100% 99%;             /* Panel #FFFDF8 */
+    --card-foreground: 29 100% 7%;
+
+    --popover: 43 100% 99%;
+    --popover-foreground: 29 100% 7%;
+
+    --primary: 39 48% 56%;           /* Champagne #C5A059 */
+    --primary-foreground: 29 100% 7%;
+
+    --secondary: 88 38% 15%;         /* BlackForest #283618 */
+    --secondary-foreground: 43 100% 99%;
+
+    --muted: 44 26% 92%;             /* Neutral #EFECE4 */
+    --muted-foreground: 35 14% 32%;  /* MutedInk #5C5346 */
+
+    --accent: 42 28% 88%;            /* Hover #E9E4D8 */
+    --accent-foreground: 29 100% 7%;
+
+    --destructive: 7 55% 30%;        /* ErrorInk #782D23 */
+    --destructive-foreground: 27 52% 92%; /* ErrorBg #F5E9DF */
+
+    --border: 35 29% 85%;            /* Border #E4DBCE */
+    --input: 35 29% 85%;
+    --ring: 29 100% 7%;              /* Focus #231100 */
+
+    --card-shadow: 0 4px 24px rgba(35,17,0,0.05);
+    --nav-shadow: 0 -2px 16px rgba(35,17,0,0.04);
+    --fab-shadow: 0 4px 16px rgba(35,17,0,0.07);
+
+    --font-display: 'Inter', sans-serif;
+    --font-body: 'Inter', sans-serif;
+    --font-ui: 'Inter', sans-serif;
+    --font-number: 'Inter', sans-serif;
+    --font-serif: 'Inter', sans-serif;
+
+    /* Additional approved named tokens, for utilities not covered by the
+       generic shadcn roles above (direct use: bg-ops-canvas, text-ops-olive-leaf, etc.) */
+    --ops-canvas: #FAF8F5;
+    --ops-panel: #FFFDF8;
+    --ops-parchment: #F4F3EE;
+    --ops-cornsilk: #FEFAE0;
+    --ops-hover: #E9E4D8;
+    --ops-neutral: #EFECE4;
+    --ops-espresso: #231100;
+    --ops-secondary-ink: #30241F;
+    --ops-muted-ink: #5C5346;
+    --ops-champagne: #C5A059;
+    --ops-gold-muted: #B99555;
+    --ops-gold-highlight: #D4AF37;
+    --ops-olive-leaf: #606C38;
+    --ops-black-forest: #283618;
+    --ops-sunlit-clay: #DDA15E;
+    --ops-copperwood: #BC6C25;
+    --ops-border: #E4DBCE;
+    --ops-olive-grey: #746D60;
+    --ops-focus: #231100;
+    --ops-ready-ink: #465441;
+    --ops-ready-bg: #DCE4D8;
+    --ops-warning-ink: #634715;
+    --ops-warning-bg: #F7EBD2;
+    --ops-error-ink: #782D23;
+    --ops-error-bg: #F5E9DF;
+    --ops-inverse: #FFFDF8;
+  }
+
+  /* Tracked ALL CAPS eyebrow label, per the operations design pack. */
+  .appverse-shell .eyebrow {
+    font-family: var(--font-ui);
+    font-weight: 600;
+    font-size: 11px;
+    line-height: 1.4;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ops-muted-ink);
+  }
 }
 
 @layer base {
