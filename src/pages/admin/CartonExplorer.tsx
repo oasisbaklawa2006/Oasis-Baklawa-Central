@@ -152,7 +152,7 @@ export default function CartonExplorer() {
                 }
               />
               {detail.contracts.partial.isPartial && (
-                <p className="text-[11px] text-amber-700">
+                <p className="text-[11px] text-ops-sunlit-clay">
                   Partial packing: {detail.contracts.partial.unresolvedLineIds.length} line(s) packed below accepted-ready qty.
                 </p>
               )}
@@ -280,9 +280,9 @@ function ContractRow({ label, ok, detail }: { label: string; ok: boolean; detail
   return (
     <div className="flex items-center gap-2 text-xs">
       {ok ? (
-        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-hidden />
+        <CheckCircle2 className="h-3.5 w-3.5 text-ops-olive-leaf" aria-hidden />
       ) : (
-        <AlertTriangle className="h-3.5 w-3.5 text-amber-600" aria-hidden />
+        <AlertTriangle className="h-3.5 w-3.5 text-ops-sunlit-clay" aria-hidden />
       )}
       <span className="font-medium">{label}</span>
       <span className="text-muted-foreground">{detail ?? (ok ? "OK" : "Check required")}</span>
