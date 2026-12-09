@@ -111,6 +111,21 @@ const ProductIntelligencePrototype = lazy(
 );
 const ExecutionCommandCenter = lazy(() => import("./pages/admin/ExecutionCommandCenter.tsx"));
 const ManagementCommandCenter = lazy(() => import("./pages/admin/ManagementCommandCenterView.tsx"));
+const IntelligenceOverview = lazy(() => import("./pages/admin/intelligence/IntelligenceOverview.tsx"));
+const IntelligenceOrdersRisk = lazy(() => import("./pages/admin/intelligence/IntelligenceOrdersRisk.tsx"));
+const IntelligenceFinanceCollections = lazy(
+  () => import("./pages/admin/intelligence/IntelligenceFinanceCollections.tsx"),
+);
+const IntelligenceProductionInventory = lazy(
+  () => import("./pages/admin/intelligence/IntelligenceProductionInventory.tsx"),
+);
+const IntelligenceTraceDispatch = lazy(() => import("./pages/admin/intelligence/IntelligenceTraceDispatch.tsx"));
+const IntelligenceWhatsAppSupport = lazy(
+  () => import("./pages/admin/intelligence/IntelligenceWhatsAppSupport.tsx"),
+);
+const IntelligenceComplianceGovernance = lazy(
+  () => import("./pages/admin/intelligence/IntelligenceComplianceGovernance.tsx"),
+);
 const AppverseLaunch = lazy(() => import("./pages/admin/AppverseLaunch.tsx"));
 const AppverseLaunchHandoff = lazy(() => import("./pages/admin/AppverseLaunchHandoff.tsx"));
 const ExecutionRiskBoard = lazy(() => import("./pages/admin/ExecutionRiskBoard.tsx"));
@@ -424,6 +439,62 @@ const App = () => (
                     />
                     <Route path="appverse-launch" element={<AppverseLaunch />} />
                     <Route path="appverse-launch/handoff/:destinationKey" element={<AppverseLaunchHandoff />} />
+                    <Route
+                      path="intelligence"
+                      element={
+                        <AdminModuleRoute moduleKey="management_reporting">
+                          <IntelligenceOverview />
+                        </AdminModuleRoute>
+                      }
+                    />
+                    <Route
+                      path="intelligence/orders-risk"
+                      element={
+                        <AdminModuleRoute moduleKey="management_reporting">
+                          <IntelligenceOrdersRisk />
+                        </AdminModuleRoute>
+                      }
+                    />
+                    <Route
+                      path="intelligence/finance-collections"
+                      element={
+                        <AdminModuleRoute moduleKey="management_reporting">
+                          <IntelligenceFinanceCollections />
+                        </AdminModuleRoute>
+                      }
+                    />
+                    <Route
+                      path="intelligence/production-inventory"
+                      element={
+                        <AdminModuleRoute moduleKey="management_reporting">
+                          <IntelligenceProductionInventory />
+                        </AdminModuleRoute>
+                      }
+                    />
+                    <Route
+                      path="intelligence/trace-dispatch"
+                      element={
+                        <AdminModuleRoute moduleKey="management_reporting">
+                          <IntelligenceTraceDispatch />
+                        </AdminModuleRoute>
+                      }
+                    />
+                    <Route
+                      path="intelligence/whatsapp-support"
+                      element={
+                        <AdminModuleRoute moduleKey="management_reporting">
+                          <IntelligenceWhatsAppSupport />
+                        </AdminModuleRoute>
+                      }
+                    />
+                    <Route
+                      path="intelligence/compliance-governance"
+                      element={
+                        <AdminModuleRoute moduleKey="management_reporting">
+                          <IntelligenceComplianceGovernance />
+                        </AdminModuleRoute>
+                      }
+                    />
                     <Route
                       path="execution-command-center" element={<Navigate to="/admin/live-work-queues" replace />}
                     />
