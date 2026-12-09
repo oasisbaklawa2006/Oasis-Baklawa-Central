@@ -167,11 +167,11 @@ const DisplayManagement = () => {
           <TabsList className="w-full">
             <TabsTrigger value="assembly" className="flex-1 gap-1">
               Assembly TV
-              <span className="text-[9px] font-semibold uppercase tracking-wide text-amber-600">(Preview)</span>
+              <span className="text-[9px] font-semibold uppercase tracking-wide text-ops-warning-ink">(Preview)</span>
             </TabsTrigger>
             <TabsTrigger value="dispatch" className="flex-1 gap-1">
               Dispatch TV
-              <span className="text-[9px] font-semibold uppercase tracking-wide text-amber-600">(Preview)</span>
+              <span className="text-[9px] font-semibold uppercase tracking-wide text-ops-warning-ink">(Preview)</span>
             </TabsTrigger>
             <TabsTrigger value="rgs" className="flex-1">RGS TV</TabsTrigger>
           </TabsList>

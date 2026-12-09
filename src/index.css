@@ -129,6 +129,38 @@
     --ops-error-ink: #782D23;
     --ops-error-bg: #F5E9DF;
     --ops-inverse: #FFFDF8;
+
+    /* Space-separated RGB channels of the tokens above, for Tailwind's
+       `rgb(var(--x-channel) / alpha)` opacity mechanism (tailwind.config.ts).
+       Tailwind cannot generate alpha-modified utilities (e.g. bg-ops-x/40)
+       from a bare hex custom property -- it silently drops the utility.
+       Keep every value here in exact sync with its hex counterpart above. */
+    --ops-canvas-channel: 250 248 245;
+    --ops-panel-channel: 255 253 248;
+    --ops-parchment-channel: 244 243 238;
+    --ops-cornsilk-channel: 254 250 224;
+    --ops-hover-channel: 233 228 216;
+    --ops-neutral-channel: 239 236 228;
+    --ops-espresso-channel: 35 17 0;
+    --ops-secondary-ink-channel: 48 36 31;
+    --ops-muted-ink-channel: 92 83 70;
+    --ops-champagne-channel: 197 160 89;
+    --ops-gold-muted-channel: 185 149 85;
+    --ops-gold-highlight-channel: 212 175 55;
+    --ops-olive-leaf-channel: 96 108 56;
+    --ops-black-forest-channel: 40 54 24;
+    --ops-sunlit-clay-channel: 221 161 94;
+    --ops-copperwood-channel: 188 108 37;
+    --ops-border-channel: 228 219 206;
+    --ops-olive-grey-channel: 116 109 96;
+    --ops-focus-channel: 35 17 0;
+    --ops-ready-ink-channel: 70 84 65;
+    --ops-ready-bg-channel: 220 228 216;
+    --ops-warning-ink-channel: 99 71 21;
+    --ops-warning-bg-channel: 247 235 210;
+    --ops-error-ink-channel: 120 45 35;
+    --ops-error-bg-channel: 245 233 223;
+    --ops-inverse-channel: 255 253 248;
   }
 
   /* Tracked ALL CAPS eyebrow label, per the operations design pack. */
