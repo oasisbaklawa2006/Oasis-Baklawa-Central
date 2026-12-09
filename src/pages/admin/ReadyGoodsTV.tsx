@@ -135,38 +135,38 @@ export default function ReadyGoodsTV() {
   });
   const skuDemand = Object.values(skuDemandMap).sort((a, b) => (b.totalNeeded - b.totalReady) - (a.totalNeeded - a.totalReady));
 
-  if (loading) return <div className="min-h-screen bg-black flex items-center justify-center"><Loader2 className="animate-spin text-emerald-400" size={48} /></div>;
+  if (loading) return <div className="appverse-shell min-h-screen bg-ops-espresso flex items-center justify-center"><Loader2 className="animate-spin text-ops-gold-highlight" size={56} /></div>;
 
   if (deviceSession && deviceError) {
     return (
-      <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center gap-3" data-testid="rgs-tv-device-error">
-        <AlertTriangle size={48} className="text-red-500" />
-        <p className="text-2xl font-bold">Could not load the Ready Goods stock snapshot</p>
-        <p className="text-gray-400">{deviceError}</p>
+      <div className="appverse-shell min-h-screen bg-ops-espresso text-ops-inverse flex flex-col items-center justify-center gap-4" data-testid="rgs-tv-device-error">
+        <AlertTriangle size={56} className="text-ops-copperwood" />
+        <p className="font-ui text-4xl font-semibold">Could not load the Ready Goods stock snapshot</p>
+        <p className="font-ui text-xl text-ops-inverse/70">{deviceError}</p>
       </div>
     );
   }
 
   const Column = ({ title, icon: Icon, items: colItems, color, blink }: { title: string; icon: LucideIcon; items: TVItem[]; color: string; blink?: boolean }) => (
     <div className="flex flex-col h-full">
-      <div className={`px-4 py-3 ${color} flex items-center gap-2 rounded-t-xl`}>
-        <Icon size={24} />
-        <span className="text-xl font-black uppercase tracking-wider">{title}</span>
-        <Badge className="ml-auto bg-white/20 text-white text-lg px-3">{colItems.length}</Badge>
+      <div className={`px-5 py-4 ${color} flex items-center gap-2 rounded-t-xl`}>
+        <Icon size={28} />
+        <span className="font-ui text-2xl font-semibold uppercase tracking-wider">{title}</span>
+        <Badge className="ml-auto bg-ops-inverse/20 text-ops-inverse font-ui tabular-nums text-xl px-3">{colItems.length}</Badge>
       </div>
-      <div className="flex-1 overflow-y-auto overflow-x-hidden space-y-2 p-2 bg-black/40 rounded-b-xl">
-        {colItems.length === 0 && <p className="text-center text-white/30 text-lg py-8">Empty</p>}
+      <div className="flex-1 overflow-y-auto overflow-x-hidden space-y-2 p-2 bg-ops-espresso/40 rounded-b-xl">
+        {colItems.length === 0 && <p className="text-center text-ops-inverse/30 font-ui text-xl py-8">Empty</p>}
         {colItems.map(item => {
           const pct = item.quantity > 0 ? Math.round(((item.actual_packed_qty || 0) / item.quantity) * 100) : 0;
           return (
-            <div key={item.id} className={`bg-white/10 rounded-xl p-3 border border-white/10 ${blink ? "animate-pulse" : ""}`}>
-              <p className="text-white text-lg font-bold truncate overflow-hidden">{item.product?.name || "Unknown"}</p>
+            <div key={item.id} className={`bg-ops-inverse/10 rounded-xl p-4 border border-ops-inverse/10 ${blink ? "animate-pulse" : ""}`}>
+              <p className="font-ui text-ops-inverse text-xl font-semibold truncate overflow-hidden">{item.product?.name || "Unknown"}</p>
               <div className="flex justify-between mt-1">
-                <span className="text-white/60 text-sm font-mono">SKU: {item.product?.sku || "N/A"}</span>
-                <span className="text-white text-lg font-black">{item.actual_packed_qty ?? 0}/{item.quantity}</span>
+                <span className="font-ui text-ops-inverse/60 text-base">SKU: {item.product?.sku || "N/A"}</span>
+                <span className="font-ui tabular-nums text-ops-inverse text-xl font-semibold">{item.actual_packed_qty ?? 0}/{item.quantity}</span>
               </div>
               <Progress value={pct} className="h-2 mt-2" />
-              <p className="text-white/40 text-xs font-mono mt-1">SO#{item.order_id?.slice(0, 8).toUpperCase()}</p>
+              <p className="font-ui tabular-nums text-ops-inverse/40 text-sm mt-1">SO#{item.order_id?.slice(0, 8).toUpperCase()}</p>
             </div>
           );
         })}
@@ -175,50 +175,50 @@ export default function ReadyGoodsTV() {
   );
 
   return (
-    <div className="min-h-screen bg-black text-white p-4">
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-3xl font-black tracking-tight">📦 RGS LIVE BOARD</h1>
-        <span className="text-white/50 text-lg font-mono">{now.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })}</span>
+    <div className="appverse-shell min-h-screen bg-ops-espresso text-ops-inverse p-5">
+      <div className="flex items-center justify-between mb-5">
+        <h1 className="font-ui text-4xl font-semibold tracking-tight">📦 RGS LIVE BOARD</h1>
+        <span className="font-ui tabular-nums text-ops-inverse/50 text-2xl">{now.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })}</span>
       </div>
 
       {/* TOP: 3+1 Column Board */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 h-auto xl:h-[45vh] overflow-hidden">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 h-auto xl:h-[45vh] overflow-hidden">
         {deviceSession ? (
           // A device identity cannot read order demand (RLS), so these panels would read "Empty" / "0 SKUs" for data that
           // simply is not available here. Say so instead of presenting it as zero demand.
           <div
-            className="md:col-span-1 xl:col-span-3 flex flex-col items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 p-6 text-center"
+            className="md:col-span-1 xl:col-span-3 flex flex-col items-center justify-center gap-2 rounded-xl border border-ops-inverse/10 bg-ops-inverse/5 p-7 text-center"
             data-testid="rgs-tv-demand-unavailable"
           >
-            <Package size={36} className="text-white/40" />
-            <p className="text-xl font-bold">Order demand is not available on this display</p>
-            <p className="text-sm text-white/50">
+            <Package size={40} className="text-ops-inverse/40" />
+            <p className="font-ui text-2xl font-semibold">Order demand is not available on this display</p>
+            <p className="font-ui text-base text-ops-inverse/50">
               This screen shows finished-goods stock only. Ready, partial and pending orders and the SKU demand summary need a staff view.
             </p>
           </div>
         ) : (
           <>
-            <Column title="Ready for Dispatch" icon={CheckCircle2} items={readyItems} color="bg-emerald-600" blink />
-            <Column title="Partial Orders" icon={Package} items={partialItems} color="bg-purple-600" />
-            <Column title="Pending Production" icon={Clock} items={pendingItems} color="bg-amber-600" />
+            <Column title="Ready for Dispatch" icon={CheckCircle2} items={readyItems} color="bg-ops-olive-leaf" blink />
+            <Column title="Partial Orders" icon={Package} items={partialItems} color="bg-ops-sunlit-clay text-ops-espresso" />
+            <Column title="Pending Production" icon={Clock} items={pendingItems} color="bg-ops-copperwood" />
           </>
         )}
 
         {/* LOW STOCK ALERTS */}
         <div className="flex flex-col h-full">
-          <div className="px-4 py-3 bg-red-700 flex items-center gap-2 rounded-t-xl">
-            <AlertTriangle size={24} />
-            <span className="text-xl font-black uppercase tracking-wider">Low Stock</span>
-            <Badge className="ml-auto bg-white/20 text-white text-lg px-3">{lowStock.length}</Badge>
+          <div className="px-5 py-4 bg-ops-copperwood flex items-center gap-2 rounded-t-xl">
+            <AlertTriangle size={28} />
+            <span className="font-ui text-2xl font-semibold uppercase tracking-wider">Low Stock</span>
+            <Badge className="ml-auto bg-ops-inverse/20 text-ops-inverse font-ui tabular-nums text-xl px-3">{lowStock.length}</Badge>
           </div>
-          <div className="flex-1 overflow-y-auto space-y-2 p-2 bg-black/40 rounded-b-xl">
-            {lowStock.length === 0 && <p className="text-center text-white/30 text-lg py-8">All OK</p>}
+          <div className="flex-1 overflow-y-auto space-y-2 p-2 bg-ops-espresso/40 rounded-b-xl">
+            {lowStock.length === 0 && <p className="text-center text-ops-inverse/30 font-ui text-xl py-8">All OK</p>}
             {lowStock.map(item => (
-              <div key={item.id} className="bg-red-900/40 rounded-xl p-3 border border-red-500/30 animate-pulse">
-                <p className="text-white text-lg font-bold truncate">{item.name}</p>
+              <div key={item.id} className="bg-ops-copperwood/25 rounded-xl p-4 border border-ops-copperwood/40 animate-pulse">
+                <p className="font-ui text-ops-inverse text-xl font-semibold truncate">{item.name}</p>
                 <div className="flex justify-between mt-1">
-                  <span className="text-white/60 text-sm font-mono">SKU: {item.sku || "N/A"}</span>
-                  <span className="text-red-300 text-xl font-black">{item.computed_stock} left</span>
+                  <span className="font-ui text-ops-inverse/60 text-base">SKU: {item.sku || "N/A"}</span>
+                  <span className="font-ui tabular-nums text-ops-sunlit-clay text-2xl font-semibold">{item.computed_stock} left</span>
                 </div>
               </div>
             ))}
@@ -228,35 +228,35 @@ export default function ReadyGoodsTV() {
 
       {/* BOTTOM: SKU-wise Demand Summary Table (staff only; a device session cannot read order demand) */}
       {!deviceSession && (
-      <div className="mt-4 bg-white/5 rounded-xl border border-white/10 overflow-hidden">
-        <div className="px-4 py-3 bg-blue-900/60 flex items-center gap-2">
-          <Package size={20} />
-          <span className="text-lg font-black uppercase tracking-wider">SKU-Wise Demand Summary</span>
-          <Badge className="ml-auto bg-white/20 text-white px-3">{skuDemand.length} SKUs</Badge>
+      <div className="mt-5 bg-ops-inverse/5 rounded-xl border border-ops-inverse/10 overflow-hidden">
+        <div className="px-5 py-4 bg-ops-secondary-ink flex items-center gap-2 border-b border-ops-champagne/40">
+          <Package size={24} />
+          <span className="font-ui text-xl font-semibold uppercase tracking-wider">SKU-Wise Demand Summary</span>
+          <Badge className="ml-auto bg-ops-inverse/20 text-ops-inverse font-ui tabular-nums px-3">{skuDemand.length} SKUs</Badge>
         </div>
         <div className="max-h-[30vh] overflow-y-auto">
           <table className="w-full text-left">
-            <thead className="sticky top-0 bg-black/80">
-              <tr className="border-b border-white/10">
-                <th className="px-4 py-2 text-sm font-bold text-white/60">Product</th>
-                <th className="px-4 py-2 text-sm font-bold text-white/60">SKU</th>
-                <th className="px-4 py-2 text-sm font-bold text-white/60 text-right">Total Needed</th>
-                <th className="px-4 py-2 text-sm font-bold text-white/60 text-right">Ready</th>
-                <th className="px-4 py-2 text-sm font-bold text-white/60 text-right">Gap</th>
-                <th className="px-4 py-2 text-sm font-bold text-white/60 text-right">Orders</th>
+            <thead className="sticky top-0 bg-ops-espresso/80">
+              <tr className="border-b border-ops-inverse/10">
+                <th className="px-5 py-3 font-ui text-base font-semibold text-ops-inverse/60">Product</th>
+                <th className="px-5 py-3 font-ui text-base font-semibold text-ops-inverse/60">SKU</th>
+                <th className="px-5 py-3 font-ui text-base font-semibold text-ops-inverse/60 text-right">Total Needed</th>
+                <th className="px-5 py-3 font-ui text-base font-semibold text-ops-inverse/60 text-right">Ready</th>
+                <th className="px-5 py-3 font-ui text-base font-semibold text-ops-inverse/60 text-right">Gap</th>
+                <th className="px-5 py-3 font-ui text-base font-semibold text-ops-inverse/60 text-right">Orders</th>
               </tr>
             </thead>
             <tbody>
               {skuDemand.map(s => {
                 const gap = s.totalNeeded - s.totalReady;
                 return (
-                  <tr key={s.sku || s.name} className="border-b border-white/5 hover:bg-white/5">
-                    <td className="px-4 py-2 text-white text-base font-bold">{s.name}</td>
-                    <td className="px-4 py-2 text-white/50 text-sm font-mono">{s.sku || "N/A"}</td>
-                    <td className="px-4 py-2 text-white text-base font-bold text-right">{s.totalNeeded}</td>
-                    <td className="px-4 py-2 text-emerald-400 text-base font-bold text-right">{s.totalReady}</td>
-                    <td className={`px-4 py-2 text-base font-black text-right ${gap > 0 ? "text-red-400" : "text-emerald-400"}`}>{gap}</td>
-                    <td className="px-4 py-2 text-white/50 text-sm text-right">{s.orderCount}</td>
+                  <tr key={s.sku || s.name} className="border-b border-ops-inverse/5 hover:bg-ops-inverse/5">
+                    <td className="px-5 py-3 font-ui text-ops-inverse text-lg font-semibold">{s.name}</td>
+                    <td className="px-5 py-3 font-ui text-ops-inverse/50 text-base">{s.sku || "N/A"}</td>
+                    <td className="px-5 py-3 font-ui tabular-nums text-ops-inverse text-lg font-semibold text-right">{s.totalNeeded}</td>
+                    <td className="px-5 py-3 font-ui tabular-nums text-ops-olive-leaf text-lg font-semibold text-right">{s.totalReady}</td>
+                    <td className={`px-5 py-3 font-ui tabular-nums text-lg font-semibold text-right ${gap > 0 ? "text-ops-copperwood" : "text-ops-olive-leaf"}`}>{gap}</td>
+                    <td className="px-5 py-3 font-ui text-ops-inverse/50 text-base text-right">{s.orderCount}</td>
                   </tr>
                 );
               })}
