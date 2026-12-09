@@ -25,13 +25,22 @@ interface Props {
   client?: TvRpcClient;
 }
 
-const BLOCK_COPY: Record<Exclude<TvDeviceStatusResult, "ACTIVE">, string> = {
-  NOT_REGISTERED: "This display is not registered as a TV device. Ask an administrator to register it.",
-  DISABLED: "This display has been disabled by an administrator.",
-  REVOKED: "This display's access has been revoked.",
-  GROUP_MISMATCH: "This display is registered for a different department screen.",
-  UNAVAILABLE: "Display access could not be verified. Nothing is shown until it can.",
-};
+// Exhaustive over every non-ACTIVE status: a new TvDeviceStatusResult fails to compile here, and the
+// closed union is never used as a dynamic property key.
+function blockCopy(status: Exclude<TvDeviceStatusResult, "ACTIVE">): string {
+  switch (status) {
+    case "NOT_REGISTERED":
+      return "This display is not registered as a TV device. Ask an administrator to register it.";
+    case "DISABLED":
+      return "This display has been disabled by an administrator.";
+    case "REVOKED":
+      return "This display's access has been revoked.";
+    case "GROUP_MISMATCH":
+      return "This display is registered for a different department screen.";
+    case "UNAVAILABLE":
+      return "Display access could not be verified. Nothing is shown until it can.";
+  }
+}
 
 function TvDeviceStatusGate({ group, children, client }: Pick<Props, "group" | "children" | "client">) {
   // The status is stored WITH the group it was checked for. If the route's group changes, an earlier ACTIVE answer for
@@ -86,7 +95,7 @@ function TvDeviceStatusGate({ group, children, client }: Pick<Props, "group" | "
       >
         <Icon size={72} className="text-ops-copperwood" />
         <p className="font-ui text-4xl font-semibold">{isStale ? "Display stale / offline" : "Display access unavailable"}</p>
-        <p className="font-ui max-w-xl text-xl text-ops-inverse/70">{BLOCK_COPY[status]}</p>
+        <p className="font-ui max-w-xl text-xl text-ops-inverse/70">{blockCopy(status)}</p>
         {isStale && (
           <p className="font-ui text-lg uppercase tracking-[0.18em] text-ops-sunlit-clay">
             Reconnecting · resumes automatically
