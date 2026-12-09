@@ -2,12 +2,28 @@ import { Link } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { useManagementCommandCenter } from "@/hooks/useManagementCommandCenter";
 import { getAllowedModulesForRole } from "@/lib/appverse/roleAccess";
+import { isAuthorizedForAdminPath } from "@/lib/appverse/routeAccess";
 import IntelligenceShell from "@/components/appverse/IntelligenceShell";
 
 /** AdminProducts selects a record from `?productId=`; the registry emits `?highlight=`. Company routes pass through. */
 function productRecordRoute(route: string): string {
   const prefix = "/admin/products?highlight=";
   return route.startsWith(prefix) ? `/admin/products?productId=${route.slice(prefix.length)}` : route;
+}
+
+interface ReviewableException {
+  category: string;
+  entityType: string;
+  entityId: string;
+  drillRoute: string;
+}
+
+/** Where Review goes: label exceptions open the affected product record; others use the registry route. */
+function reviewRoute(exception: ReviewableException): string {
+  if (exception.category === "label" && exception.entityType === "product") {
+    return `/admin/products?productId=${encodeURIComponent(exception.entityId)}`;
+  }
+  return productRecordRoute(exception.drillRoute);
 }
 
 export default function IntelligenceComplianceGovernance() {
@@ -55,9 +71,13 @@ export default function IntelligenceComplianceGovernance() {
                 >
                   {exception.severity}
                 </span>
-                <Link to={productRecordRoute(exception.drillRoute)} className="text-xs font-medium text-ops-olive-leaf hover:underline">
-                  Review
-                </Link>
+                {isAuthorizedForAdminPath(reviewRoute(exception).split("?")[0], role) ? (
+                  <Link to={reviewRoute(exception)} className="text-xs font-medium text-ops-olive-leaf hover:underline">
+                    Review
+                  </Link>
+                ) : (
+                  <span className="text-xs text-ops-muted-ink">Your role cannot open this record</span>
+                )}
               </div>
             </li>
           ))}
