@@ -77,12 +77,12 @@ export default function IntelligenceShell({
           {children}
         </section>
 
-        {tools.length > 0 ? (
-          <aside aria-label="Tools" className="flex flex-col gap-2">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ops-olive-grey">
-              TOOLS
-            </p>
-            {tools.map((tool) => (
+        <aside aria-label="Tools" className="flex flex-col gap-2">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ops-olive-grey">
+            TOOLS
+          </p>
+          {tools.length > 0 ? (
+            tools.map((tool) => (
               <NavLink
                 key={tool.key}
                 to={tool.route}
@@ -90,9 +90,13 @@ export default function IntelligenceShell({
               >
                 {tool.label}
               </NavLink>
-            ))}
-          </aside>
-        ) : null}
+            ))
+          ) : (
+            <p className="rounded-lg border border-ops-border bg-ops-panel px-3 py-2 text-xs text-ops-olive-grey">
+              Unavailable -- no tools are permitted for your role.
+            </p>
+          )}
+        </aside>
       </div>
     </div>
   );
