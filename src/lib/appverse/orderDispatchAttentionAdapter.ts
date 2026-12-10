@@ -16,6 +16,8 @@ import type { AttentionItem } from "./attentionStrip";
 
 export interface OrderDispatchAttentionInput {
   facts: OrderPriorityOwnerSlaFacts;
+  /** Core-owned ops_triage_items.id. Order ids are never used as UI item identity. */
+  triageItemId: string | null;
   orderNumber: string | null;
   createdAt: string | null;
 }
@@ -31,17 +33,19 @@ function dispatchReason(facts: OrderPriorityOwnerSlaFacts): string {
   return parts.length > 0 ? parts.join(" · ") : "Dispatch priority review";
 }
 
-export function needsDispatchAttention(facts: OrderPriorityOwnerSlaFacts): boolean {
-  return facts.priority.band === "panic" || facts.sla.overdue;
+export function needsDispatchAttention(input: OrderDispatchAttentionInput): boolean {
+  return Boolean(input.triageItemId?.trim()) &&
+    (input.facts.priority.band === "panic" || input.facts.sla.overdue);
 }
 
-export function mapOrderDispatchFactsToAttentionItem(input: OrderDispatchAttentionInput): AttentionItem {
-  const { facts, orderNumber, createdAt } = input;
+export function mapOrderDispatchFactsToAttentionItem(input: OrderDispatchAttentionInput): AttentionItem | null {
+  const { facts, orderNumber, createdAt, triageItemId } = input;
+  if (!triageItemId?.trim()) return null;
   const ownerId = facts.owner.userId ?? "unassigned";
   const ownerLabel = facts.owner.displayName ?? facts.owner.userId ?? "Unassigned";
 
   return {
-    id: facts.orderId,
+    id: triageItemId,
     kind: "dispatch_exception",
     recordLabel: orderRecordLabel(facts.orderId, orderNumber),
     reason: dispatchReason(facts),
@@ -60,6 +64,7 @@ export function mapOrderDispatchFactsToAttentionItems(
   inputs: OrderDispatchAttentionInput[],
 ): AttentionItem[] {
   return inputs
-    .filter((input) => needsDispatchAttention(input.facts))
-    .map(mapOrderDispatchFactsToAttentionItem);
+    .filter(needsDispatchAttention)
+    .map(mapOrderDispatchFactsToAttentionItem)
+    .filter((item): item is AttentionItem => item !== null);
 }
