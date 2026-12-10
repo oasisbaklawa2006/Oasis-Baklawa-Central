@@ -1,0 +1,109 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/useAuth";
+import { normalizeRole } from "@/lib/auth-routing";
+import { getStagedPolicy, publishStagedPolicy, listWalletWithdrawals, type StagedPolicy, type AdvanceTier, type WithdrawalRow } from "@/lib/order-authority/oaFinPay002Client";
+
+const MANAGEMENT = new Set(["OWNER","ADMIN","SUPER_ADMIN"]);
+const READERS = new Set([...MANAGEMENT,"FINANCE_HEAD","FINANCE_EXEC"]);
+const TIER_LABELS:Record<AdvanceTier,string> = {zero:"0% advance",general:"30% — rounded upward to ₹500",priority:"100% priority dispatch"};
+type Company = {id:string;name:string};
+function CompanyPolicyDetail({companyId,editable}:{companyId:string;editable:boolean}){
+  const {user}=useAuth();
+  const [policy,setPolicy]=useState<StagedPolicy|null>(null);
+  const [tier,setTier]=useState<AdvanceTier>("general");
+  const [production,setProduction]=useState(false);
+  const [reason,setReason]=useState("");
+  const [evidence,setEvidence]=useState("");
+  const [wallet,setWallet]=useState<WithdrawalRow[]|null>(null);
+  const [error,setError]=useState<string|null>(null);
+  const [walletError,setWalletError]=useState<string|null>(null);
+  const [loading,setLoading]=useState(false);
+  const [saving,setSaving]=useState(false);
+  const [message,setMessage]=useState<string|null>(null);
+  const seq=useRef(0);
+  const inFlight=useRef(false);
+  const retry=useRef<{identity:string;key:string}|null>(null);
+  const load=useCallback(async()=>{
+    const request=++seq.current;
+    setLoading(true);setPolicy(null);setWallet(null);setError(null);setWalletError(null);
+    const [p,w]=await Promise.allSettled([getStagedPolicy(companyId),...(editable?[listWalletWithdrawals(companyId)]:[])]);
+    if(seq.current!==request)return;
+    if(p.status==="fulfilled"){
+      const fresh=p.value as StagedPolicy;
+      setPolicy(fresh);setTier(fresh.tier);setProduction(fresh.productionWithoutAdvance);
+    }else setError(p.reason instanceof Error?p.reason.message:"Policy read unavailable");
+    if(w?.status==="fulfilled")setWallet(w.value as WithdrawalRow[]);
+    else if(w?.status==="rejected")setWalletError(w.reason instanceof Error?w.reason.message:"Withdrawal queue unavailable");
+    setLoading(false);
+  },[companyId,editable]);
+  useEffect(()=>{void load();return()=>{seq.current+=1;}},[load]);
+  const save=async()=>{
+    if(!policy||!editable||!user||inFlight.current||!reason.trim()||!evidence.trim())return;
+    const input={companyId,expectedVersion:policy.version,tier,productionWithoutAdvance:production,reason,evidenceReference:evidence};
+    const identity=JSON.stringify([user.id,input]);
+    if(retry.current?.identity!==identity)retry.current={identity,key:crypto.randomUUID()};
+    const request=seq.current;
+    inFlight.current=true;setSaving(true);setMessage(null);
+    try{
+      const version=await publishStagedPolicy({...input,idempotencyKey:retry.current.key});
+      if(seq.current!==request)return;
+      setMessage(`Staged policy version ${version} recorded. No existing order or release was changed.`);
+      setReason("");setEvidence("");retry.current=null;
+      await load();
+    }catch{
+      if(seq.current!==request)return;
+      setMessage("Publication was not confirmed. Refresh Core facts before retrying. No policy or release success is assumed.");
+    }finally{
+      inFlight.current=false;setSaving(false);
+    }
+  };
+  return <div className="space-y-3" data-testid="oa-fin-pay-002-company-policy">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <p className="text-sm font-semibold">OA-FIN-PAY-002 commercial policy</p>
+      <Button type="button" variant="outline" size="sm" disabled={loading||saving} onClick={()=>void load()}>Refresh Core facts</Button>
+    </div>
+    {loading&&<p role="status" className="text-sm text-muted-foreground">Loading governed policy…</p>}
+    {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
+    {policy&&<>
+      <p className="text-sm">Version {policy.version} · {TIER_LABELS[policy.tier]} · 24-hour accepted-order transfer window</p>
+      <p className="text-xs text-muted-foreground">Staged only. Existing production and dispatch clearance remains authoritative; this policy is not yet active.</p>
+      {editable&&<div className="grid gap-3 sm:grid-cols-2">
+        <label className="space-y-1 text-sm">Advance tier
+          <select className="block w-full rounded-md border bg-background p-2" value={tier} disabled={saving} onChange={e=>{const value=e.target.value as AdvanceTier;setTier(value);if(value==="priority")setProduction(false);}}>
+            {Object.entries(TIER_LABELS).map(([value,label])=><option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={production} disabled={saving||tier==="priority"} onChange={e=>setProduction(e.target.checked)}/>Permit production without advance (staged policy)</label>
+        <label className="text-sm">Approval reason<input className="block w-full rounded-md border bg-background p-2" value={reason} maxLength={512} disabled={saving} onChange={e=>setReason(e.target.value)}/></label>
+        <label className="text-sm">Approval evidence reference<input className="block w-full rounded-md border bg-background p-2" value={evidence} maxLength={256} disabled={saving} onChange={e=>setEvidence(e.target.value)}/></label>
+        <Button type="button" disabled={saving||loading||!reason.trim()||!evidence.trim()} onClick={()=>void save()}>{saving?"Recording…":"Record staged policy"}</Button>
+      </div>}
+    </>}
+    {message&&<p role="status" className="text-sm">{message}</p>}
+    {editable&&<div className="space-y-2 border-t pt-3">
+      <h3 className="font-semibold text-sm">Wallet withdrawal review queue</h3>
+      <p className="text-xs text-muted-foreground">Read-only until beneficiary verification and payout authority are certified. No bank payout is initiated here.</p>
+      {walletError&&<p role="alert" className="text-sm text-destructive">{walletError}</p>}
+      {wallet?.length===0&&<p className="text-sm text-muted-foreground">No withdrawal requests returned by Core.</p>}
+      {wallet?.map(w=><div key={w.requestId} className="rounded-md border p-2 text-sm flex flex-wrap gap-3"><span>{w.requestId.slice(0,8)}</span><span>₹{(w.amountMinor/100).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}</span><span>{w.status}</span></div>)}
+    </div>}
+  </div>;
+}
+export function StagedCommercialPolicyPanel({companies,allowEdit=false}:{companies:readonly Company[];allowEdit?:boolean}){
+  const {user,role}=useAuth();
+  const normalized=normalizeRole(role)??"";
+  const [selected,setSelected]=useState("");
+  if(!user||!READERS.has(normalized))return null;
+  const company=companies.find(c=>c.id===selected);
+  const editable=allowEdit&&MANAGEMENT.has(normalized);
+  return <section className="rounded-xl border bg-card p-4 space-y-3" aria-label="Staged commercial policy">
+    <label className="block text-sm font-medium">Inspect customer commercial policy
+      <select value={company?.id??""} onChange={e=>setSelected(e.target.value)} className="mt-1 block w-full rounded-md border bg-background p-2">
+        <option value="">Select company</option>
+        {companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
+      </select>
+    </label>
+    {company&&<CompanyPolicyDetail key={company.id} companyId={company.id} editable={editable}/>}
+  </section>;
+}
