@@ -61,9 +61,9 @@ function ReviewDetail({companyId,actorKey}:{companyId:string;actorKey:string}){
       <ReadStatus result={offline}/>
       {offline.state==="ready"&&(offline.value.length===0?<p className="text-xs text-muted-foreground">No declarations returned by Core.</p>:<div className="max-h-72 overflow-auto space-y-2">
         {offline.value.map(row=><div className="rounded-md border p-2 text-sm space-y-1" key={row.id}>
-          <p>{row.mode.replaceAll("_"," ")} · {money(row.amountMinor,row.currency)}</p>
+          <p>{row.mode.replace(/_/g," ")} · {money(row.amountMinor,row.currency)}</p>
           <p className="break-all text-xs">Order {row.orderId.slice(0,8)} · Reference {row.reference}</p>
-          <p className="text-xs font-medium">{row.state.replaceAll("_"," ")}</p>
+          <p className="text-xs font-medium">{row.state.replace(/_/g," ")}</p>
         </div>)}
       </div>)}
     </section>
