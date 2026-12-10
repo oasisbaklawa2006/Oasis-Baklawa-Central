@@ -72,7 +72,8 @@ export default function AttentionStrip({
     if (!triage || triage.snoozedUntilByItemId.size === 0) return skippedIds;
     const next = new Set(skippedIds);
     for (const item of items) {
-      if (item.triageItemId && triage.snoozedUntilByItemId.has(item.triageItemId)) next.add(item.id);
+      const until = item.triageItemId ? triage.snoozedUntilByItemId.get(item.triageItemId) : undefined;
+      if (until && Date.parse(until) > Date.now()) next.add(item.id);
     }
     return next;
   }, [items, skippedIds, triage]);
@@ -156,7 +157,7 @@ export default function AttentionStrip({
         <Alert variant="destructive" data-testid="triage-snooze-read-error">
           <AlertTriangle className="h-4 w-4" aria-hidden="true" />
           <AlertTitle>Saved snoozes could not be loaded</AlertTitle>
-          <AlertDescription>Items remain visible until the server list can be confirmed.</AlertDescription>
+          <AlertDescription>Showing the last confirmed, unexpired saved snoozes if available. Their current state is unconfirmed. Hard stops and breached SLAs remain visible.</AlertDescription>
         </Alert>
       )}
 
@@ -188,6 +189,9 @@ export default function AttentionStrip({
               </SheetDescription>
             </SheetHeader>
             <div className="mt-4 space-y-3">
+              {triage?.status === "read_error" && (
+                <p className="text-sm text-muted-foreground" data-testid="recall-stale-notice">Saved snoozes are last-known results, not a confirmed current list.</p>
+              )}
               {buckets.deferredRecall.length === 0 ? (
                 <div className="flex flex-col items-center gap-2 py-10 text-center text-sm text-muted-foreground" data-testid="recall-empty">
                   <Inbox className="h-6 w-6" aria-hidden="true" />
