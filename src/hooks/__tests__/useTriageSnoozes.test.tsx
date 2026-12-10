@@ -57,5 +57,6 @@ describe("useTriageSnoozes", () => {
       outcome = await result.current.snooze(ITEM);
     });
     expect(outcome).toEqual({ ok: false, failure: "refresh" });
+    expect(result.current.status).toBe("read_error");
   });
 });
