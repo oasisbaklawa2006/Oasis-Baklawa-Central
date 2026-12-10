@@ -86,6 +86,13 @@ export function useTriageSnoozes(client: CoreRpcClient = defaultCoreRpcClient(),
     async (id: string): Promise<TriageActionResult> => {
       const result = await recallTriageItem(client, id);
       if (!result.ok) return result;
+      // Invalidate any older in-flight list read before removing the confirmed recall.
+      requestSeq.current += 1;
+      setMap(previous => {
+        const next = new Map(previous);
+        next.delete(id);
+        return next;
+      });
       return (await reload()) ? result : { ok: false, failure: "refresh" };
     },
     [client, reload],
