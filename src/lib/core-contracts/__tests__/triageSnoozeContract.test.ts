@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CoreRpcClient } from "../coreRpc";
-import { TRIAGE_SNOOZE_MS, listMyTriageSnoozes, recallTriageItem, snoozeTriageItem } from "../triageSnoozeContract";
+import { describeTriageRecallFailure, TRIAGE_SNOOZE_MS, listMyTriageSnoozes, recallTriageItem, snoozeTriageItem } from "../triageSnoozeContract";
 
 const ITEM = "33333333-3333-4333-8333-333333333333";
 const NOW = Date.parse("2026-12-09T10:00:00.000Z");
@@ -38,6 +38,11 @@ describe("triage snooze contract (Core #680)", () => {
     const c = client({});
     expect(await snoozeTriageItem(c, "order:123", NOW)).toEqual({ ok: false, failure: "forbidden" });
     expect(c.rpc).not.toHaveBeenCalled();
+  });
+
+  it("does not assert state after an unconfirmed recall", () => {
+    expect(describeTriageRecallFailure("unknown")).toMatch(/could not be confirmed/i);
+    expect(describeTriageRecallFailure("unknown")).not.toMatch(/remains snoozed/i);
   });
 
   it("recalls for the caller (p_actor_id null)", async () => {
