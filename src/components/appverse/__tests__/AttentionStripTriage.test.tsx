@@ -100,6 +100,16 @@ describe("AttentionStrip with server-owned snoozes (Core #680)", () => {
     expect(screen.getByTestId("recall-empty")).toHaveTextContent("Saved snoozes could not be confirmed");
   });
 
+  it("retains last-known unexpired snoozes with a stale warning without hiding hard stops", () => {
+    const triage = controller({ status: "read_error", snoozedUntilByItemId: new Map([[TRIAGE_ID, "2099-01-01T00:00:00.000Z"]]) });
+    renderStrip([item({ id: "o1", triageItemId: TRIAGE_ID }), item({ id: "urgent", triageItemId: TRIAGE_ID, hardStop: true })], triage);
+    expect(screen.getByTestId("triage-snooze-read-error")).toBeInTheDocument();
+    expect(screen.getByTestId("attention-card-urgent")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Recall"));
+    expect(screen.getByTestId("recall-stale-notice")).toBeInTheDocument();
+    expect(within(screen.getByTestId("recall-drawer")).getByTestId("attention-card-o1")).toBeInTheDocument();
+  });
+
   it("falls back to a labelled session skip only when the Core RPCs are not deployed", async () => {
     const triage = controller({ status: "unavailable" });
     renderStrip([item({ id: "o1", triageItemId: TRIAGE_ID })], triage);
