@@ -50,7 +50,9 @@ describe("amount helpers", () => {
   it("converts rupees to paise exactly and rejects loose input", () => {
     expect(rupeesToMinor("199999.99")).toBe(19999999);
     expect(rupeesToMinor("1,10,000")).toBe(11000000);
-    for (const bad of ["", "-1", "1.234", "abc", "1e5"]) expect(rupeesToMinor(bad)).toBeNull();
+    expect(rupeesToMinor("110,000")).toBe(11000000);
+    expect(rupeesToMinor("1,10,000.50")).toBe(11000050);
+    for (const bad of ["", "-1", "1.234", "abc", "1e5", "1,5", "1,00", "12,34,5", "1,10,00", ",100", "1,,000"]) expect(rupeesToMinor(bad)).toBeNull();
     expect(inr(19999999)).toContain("1,99,999.99");
   });
 });
@@ -113,6 +115,18 @@ describe("OA-FIN-PAY-002 governed Finance action center", () => {
     fireEvent.click(screen.getByRole("button", { name: "Post receipt" }));
     expect(await screen.findByTestId("governed-action-ok")).toHaveTextContent(/₹30,000\.00 applied to 1 invoice.*₹5,000\.00 credited to wallet\. No refund was made/);
     expect(client.postReceipt).toHaveBeenCalledWith(expect.objectContaining({ companyId: company, amountMinor: 3500000, selectedInvoiceIds: [] }));
+  });
+  it("refreshes sibling sections and notifies the host after a confirmed receipt", async () => {
+    client.postReceipt.mockResolvedValue({ receiptId: decl, amountMinor: 3500000, appliedMinor: 3500000, walletCreditMinor: 0, allocations: [{ invoiceId: company, allocatedMinor: 3500000, basis: "fifo" }], alreadyApplied: false });
+    const onConfirmed = vi.fn();
+    render(<OaFinPay002ActionCenter companyId={company} sections={["receipts", "credit"]} onConfirmed={onConfirmed} />);
+    await open("Post verified bank receipt");
+    await waitFor(() => { expect(client.getCreditExposure).toHaveBeenCalledTimes(1); });
+    fill("Bank reference", "UTR123456"); fill("Amount", "35000.00"); fill("Received on", "2026-12-10"); fill("Proof reference", "proof"); fill("Verification evidence", "ver");
+    fireEvent.click(screen.getByRole("button", { name: "Post receipt" }));
+    await screen.findByTestId("governed-action-ok");
+    await waitFor(() => { expect(client.getCreditExposure).toHaveBeenCalledTimes(2); });
+    expect(onConfirmed).toHaveBeenCalledTimes(1);
   });
   it("rejects a malformed amount before any call", async () => {
     render(<OaFinPay002ActionCenter companyId={company} sections={["receipts"]} />);

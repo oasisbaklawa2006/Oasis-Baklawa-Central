@@ -114,9 +114,7 @@ const WITHDRAWAL_STEPS: Partial<Record<string, { action: WithdrawalAction; label
   reserved: [{ action: "authorize_payout", label: "Authorize payout (independent approver)" }],
   payout_pending: [{ action: "confirm_paid", label: "Confirm bank payout", bank: true }, { action: "confirm_failed", label: "Confirm payout failed (restores wallet)" }],
 };
-function BeneficiarySection({ companyId, canApprove, actorKey }: { companyId: string; canApprove: boolean; actorKey: string }) {
-  const [refresh, setRefresh] = useState(0);
-  const bump = useCallback(() => { setRefresh(n => n + 1); }, []);
+function BeneficiarySection({ companyId, canApprove, actorKey, refresh, bump }: { companyId: string; canApprove: boolean; actorKey: string; refresh: number; bump: () => void }) {
   const identity = `${actorKey}:${companyId}`;
   const loadB = useCallback(() => listBeneficiaries(companyId), [companyId]);
   const loadW = useCallback(() => listWalletWithdrawals(companyId), [companyId]);
@@ -146,9 +144,7 @@ function BeneficiarySection({ companyId, canApprove, actorKey }: { companyId: st
 }
 
 // ---------------------------------------------------------------- Receipts and variance
-function ReceiptSection({ companyId, canApprove, actorKey, invoices }: { companyId: string; canApprove: boolean; actorKey: string; invoices: RepaymentRow[] }) {
-  const [refresh, setRefresh] = useState(0);
-  const bump = useCallback(() => { setRefresh(n => n + 1); }, []);
+function ReceiptSection({ companyId, canApprove, actorKey, invoices, refresh, bump }: { companyId: string; canApprove: boolean; actorKey: string; invoices: RepaymentRow[]; refresh: number; bump: () => void }) {
   const load = useCallback(() => listReceipts(companyId), [companyId]);
   const receipts = useRead<ReceiptRow[]>(`${actorKey}:${companyId}`, refresh, load);
   return <Section title="Receipts and variance" note="A verified bank receipt is recognised once, applied to open invoices (selected first, then oldest first) and any excess is credited to Oasis Wallet. Nothing is refunded automatically.">
@@ -179,9 +175,7 @@ const STATE_NOTE: Partial<Record<string, string>> = {
   cash_exception: "Blocked: this cash would reach the statutory ₹2,00,000 limit for the payer, day, transaction or event. It is recorded, not accepted. Ask for a bank transfer.",
   dishonour_hold: "Dishonour held: nothing was reversed because wallet funds from this receipt were already committed or a variance was already credited. Resolve that, then retry.",
 };
-function OfflineSection({ companyId, canApprove, actorKey }: { companyId: string; canApprove: boolean; actorKey: string }) {
-  const [refresh, setRefresh] = useState(0);
-  const bump = useCallback(() => { setRefresh(n => n + 1); }, []);
+function OfflineSection({ companyId, canApprove, actorKey, refresh, bump }: { companyId: string; canApprove: boolean; actorKey: string; refresh: number; bump: () => void }) {
   const load = useCallback(() => listOfflineWorkflow(companyId), [companyId]);
   const result = useRead<OfflineWorkflowRow[]>(`${actorKey}:${companyId}`, refresh, load);
   return <Section title="Cash, cheque and demand draft collections" note="A declaration is not a receipt. In-hand cash and cheques need the collecting staff member to confirm their own custody, then an independent Finance review.">
@@ -224,9 +218,7 @@ function OfflineSection({ companyId, canApprove, actorKey }: { companyId: string
 }
 
 // ---------------------------------------------------------------- Credit exposure, due dates and exceptions
-function CreditSection({ companyId, canApprove, actorKey, invoices }: { companyId: string; canApprove: boolean; actorKey: string; invoices: RepaymentRow[] }) {
-  const [refresh, setRefresh] = useState(0);
-  const bump = useCallback(() => { setRefresh(n => n + 1); }, []);
+function CreditSection({ companyId, canApprove, actorKey, invoices, refresh, bump }: { companyId: string; canApprove: boolean; actorKey: string; invoices: RepaymentRow[]; refresh: number; bump: () => void }) {
   const load = useCallback(() => getCreditExposure(companyId), [companyId]);
   const result = useRead<CreditExposure>(`${actorKey}:${companyId}`, refresh, load);
   return <Section title="Revolving credit exposure and due dates" note="Sanctioned credit is not repayment. New exposure is limited to the sanctioned limit and blocked by overdue or unconfirmed due dates unless Finance records a governed exception.">
@@ -264,22 +256,26 @@ function CreditSection({ companyId, canApprove, actorKey, invoices }: { companyI
 }
 
 export type ActionSection = "beneficiaries" | "receipts" | "offline" | "credit";
-function ActionCenterBody({ companyId, actorKey, canApprove, sections }: { companyId: string; actorKey: string; canApprove: boolean; sections: readonly ActionSection[] }) {
+function ActionCenterBody({ companyId, actorKey, canApprove, sections, refreshSignal, onConfirmed }: { companyId: string; actorKey: string; canApprove: boolean; sections: readonly ActionSection[]; refreshSignal: number; onConfirmed?: () => void }) {
   const loadInvoices = useCallback(async () => (await getRepaymentReview(companyId)).rows, [companyId]);
-  const invoices = useRead<RepaymentRow[]>(`${actorKey}:${companyId}`, 0, loadInvoices);
+  const [localRefresh, setLocalRefresh] = useState(0);
+  // A confirmed action can change facts shown in sibling sections, so every read in the centre refreshes together.
+  const bump = useCallback(() => { setLocalRefresh(n => n + 1); onConfirmed?.(); }, [onConfirmed]);
+  const refresh = localRefresh + refreshSignal;
+  const invoices = useRead<RepaymentRow[]>(`${actorKey}:${companyId}`, refresh, loadInvoices);
   const rows = invoices.state === "ready" ? invoices.value : [];
   return <div className="space-y-4" data-testid="oa-fin-pay-002-action-center">
     {!canApprove && <p className="text-xs text-muted-foreground">Read-only for your role. Approvals need a Finance head or higher.</p>}
-    {sections.includes("beneficiaries") && <BeneficiarySection companyId={companyId} canApprove={canApprove} actorKey={actorKey} />}
-    {sections.includes("receipts") && <ReceiptSection companyId={companyId} canApprove={canApprove} actorKey={actorKey} invoices={rows} />}
-    {sections.includes("offline") && <OfflineSection companyId={companyId} canApprove={canApprove} actorKey={actorKey} />}
-    {sections.includes("credit") && <CreditSection companyId={companyId} canApprove={canApprove} actorKey={actorKey} invoices={rows} />}
+    {sections.includes("beneficiaries") && <BeneficiarySection companyId={companyId} canApprove={canApprove} actorKey={actorKey} refresh={refresh} bump={bump} />}
+    {sections.includes("receipts") && <ReceiptSection companyId={companyId} canApprove={canApprove} actorKey={actorKey} invoices={rows} refresh={refresh} bump={bump} />}
+    {sections.includes("offline") && <OfflineSection companyId={companyId} canApprove={canApprove} actorKey={actorKey} refresh={refresh} bump={bump} />}
+    {sections.includes("credit") && <CreditSection companyId={companyId} canApprove={canApprove} actorKey={actorKey} invoices={rows} refresh={refresh} bump={bump} />}
   </div>;
 }
 /** Governed Finance action controls for one company. Core enforces every rule; the UI only requests and reports. */
-export function OaFinPay002ActionCenter({ companyId, sections }: { companyId: string | null | undefined; sections: readonly ActionSection[] }) {
+export function OaFinPay002ActionCenter({ companyId, sections, refreshSignal = 0, onConfirmed }: { companyId: string | null | undefined; sections: readonly ActionSection[]; refreshSignal?: number; onConfirmed?: () => void }) {
   const { user, role } = useAuth();
   const normalized = normalizeRole(role) ?? "";
   if (!user || !companyId || !FINANCE_ROLES.has(normalized)) return null;
-  return <ActionCenterBody key={`${user.id}:${companyId}`} companyId={companyId} actorKey={user.id} canApprove={APPROVER_ROLES.has(normalized)} sections={sections} />;
+  return <ActionCenterBody key={`${user.id}:${companyId}`} companyId={companyId} actorKey={user.id} canApprove={APPROVER_ROLES.has(normalized)} sections={sections} refreshSignal={refreshSignal} onConfirmed={onConfirmed} />;
 }

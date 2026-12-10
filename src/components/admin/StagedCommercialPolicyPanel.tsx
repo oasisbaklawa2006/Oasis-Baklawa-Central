@@ -15,7 +15,7 @@ export function financeCompanyOptions(rows:readonly {company_id?:string|null;com
   for(const row of rows){if(row.company_id&&!options.has(row.company_id))options.set(row.company_id,{id:row.company_id,name:row.company?.business_name??row.company_id});}
   return [...options.values()].sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
 }
-function CompanyPolicyDetail({companyId,editable,showWallet}:{companyId:string;editable:boolean;showWallet:boolean}){
+function CompanyPolicyDetail({companyId,editable,showWallet,refreshSignal,onRefresh}:{companyId:string;editable:boolean;showWallet:boolean;refreshSignal:number;onRefresh:()=>void}){
   const {user}=useAuth();
   const [policy,setPolicy]=useState<StagedPolicy|null>(null);
   const [tier,setTier]=useState<AdvanceTier>("general");
@@ -49,7 +49,7 @@ function CompanyPolicyDetail({companyId,editable,showWallet}:{companyId:string;e
     }
     setLoading(false);
   },[companyId,showWallet]);
-  useEffect(()=>{void load();return()=>{seq.current+=1;}},[load]);
+  useEffect(()=>{void load();return()=>{seq.current+=1;}},[load,refreshSignal]);
   const save=async()=>{
     if(!policy||!editable||!user||inFlight.current||!reason.trim()||!evidence.trim())return;
     const input={companyId,expectedVersion:policy.version,tier,productionWithoutAdvance:production,reason,evidenceReference:evidence};
@@ -74,7 +74,7 @@ function CompanyPolicyDetail({companyId,editable,showWallet}:{companyId:string;e
   return <div className="space-y-3" data-testid="oa-fin-pay-002-company-policy">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="text-sm font-semibold">OA-FIN-PAY-002 commercial policy</p>
-      <Button type="button" variant="outline" size="sm" disabled={loading||saving} onClick={()=>void load()}>Refresh Core facts</Button>
+      <Button type="button" variant="outline" size="sm" disabled={loading||saving} onClick={()=>{onRefresh();}}>Refresh Core facts</Button>
     </div>
     {loading&&<p role="status" className="text-sm text-muted-foreground">Loading governed policy…</p>}
     {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
@@ -107,6 +107,8 @@ export function StagedCommercialPolicyPanel({companies,allowEdit=false,showWalle
   const {user,role}=useAuth();
   const normalized=normalizeRole(role)??"";
   const [selected,setSelected]=useState("");
+  const [facts,setFacts]=useState(0);
+  const refreshFacts=useCallback(()=>{setFacts(n=>n+1);},[]);
   if(!user||!READERS.has(normalized))return null;
   const company=companies.find(c=>c.id===selected);
   const editable=allowEdit&&MANAGEMENT.has(normalized);
@@ -117,8 +119,8 @@ export function StagedCommercialPolicyPanel({companies,allowEdit=false,showWalle
         {companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
       </select>
     </label>
-    {company&&<CompanyPolicyDetail key={`${user.id}:${company.id}`} companyId={company.id} editable={editable} showWallet={showWallet}/>}
-    {company&&showWallet&&<CompanyCollectionReview companyId={company.id}/>}
-    {company&&actionSections.length>0&&<OaFinPay002ActionCenter companyId={company.id} sections={actionSections}/>}
+    {company&&<CompanyPolicyDetail key={`${user.id}:${company.id}`} companyId={company.id} editable={editable} showWallet={showWallet} refreshSignal={facts} onRefresh={refreshFacts}/>}
+    {company&&showWallet&&<CompanyCollectionReview companyId={company.id} refreshSignal={facts}/>}
+    {company&&actionSections.length>0&&<OaFinPay002ActionCenter companyId={company.id} sections={actionSections} refreshSignal={facts} onConfirmed={refreshFacts}/>}
   </section>;
 }

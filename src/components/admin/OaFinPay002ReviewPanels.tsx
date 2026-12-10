@@ -46,9 +46,9 @@ export function AcceptedOrderPolicyPanel({orderId,companyId}:{orderId:string;com
   if(!user||!companyId||!FINANCE_ROLES.has(normalizeRole(role)??""))return null;
   return <AcceptedPolicyDetail key={`${user.id}:${companyId}:${orderId}`} actorKey={user.id} orderId={orderId} companyId={companyId}/>;
 }
-function ReviewDetail({companyId,actorKey}:{companyId:string;actorKey:string}){
+function ReviewDetail({companyId,actorKey,refreshSignal}:{companyId:string;actorKey:string;refreshSignal:number}){
   const [refresh,setRefresh]=useState(0);
-  const key=`${actorKey}:${companyId}:${refresh}`;
+  const key=`${actorKey}:${companyId}:${refresh}:${refreshSignal}`;
   const loadOffline=useCallback(()=>listOfflineDeclarations(companyId),[companyId]);
   const loadRepayment=useCallback(()=>getRepaymentReview(companyId),[companyId]);
   const offline=useRead<OfflineDeclaration[]>(key,loadOffline);
@@ -86,8 +86,8 @@ function ReviewDetail({companyId,actorKey}:{companyId:string;actorKey:string}){
     </section>
   </div>;
 }
-export function CompanyCollectionReview({companyId}:{companyId:string}){
+export function CompanyCollectionReview({companyId,refreshSignal=0}:{companyId:string;refreshSignal?:number}){
   const {user,role}=useAuth();
   if(!user||!FINANCE_ROLES.has(normalizeRole(role)??""))return null;
-  return <ReviewDetail key={`${user.id}:${companyId}`} actorKey={user.id} companyId={companyId}/>;
+  return <ReviewDetail key={`${user.id}:${companyId}`} actorKey={user.id} companyId={companyId} refreshSignal={refreshSignal}/>;
 }

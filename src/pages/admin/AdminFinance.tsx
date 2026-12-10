@@ -189,6 +189,8 @@ const PAYMENT_MODES = ["NEFT/RTGS", "UPI", "Cheque", "Cash", "Wire Transfer", "C
 const AdminFinance = () => {
   const { user } = useAuth();
   const [orders, setOrders] = useState<FinanceOrder[]>([]);
+  // Policy management must reach companies that have no orders yet, so the picker is not derived from the order queue alone.
+  const [policyCompanies, setPolicyCompanies] = useState<{ id: string; name: string }[]>([]);
   const [creditRequests, setCreditRequests] = useState<CreditRequest[]>([]);
   const [returnRecords, setReturnRecords] = useState<ReturnRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -537,6 +539,24 @@ const AdminFinance = () => {
       }
     })();
   }, []);
+
+  useEffect(() => {
+    let current = true;
+    void (async () => {
+      const { data, error } = await supabase.from("companies").select("id, business_name").order("business_name", { ascending: true }).limit(2000);
+      if (!current || error) return;
+      setPolicyCompanies((data ?? []).filter((c) => c.id).map((c) => ({ id: c.id as string, name: (c.business_name as string | null) ?? (c.id as string) })));
+    })();
+    return () => {
+      current = false;
+    };
+  }, []);
+
+  const mergedPolicyCompanies = useMemo(() => {
+    const byId = new Map(financeCompanyOptions(orders).map((c) => [c.id, c]));
+    for (const c of policyCompanies) if (!byId.has(c.id)) byId.set(c.id, c);
+    return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  }, [orders, policyCompanies]);
 
   useEffect(() => {
     if (!tallyExportOrderId) {
@@ -997,7 +1017,7 @@ const AdminFinance = () => {
           ))}
         </div>
 
-        <div className="mt-6"><StagedCommercialPolicyPanel companies={financeCompanyOptions(orders)} allowEdit showWallet actionSections={["beneficiaries","receipts","offline","credit"]} /></div>
+        <div className="mt-6"><StagedCommercialPolicyPanel companies={mergedPolicyCompanies} allowEdit showWallet actionSections={["beneficiaries","receipts","offline","credit"]} /></div>
 
         {/* ZERO-VALUE RESTORE SECTION */}
         {zeroValueOrders.length > 0 && (
