@@ -28,7 +28,7 @@ export function parseStagedPolicy(value:unknown,companyId:string):StagedPolicy{
     ||(row.advance_tier==="priority"&&row.production_without_advance)
     ||(row.reason!==null&&typeof row.reason!=="string")) throw new Error("Invalid or unsupported staged commercial policy");
   return {companyId,version:minor(row.version),tier:row.advance_tier,productionWithoutAdvance:row.production_without_advance,
-    runtimeEffective:false,reason:row.reason};
+    runtimeEffective:false,reason:typeof row.reason === "string" ? row.reason : null};
 }
 export async function getStagedPolicy(companyId:string,rpc:RpcClient=client){
   if(!uuid(companyId)) throw new Error("Valid company required");
