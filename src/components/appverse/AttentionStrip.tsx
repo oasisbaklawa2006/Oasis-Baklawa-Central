@@ -21,7 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useAppverseShellContainer } from "./AppverseShellContainer";
 import type { TriageSnoozeController } from "@/hooks/useTriageSnoozes";
-import { describeTriageFailure } from "@/lib/core-contracts/triageSnoozeContract";
+import { describeTriageFailure, describeTriageRecallFailure } from "@/lib/core-contracts/triageSnoozeContract";
 
 /** The strip shows at most this many Needs You Now cards at once (3-5, per the design pack). */
 const STRIP_MAX_CARDS = 5;
@@ -110,7 +110,7 @@ export default function AttentionStrip({
     const target = items.find((i) => i.id === id);
     if (triage && target?.triageItemId && triage.snoozedUntilByItemId.has(target.triageItemId)) {
       void triage.recall(target.triageItemId).then((result) => {
-        if (result.ok === false) toast.error(describeTriageFailure(result.failure));
+        if (result.ok === false) toast.error(describeTriageRecallFailure(result.failure));
       });
     }
     setSkippedIds((prev) => {

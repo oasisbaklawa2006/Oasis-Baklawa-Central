@@ -38,4 +38,24 @@ describe("useTriageSnoozes", () => {
     await waitFor(() => expect(result.current.status).toBe("unavailable"));
     expect(result.current.snoozedUntilByItemId.size).toBe(0);
   });
+
+  it("reports a refresh failure separately when the write succeeded but the list re-read fails", async () => {
+    let listCalls = 0;
+    const client = {
+      rpc: vi.fn(async (name: string) => {
+        if (name === "list_my_ops_triage_snoozes_v1") {
+          listCalls += 1;
+          return listCalls === 1 ? { data: [], error: null } : { data: null, error: { code: "XX000", message: "boom" } };
+        }
+        return { data: null, error: null };
+      }),
+    } as unknown as CoreRpcClient;
+    const { result } = renderHook(() => useTriageSnoozes(client));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    let outcome: Awaited<ReturnType<typeof result.current.snooze>> | undefined;
+    await act(async () => {
+      outcome = await result.current.snooze(ITEM);
+    });
+    expect(outcome).toEqual({ ok: false, failure: "refresh" });
+  });
 });

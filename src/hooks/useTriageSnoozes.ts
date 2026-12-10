@@ -30,18 +30,19 @@ export function useTriageSnoozes(client: CoreRpcClient = defaultCoreRpcClient(),
   const alive = useRef(true);
   const requestSeq = useRef(0);
 
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (): Promise<boolean> => {
     const seq = ++requestSeq.current;
     const result = await listMyTriageSnoozes(client);
     // Only the newest read may update state: a slow older response must not resurrect a recalled snooze.
-    if (!alive.current || seq !== requestSeq.current) return;
+    if (!alive.current || seq !== requestSeq.current) return true;
     if (result.ok === false) {
       setMap(new Map());
       setStatus(result.failure === "unavailable" ? "unavailable" : "ready");
-    } else {
-      setMap(result.snoozedUntilByItemId);
-      setStatus("ready");
+      return false;
     }
+    setMap(result.snoozedUntilByItemId);
+    setStatus("ready");
+    return true;
   }, [client]);
 
   useEffect(() => {
@@ -61,19 +62,19 @@ export function useTriageSnoozes(client: CoreRpcClient = defaultCoreRpcClient(),
   }, [enabled, reload]);
 
   const snooze = useCallback(
-    async (id: string) => {
+    async (id: string): Promise<TriageActionResult> => {
       const result = await snoozeTriageItem(client, id);
-      if (result.ok) await reload();
-      return result;
+      if (!result.ok) return result;
+      return (await reload()) ? result : { ok: false, failure: "refresh" };
     },
     [client, reload],
   );
 
   const recall = useCallback(
-    async (id: string) => {
+    async (id: string): Promise<TriageActionResult> => {
       const result = await recallTriageItem(client, id);
-      if (result.ok) await reload();
-      return result;
+      if (!result.ok) return result;
+      return (await reload()) ? result : { ok: false, failure: "refresh" };
     },
     [client, reload],
   );

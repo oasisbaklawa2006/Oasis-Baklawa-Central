@@ -6,6 +6,8 @@ import { rgsPullOrderMatching, type Evidence, type RgsMatchLine } from "@/lib/co
 
 interface Props {
   orderId: string;
+  /** Changing identity re-reads Core; the parent passes its order context so refreshes and writes re-check matching. */
+  reloadKey?: unknown;
   /** Test seam only. */
   client?: CoreRpcClient;
 }
@@ -17,7 +19,7 @@ const fmt = (v: number | null) => (v === null ? "—" : v.toLocaleString("en-IN"
  * It writes nothing and does not touch reservation custody: the existing reservation RPCs keep every write authority.
  * Missing evidence is shown as such, never as zero stock.
  */
-export function RgsMatchingEvidence({ orderId, client }: Props) {
+export function RgsMatchingEvidence({ orderId, reloadKey, client }: Props) {
   const [state, setState] = useState<"loading" | Evidence<RgsMatchLine[]>>("loading");
 
   useEffect(() => {
@@ -29,7 +31,7 @@ export function RgsMatchingEvidence({ orderId, client }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [orderId, client]);
+  }, [orderId, client, reloadKey]);
 
   return (
     <Card data-testid="rgs-matching-evidence">

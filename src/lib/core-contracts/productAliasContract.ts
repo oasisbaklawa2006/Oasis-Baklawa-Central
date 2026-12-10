@@ -68,6 +68,6 @@ export function describeAliasFailure(failure: AliasWriteFailure, alias: string):
     case "unavailable":
       return "Alias saving is not available yet (the governed Core contract is not deployed here). Nothing was saved.";
     case "unknown":
-      return "The alias could not be saved. Nothing was changed.";
+      return "The alias save could not be confirmed. Refresh and check the alias list before retrying.";
   }
 }

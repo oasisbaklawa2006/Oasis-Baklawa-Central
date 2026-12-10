@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ interface ProductRow {
 interface AliasReadClient {
   from: (table: string) => {
     select: (columns: string) => {
-      eq: (column: string, value: string) => PromiseLike<{ data: Array<{ alias_text?: unknown }> | null }>;
+      eq: (column: string, value: string) => PromiseLike<{ data: Array<{ alias_text?: unknown }> | null; error: unknown }>;
     };
   };
 }
@@ -57,6 +57,8 @@ export default function AliasDrawer({
   const [suggestions, setSuggestions] = useState<string[]>([]);
   // Aliases the parser uses: legacy products.aliases[] (read-only here) plus governed product_aliases rows.
   const [shownAliases, setShownAliases] = useState<string[]>([]);
+  const [aliasReadFailed, setAliasReadFailed] = useState(false);
+  const aliasReadSeq = useRef(0);
 
   useEffect(() => {
     if (!open) return;
@@ -78,19 +80,33 @@ export default function AliasDrawer({
     return products.filter((p) => p.name.toLowerCase().includes(q)).slice(0, 50);
   }, [products, search]);
 
-  /** Read-only: legacy array plus governed rows, de-duplicated by Core's normalisation. */
-  const loadShownAliases = async (product: ProductRow): Promise<string[]> => {
+  /** Read-only: legacy array plus governed rows, de-duplicated by Core's normalisation. Null when the governed read fails. */
+  const loadShownAliases = async (product: ProductRow): Promise<string[] | null> => {
     const merged = new Map<string, string>();
     for (const alias of product.aliases ?? []) merged.set(normalizeAliasKey(alias), alias);
     // Generated types lag this relation; this is a read-only select (no mutation path to product_aliases remains).
-    const { data } = await (supabase as unknown as AliasReadClient)
+    const { data, error } = await (supabase as unknown as AliasReadClient)
       .from("product_aliases")
       .select("alias_text")
       .eq("product_id", product.id);
+    if (error) return null;
     for (const row of data ?? []) {
       if (typeof row.alias_text === "string") merged.set(normalizeAliasKey(row.alias_text), row.alias_text);
     }
     return [...merged.values()];
+  };
+
+  const readAliasesFor = async (product: ProductRow) => {
+    const seq = ++aliasReadSeq.current;
+    setAliasReadFailed(false);
+    const aliases = await loadShownAliases(product);
+    if (seq !== aliasReadSeq.current) return;
+    if (aliases === null) {
+      setShownAliases([]);
+      setAliasReadFailed(true);
+      return;
+    }
+    setShownAliases(aliases);
   };
 
   const refreshSelected = async (id: string) => {
@@ -103,13 +119,14 @@ export default function AliasDrawer({
       const product = data as ProductRow;
       setSelected(product);
       setProducts((prev) => prev.map((p) => (p.id === id ? product : p)));
-      setShownAliases(await loadShownAliases(product));
+      await readAliasesFor(product);
     }
   };
 
   const selectProduct = async (product: ProductRow) => {
     setSelected(product);
-    setShownAliases(await loadShownAliases(product));
+    setShownAliases([]);
+    await readAliasesFor(product);
   };
 
   const saveAlias = async (alias: string) => {
@@ -290,17 +307,23 @@ export default function AliasDrawer({
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-semibold">{selected.name}</p>
-                  <p className="text-[10px] text-muted-foreground">
-                    {shownAliases.length} active alias
-                    {shownAliases.length !== 1 ? "es" : ""}
-                  </p>
+                  {aliasReadFailed ? (
+                    <p className="text-[10px] text-destructive">Aliases could not be loaded.</p>
+                  ) : (
+                    <p className="text-[10px] text-muted-foreground">
+                      {shownAliases.length} active alias
+                      {shownAliases.length !== 1 ? "es" : ""}
+                    </p>
+                  )}
                 </div>
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => {
+                    aliasReadSeq.current += 1;
                     setSelected(null);
                     setShownAliases([]);
+                    setAliasReadFailed(false);
                     setSuggestions([]);
                   }}
                 >
@@ -308,18 +331,29 @@ export default function AliasDrawer({
                 </Button>
               </div>
 
-              <div className="flex flex-wrap gap-1.5">
-                {shownAliases.map((alias) => (
-                  <Badge key={normalizeAliasKey(alias)} variant="secondary" className="gap-1">
-                    {alias}
-                  </Badge>
-                ))}
-                {shownAliases.length === 0 && (
-                  <p className="text-[11px] text-muted-foreground italic">
-                    No aliases yet — add one below.
+              {aliasReadFailed ? (
+                <div className="flex items-center gap-2">
+                  <p className="text-[11px] text-destructive">
+                    The governed alias list could not be read. Nothing is shown as complete.
                   </p>
-                )}
-              </div>
+                  <Button variant="outline" size="sm" onClick={() => void readAliasesFor(selected)}>
+                    Retry
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {shownAliases.map((alias) => (
+                    <Badge key={normalizeAliasKey(alias)} variant="secondary" className="gap-1">
+                      {alias}
+                    </Badge>
+                  ))}
+                  {shownAliases.length === 0 && (
+                    <p className="text-[11px] text-muted-foreground italic">
+                      No aliases yet — add one below.
+                    </p>
+                  )}
+                </div>
+              )}
               <p className="text-[10px] text-muted-foreground" data-testid="alias-removal-unavailable">
                 Adding is governed by Core (Admin / Super Admin only). Removing an alias is not available here yet:
                 Core has no governed remove contract.

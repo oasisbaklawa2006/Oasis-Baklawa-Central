@@ -10,7 +10,7 @@ import { callCoreRpc, errorHas, isRpcUnavailable, isUuid, type CoreRpcClient } f
 /** Core allows up to 24 h; 8 h keeps a wide margin against client clock skew. */
 export const TRIAGE_SNOOZE_MS = 8 * 60 * 60 * 1000;
 
-export type TriageFailure = "forbidden" | "window" | "unavailable" | "unknown";
+export type TriageFailure = "forbidden" | "window" | "unavailable" | "unknown" | "refresh";
 export type TriageActionResult = { ok: true } | { ok: false; failure: TriageFailure };
 
 function classify(error: { code?: string | null; message?: string | null }): TriageFailure {
@@ -61,5 +61,12 @@ export function describeTriageFailure(failure: TriageFailure): string {
       return "Saved snoozes are not available yet; this item is hidden for this session only.";
     case "unknown":
       return "The snooze could not be saved. The item stays in view.";
+    case "refresh":
+      return "Snoozed, but the snooze list could not refresh. Reload to confirm it.";
   }
+}
+
+export function describeTriageRecallFailure(failure: TriageFailure): string {
+  if (failure === "refresh") return "Brought back, but the snooze list could not refresh. Reload to confirm it.";
+  return "This item could not be brought back. It remains snoozed; try again.";
 }

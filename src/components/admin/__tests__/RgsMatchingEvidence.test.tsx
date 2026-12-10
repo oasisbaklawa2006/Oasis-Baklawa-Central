@@ -23,6 +23,16 @@ describe("RgsMatchingEvidence (Core #680, read-only)", () => {
     expect(await screen.findByTestId("rgs-matching-empty")).toBeInTheDocument();
   });
 
+  it("re-reads Core when the parent's reloadKey changes, so a failed match can be retried", async () => {
+    const c = client({ error: { code: "XX000", message: "boom" } });
+    const { rerender } = render(<RgsMatchingEvidence orderId={ORDER} reloadKey={1} client={c} />);
+    await screen.findByTestId("rgs-matching-unavailable");
+    c.rpc.mockResolvedValue({ data: [{ reservation_id: RES, sku: "SKU-2", available: 5, allocated: 5, short: 0, received: 5 }], error: null });
+    rerender(<RgsMatchingEvidence orderId={ORDER} reloadKey={2} client={c} />);
+    await screen.findByText("SKU-2");
+    expect(c.rpc).toHaveBeenCalledTimes(2);
+  });
+
   it("says the contract is not deployed when the RPC is missing", async () => {
     render(<RgsMatchingEvidence orderId={ORDER} client={client({ error: { code: "PGRST202", message: "Could not find the function" } })} />);
     await waitFor(() => expect(screen.getByTestId("rgs-matching-unavailable")).toHaveTextContent(/not deployed/));

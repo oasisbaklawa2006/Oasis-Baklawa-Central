@@ -41,8 +41,7 @@ export function isRpcUnavailable(error: CoreRpcError | null | undefined): boolea
     code === "PGRST202" ||
     code === "42883" ||
     message.includes("could not find the function") ||
-    (message.includes("function") && message.includes("does not exist")) ||
-    message.includes("schema cache")
+    (message.includes("function") && message.includes("does not exist"))
   );
 }
 

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const PRODUCT = "88888888-8888-4888-8888-888888888888";
 const calls = { from: [] as string[], mutations: [] as string[], rpc: [] as Array<[string, unknown]> };
 let rpcResult: { data: unknown; error: { code?: string; message?: string } | null } = { data: null, error: null };
+let aliasReadError: unknown = null;
 
 function builder(table: string) {
   // Explicit methods (no computed property writes): the mock records any mutation attempt.
@@ -29,7 +30,7 @@ function builder(table: string) {
           : table === "product_aliases"
             ? [{ alias_text: "governed roll" }]
             : [];
-      return Promise.resolve({ data, error: null }).then(resolve);
+      return Promise.resolve({ data, error: table === "product_aliases" ? aliasReadError : null }).then(resolve);
     },
   };
   return b;
@@ -64,6 +65,7 @@ describe("AliasDrawer (Core #679 governed alias write)", () => {
     vi.clearAllMocks();
     calls.from.length = 0; calls.mutations.length = 0; calls.rpc.length = 0;
     rpcResult = { data: { id: "99999999-9999-4999-8999-999999999999", alias_text: "Pista", canonical_name: "Pistachio Roll", product_id: PRODUCT }, error: null };
+    aliasReadError = null;
   });
 
   it("shows legacy and governed aliases together and offers no removal", async () => {
@@ -94,5 +96,19 @@ describe("AliasDrawer (Core #679 governed alias write)", () => {
     await openAndSelect();
     submitAlias("PISTA  roll");
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/already used by another product/)));
+  });
+
+  it("shows a retryable failure, not the legacy list, when the governed alias read fails", async () => {
+    aliasReadError = { message: "permission denied" };
+    render(<AliasDrawer open onOpenChange={() => undefined} />);
+    fireEvent.click(await screen.findByText("Pistachio Roll"));
+    expect(await screen.findByText("Aliases could not be loaded.")).toBeInTheDocument();
+    expect(screen.queryByText("legacy roll")).not.toBeInTheDocument();
+    expect(screen.queryByText(/active alias/)).not.toBeInTheDocument();
+
+    aliasReadError = null;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await screen.findByText("governed roll");
+    expect(screen.getByText("legacy roll")).toBeInTheDocument();
   });
 });

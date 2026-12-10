@@ -541,7 +541,7 @@ export function ReservationGovernancePanel() {
         </CardContent>
       </Card>
 
-      {selectedOrderId ? <RgsMatchingEvidence orderId={selectedOrderId} /> : null}
+      {selectedOrderId ? <RgsMatchingEvidence orderId={selectedOrderId} reloadKey={context} /> : null}
 
       <Card>
         <CardHeader className="pb-2">
