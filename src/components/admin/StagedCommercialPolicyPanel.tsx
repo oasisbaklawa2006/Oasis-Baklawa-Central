@@ -8,7 +8,12 @@ const MANAGEMENT = new Set(["OWNER","ADMIN","SUPER_ADMIN"]);
 const READERS = new Set([...MANAGEMENT,"FINANCE_HEAD","FINANCE_EXEC"]);
 const TIER_LABELS:Record<AdvanceTier,string> = {zero:"0% advance",general:"30% — rounded upward to ₹500",priority:"100% priority dispatch"};
 type Company = {id:string;name:string};
-function CompanyPolicyDetail({companyId,editable}:{companyId:string;editable:boolean}){
+export function financeCompanyOptions(rows:readonly {company_id?:string|null;company?:{business_name?:string|null}|null}[]):Company[]{
+  const options=new Map<string,Company>();
+  for(const row of rows){if(row.company_id&&!options.has(row.company_id))options.set(row.company_id,{id:row.company_id,name:row.company?.business_name??row.company_id});}
+  return [...options.values()].sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
+}
+function CompanyPolicyDetail({companyId,editable,showWallet}:{companyId:string;editable:boolean;showWallet:boolean}){
   const {user}=useAuth();
   const [policy,setPolicy]=useState<StagedPolicy|null>(null);
   const [tier,setTier]=useState<AdvanceTier>("general");
@@ -27,7 +32,7 @@ function CompanyPolicyDetail({companyId,editable}:{companyId:string;editable:boo
   const load=useCallback(async()=>{
     const request=++seq.current;
     setLoading(true);setPolicy(null);setWallet(null);setError(null);setWalletError(null);
-    const [p,w]=await Promise.allSettled([getStagedPolicy(companyId),...(editable?[listWalletWithdrawals(companyId)]:[])]);
+    const [p,w]=await Promise.allSettled([getStagedPolicy(companyId),...(showWallet?[listWalletWithdrawals(companyId)]:[])]);
     if(seq.current!==request)return;
     if(p.status==="fulfilled"){
       const fresh=p.value as StagedPolicy;
@@ -36,17 +41,18 @@ function CompanyPolicyDetail({companyId,editable}:{companyId:string;editable:boo
     if(w?.status==="fulfilled")setWallet(w.value as WithdrawalRow[]);
     else if(w?.status==="rejected")setWalletError(w.reason instanceof Error?w.reason.message:"Withdrawal queue unavailable");
     setLoading(false);
-  },[companyId,editable]);
+  },[companyId,showWallet]);
   useEffect(()=>{void load();return()=>{seq.current+=1;}},[load]);
   const save=async()=>{
     if(!policy||!editable||!user||inFlight.current||!reason.trim()||!evidence.trim())return;
     const input={companyId,expectedVersion:policy.version,tier,productionWithoutAdvance:production,reason,evidenceReference:evidence};
     const identity=JSON.stringify([user.id,input]);
-    if(retry.current?.identity!==identity)retry.current={identity,key:crypto.randomUUID()};
+    const key=retry.current?.identity===identity?retry.current.key:crypto.randomUUID();
+    retry.current={identity,key};
     const request=seq.current;
     inFlight.current=true;setSaving(true);setMessage(null);
     try{
-      const version=await publishStagedPolicy({...input,idempotencyKey:retry.current.key});
+      const version=await publishStagedPolicy({...input,idempotencyKey:key});
       if(seq.current!==request)return;
       setMessage(`Staged policy version ${version} recorded. No existing order or release was changed.`);
       setReason("");setEvidence("");retry.current=null;
@@ -81,7 +87,7 @@ function CompanyPolicyDetail({companyId,editable}:{companyId:string;editable:boo
       </div>}
     </>}
     {message&&<p role="status" className="text-sm">{message}</p>}
-    {editable&&<div className="space-y-2 border-t pt-3">
+    {showWallet&&<div className="space-y-2 border-t pt-3">
       <h3 className="font-semibold text-sm">Wallet withdrawal review queue</h3>
       <p className="text-xs text-muted-foreground">Read-only until beneficiary verification and payout authority are certified. No bank payout is initiated here.</p>
       {walletError&&<p role="alert" className="text-sm text-destructive">{walletError}</p>}
@@ -90,7 +96,7 @@ function CompanyPolicyDetail({companyId,editable}:{companyId:string;editable:boo
     </div>}
   </div>;
 }
-export function StagedCommercialPolicyPanel({companies,allowEdit=false}:{companies:readonly Company[];allowEdit?:boolean}){
+export function StagedCommercialPolicyPanel({companies,allowEdit=false,showWallet=false}:{companies:readonly Company[];allowEdit?:boolean;showWallet?:boolean}){
   const {user,role}=useAuth();
   const normalized=normalizeRole(role)??"";
   const [selected,setSelected]=useState("");
@@ -104,6 +110,6 @@ export function StagedCommercialPolicyPanel({companies,allowEdit=false}:{compani
         {companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
       </select>
     </label>
-    {company&&<CompanyPolicyDetail key={company.id} companyId={company.id} editable={editable}/>}
+    {company&&<CompanyPolicyDetail key={company.id} companyId={company.id} editable={editable} showWallet={showWallet}/>}
   </section>;
 }
