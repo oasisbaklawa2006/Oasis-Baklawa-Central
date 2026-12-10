@@ -57,7 +57,7 @@ export default function AliasDrawer({
   const [suggestions, setSuggestions] = useState<string[]>([]);
   // Aliases the parser uses: legacy products.aliases[] (read-only here) plus governed product_aliases rows.
   const [shownAliases, setShownAliases] = useState<string[]>([]);
-  const [aliasReadFailed, setAliasReadFailed] = useState(false);
+  const [aliasReadStatus, setAliasReadStatus] = useState<"loading" | "ready" | "failed">("loading");
   const aliasReadSeq = useRef(0);
 
   useEffect(() => {
@@ -98,15 +98,17 @@ export default function AliasDrawer({
 
   const readAliasesFor = async (product: ProductRow) => {
     const seq = ++aliasReadSeq.current;
-    setAliasReadFailed(false);
-    const aliases = await loadShownAliases(product);
+    setAliasReadStatus("loading");
+    setSuggestions([]);
+    const aliases = await loadShownAliases(product).catch(() => null);
     if (seq !== aliasReadSeq.current) return;
     if (aliases === null) {
       setShownAliases([]);
-      setAliasReadFailed(true);
+      setAliasReadStatus("failed");
       return;
     }
     setShownAliases(aliases);
+    setAliasReadStatus("ready");
   };
 
   const refreshSelected = async (id: string) => {
@@ -155,7 +157,8 @@ export default function AliasDrawer({
   };
 
   const aiSuggest = async () => {
-    if (!selected) return;
+    if (!selected || aliasReadStatus !== "ready" || suggesting) return;
+    const seq = aliasReadSeq.current;
     setSuggesting(true);
     setSuggestions([]);
     try {
@@ -252,12 +255,14 @@ export default function AliasDrawer({
             ),
         )
         .slice(0, 10);
+      if (seq !== aliasReadSeq.current) return;
       if (list.length === 0) toast.info("No new suggestions");
       setSuggestions(list);
     } catch {
-      toast.error("AI suggest unavailable");
+      if (seq === aliasReadSeq.current) toast.error("AI suggest unavailable");
+    } finally {
+      setSuggesting(false);
     }
-    setSuggesting(false);
   };
 
   return (
@@ -307,7 +312,9 @@ export default function AliasDrawer({
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-semibold">{selected.name}</p>
-                  {aliasReadFailed ? (
+                  {aliasReadStatus === "loading" ? (
+                    <p className="text-[10px] text-muted-foreground" role="status">Loading aliases…</p>
+                  ) : aliasReadStatus === "failed" ? (
                     <p className="text-[10px] text-destructive">Aliases could not be loaded.</p>
                   ) : (
                     <p className="text-[10px] text-muted-foreground">
@@ -323,7 +330,7 @@ export default function AliasDrawer({
                     aliasReadSeq.current += 1;
                     setSelected(null);
                     setShownAliases([]);
-                    setAliasReadFailed(false);
+                    setAliasReadStatus("loading");
                     setSuggestions([]);
                   }}
                 >
@@ -331,7 +338,7 @@ export default function AliasDrawer({
                 </Button>
               </div>
 
-              {aliasReadFailed ? (
+              {aliasReadStatus === "loading" ? null : aliasReadStatus === "failed" ? (
                 <div className="flex items-center gap-2">
                   <p className="text-[11px] text-destructive">
                     The governed alias list could not be read. Nothing is shown as complete.
@@ -380,7 +387,7 @@ export default function AliasDrawer({
               <div>
                 <Button
                   onClick={() => void aiSuggest()}
-                  disabled={suggesting}
+                  disabled={suggesting || aliasReadStatus !== "ready"}
                   variant="outline"
                   size="sm"
                   className="w-full"
@@ -392,7 +399,7 @@ export default function AliasDrawer({
                   )}
                   AI: Suggest 5-10 nicknames
                 </Button>
-                {suggestions.length > 0 && (
+                {aliasReadStatus === "ready" && suggestions.length > 0 && (
                   <div className="mt-2 space-y-1">
                     {suggestions.map((suggestion) => (
                       <div
