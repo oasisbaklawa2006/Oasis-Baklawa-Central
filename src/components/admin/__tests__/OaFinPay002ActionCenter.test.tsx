@@ -32,9 +32,9 @@ const exposure = (gateEnabled: boolean) => ({ gateEnabled, sanctionedLimitMinor:
 
 function fill(label: string, value: string) { fireEvent.change(screen.getByLabelText(content => content.startsWith(label)), { target: { value } }); }
 async function open(title: string) {
-  const titleNode = await screen.findByText(title, { selector: "p" });
-  const host = titleNode.closest('[data-testid="governed-action"]') as HTMLElement;
-  fireEvent.click(within(host).getByRole("button", { name: "Open" }));
+  await screen.findByText(title, { selector: "p" });
+  const matches = screen.getAllByTestId("governed-action").filter(el => within(el).queryByText(title, { selector: "p" }));
+  fireEvent.click(within(matches[0]).getByRole("button", { name: "Open" }));
 }
 
 beforeEach(() => {

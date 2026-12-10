@@ -36,15 +36,17 @@ function CompanyPolicyDetail({companyId,editable,showWallet}:{companyId:string;e
     setLoading(true);setPolicy(null);setWallet(null);setError(null);setWalletError(null);
     const settled=await Promise.allSettled([getStagedPolicy(companyId),...(showWallet?[listWalletWithdrawals(companyId)]:[])]);
     const p=settled[0];
-    // The withdrawal read is only requested when the wallet queue is shown, so it may be absent.
-    const w:PromiseSettledResult<unknown>|undefined=settled[1];
     if(seq.current!==request)return;
     if(p.status==="fulfilled"){
       const fresh=p.value as StagedPolicy;
       setPolicy(fresh);setTier(fresh.tier);setProduction(fresh.productionWithoutAdvance);
     }else setError(p.reason instanceof Error?p.reason.message:"Policy read unavailable");
-    if(w?.status==="fulfilled")setWallet(w.value as WithdrawalRow[]);
-    else if(w?.status==="rejected")setWalletError(w.reason instanceof Error?w.reason.message:"Withdrawal queue unavailable");
+    // The withdrawal read is requested only when the wallet queue is shown.
+    if(showWallet){
+      const w=settled[1];
+      if(w.status==="fulfilled")setWallet(w.value as WithdrawalRow[]);
+      else setWalletError(w.reason instanceof Error?w.reason.message:"Withdrawal queue unavailable");
+    }
     setLoading(false);
   },[companyId,showWallet]);
   useEffect(()=>{void load();return()=>{seq.current+=1;}},[load]);
