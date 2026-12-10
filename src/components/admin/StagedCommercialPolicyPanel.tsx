@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { CompanyCollectionReview } from "@/components/admin/OaFinPay002ReviewPanels";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { normalizeRole } from "@/lib/auth-routing";
@@ -110,6 +111,7 @@ export function StagedCommercialPolicyPanel({companies,allowEdit=false,showWalle
         {companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
       </select>
     </label>
-    {company&&<CompanyPolicyDetail key={company.id} companyId={company.id} editable={editable} showWallet={showWallet}/>}
+    {company&&<CompanyPolicyDetail key={`${user.id}:${company.id}`} companyId={company.id} editable={editable} showWallet={showWallet}/>}
+    {company&&showWallet&&<CompanyCollectionReview companyId={company.id}/>}
   </section>;
 }
