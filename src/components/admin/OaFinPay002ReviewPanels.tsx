@@ -1,4 +1,4 @@
-import { useEffect,useState } from "react";
+import { useCallback,useEffect,useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { normalizeRole } from "@/lib/auth-routing";
 import { getAcceptedOrderPolicy,listOfflineDeclarations,getRepaymentReview,type AcceptedOrderPolicy,type OfflineDeclaration,type RepaymentRow } from "@/lib/order-authority/oaFinPay002Client";
@@ -12,9 +12,7 @@ function useRead<T>(key:string,load:()=>Promise<T>):Result<T>{
     void load().then(value=>{if(current)setResult({key,data:{state:"ready",value}});})
       .catch(error=>{if(current)setResult({key,data:{state:"failed",message:error instanceof Error?error.message:"Core read unavailable"}});});
     return ()=>{current=false;};
-    // Key includes all scope and refresh inputs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[key]);
+  },[key,load]);
   return result.key===key?result.data:{state:"loading"};
 }
 function money(minor:number,currency:string){
@@ -28,7 +26,8 @@ function ReadStatus<T>({result}:{result:Result<T>}){
 }
 function AcceptedPolicyDetail({orderId,companyId,actorKey}:{orderId:string;companyId:string;actorKey:string}){
   const [refresh,setRefresh]=useState(0);
-  const result=useRead<AcceptedOrderPolicy>(`${actorKey}:${companyId}:${orderId}:${refresh}`,()=>getAcceptedOrderPolicy(orderId,companyId));
+  const load=useCallback(()=>getAcceptedOrderPolicy(orderId,companyId),[orderId,companyId]);
+  const result=useRead<AcceptedOrderPolicy>(`${actorKey}:${companyId}:${orderId}:${refresh}`,load);
   return <section className="rounded-md border bg-card p-3 space-y-2" data-testid="oa-fin-pay-002-accepted-policy">
     <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">Accepted payment policy</h3>
       <button type="button" className="text-xs underline" onClick={()=>setRefresh(n=>n+1)}>Refresh</button></div>
@@ -50,8 +49,10 @@ export function AcceptedOrderPolicyPanel({orderId,companyId}:{orderId:string;com
 function ReviewDetail({companyId,actorKey}:{companyId:string;actorKey:string}){
   const [refresh,setRefresh]=useState(0);
   const key=`${actorKey}:${companyId}:${refresh}`;
-  const offline=useRead<OfflineDeclaration[]>(key,()=>listOfflineDeclarations(companyId));
-  const repayment=useRead<{rows:RepaymentRow[];truncated:boolean}>(key,()=>getRepaymentReview(companyId));
+  const loadOffline=useCallback(()=>listOfflineDeclarations(companyId),[companyId]);
+  const loadRepayment=useCallback(()=>getRepaymentReview(companyId),[companyId]);
+  const offline=useRead<OfflineDeclaration[]>(key,loadOffline);
+  const repayment=useRead<{rows:RepaymentRow[];truncated:boolean}>(key,loadRepayment);
   return <div className="space-y-4 border-t pt-3" data-testid="oa-fin-pay-002-finance-review">
     <button type="button" className="text-xs underline" onClick={()=>setRefresh(n=>n+1)}>Refresh collection and repayment review</button>
     <section className="space-y-2">
