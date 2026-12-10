@@ -4,13 +4,18 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Check, Loader2, Plus, Search, Sparkles, X } from "lucide-react";
+import { Check, Loader2, Plus, Search, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
 interface ProductRow {
   id: string;
   name: string;
   aliases: string[] | null;
+}
+
+interface ProductAliasRow {
+  alias_text: string;
+  product_id: string;
 }
 
 interface AliasDrawerProps {
@@ -28,7 +33,7 @@ interface AliasDrawerProps {
  * Flow:
  *   1. Search SKU → pick → see current aliases.
  *   2. Add new alias (pre-filled with `pendingToken` if provided).
- *   3. Save = (a) append to products.aliases[], (b) insert into product_aliases for parser pickup.
+ *   3. Save through Core's audited upsert_product_alias_governed RPC.
  *   4. AI Suggest = ask edge function for 5–10 nicknames; admin one-click approves each.
  */
 export default function AliasDrawer({
@@ -50,10 +55,23 @@ export default function AliasDrawer({
     void (async () => {
       const { data } = await supabase
         .from("products")
-        .select("id, name, aliases")
+        .select("id, name")
         .eq("is_active", true)
         .order("name");
-      setProducts((data as ProductRow[]) ?? []);
+      const productRows = (data ?? []) as Array<Pick<ProductRow, "id" | "name">>;
+      if (productRows.length === 0) {
+        setProducts([]);
+        return;
+      }
+      const { data: aliasRows } = await supabase
+        .from("product_aliases")
+        .select("product_id, alias_text")
+        .in("product_id", productRows.map((product) => product.id));
+      const aliasesByProduct = new Map<string, string[]>();
+      for (const alias of (aliasRows ?? []) as ProductAliasRow[]) {
+        aliasesByProduct.set(alias.product_id, [...(aliasesByProduct.get(alias.product_id) ?? []), alias.alias_text]);
+      }
+      setProducts(productRows.map((product) => ({ ...product, aliases: aliasesByProduct.get(product.id) ?? [] })));
     })();
     setNewAlias(pendingToken || "");
     setSuggestions([]);
@@ -68,12 +86,17 @@ export default function AliasDrawer({
   const refreshSelected = async (id: string) => {
     const { data } = await supabase
       .from("products")
-      .select("id, name, aliases")
+      .select("id, name")
       .eq("id", id)
       .maybeSingle();
     if (data) {
-      setSelected(data as ProductRow);
-      setProducts((prev) => prev.map((p) => (p.id === id ? (data as ProductRow) : p)));
+      const { data: aliasRows } = await supabase
+        .from("product_aliases")
+        .select("product_id, alias_text")
+        .eq("product_id", id);
+      const product = { ...data, aliases: ((aliasRows ?? []) as ProductAliasRow[]).map((row) => row.alias_text) } as ProductRow;
+      setSelected(product);
+      setProducts((prev) => prev.map((p) => (p.id === id ? product : p)));
     }
   };
 
@@ -89,21 +112,13 @@ export default function AliasDrawer({
         setSaving(false);
         return;
       }
-      const next = [...current, clean];
-
-      // 1) products.aliases[] — array column update. Generated types lag this column.
-      const { error: pErr } = await supabase
-        .from("products")
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        .update({ aliases: next } as any)
-        .eq("id", selected.id);
-      if (pErr) throw pErr;
-
-      // 2) product_aliases lookup — used by parser. Generated types lag this relation.
-      await supabase
-        .from("product_aliases")
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        .insert({ alias_text: clean, canonical_name: selected.name } as any);
+      // Core performs role authorization, normalized collision checking, and audit insertion atomically.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { error } = await (supabase as any).rpc("upsert_product_alias_governed", {
+        p_product_id: selected.id,
+        p_alias: clean,
+      });
+      if (error) throw error;
 
       toast.success(`"${clean}" → ${selected.name}`);
       setNewAlias("");
@@ -114,28 +129,6 @@ export default function AliasDrawer({
       toast.error(error instanceof Error ? error.message : "Failed to save alias");
     }
     setSaving(false);
-  };
-
-  const removeAlias = async (alias: string) => {
-    if (!selected) return;
-    const next = (selected.aliases ?? []).filter((a) => a !== alias);
-    const { error } = await supabase
-      .from("products")
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      .update({ aliases: next } as any)
-      .eq("id", selected.id);
-    if (error) {
-      toast.error("Failed to remove");
-      return;
-    }
-    await supabase
-      .from("product_aliases")
-      .delete()
-      .ilike("alias_text", alias)
-      .ilike("canonical_name", selected.name);
-    toast.success("Alias removed");
-    await refreshSelected(selected.id);
-    onAliasesChanged?.();
   };
 
   const aiSuggest = async () => {
@@ -310,11 +303,8 @@ export default function AliasDrawer({
 
               <div className="flex flex-wrap gap-1.5">
                 {(selected.aliases ?? []).map((alias) => (
-                  <Badge key={alias} variant="secondary" className="gap-1">
+                  <Badge key={alias} variant="secondary">
                     {alias}
-                    <button onClick={() => void removeAlias(alias)} className="hover:text-destructive">
-                      <X className="h-3 w-3" />
-                    </button>
                   </Badge>
                 ))}
                 {(selected.aliases ?? []).length === 0 && (
@@ -341,6 +331,9 @@ export default function AliasDrawer({
                   {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
                 </Button>
               </div>
+              <p className="text-[11px] text-muted-foreground">
+                Alias removal is unavailable until Core exposes an audited removal contract. Existing aliases are read-only here.
+              </p>
 
               <div>
                 <Button
