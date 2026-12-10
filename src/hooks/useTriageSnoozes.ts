@@ -36,7 +36,14 @@ export function useTriageSnoozes(client: CoreRpcClient = defaultCoreRpcClient(),
     // Only the newest read may update state: a slow older response must not resurrect a recalled snooze.
     if (!alive.current || seq !== requestSeq.current) return true;
     if (result.ok === false) {
-      setMap(new Map());
+      if (result.failure === "unavailable" || result.failure === "forbidden") {
+        // Never retain actor-scoped data after an authority denial.
+        setMap(new Map());
+      } else {
+        // Keep only the last confirmed, unexpired entries during a transient failure.
+        // The read_error status explicitly marks these as stale, not a fresh result.
+        setMap((previous) => new Map([...previous].filter(([, until]) => Date.parse(until) > Date.now())));
+      }
       setStatus(result.failure === "unavailable" ? "unavailable" : "read_error");
       return false;
     }
@@ -46,8 +53,12 @@ export function useTriageSnoozes(client: CoreRpcClient = defaultCoreRpcClient(),
   }, [client]);
 
   useEffect(() => {
-    alive.current = true;
-    if (!enabled) return () => undefined;
+    // New client/enabled scope must not inherit a previous actor's last-known list.
+    requestSeq.current += 1;
+    alive.current = enabled;
+    setMap(new Map());
+    setStatus("loading");
+    if (!enabled) return () => { alive.current = false; };
     void reload();
     const timer = window.setInterval(() => void reload(), REFRESH_MS);
     const onVisible = () => {
@@ -56,6 +67,7 @@ export function useTriageSnoozes(client: CoreRpcClient = defaultCoreRpcClient(),
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       alive.current = false;
+      requestSeq.current += 1;
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
