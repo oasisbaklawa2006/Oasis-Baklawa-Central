@@ -28,6 +28,7 @@ import {
   loadGovernedFinanceExitProjection,
 } from "@/lib/order-authority/financeExitProjection";
 import { isGovernedHttpsPaymentLink } from "@/lib/order-authority/governedPaymentLink";
+import { AcceptedOrderPolicyPanel } from "@/components/admin/OaFinPay002ReviewPanels";
 import { StagedCommercialPolicyPanel, financeCompanyOptions } from "@/components/admin/StagedCommercialPolicyPanel";
 import { clearOrderForDispatch } from "@/lib/order-authority/orderAuthorityClient";
 
@@ -242,6 +243,7 @@ const AdminAccountsRelease = () => {
         </section>
 
         <section className="space-y-4">
+          {selected&&<AcceptedOrderPolicyPanel orderId={selected.id} companyId={selected.company_id}/>}
           {!selected ? (
             <div className="rounded-xl border bg-card p-10 text-center text-muted-foreground">
               Select an order to load canonical Finance Exit facts.
