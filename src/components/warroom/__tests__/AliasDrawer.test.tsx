@@ -5,6 +5,7 @@ const PRODUCT = "88888888-8888-4888-8888-888888888888";
 const calls = { from: [] as string[], mutations: [] as string[], rpc: [] as Array<[string, unknown]> };
 let rpcResult: { data: unknown; error: { code?: string; message?: string } | null } = { data: null, error: null };
 let aliasReadError: unknown = null;
+let aliasReadGate: Promise<void> | null = null;
 
 function builder(table: string) {
   // Explicit methods (no computed property writes): the mock records any mutation attempt.
@@ -30,7 +31,8 @@ function builder(table: string) {
           : table === "product_aliases"
             ? [{ alias_text: "governed roll" }]
             : [];
-      return Promise.resolve({ data, error: table === "product_aliases" ? aliasReadError : null }).then(resolve);
+      return (table === "product_aliases" && aliasReadGate ? aliasReadGate : Promise.resolve())
+        .then(() => ({ data, error: table === "product_aliases" ? aliasReadError : null })).then(resolve);
     },
   };
   return b;
@@ -66,6 +68,7 @@ describe("AliasDrawer (Core #679 governed alias write)", () => {
     calls.from.length = 0; calls.mutations.length = 0; calls.rpc.length = 0;
     rpcResult = { data: { id: "99999999-9999-4999-8999-999999999999", alias_text: "Pista", canonical_name: "Pistachio Roll", product_id: PRODUCT }, error: null };
     aliasReadError = null;
+    aliasReadGate = null;
   });
 
   it("shows legacy and governed aliases together and offers no removal", async () => {
@@ -105,10 +108,18 @@ describe("AliasDrawer (Core #679 governed alias write)", () => {
     expect(await screen.findByText("Aliases could not be loaded.")).toBeInTheDocument();
     expect(screen.queryByText("legacy roll")).not.toBeInTheDocument();
     expect(screen.queryByText(/active alias/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /AI: Suggest/ })).toBeDisabled();
 
     aliasReadError = null;
+    let release: () => void = () => undefined;
+    aliasReadGate = new Promise<void>((resolve) => { release = () => { resolve(); }; });
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Loading aliases");
+    expect(screen.queryByText(/No aliases yet|active alias/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /AI: Suggest/ })).toBeDisabled();
+    release();
     await screen.findByText("governed roll");
     expect(screen.getByText("legacy roll")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /AI: Suggest/ })).toBeEnabled();
   });
 });
