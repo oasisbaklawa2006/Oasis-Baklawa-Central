@@ -68,5 +68,6 @@ export function describeTriageFailure(failure: TriageFailure): string {
 
 export function describeTriageRecallFailure(failure: TriageFailure): string {
   if (failure === "refresh") return "Brought back, but the snooze list could not refresh. Reload to confirm it.";
-  return "This item could not be brought back. It remains snoozed; try again.";
+  if (failure === "unknown") return "The recall could not be confirmed. Reload to check its status.";
+  return "This item could not be brought back. Reload to check its status.";
 }
