@@ -541,15 +541,11 @@ const AdminFinance = () => {
   }, []);
 
   useEffect(() => {
-    let current = true;
     void (async () => {
       const { data, error } = await supabase.from("companies").select("id, business_name").order("business_name", { ascending: true }).limit(2000);
-      if (!current || error) return;
+      if (error) return;
       setPolicyCompanies((data ?? []).filter((c) => c.id).map((c) => ({ id: c.id as string, name: (c.business_name as string | null) ?? (c.id as string) })));
     })();
-    return () => {
-      current = false;
-    };
   }, []);
 
   const mergedPolicyCompanies = useMemo(() => {
