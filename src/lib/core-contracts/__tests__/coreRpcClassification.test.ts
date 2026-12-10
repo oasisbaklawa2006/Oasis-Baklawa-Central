@@ -25,7 +25,9 @@ describe("unknown-outcome and refresh messages", () => {
   });
 
   it("describes a recall failure as a recall, not a save", () => {
-    expect(describeTriageRecallFailure("unknown")).toMatch(/could not be brought back/);
+    const unknownRecall = describeTriageRecallFailure("unknown");
+    expect(unknownRecall).toMatch(/recall could not be confirmed/);
+    expect(unknownRecall).not.toMatch(/remains snoozed|could not be brought back/);
     expect(describeTriageRecallFailure("refresh")).toMatch(/Brought back, but the snooze list could not refresh/);
   });
 });
