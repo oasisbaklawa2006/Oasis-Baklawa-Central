@@ -9,7 +9,7 @@ import {
 
 const REFRESH_MS = 60_000;
 
-export type TriageSnoozeStatus = "loading" | "ready" | "unavailable";
+export type TriageSnoozeStatus = "loading" | "ready" | "unavailable" | "read_error";
 
 export interface TriageSnoozeController {
   status: TriageSnoozeStatus;
@@ -37,7 +37,7 @@ export function useTriageSnoozes(client: CoreRpcClient = defaultCoreRpcClient(),
     if (!alive.current || seq !== requestSeq.current) return true;
     if (result.ok === false) {
       setMap(new Map());
-      setStatus(result.failure === "unavailable" ? "unavailable" : "ready");
+      setStatus(result.failure === "unavailable" ? "unavailable" : "read_error");
       return false;
     }
     setMap(result.snoozedUntilByItemId);
