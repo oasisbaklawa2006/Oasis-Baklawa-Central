@@ -45,6 +45,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
 import { queueNotification } from "@/utils/notificationOutbox";
+import { StagedCommercialPolicyPanel, financeCompanyOptions } from "@/components/admin/StagedCommercialPolicyPanel";
 import { LedgerDisputesPanel } from "@/components/admin/LedgerDisputesPanel";
 import { exportTallyBridgeV1ToCsv, isOrderReadyForTallyExportV1 } from "@/utils/tallyExportV1";
 import {
@@ -995,6 +996,8 @@ const AdminFinance = () => {
             </button>
           ))}
         </div>
+
+        <div className="mt-6"><StagedCommercialPolicyPanel companies={financeCompanyOptions(orders)} allowEdit showWallet /></div>
 
         {/* ZERO-VALUE RESTORE SECTION */}
         {zeroValueOrders.length > 0 && (
