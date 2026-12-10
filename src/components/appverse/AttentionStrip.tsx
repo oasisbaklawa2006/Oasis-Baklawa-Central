@@ -152,6 +152,14 @@ export default function AttentionStrip({
         </Alert>
       )}
 
+      {triage?.status === "read_error" && (
+        <Alert variant="destructive" data-testid="triage-snooze-read-error">
+          <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+          <AlertTitle>Saved snoozes could not be loaded</AlertTitle>
+          <AlertDescription>Items remain visible until the server list can be confirmed.</AlertDescription>
+        </Alert>
+      )}
+
       {delta && (delta.movedOrChanged.length > 0 || delta.newlyStalled.length > 0) && (
         <p className="eyebrow">
           Since you last checked: {delta.movedOrChanged.length} moved
@@ -183,7 +191,7 @@ export default function AttentionStrip({
               {buckets.deferredRecall.length === 0 ? (
                 <div className="flex flex-col items-center gap-2 py-10 text-center text-sm text-muted-foreground" data-testid="recall-empty">
                   <Inbox className="h-6 w-6" aria-hidden="true" />
-                  Nothing deferred right now.
+                  {triage?.status === "read_error" ? "Saved snoozes could not be confirmed." : "Nothing deferred right now."}
                 </div>
               ) : (
                 buckets.deferredRecall.map((item) => (
