@@ -75,4 +75,32 @@ describe("useTriageSnoozes", () => {
     expect(outcome).toEqual({ ok: false, failure: "refresh" });
     expect(result.current.status).toBe("read_error");
   });
+  it("removes only the confirmed recall when the list refresh fails", async () => {
+    const other = "88888888-8888-4888-8888-888888888888";
+    let reads = 0;
+    const client = { rpc: vi.fn(async (name: string) => {
+      if (name === "recall_ops_triage_item_v1") return { data: null, error: null };
+      reads += 1;
+      return reads === 1
+        ? { data: [{ item_id: ITEM, snoozed_until: future() }, { item_id: other, snoozed_until: future() }], error: null }
+        : { data: null, error: { code: "XX000", message: "read unavailable" } };
+    }) } as unknown as CoreRpcClient;
+    const { result } = renderHook(() => useTriageSnoozes(client));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    await act(async () => { expect(await result.current.recall(ITEM)).toEqual({ ok: false, failure: "refresh" }); });
+    expect(result.current.status).toBe("read_error");
+    expect(result.current.snoozedUntilByItemId.has(ITEM)).toBe(false);
+    expect(result.current.snoozedUntilByItemId.has(other)).toBe(true);
+  });
+
+  it("retains a snooze if the recall outcome is unknown", async () => {
+    const client = { rpc: vi.fn(async (name: string) => name === "recall_ops_triage_item_v1"
+      ? { data: null, error: { code: "XX000", message: "unknown outcome" } }
+      : { data: [{ item_id: ITEM, snoozed_until: future() }], error: null }) } as unknown as CoreRpcClient;
+    const { result } = renderHook(() => useTriageSnoozes(client));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    await act(async () => { expect(await result.current.recall(ITEM)).toEqual({ ok: false, failure: "unknown" }); });
+    expect(result.current.snoozedUntilByItemId.has(ITEM)).toBe(true);
+  });
+
 });
