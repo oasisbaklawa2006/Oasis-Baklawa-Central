@@ -64,3 +64,70 @@ export async function listWalletWithdrawals(companyId:string,rpc:RpcClient=clien
     return {requestId:row.request_id,amountMinor,status:row.status,requestedAt:row.requested_at,destinationReference:row.destination_reference};
   });
 }
+
+export type AcceptedOrderPolicy = {orderId:string;companyId:string;available:false} |
+  {orderId:string;companyId:string;available:true;version:number;tier:AdvanceTier;orderMinor:number;advanceMinor:number;productionWithoutAdvance:boolean;acceptedAt:string;transferExpiresAt:string;transferWindowState:"open"|"refresh_required"};
+function dateTime(value:unknown):string {
+  if(typeof value!=="string" || !Number.isFinite(Date.parse(value))) throw new Error("Invalid Core timestamp");
+  return value;
+}
+export function parseAcceptedOrderPolicy(value:unknown,orderId:string,companyId:string):AcceptedOrderPolicy {
+  const row=object(value);
+  if(!uuid(orderId)||!uuid(companyId)||row.contract!=="OA-FIN-PAY-002"||row.order_id!==orderId||row.company_id!==companyId) throw new Error("Accepted policy scope mismatch");
+  if(row.available===false)return {orderId,companyId,available:false};
+  if(row.available!==true||!isTier(row.advance_tier)||row.provider_required!==false||row.transfer_window_seconds!==86400
+    ||typeof row.production_without_advance!=="boolean"||!["open","refresh_required"].includes(String(row.transfer_window_state)))throw new Error("Invalid accepted policy");
+  const orderMinor=minor(row.order_value_minor),advanceMinor=minor(row.advance_required_minor);
+  const acceptedAt=dateTime(row.accepted_at),transferExpiresAt=dateTime(row.transfer_expires_at);
+  if(orderMinor<=0||advanceMinor>orderMinor||Date.parse(transferExpiresAt)-Date.parse(acceptedAt)!==86400000
+    ||(row.advance_tier==="zero"&&advanceMinor!==0)||(row.advance_tier==="priority"&&(advanceMinor!==orderMinor||row.production_without_advance)))throw new Error("Invalid accepted policy amounts or window");
+  return {orderId,companyId,available:true,version:minor(row.version),tier:row.advance_tier,orderMinor,advanceMinor,
+    productionWithoutAdvance:row.production_without_advance,acceptedAt,transferExpiresAt,
+    transferWindowState:row.transfer_window_state==="open"?"open":"refresh_required"};
+}
+export async function getAcceptedOrderPolicy(orderId:string,companyId:string,rpc:RpcClient=client){
+  if(!uuid(orderId)||!uuid(companyId))throw new Error("Valid order and company required");
+  return parseAcceptedOrderPolicy(await call(rpc,"get_accepted_order_payment_policy_v1",{p_order_id:orderId}),orderId,companyId);
+}
+export type OfflineDeclaration = {id:string;orderId:string;mode:string;amountMinor:number;currency:string;reference:string;occurredAt:string;state:string};
+export async function listOfflineDeclarations(companyId:string,rpc:RpcClient=client):Promise<OfflineDeclaration[]> {
+  if(!uuid(companyId))throw new Error("Valid company required");
+  const data=await call(rpc,"list_offline_collection_finance_v1",{p_company_id:companyId});
+  if(!Array.isArray(data))throw new Error("Invalid offline evidence queue");
+  const ids=new Set<string>();
+  return data.map(value=>{
+    const row=object(value);
+    if(row.company_id!==companyId||!uuid(row.declaration_id)||!uuid(row.order_id)||ids.has(row.declaration_id)
+      ||typeof row.mode!=="string"||!["bank_transfer","export_swift","branch_cash","in_hand_cash","cheque_dd"].includes(row.mode)
+      ||typeof row.currency!=="string"||!/^[A-Z]{3}$/.test(row.currency)||typeof row.declared_reference!=="string"
+      ||typeof row.review_state!=="string"||!["cash_threshold_exception","cash_aggregate_screening_required","realization_required","bank_match_required"].includes(row.review_state)
+      ||row.cash_authorization_ready!==false)throw new Error("Invalid offline declaration");
+    const amountMinor=minor(row.amount_minor);
+    if(amountMinor<=0)throw new Error("Invalid declared amount");
+    ids.add(row.declaration_id);
+    return {id:row.declaration_id,orderId:row.order_id,mode:row.mode,amountMinor,currency:row.currency,
+      reference:row.declared_reference,occurredAt:dateTime(row.declared_occurred_at),state:row.review_state};
+  });
+}
+export type RepaymentRow={invoiceId:string;orderId:string;invoiceNumber:string;currency:string;grossMinor:number;cashMinor:number;walletMinor:number;creditMinor:number;unpaidMinor:number;adjustmentCount:number;ambiguous:boolean};
+export async function getRepaymentReview(companyId:string,rpc:RpcClient=client):Promise<{rows:RepaymentRow[];truncated:boolean}>{
+  if(!uuid(companyId))throw new Error("Valid company required");
+  const data=object(await call(rpc,"get_company_repayment_review_v1",{p_company_id:companyId}));
+  if(data.contract!=="OA-FIN-PAY-002"||data.company_id!==companyId||data.credit_is_repayment!==false
+    ||data.review_only!==true||data.auto_credit_authorization_ready!==false||typeof data.truncated!=="boolean"||!Array.isArray(data.rows))throw new Error("Invalid repayment review");
+  const ids=new Set<string>();
+  const rows=data.rows.map(value=>{
+    const row=object(value);
+    if(!uuid(row.invoice_id)||!uuid(row.order_id)||ids.has(row.invoice_id)||typeof row.invoice_number!=="string"
+      ||typeof row.currency!=="string"||!/^[A-Z]{3}$/.test(row.currency)||typeof row.ambiguous_invoice_binding!=="boolean"
+      ||row.due_date_confirmed!==false)throw new Error("Invalid repayment row");
+    ids.add(row.invoice_id);
+    const grossMinor=minor(row.gross_minor),cashMinor=minor(row.cash_verified_minor),walletMinor=minor(row.wallet_applied_minor);
+    const unpaidMinor=minor(row.unpaid_before_adjustments_minor);
+    if(BigInt(unpaidMinor)!==(BigInt(grossMinor)>BigInt(cashMinor)+BigInt(walletMinor)?BigInt(grossMinor)-BigInt(cashMinor)-BigInt(walletMinor):0n))throw new Error("Repayment facts do not reconcile");
+    return {invoiceId:row.invoice_id,orderId:row.order_id,invoiceNumber:row.invoice_number,currency:row.currency,
+      grossMinor,cashMinor,walletMinor,creditMinor:minor(row.approved_credit_minor),unpaidMinor,
+      adjustmentCount:minor(row.adjustment_count),ambiguous:row.ambiguous_invoice_binding};
+  });
+  return {rows,truncated:data.truncated};
+}
