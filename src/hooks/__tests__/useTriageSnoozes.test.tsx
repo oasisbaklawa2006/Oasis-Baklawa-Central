@@ -39,6 +39,22 @@ describe("useTriageSnoozes", () => {
     expect(result.current.snoozedUntilByItemId.size).toBe(0);
   });
 
+  it("keeps the last confirmed snooze on background read failure and clears it on a successful empty read", async () => {
+    let listResponse: { data: unknown; error: { code: string; message: string } | null } = { data: [{ item_id: ITEM, snoozed_until: future() }], error: null };
+    const client = { rpc: vi.fn(async () => listResponse) } as unknown as CoreRpcClient;
+    const { result } = renderHook(() => useTriageSnoozes(client));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.snoozedUntilByItemId.has(ITEM)).toBe(true);
+    listResponse = { data: null, error: { code: "XX000", message: "temporary read failure" } };
+    await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+    await waitFor(() => expect(result.current.status).toBe("read_error"));
+    expect(result.current.snoozedUntilByItemId.has(ITEM)).toBe(true);
+    listResponse = { data: [], error: null };
+    await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.snoozedUntilByItemId.has(ITEM)).toBe(false);
+  });
+
   it("reports a refresh failure separately when the write succeeded but the list re-read fails", async () => {
     let listCalls = 0;
     const client = {
