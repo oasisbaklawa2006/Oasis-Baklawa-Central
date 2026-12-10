@@ -28,6 +28,7 @@ import {
   loadGovernedFinanceExitProjection,
 } from "@/lib/order-authority/financeExitProjection";
 import { isGovernedHttpsPaymentLink } from "@/lib/order-authority/governedPaymentLink";
+import { StagedCommercialPolicyPanel, financeCompanyOptions } from "@/components/admin/StagedCommercialPolicyPanel";
 import { clearOrderForDispatch } from "@/lib/order-authority/orderAuthorityClient";
 
 type FinanceOrder = Pick<
@@ -207,6 +208,8 @@ const AdminAccountsRelease = () => {
           This surface does not create shipment records or cartons, estimate packing truth, mutate wallet balances, fabricate movement evidence, process complaints, or perform post-window commercial closure.
         </p>
       </div>
+
+      <StagedCommercialPolicyPanel companies={financeCompanyOptions(orders)} />
 
       <div className="grid gap-5 xl:grid-cols-[minmax(320px,0.8fr)_minmax(540px,1.2fr)]">
         <section className="rounded-xl border bg-card">
