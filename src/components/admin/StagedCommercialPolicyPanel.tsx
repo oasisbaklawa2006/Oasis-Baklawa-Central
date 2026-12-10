@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CompanyCollectionReview } from "@/components/admin/OaFinPay002ReviewPanels";
+import { OaFinPay002ActionCenter, type ActionSection } from "@/components/admin/OaFinPay002ActionCenter";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { normalizeRole } from "@/lib/auth-routing";
@@ -97,7 +98,7 @@ function CompanyPolicyDetail({companyId,editable,showWallet}:{companyId:string;e
     </div>}
   </div>;
 }
-export function StagedCommercialPolicyPanel({companies,allowEdit=false,showWallet=false}:{companies:readonly Company[];allowEdit?:boolean;showWallet?:boolean}){
+export function StagedCommercialPolicyPanel({companies,allowEdit=false,showWallet=false,actionSections=[]}:{companies:readonly Company[];allowEdit?:boolean;showWallet?:boolean;actionSections?:readonly ActionSection[]}){
   const {user,role}=useAuth();
   const normalized=normalizeRole(role)??"";
   const [selected,setSelected]=useState("");
@@ -113,5 +114,6 @@ export function StagedCommercialPolicyPanel({companies,allowEdit=false,showWalle
     </label>
     {company&&<CompanyPolicyDetail key={`${user.id}:${company.id}`} companyId={company.id} editable={editable} showWallet={showWallet}/>}
     {company&&showWallet&&<CompanyCollectionReview companyId={company.id}/>}
+    {company&&actionSections.length>0&&<OaFinPay002ActionCenter companyId={company.id} sections={actionSections}/>}
   </section>;
 }

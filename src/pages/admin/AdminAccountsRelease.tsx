@@ -210,7 +210,7 @@ const AdminAccountsRelease = () => {
         </p>
       </div>
 
-      <StagedCommercialPolicyPanel companies={financeCompanyOptions(orders)} />
+      <StagedCommercialPolicyPanel companies={financeCompanyOptions(orders)} actionSections={["receipts","offline"]} />
 
       <div className="grid gap-5 xl:grid-cols-[minmax(320px,0.8fr)_minmax(540px,1.2fr)]">
         <section className="rounded-xl border bg-card">

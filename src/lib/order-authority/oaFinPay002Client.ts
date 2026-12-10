@@ -1,24 +1,34 @@
 import { supabase } from "@/integrations/supabase/client";
 
 export type AdvanceTier = "zero" | "general" | "priority";
-type RpcClient = { rpc(name: string, args: Record<string, unknown>): PromiseLike<{data:unknown;error:{message:string;code?:string}|null}> };
+export type RpcClient = { rpc(name: string, args: Record<string, unknown>): PromiseLike<{data:unknown;error:{message:string;code?:string}|null}> };
 const client = supabase as unknown as RpcClient;
 export type StagedPolicy = {companyId:string;version:number;tier:AdvanceTier;productionWithoutAdvance:boolean;runtimeEffective:false;reason:string|null};
 export type WithdrawalRow = {requestId:string;amountMinor:number;status:string;requestedAt:string;destinationReference:string};
-const uuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+export const uuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const isTier = (v:unknown): v is AdvanceTier => v === "zero" || v === "general" || v === "priority";
-function minor(v:unknown):number {
+export function minor(v:unknown):number {
   const n=typeof v==="string" && /^\d+$/.test(v)?Number(v):v;
   if(typeof n!=="number" || !Number.isSafeInteger(n) || n<0) throw new Error("Invalid Core minor-unit amount");
   return n;
 }
-function object(v:unknown):Record<string,unknown>{
+export function object(v:unknown):Record<string,unknown>{
   if(!v || typeof v!=="object" || Array.isArray(v)) throw new Error("Invalid Core finance response");
   return v as Record<string,unknown>;
 }
-async function call(rpc:RpcClient,name:string,args:Record<string,unknown>){
+/** Raised when Core has not granted EXECUTE on a governed mutation in this environment (activation is a separate review). */
+export class FinanceActionHeldError extends Error {
+  readonly held = true as const;
+  constructor(readonly rpcName: string) { super("This action is not enabled in this environment yet. Core has not granted execution of this governed action."); this.name = "FinanceActionHeldError"; }
+}
+export async function call(rpc:RpcClient,name:string,args:Record<string,unknown>){
   const {data,error}=await rpc.rpc(name,args);
-  if(error) throw new Error(error.code==="PGRST202"||error.code==="42883"?"OA-FIN-PAY-002 is not deployed in this environment.":error.message);
+  if(error){
+    if(error.code==="PGRST202"||error.code==="42883")throw new Error("OA-FIN-PAY-002 is not deployed in this environment.");
+    // A revoked function surfaces as a bare 'permission denied for function'; Core's own role refusals carry their own codes.
+    if(error.code==="42501"&&/permission denied for function/i.test(error.message))throw new FinanceActionHeldError(name);
+    throw new Error(error.message);
+  }
   return data;
 }
 export function parseStagedPolicy(value:unknown,companyId:string):StagedPolicy{
@@ -109,7 +119,7 @@ export async function listOfflineDeclarations(companyId:string,rpc:RpcClient=cli
       reference:row.declared_reference,occurredAt:dateTime(row.declared_occurred_at),state:row.review_state};
   });
 }
-export type RepaymentRow={invoiceId:string;orderId:string;invoiceNumber:string;currency:string;grossMinor:number;cashMinor:number;walletMinor:number;creditMinor:number;unpaidMinor:number;adjustmentCount:number;ambiguous:boolean};
+export type RepaymentRow={invoiceId:string;orderId:string;invoiceNumber:string;currency:string;grossMinor:number;cashMinor:number;walletMinor:number;creditMinor:number;unpaidMinor:number;adjustmentCount:number;ambiguous:boolean;dueDateConfirmed:boolean;dueDate:string|null};
 export async function getRepaymentReview(companyId:string,rpc:RpcClient=client):Promise<{rows:RepaymentRow[];truncated:boolean}>{
   if(!uuid(companyId))throw new Error("Valid company required");
   const data=object(await call(rpc,"get_company_repayment_review_v1",{p_company_id:companyId}));
@@ -120,14 +130,16 @@ export async function getRepaymentReview(companyId:string,rpc:RpcClient=client):
     const row=object(value);
     if(!uuid(row.invoice_id)||!uuid(row.order_id)||ids.has(row.invoice_id)||typeof row.invoice_number!=="string"
       ||typeof row.currency!=="string"||!/^[A-Z]{3}$/.test(row.currency)||typeof row.ambiguous_invoice_binding!=="boolean"
-      ||row.due_date_confirmed!==false)throw new Error("Invalid repayment row");
+      ||typeof row.due_date_confirmed!=="boolean"||(row.due_date!==undefined&&row.due_date!==null&&(typeof row.due_date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(row.due_date)))
+      ||(row.due_date_confirmed===false&&row.due_date!=null))throw new Error("Invalid repayment row");
     ids.add(row.invoice_id);
     const grossMinor=minor(row.gross_minor),cashMinor=minor(row.cash_verified_minor),walletMinor=minor(row.wallet_applied_minor);
     const unpaidMinor=minor(row.unpaid_before_adjustments_minor);
     if(BigInt(unpaidMinor)!==(BigInt(grossMinor)>BigInt(cashMinor)+BigInt(walletMinor)?BigInt(grossMinor)-BigInt(cashMinor)-BigInt(walletMinor):0n))throw new Error("Repayment facts do not reconcile");
     return {invoiceId:row.invoice_id,orderId:row.order_id,invoiceNumber:row.invoice_number,currency:row.currency,
       grossMinor,cashMinor,walletMinor,creditMinor:minor(row.approved_credit_minor),unpaidMinor,
-      adjustmentCount:minor(row.adjustment_count),ambiguous:row.ambiguous_invoice_binding};
+      adjustmentCount:minor(row.adjustment_count),ambiguous:row.ambiguous_invoice_binding,
+      dueDateConfirmed:row.due_date_confirmed,dueDate:typeof row.due_date==="string"?row.due_date:null};
   });
   return {rows,truncated:data.truncated};
 }

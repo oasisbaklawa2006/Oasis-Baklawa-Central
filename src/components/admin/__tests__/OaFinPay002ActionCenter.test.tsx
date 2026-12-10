@@ -1,0 +1,190 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+let mockAuth = { user: { id: "finance-user" } as { id: string } | null, role: "FINANCE_HEAD" as string | null };
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => mockAuth }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+
+const held = vi.hoisted(() => {
+  class FinanceActionHeldError extends Error { held = true as const; constructor() { super("This action is not enabled in this environment yet. Core has not granted execution of this governed action."); } }
+  return { FinanceActionHeldError };
+});
+vi.mock("@/lib/order-authority/oaFinPay002Client", () => ({
+  FinanceActionHeldError: held.FinanceActionHeldError,
+  listWalletWithdrawals: vi.fn().mockResolvedValue([]),
+  getRepaymentReview: vi.fn().mockResolvedValue({ rows: [], truncated: false }),
+}));
+const client = vi.hoisted(() => ({
+  listBeneficiaries: vi.fn(), decideBeneficiary: vi.fn(), decideWithdrawal: vi.fn(), listReceipts: vi.fn(), postReceipt: vi.fn(), creditInvoiceVariance: vi.fn(),
+  listOfflineWorkflow: vi.fn(), confirmCustody: vi.fn(), reviewCash: vi.fn(), markChequeDeposited: vi.fn(), realizeCheque: vi.fn(), dishonourCheque: vi.fn(),
+  getCreditExposure: vi.fn(), setInvoiceDueDate: vi.fn(), reserveCreditExposure: vi.fn(), releaseCreditExposure: vi.fn(),
+}));
+vi.mock("@/lib/order-authority/oaFinPay002ActionsClient", () => client);
+
+import { OaFinPay002ActionCenter } from "../OaFinPay002ActionCenter";
+import { inr, rupeesToMinor } from "@/lib/order-authority/oaFinPay002Format";
+
+const company = "11111111-1111-4111-8111-111111111111";
+const decl = "22222222-2222-4222-8222-222222222222";
+const pending = [{ id: "33333333-3333-4333-8333-333333333333", holder: "Holder", bank: "Bank", ifsc: "HDFC0001234", last4: "9012", proofReference: "proof", state: "pending", submittedAt: "2026-12-10T10:00:00Z", decidedAt: null }];
+const offline = (state: string, mode = "cheque_dd") => [{ declarationId: decl, mode, amountMinor: 60000, state, collectedByStaffId: null, receiptId: null, updatedAt: "2026-12-10T10:00:00Z" }];
+const exposure = (gateEnabled: boolean) => ({ gateEnabled, sanctionedLimitMinor: 1000000, unpaidDispatchedMinor: 600000, activeReservedMinor: 0, headroomMinor: 400000, overdueCount: 2, unconfirmedDueDates: 1, reservations: [] });
+
+function fill(label: string, value: string) { fireEvent.change(screen.getByLabelText(new RegExp(`^${label}`)), { target: { value } }); }
+async function open(title: string) {
+  const titleNode = await screen.findByText(title, { selector: "p" });
+  const control = titleNode.closest('[data-testid="governed-action"]') as HTMLElement;
+  fireEvent.click(within(control).getByRole("button", { name: "Open" }));
+}
+
+beforeEach(() => {
+  mockAuth = { user: { id: "finance-user" }, role: "FINANCE_HEAD" };
+  for (const fn of Object.values(client)) fn.mockReset();
+  client.listBeneficiaries.mockResolvedValue(pending);
+  client.listReceipts.mockResolvedValue([]);
+  client.listOfflineWorkflow.mockResolvedValue([]);
+  client.getCreditExposure.mockResolvedValue(exposure(false));
+});
+
+describe("amount helpers", () => {
+  it("converts rupees to paise exactly and rejects loose input", () => {
+    expect(rupeesToMinor("199999.99")).toBe(19999999);
+    expect(rupeesToMinor("1,10,000")).toBe(11000000);
+    for (const bad of ["", "-1", "1.234", "abc", "1e5"]) expect(rupeesToMinor(bad)).toBeNull();
+    expect(inr(19999999)).toContain("1,99,999.99");
+  });
+});
+
+describe("OA-FIN-PAY-002 governed Finance action center", () => {
+  it("renders nothing for a non-finance role", () => {
+    mockAuth = { user: { id: "u" }, role: "DISPATCH_MANAGER" };
+    const { container } = render(<OaFinPay002ActionCenter companyId={company} sections={["beneficiaries"]} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+  it("is read-only for a Finance executive: facts shown, no approval controls", async () => {
+    mockAuth = { user: { id: "u" }, role: "FINANCE_EXEC" };
+    render(<OaFinPay002ActionCenter companyId={company} sections={["beneficiaries"]} />);
+    expect(await screen.findByTestId("beneficiary-row")).toBeInTheDocument();
+    expect(screen.getByText(/Read-only for your role/)).toBeInTheDocument();
+    expect(screen.queryByText("Verify beneficiary")).not.toBeInTheDocument();
+  });
+  it("reports success only after Core confirms the decision", async () => {
+    client.decideBeneficiary.mockResolvedValue({ state: "verified", alreadyApplied: false });
+    render(<OaFinPay002ActionCenter companyId={company} sections={["beneficiaries"]} />);
+    await open("Verify beneficiary");
+    fill("Reason", "proof checked"); fill("Evidence reference", "ver-1");
+    fireEvent.click(screen.getByRole("button", { name: "Verify" }));
+    expect(await screen.findByTestId("governed-action-ok")).toHaveTextContent("Core confirmed the beneficiary as verified");
+    expect(client.decideBeneficiary).toHaveBeenCalledWith(expect.objectContaining({ action: "verify", reason: "proof checked", eventKey: expect.stringMatching(/^[0-9a-f-]{36}$/) }));
+  });
+  it("shows a held action plainly and records nothing", async () => {
+    client.decideBeneficiary.mockRejectedValue(new held.FinanceActionHeldError());
+    render(<OaFinPay002ActionCenter companyId={company} sections={["beneficiaries"]} />);
+    await open("Verify beneficiary");
+    fill("Reason", "r"); fill("Evidence reference", "e");
+    fireEvent.click(screen.getByRole("button", { name: "Verify" }));
+    expect(await screen.findByTestId("governed-action-held")).toHaveTextContent("not enabled in this environment yet");
+    expect(screen.queryByTestId("governed-action-ok")).not.toBeInTheDocument();
+  });
+  it("never claims success on an unconfirmed response and reuses the key for an identical retry", async () => {
+    client.decideBeneficiary.mockRejectedValueOnce(new Error("network lost")).mockResolvedValueOnce({ state: "verified", alreadyApplied: false });
+    render(<OaFinPay002ActionCenter companyId={company} sections={["beneficiaries"]} />);
+    await open("Verify beneficiary");
+    fill("Reason", "r"); fill("Evidence reference", "e");
+    fireEvent.click(screen.getByRole("button", { name: "Verify" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Nothing was recorded as done");
+    expect(screen.queryByTestId("governed-action-ok")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Verify" }));
+    await waitFor(() => expect(client.decideBeneficiary).toHaveBeenCalledTimes(2));
+    const [first, second] = client.decideBeneficiary.mock.calls.map(c => c[0].eventKey);
+    expect(second).toBe(first);
+  });
+  it("blocks submission until every required field is filled", async () => {
+    render(<OaFinPay002ActionCenter companyId={company} sections={["beneficiaries"]} />);
+    await open("Verify beneficiary");
+    fill("Reason", "only a reason");
+    expect(screen.getByRole("button", { name: "Verify" })).toBeDisabled();
+  });
+  it("posts a receipt in exact paise and reports the conserved outcome without any refund", async () => {
+    client.postReceipt.mockResolvedValue({ receiptId: decl, amountMinor: 3500000, appliedMinor: 3000000, walletCreditMinor: 500000, allocations: [{ invoiceId: company, allocatedMinor: 3000000, basis: "fifo" }], alreadyApplied: false });
+    render(<OaFinPay002ActionCenter companyId={company} sections={["receipts"]} />);
+    await open("Post verified bank receipt");
+    fill("Bank reference", "UTR123456"); fill("Amount", "35000.00"); fill("Received on", "2026-12-10"); fill("Proof reference", "proof"); fill("Verification evidence", "ver");
+    fireEvent.click(screen.getByRole("button", { name: "Post receipt" }));
+    expect(await screen.findByTestId("governed-action-ok")).toHaveTextContent(/₹30,000\.00 applied to 1 invoice.*₹5,000\.00 credited to wallet\. No refund was made/);
+    expect(client.postReceipt).toHaveBeenCalledWith(expect.objectContaining({ companyId: company, amountMinor: 3500000, selectedInvoiceIds: [] }));
+  });
+  it("rejects a malformed amount before any call", async () => {
+    render(<OaFinPay002ActionCenter companyId={company} sections={["receipts"]} />);
+    await open("Post verified bank receipt");
+    fill("Bank reference", "UTR123456"); fill("Amount", "12.345"); fill("Received on", "2026-12-10"); fill("Proof reference", "p"); fill("Verification evidence", "v");
+    fireEvent.click(screen.getByRole("button", { name: "Post receipt" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("valid rupee amount");
+    expect(client.postReceipt).not.toHaveBeenCalled();
+  });
+});
+
+describe("offline collections", () => {
+  it("explains a statutory cash block and offers no further acceptance", async () => {
+    client.listOfflineWorkflow.mockResolvedValue(offline("cash_exception", "branch_cash"));
+    render(<OaFinPay002ActionCenter companyId={company} sections={["offline"]} />);
+    expect(await screen.findByTestId("offline-state-note")).toHaveTextContent("Blocked: this cash would reach the statutory ₹2,00,000 limit");
+    expect(screen.queryByText("Verify and post cash")).not.toBeInTheDocument();
+    expect(screen.getByText("Reject cash declaration")).toBeInTheDocument();
+  });
+  it("reports a blocked cash verification as not accepted", async () => {
+    client.listOfflineWorkflow.mockResolvedValue(offline("declared", "branch_cash"));
+    client.reviewCash.mockResolvedValue({ state: "cash_exception", blocked: true, receiptId: null });
+    render(<OaFinPay002ActionCenter companyId={company} sections={["offline"]} />);
+    await open("Verify and post cash");
+    fill("Legal payer identity key", "payer-key-001"); fill("Reason", "slip matched"); fill("Evidence reference", "stmt");
+    fireEvent.click(screen.getByRole("button", { name: "Verify and post" }));
+    expect(await screen.findByTestId("governed-action-warn")).toHaveTextContent("Not accepted: Core blocked this cash at the statutory limit");
+    expect(screen.queryByTestId("governed-action-ok")).not.toBeInTheDocument();
+  });
+  it("shows a dishonour hold as unresolved and a completed reversal with its amounts", async () => {
+    client.listOfflineWorkflow.mockResolvedValue(offline("realized"));
+    client.dishonourCheque.mockResolvedValueOnce({ state: "dishonour_hold", holdReason: "WALLET_FUNDS_COMMITTED" });
+    render(<OaFinPay002ActionCenter companyId={company} sections={["offline"]} />);
+    await open("Record dishonour");
+    fill("Reason", "bounced"); fill("Evidence reference", "memo");
+    fireEvent.click(screen.getByRole("button", { name: "Record dishonour" }));
+    expect(await screen.findByTestId("governed-action-warn")).toHaveTextContent("Held, nothing reversed (wallet funds already committed)");
+  });
+  it("describes a held dishonour and offers a retry", async () => {
+    client.listOfflineWorkflow.mockResolvedValue(offline("dishonour_hold"));
+    render(<OaFinPay002ActionCenter companyId={company} sections={["offline"]} />);
+    expect(await screen.findByTestId("offline-state-note")).toHaveTextContent("nothing was reversed");
+    expect(screen.getByText("Retry dishonour reversal")).toBeInTheDocument();
+  });
+  it("lets the declaring buyer's collector confirm their own custody only for in-hand cash or cheques", async () => {
+    client.listOfflineWorkflow.mockResolvedValue(offline("declared", "branch_cash"));
+    const { unmount } = render(<OaFinPay002ActionCenter companyId={company} sections={["offline"]} />);
+    await screen.findByTestId("offline-row");
+    expect(screen.queryByText(/confirm my custody/)).not.toBeInTheDocument();
+    unmount();
+    client.listOfflineWorkflow.mockResolvedValue(offline("declared", "in_hand_cash"));
+    render(<OaFinPay002ActionCenter companyId={company} sections={["offline"]} />);
+    expect(await screen.findByText(/confirm my custody/)).toBeInTheDocument();
+  });
+});
+
+describe("credit exposure", () => {
+  it("shows exposure facts and says plainly when the credit gate is not enforced", async () => {
+    render(<OaFinPay002ActionCenter companyId={company} sections={["credit"]} />);
+    expect(await screen.findByTestId("credit-exposure")).toHaveTextContent("Headroom ₹4,000.00");
+    expect(screen.getByTestId("credit-gate-status")).toHaveTextContent("not enforced");
+    expect(screen.getByTestId("credit-exposure")).toHaveTextContent("Overdue invoices 2");
+  });
+  it("says the gate is enforced when Core reports it", async () => {
+    client.getCreditExposure.mockResolvedValue(exposure(true));
+    render(<OaFinPay002ActionCenter companyId={company} sections={["credit"]} />);
+    expect(await screen.findByTestId("credit-gate-status")).toHaveTextContent("is enforced");
+  });
+  it("shows an unconfirmed read as an error, not as zero exposure", async () => {
+    client.getCreditExposure.mockRejectedValue(new Error("Core read unavailable"));
+    render(<OaFinPay002ActionCenter companyId={company} sections={["credit"]} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Core read unavailable");
+    expect(screen.queryByTestId("credit-exposure")).not.toBeInTheDocument();
+  });
+});

@@ -466,7 +466,7 @@ const FinanceReleaseBoard = () => {
         <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Refreshing…</p>
       ) : null}
 
-      <StagedCommercialPolicyPanel companies={financeCompanyOptions([...awaiting,...ready,...inProduction,...dispatchReady])} />
+      <StagedCommercialPolicyPanel companies={financeCompanyOptions([...awaiting,...ready,...inProduction,...dispatchReady])} actionSections={["credit"]} />
 
       <Tabs defaultValue="awaiting" className="w-full">
         <TabsList className="flex flex-wrap h-auto gap-1 bg-muted p-1">

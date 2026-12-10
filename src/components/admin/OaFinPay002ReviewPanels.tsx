@@ -79,7 +79,7 @@ function ReviewDetail({companyId,actorKey}:{companyId:string;actorKey:string}){
             <p>Verified payment {money(row.cashMinor,row.currency)} · Wallet applied {money(row.walletMinor,row.currency)}</p>
             <p>Sanctioned credit {money(row.creditMinor,row.currency)}</p>
             <p>Unpaid before adjustments {money(row.unpaidMinor,row.currency)}</p>
-            <p className="text-xs text-muted-foreground">Adjustments: {row.adjustmentCount} · Due date unconfirmed{row.ambiguous?" · Ambiguous invoice binding":""}</p>
+            <p className="text-xs text-muted-foreground">Adjustments: {row.adjustmentCount} · {row.dueDateConfirmed&&row.dueDate?`Due ${row.dueDate}`:"Due date unconfirmed"}{row.ambiguous?" · Ambiguous invoice binding":""}</p>
           </div>)}
         </div>}
       </>}

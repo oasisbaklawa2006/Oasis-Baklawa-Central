@@ -997,7 +997,7 @@ const AdminFinance = () => {
           ))}
         </div>
 
-        <div className="mt-6"><StagedCommercialPolicyPanel companies={financeCompanyOptions(orders)} allowEdit showWallet /></div>
+        <div className="mt-6"><StagedCommercialPolicyPanel companies={financeCompanyOptions(orders)} allowEdit showWallet actionSections={["beneficiaries","receipts","offline","credit"]} /></div>
 
         {/* ZERO-VALUE RESTORE SECTION */}
         {zeroValueOrders.length > 0 && (
