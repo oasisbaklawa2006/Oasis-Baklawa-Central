@@ -1,6 +1,6 @@
 import { describe,expect,it,vi } from "vitest";
 vi.mock("@/integrations/supabase/client",()=>({supabase:{}}));
-import { parseStagedPolicy,getStagedPolicy,publishStagedPolicy,listWalletWithdrawals } from "../oaFinPay002Client";
+import { parseStagedPolicy,getStagedPolicy,publishStagedPolicy,listWalletWithdrawals,parseAcceptedOrderPolicy,listOfflineDeclarations,getRepaymentReview } from "../oaFinPay002Client";
 const company="11111111-1111-4111-8111-111111111111";
 const row={contract:"OA-FIN-PAY-002",company_id:company,version:1,advance_tier:"general",production_without_advance:false,transfer_window_seconds:86400,runtime_effective:false,reason:"approved"};
 describe("OA-FIN-PAY-002 governed staged client",()=>{
@@ -27,5 +27,34 @@ describe("OA-FIN-PAY-002 governed staged client",()=>{
     await expect(listWalletWithdrawals(company,rpc)).rejects.toThrow();
     rpc.rpc.mockResolvedValue({data:[],error:null});
     await expect(listWalletWithdrawals(company,rpc)).resolves.toEqual([]);
+  });
+});
+
+describe("OA-FIN-PAY-002 accepted terms and review contracts",()=>{
+  const order="33333333-3333-4333-8333-333333333333";
+  const invoice="44444444-4444-4444-8444-444444444444";
+  const accepted={contract:"OA-FIN-PAY-002",order_id:order,company_id:company,available:true,version:2,advance_tier:"zero",production_without_advance:true,order_value_minor:900000,advance_required_minor:0,transfer_window_seconds:86400,provider_required:false,accepted_at:"2026-12-10T10:00:00Z",transfer_expires_at:"2026-12-11T10:00:00Z",transfer_window_state:"open"};
+  it("validates zero advance, company binding and 24h accepted-order window",()=>{
+    expect(parseAcceptedOrderPolicy(accepted,order,company).available).toBe(true);
+    expect(()=>parseAcceptedOrderPolicy({...accepted,company_id:order},order,company)).toThrow();
+    expect(()=>parseAcceptedOrderPolicy({...accepted,advance_required_minor:1},order,company)).toThrow();
+    expect(()=>parseAcceptedOrderPolicy({...accepted,transfer_expires_at:"2026-12-10T10:30:00Z"},order,company)).toThrow();
+  });
+  it("denies an untrusted cash authorization and foreign evidence",async()=>{
+    const row={declaration_id:invoice,company_id:company,order_id:order,mode:"branch_cash",amount_minor:19999999,currency:"INR",declared_reference:"slip",declared_occurred_at:accepted.accepted_at,review_state:"cash_aggregate_screening_required",cash_authorization_ready:false};
+    const rpc={rpc:vi.fn().mockResolvedValue({data:[row],error:null})};
+    await expect(listOfflineDeclarations(company,rpc)).resolves.toHaveLength(1);
+    rpc.rpc.mockResolvedValue({data:[{...row,cash_authorization_ready:true}],error:null});
+    await expect(listOfflineDeclarations(company,rpc)).rejects.toThrow();
+    rpc.rpc.mockResolvedValue({data:[{...row,company_id:order}],error:null});
+    await expect(listOfflineDeclarations(company,rpc)).rejects.toThrow();
+  });
+  it("never counts credit coverage as repayment or clearance",async()=>{
+    const line={invoice_id:invoice,order_id:order,invoice_number:"INV-1",currency:"INR",gross_minor:100000,cash_verified_minor:10000,wallet_applied_minor:5000,approved_credit_minor:85000,unpaid_before_adjustments_minor:85000,adjustment_count:0,ambiguous_invoice_binding:false,due_date_confirmed:false};
+    const row={contract:"OA-FIN-PAY-002",company_id:company,credit_is_repayment:false,review_only:true,auto_credit_authorization_ready:false,truncated:false,rows:[line]};
+    const rpc={rpc:vi.fn().mockResolvedValue({data:row,error:null})};
+    await expect(getRepaymentReview(company,rpc)).resolves.toMatchObject({rows:[{unpaidMinor:85000,creditMinor:85000}]});
+    rpc.rpc.mockResolvedValue({data:{...row,rows:[{...line,unpaid_before_adjustments_minor:0}]},error:null});
+    await expect(getRepaymentReview(company,rpc)).rejects.toThrow("do not reconcile");
   });
 });
