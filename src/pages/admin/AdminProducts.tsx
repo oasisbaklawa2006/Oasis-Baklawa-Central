@@ -38,10 +38,6 @@ import {
   mapNumericFieldsToPayload,
 } from "@/lib/adminProductFormMapping";
 import {
-  filterAndDedupeAliasSuggestions,
-  mergeSelectedAliases,
-} from "@/lib/productAliasSuggestions";
-import {
   applyCartonTypeFromPacks,
   isFormDirty,
   isPlaceholderNutritionFacts,
@@ -190,9 +186,6 @@ const AdminProducts = () => {
   const loadingProductIdRef = useRef<string | null>(null);
   const loadGenerationRef = useRef(0);
   const [uploadingImage, setUploadingImage] = useState(false);
-  const [suggestedAliases, setSuggestedAliases] = useState<string[]>([]);
-  const [rejectedAliases, setRejectedAliases] = useState<string[]>([]);
-  const [selectedSuggestedAliases, setSelectedSuggestedAliases] = useState<string[]>([]);
   const [nutritionReviewStatus, setNutritionReviewStatus] = useState<NutritionReviewStatus>("manual");
   // Point 27, Finding 3: AI-generated allergen/ingredient/HSN/GST data (handleAiFullGenerate)
   // must not silently become saved product truth - require explicit human review before save.
@@ -352,9 +345,6 @@ const AdminProducts = () => {
       } as typeof EMPTY_FORM;
       setFormData(nextForm);
       markFormBaseline(nextForm);
-      setSuggestedAliases([]);
-      setRejectedAliases([]);
-      setSelectedSuggestedAliases([]);
       setNutritionReviewStatus(nutritionReviewStatusFromFacts(nextForm.nutrition_facts));
       setAiComplianceUnreviewed(false);
       setSaveStatus("idle");
@@ -550,119 +540,6 @@ const AdminProducts = () => {
     toast.message("Placeholder nutrition template applied — requires QA/FSSAI review.", { icon: "⚠️" });
   };
 
-  // AI ALIAS SUGGESTIONS — uses oasis-ai-chat to propose B2B nicknames for the SKU.
-  // Hardened: empty-name guard, 5s timeout fallback, streaming SSE parsing, manual fallback toast.
-  const handleAiAliases = async () => {
-    const productName = (formData.name || "").trim();
-    if (!productName) {
-      return toast.error("Please enter a Product Name first so the AI has context.");
-    }
-    setIsAiLoading("aliases");
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 5000);
-    try {
-      const prompt = `Suggest 8 common B2B nicknames for ${productName}${formData.category ? ` in ${formData.category}` : ""}. Return only a comma-separated list.`;
-
-      const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
-      const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-      const { data: sessionData } = await supabase.auth.getSession();
-      const authToken = sessionData?.session?.access_token || SUPABASE_KEY;
-
-      const resp = await fetch(`${SUPABASE_URL}/functions/v1/oasis-ai-chat`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          apikey: SUPABASE_KEY,
-          Authorization: `Bearer ${authToken}`,
-        },
-        body: JSON.stringify({ messages: [{ role: "user", content: prompt }] }),
-        signal: controller.signal,
-      });
-
-      if (!resp.ok || !resp.body) throw new Error(`AI gateway ${resp.status}`);
-
-      // Read SSE stream into a single text buffer.
-      const reader = resp.body.getReader();
-      const decoder = new TextDecoder();
-      let raw = "";
-      let done = false;
-      while (!done) {
-        const { value, done: d } = await reader.read();
-        done = d;
-        if (value) {
-          const chunk = decoder.decode(value, { stream: true });
-          for (const line of chunk.split("\n")) {
-            const trimmed = line.trim();
-            if (!trimmed.startsWith("data:")) continue;
-            const payload = trimmed.slice(5).trim();
-            if (!payload || payload === "[DONE]") continue;
-            try {
-              const json = JSON.parse(payload);
-              const delta = json?.choices?.[0]?.delta?.content || json?.choices?.[0]?.message?.content || "";
-              if (delta) raw += delta;
-            } catch { /* ignore non-JSON keepalive */ }
-          }
-        }
-      }
-      clearTimeout(timeoutId);
-
-      const cleaned = raw
-        .split(/[,\n]/)
-        .map((s) => s.replace(/^[\s"\-•*\d.]+|["\s]+$/g, "").trim())
-        .filter((s) => s && s.length <= 40);
-
-      if (cleaned.length === 0) {
-        toast.error("AI is busy. Please type common nicknames (e.g. Kitta, Pyramid) manually for now.");
-        return;
-      }
-
-      const existing = (formData.aliases || "")
-        .split(",")
-        .map((s: string) => s.trim().toLowerCase())
-        .filter(Boolean);
-      const { accepted, rejected } = filterAndDedupeAliasSuggestions(cleaned, productName, existing);
-      setSuggestedAliases(accepted);
-      setRejectedAliases(rejected);
-      setSelectedSuggestedAliases(accepted);
-      if (accepted.length === 0) {
-        toast.error("No safe alias suggestions — refine product name or add aliases manually.");
-        return;
-      }
-      toast.message(`AI suggested ${accepted.length} aliases — review before saving.`, { icon: "✨" });
-    } catch (err) {
-      clearTimeout(timeoutId);
-      console.error("AI aliases error:", err);
-      if (err instanceof Error && err.name === "AbortError") {
-        toast.error("AI is busy. Please type common nicknames (e.g. Kitta, Pyramid) manually for now.");
-      } else {
-        toast.error("AI is busy. Please type common nicknames (e.g. Kitta, Pyramid) manually for now.");
-      }
-    } finally {
-      clearTimeout(timeoutId);
-      setIsAiLoading(null);
-    }
-  };
-
-  const toggleSuggestedAlias = (alias: string) => {
-    setSelectedSuggestedAliases((prev) =>
-      prev.includes(alias) ? prev.filter((a) => a !== alias) : [...prev, alias],
-    );
-  };
-
-  const applySelectedSuggestedAliases = () => {
-    if (selectedSuggestedAliases.length === 0) {
-      return toast.error("Select at least one suggested alias to apply.");
-    }
-    updateFormData((prev) => ({
-      ...prev,
-      aliases: mergeSelectedAliases(prev.aliases || "", selectedSuggestedAliases),
-    }));
-    setSuggestedAliases([]);
-    setRejectedAliases([]);
-    setSelectedSuggestedAliases([]);
-    toast.success("Selected aliases added — save product to persist.");
-  };
-
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     try {
       if (!e.target.files || e.target.files.length === 0) return;
@@ -710,9 +587,6 @@ const AdminProducts = () => {
     markFormBaseline(blank);
     setBomComponents([]);
     setProductVariants([]);
-    setSuggestedAliases([]);
-    setRejectedAliases([]);
-    setSelectedSuggestedAliases([]);
     setNutritionReviewStatus("manual");
     setAiComplianceUnreviewed(false);
     setProductIdInUrl(null);
@@ -871,10 +745,6 @@ const AdminProducts = () => {
       dimensions: formData.dimensions || null,
       material: formData.material || null,
       bom_summary: formData.bom_summary || null,
-      aliases:
-        typeof formData.aliases === "string" && formData.aliases.trim()
-          ? formData.aliases.split(",").map((s: string) => s.trim()).filter(Boolean)
-          : [],
     };
 
     try {
@@ -2084,79 +1954,17 @@ const AdminProducts = () => {
                   )}
                 </section>
 
-                {/* 5. INTELLIGENCE & SEARCH — aliases + unit math for parser/SO */}
-                <section className="space-y-4">
+                {/* Governed product aliases are managed from the Alias Drawer, never this product row. */}
+                <section className="space-y-3">
                   <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-widest border-b border-border pb-2 flex items-center gap-2">
-                    <Sparkles size={14} className="text-[#C5A059]" /> 5. Intelligence & Search
+                    <Sparkles size={14} className="text-[#C5A059]" /> Product aliases
                   </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Alias changes must use Core’s audited alias workflow. This product form does not write alias fields.
+                  </p>
+                </section>
 
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="block text-[10px] font-semibold text-muted-foreground uppercase">
-                        Aliases / Nicknames
-                      </label>
-                      <button
-                        type="button"
-                        onClick={handleAiAliases}
-                        disabled={isAiLoading === "aliases" || !formData.name?.trim()}
-                        title={!formData.name?.trim() ? "Enter Product Name first" : "Generate AI Aliases"}
-                        className="text-[10px] font-bold text-[#C5A059] hover:text-[#B38F48] flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        {isAiLoading === "aliases" ? (
-                          <><Loader2 size={10} className="animate-spin" /> Generating…</>
-                        ) : (
-                          <><Wand2 size={10} /> Generate AI Aliases</>
-                        )}
-                      </button>
-                    </div>
-                    <textarea
-                      name="aliases"
-                      rows={2}
-                      placeholder="e.g. pyramid, kitta, kita, cashew pyramid"
-                      value={formData.aliases}
-                      onChange={handleInputChange}
-                      className="w-full bg-background border border-border rounded-lg p-2.5 text-xs outline-none focus:ring-1 focus:ring-[#C5A059] resize-none"
-                    />
-                    <p className="text-[10px] text-muted-foreground mt-1">
-                      Comma-separated saved aliases. AI suggestions are shown below for review — they are not saved until you apply and save.
-                    </p>
-                    {suggestedAliases.length > 0 && (
-                      <div className="mt-3 rounded-lg border border-[#C5A059]/30 bg-[#C5A059]/5 p-3 space-y-2">
-                        <p className="text-[10px] font-bold text-[#C5A059] uppercase">
-                          AI suggested aliases — review before saving
-                        </p>
-                        <div className="flex flex-wrap gap-2">
-                          {suggestedAliases.map((alias) => (
-                            <label
-                              key={alias}
-                              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-background border border-border text-[10px] font-semibold cursor-pointer"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={selectedSuggestedAliases.includes(alias)}
-                                onChange={() => toggleSuggestedAlias(alias)}
-                              />
-                              {alias}
-                            </label>
-                          ))}
-                        </div>
-                        {rejectedAliases.length > 0 && (
-                          <p className="text-[10px] text-muted-foreground">
-                            Filtered unsafe/generic duplicates: {rejectedAliases.slice(0, 6).join(", ")}
-                            {rejectedAliases.length > 6 ? "…" : ""}
-                          </p>
-                        )}
-                        <button
-                          type="button"
-                          onClick={applySelectedSuggestedAliases}
-                          className="text-[10px] font-bold text-[#C5A059] hover:underline"
-                        >
-                          Apply selected aliases to product
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
+                <section className="space-y-4">
                   {/* Unit Math — mandatory when settling by KG (food families) */}
                   {((formData.product_family || "bulk_sweets") !== "goldware") && (
                     <div className="grid grid-cols-2 gap-3">
