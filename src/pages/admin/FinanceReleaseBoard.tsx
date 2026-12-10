@@ -28,6 +28,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
+import { AcceptedOrderPolicyPanel } from "@/components/admin/OaFinPay002ReviewPanels";
 import { StagedCommercialPolicyPanel, financeCompanyOptions } from "@/components/admin/StagedCommercialPolicyPanel";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -689,6 +690,7 @@ const FinanceReleaseBoard = () => {
               Confirm against UTR references and uploaded proof before advancing the Golden Pipeline.
             </DialogDescription>
           </DialogHeader>
+          {reviewOrder&&<AcceptedOrderPolicyPanel orderId={reviewOrder.id} companyId={reviewOrder.company_id}/>}
           {reviewOrder && (
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-y-contain px-6 py-4">
               <div>
