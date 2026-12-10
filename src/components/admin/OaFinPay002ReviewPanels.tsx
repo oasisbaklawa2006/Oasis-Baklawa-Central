@@ -30,7 +30,7 @@ function AcceptedPolicyDetail({orderId,companyId,actorKey}:{orderId:string;compa
   const result=useRead<AcceptedOrderPolicy>(`${actorKey}:${companyId}:${orderId}:${refresh}`,load);
   return <section className="rounded-md border bg-card p-3 space-y-2" data-testid="oa-fin-pay-002-accepted-policy">
     <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">Accepted payment policy</h3>
-      <button type="button" className="text-xs underline" onClick={()=>setRefresh(n=>n+1)}>Refresh</button></div>
+      <button type="button" className="text-xs underline" onClick={()=>{setRefresh(n=>n+1);}}>Refresh</button></div>
     <ReadStatus result={result}/>
     {result.state==="ready"&&(result.value.available?<div className="text-sm space-y-1">
       <p>Policy version {result.value.version} · {result.value.tier} · Advance {money(result.value.advanceMinor,"INR")}</p>
@@ -54,7 +54,7 @@ function ReviewDetail({companyId,actorKey}:{companyId:string;actorKey:string}){
   const offline=useRead<OfflineDeclaration[]>(key,loadOffline);
   const repayment=useRead<{rows:RepaymentRow[];truncated:boolean}>(key,loadRepayment);
   return <div className="space-y-4 border-t pt-3" data-testid="oa-fin-pay-002-finance-review">
-    <button type="button" className="text-xs underline" onClick={()=>setRefresh(n=>n+1)}>Refresh collection and repayment review</button>
+    <button type="button" className="text-xs underline" onClick={()=>{setRefresh(n=>n+1);}}>Refresh collection and repayment review</button>
     <section className="space-y-2">
       <h3 className="text-sm font-semibold">Offline collection evidence inbox</h3>
       <p className="text-xs text-muted-foreground">Declarations are not verified receipts. Cash acceptance, bank matching and cheque realization remain governed separately.</p>

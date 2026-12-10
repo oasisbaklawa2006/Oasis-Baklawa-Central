@@ -30,11 +30,11 @@ const pending = [{ id: "33333333-3333-4333-8333-333333333333", holder: "Holder",
 const offline = (state: string, mode = "cheque_dd") => [{ declarationId: decl, mode, amountMinor: 60000, state, collectedByStaffId: null, receiptId: null, updatedAt: "2026-12-10T10:00:00Z" }];
 const exposure = (gateEnabled: boolean) => ({ gateEnabled, sanctionedLimitMinor: 1000000, unpaidDispatchedMinor: 600000, activeReservedMinor: 0, headroomMinor: 400000, overdueCount: 2, unconfirmedDueDates: 1, reservations: [] });
 
-function fill(label: string, value: string) { fireEvent.change(screen.getByLabelText(new RegExp(`^${label}`)), { target: { value } }); }
+function fill(label: string, value: string) { fireEvent.change(screen.getByLabelText(content => content.startsWith(label)), { target: { value } }); }
 async function open(title: string) {
   const titleNode = await screen.findByText(title, { selector: "p" });
-  const control = titleNode.closest('[data-testid="governed-action"]') as HTMLElement;
-  fireEvent.click(within(control).getByRole("button", { name: "Open" }));
+  const host = titleNode.closest('[data-testid="governed-action"]') as HTMLElement;
+  fireEvent.click(within(host).getByRole("button", { name: "Open" }));
 }
 
 beforeEach(() => {

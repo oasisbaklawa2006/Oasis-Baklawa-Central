@@ -78,14 +78,14 @@ export function GovernedAction({ title, hint, fields, submitLabel, run, onDone }
   return <div className="rounded-md border p-2 space-y-2" data-testid="governed-action">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="text-sm font-medium">{title}</p>
-      <Button type="button" variant="outline" size="sm" aria-expanded={open} onClick={() => setOpen(o => !o)}>{open ? "Close" : "Open"}</Button>
+      <Button type="button" variant="outline" size="sm" aria-expanded={open} onClick={() => { setOpen(o => !o); }}>{open ? "Close" : "Open"}</Button>
     </div>
     {open && <div className="space-y-2">
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
       <div className="grid gap-2 sm:grid-cols-2">
         {fields.map(f => <label key={f.name} className="text-xs">{f.label}{f.optional ? " (optional)" : ""}
           <input className="mt-1 block w-full rounded-md border bg-background p-2 text-sm" type={f.kind ?? "text"} placeholder={f.placeholder} value={values[f.name] ?? ""} disabled={busy}
-            onChange={e => setValues(v => ({ ...v, [f.name]: e.target.value }))} />
+            onChange={e => { setValues(v => ({ ...v, [f.name]: e.target.value })); }} />
         </label>)}
       </div>
       <Button type="button" size="sm" disabled={!ready || busy} onClick={() => void submit()}>{busy ? "Waiting for Core…" : submitLabel}</Button>
@@ -109,14 +109,14 @@ function Section({ title, note, children }: { title: string; note: string; child
 }
 
 // ---------------------------------------------------------------- Beneficiaries and wallet withdrawals
-const WITHDRAWAL_STEPS: Record<string, { action: WithdrawalAction; label: string; bank?: boolean }[]> = {
+const WITHDRAWAL_STEPS: Partial<Record<string, { action: WithdrawalAction; label: string; bank?: boolean }[]>> = {
   requested: [{ action: "reserve", label: "Reserve funds" }, { action: "reject", label: "Reject request" }],
   reserved: [{ action: "authorize_payout", label: "Authorize payout (independent approver)" }],
   payout_pending: [{ action: "confirm_paid", label: "Confirm bank payout", bank: true }, { action: "confirm_failed", label: "Confirm payout failed (restores wallet)" }],
 };
 function BeneficiarySection({ companyId, canApprove, actorKey }: { companyId: string; canApprove: boolean; actorKey: string }) {
   const [refresh, setRefresh] = useState(0);
-  const bump = useCallback(() => setRefresh(n => n + 1), []);
+  const bump = useCallback(() => { setRefresh(n => n + 1); }, []);
   const identity = `${actorKey}:${companyId}`;
   const loadB = useCallback(() => listBeneficiaries(companyId), [companyId]);
   const loadW = useCallback(() => listWalletWithdrawals(companyId), [companyId]);
@@ -148,7 +148,7 @@ function BeneficiarySection({ companyId, canApprove, actorKey }: { companyId: st
 // ---------------------------------------------------------------- Receipts and variance
 function ReceiptSection({ companyId, canApprove, actorKey, invoices }: { companyId: string; canApprove: boolean; actorKey: string; invoices: RepaymentRow[] }) {
   const [refresh, setRefresh] = useState(0);
-  const bump = useCallback(() => setRefresh(n => n + 1), []);
+  const bump = useCallback(() => { setRefresh(n => n + 1); }, []);
   const load = useCallback(() => listReceipts(companyId), [companyId]);
   const receipts = useRead<ReceiptRow[]>(`${actorKey}:${companyId}`, refresh, load);
   return <Section title="Receipts and variance" note="A verified bank receipt is recognised once, applied to open invoices (selected first, then oldest first) and any excess is credited to Oasis Wallet. Nothing is refunded automatically.">
@@ -163,7 +163,7 @@ function ReceiptSection({ companyId, canApprove, actorKey, invoices }: { company
         submitLabel="Post receipt" onDone={bump}
         run={async (v, k) => {
           const amountMinor = rupeesToMinor(v.amount); if (amountMinor === null || amountMinor <= 0) throw new Error("Enter a valid rupee amount");
-          const selected = (v.selected ?? "").split(",").map(s => s.trim()).filter(Boolean);
+          const selected = (v.selected || "").split(",").map(s => s.trim()).filter(Boolean);
           const r = await postReceipt({ companyId, bankReference: v.bank, amountMinor, receivedOn: v.date, proofEvidenceReference: v.proof, verificationEvidenceReference: v.verification, selectedInvoiceIds: selected, idempotencyKey: k });
           return { tone: "ok", text: `Core posted ${inr(r.amountMinor)}: ${inr(r.appliedMinor)} applied to ${r.allocations.length} invoice(s), ${inr(r.walletCreditMinor)} credited to wallet. No refund was made.${r.alreadyApplied ? " (Already posted.)" : ""}` };
         }} />
@@ -181,7 +181,7 @@ const STATE_NOTE: Partial<Record<string, string>> = {
 };
 function OfflineSection({ companyId, canApprove, actorKey }: { companyId: string; canApprove: boolean; actorKey: string }) {
   const [refresh, setRefresh] = useState(0);
-  const bump = useCallback(() => setRefresh(n => n + 1), []);
+  const bump = useCallback(() => { setRefresh(n => n + 1); }, []);
   const load = useCallback(() => listOfflineWorkflow(companyId), [companyId]);
   const result = useRead<OfflineWorkflowRow[]>(`${actorKey}:${companyId}`, refresh, load);
   return <Section title="Cash, cheque and demand draft collections" note="A declaration is not a receipt. In-hand cash and cheques need the collecting staff member to confirm their own custody, then an independent Finance review.">
@@ -226,7 +226,7 @@ function OfflineSection({ companyId, canApprove, actorKey }: { companyId: string
 // ---------------------------------------------------------------- Credit exposure, due dates and exceptions
 function CreditSection({ companyId, canApprove, actorKey, invoices }: { companyId: string; canApprove: boolean; actorKey: string; invoices: RepaymentRow[] }) {
   const [refresh, setRefresh] = useState(0);
-  const bump = useCallback(() => setRefresh(n => n + 1), []);
+  const bump = useCallback(() => { setRefresh(n => n + 1); }, []);
   const load = useCallback(() => getCreditExposure(companyId), [companyId]);
   const result = useRead<CreditExposure>(`${actorKey}:${companyId}`, refresh, load);
   return <Section title="Revolving credit exposure and due dates" note="Sanctioned credit is not repayment. New exposure is limited to the sanctioned limit and blocked by overdue or unconfirmed due dates unless Finance records a governed exception.">
@@ -249,7 +249,7 @@ function CreditSection({ companyId, canApprove, actorKey, invoices }: { companyI
         fields={[{ name: "invoice", label: "Final invoice (ID)" }, { name: "date", label: "Due date", kind: "date" }, { name: "days", label: "Credit days (leave empty for an explicit commercial date)", kind: "number", optional: true }, REASON, EVIDENCE]}
         submitLabel="Set due date" onDone={bump}
         run={async (v, k) => {
-          const days = (v.days ?? "").trim();
+          const days = (v.days || "").trim();
           const r = await setInvoiceDueDate({ finalInvoiceId: v.invoice.trim(), dueDate: v.date, basis: days ? "credit_days" : "commercial_version", creditDays: days ? Number(days) : null, reason: v.reason, evidenceReference: v.evidence, idempotencyKey: k });
           return { tone: "ok", text: `Core recorded due date version ${r.version}.` };
         }} />

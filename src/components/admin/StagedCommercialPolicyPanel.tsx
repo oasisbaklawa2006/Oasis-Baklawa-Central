@@ -34,7 +34,10 @@ function CompanyPolicyDetail({companyId,editable,showWallet}:{companyId:string;e
   const load=useCallback(async()=>{
     const request=++seq.current;
     setLoading(true);setPolicy(null);setWallet(null);setError(null);setWalletError(null);
-    const [p,w]=await Promise.allSettled([getStagedPolicy(companyId),...(showWallet?[listWalletWithdrawals(companyId)]:[])]);
+    const settled=await Promise.allSettled([getStagedPolicy(companyId),...(showWallet?[listWalletWithdrawals(companyId)]:[])]);
+    const p=settled[0];
+    // The withdrawal read is only requested when the wallet queue is shown, so it may be absent.
+    const w:PromiseSettledResult<unknown>|undefined=settled[1];
     if(seq.current!==request)return;
     if(p.status==="fulfilled"){
       const fresh=p.value as StagedPolicy;
@@ -82,9 +85,9 @@ function CompanyPolicyDetail({companyId,editable,showWallet}:{companyId:string;e
             {Object.entries(TIER_LABELS).map(([value,label])=><option key={value} value={value}>{label}</option>)}
           </select>
         </label>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={production} disabled={saving||tier==="priority"} onChange={e=>setProduction(e.target.checked)}/>Permit production without advance (staged policy)</label>
-        <label className="text-sm">Approval reason<input className="block w-full rounded-md border bg-background p-2" value={reason} maxLength={512} disabled={saving} onChange={e=>setReason(e.target.value)}/></label>
-        <label className="text-sm">Approval evidence reference<input className="block w-full rounded-md border bg-background p-2" value={evidence} maxLength={256} disabled={saving} onChange={e=>setEvidence(e.target.value)}/></label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={production} disabled={saving||tier==="priority"} onChange={e=>{setProduction(e.target.checked);}}/>Permit production without advance (staged policy)</label>
+        <label className="text-sm">Approval reason<input className="block w-full rounded-md border bg-background p-2" value={reason} maxLength={512} disabled={saving} onChange={e=>{setReason(e.target.value);}}/></label>
+        <label className="text-sm">Approval evidence reference<input className="block w-full rounded-md border bg-background p-2" value={evidence} maxLength={256} disabled={saving} onChange={e=>{setEvidence(e.target.value);}}/></label>
         <Button type="button" disabled={saving||loading||!reason.trim()||!evidence.trim()} onClick={()=>void save()}>{saving?"Recording…":"Record staged policy"}</Button>
       </div>}
     </>}
@@ -107,7 +110,7 @@ export function StagedCommercialPolicyPanel({companies,allowEdit=false,showWalle
   const editable=allowEdit&&MANAGEMENT.has(normalized);
   return <section className="rounded-xl border bg-card p-4 space-y-3" aria-label="Staged commercial policy">
     <label className="block text-sm font-medium">Inspect customer commercial policy
-      <select value={company?.id??""} onChange={e=>setSelected(e.target.value)} className="mt-1 block w-full rounded-md border bg-background p-2">
+      <select value={company?.id??""} onChange={e=>{setSelected(e.target.value);}} className="mt-1 block w-full rounded-md border bg-background p-2">
         <option value="">Select company</option>
         {companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
       </select>
