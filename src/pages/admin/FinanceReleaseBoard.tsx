@@ -28,6 +28,8 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
+import { AcceptedOrderPolicyPanel } from "@/components/admin/OaFinPay002ReviewPanels";
+import { StagedCommercialPolicyPanel, financeCompanyOptions } from "@/components/admin/StagedCommercialPolicyPanel";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /** Matches spec roles in DB form: finance_exec → FINANCE_EXEC, cmd → OWNER, director tier → FINANCE_HEAD. */
@@ -52,6 +54,7 @@ function isReadyTabOrderStatus(st: string): boolean {
 
 interface BoardOrder {
   id: string;
+  company_id?: string | null;
   status: string;
   payment_status: string | null;
   sales_order_value: number | null;
@@ -111,7 +114,7 @@ const FinanceReleaseBoard = () => {
     setLoading(true);
 
     const baseSelect =
-      "id, status, payment_status, sales_order_value, advance_required, advance_paid, created_at, payment_receipt_url, payment_rejection_reason, tracking_number, actual_despatch_date, company:companies(business_name)";
+      "id, status, payment_status, sales_order_value, advance_required, advance_paid, created_at, payment_receipt_url, payment_rejection_reason, tracking_number, actual_despatch_date, company_id, company:companies(business_name)";
 
     const [aq, rq, pq, dq] = await Promise.all([
       supabase
@@ -463,6 +466,8 @@ const FinanceReleaseBoard = () => {
         <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Refreshing…</p>
       ) : null}
 
+      <StagedCommercialPolicyPanel companies={financeCompanyOptions([...awaiting,...ready,...inProduction,...dispatchReady])} actionSections={["credit"]} />
+
       <Tabs defaultValue="awaiting" className="w-full">
         <TabsList className="flex flex-wrap h-auto gap-1 bg-muted p-1">
           <TabsTrigger value="awaiting" className="gap-1.5 text-xs">
@@ -685,6 +690,7 @@ const FinanceReleaseBoard = () => {
               Confirm against UTR references and uploaded proof before advancing the Golden Pipeline.
             </DialogDescription>
           </DialogHeader>
+          {reviewOrder&&<AcceptedOrderPolicyPanel orderId={reviewOrder.id} companyId={reviewOrder.company_id}/>}
           {reviewOrder && (
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-y-contain px-6 py-4">
               <div>
