@@ -191,6 +191,9 @@ const AdminFinance = () => {
   const [orders, setOrders] = useState<FinanceOrder[]>([]);
   // Policy management must reach companies that have no orders yet, so the picker is not derived from the order queue alone.
   const [policyCompanies, setPolicyCompanies] = useState<{ id: string; name: string }[]>([]);
+  const [policyCompanyError, setPolicyCompanyError] = useState<string | null>(null);
+  const [policyCompanyLoading, setPolicyCompanyLoading] = useState(false);
+  const [policyCompanyRetry, setPolicyCompanyRetry] = useState(0);
   const [creditRequests, setCreditRequests] = useState<CreditRequest[]>([]);
   const [returnRecords, setReturnRecords] = useState<ReturnRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -541,12 +544,24 @@ const AdminFinance = () => {
   }, []);
 
   useEffect(() => {
+    let current = true;
+    setPolicyCompanies([]);
+    setPolicyCompanyError(null);
+    setPolicyCompanyLoading(true);
     void (async () => {
-      const { data, error } = await supabase.from("companies").select("id, business_name").order("business_name", { ascending: true }).limit(2000);
-      if (error) return;
-      setPolicyCompanies((data ?? []).filter((c) => c.id).map((c) => ({ id: c.id as string, name: (c.business_name as string | null) ?? (c.id as string) })));
+      try {
+        const { data, error } = await supabase.from("companies").select("id, business_name").order("business_name", { ascending: true }).limit(2000);
+        if (!current) return;
+        if (error) throw error;
+        setPolicyCompanies((data ?? []).filter((c) => c.id).map((c) => ({ id: c.id as string, name: (c.business_name as string | null) ?? (c.id as string) })));
+      } catch {
+        if (current) setPolicyCompanyError("Company discovery unavailable. Companies from existing orders remain available; retry to include companies without orders.");
+      } finally {
+        if (current) setPolicyCompanyLoading(false);
+      }
     })();
-  }, []);
+    return () => { current = false; };
+  }, [policyCompanyRetry, user?.id]);
 
   const mergedPolicyCompanies = useMemo(() => {
     const byId = new Map(financeCompanyOptions(orders).map((c) => [c.id, c]));
@@ -1013,7 +1028,12 @@ const AdminFinance = () => {
           ))}
         </div>
 
-        <div className="mt-6"><StagedCommercialPolicyPanel companies={mergedPolicyCompanies} allowEdit showWallet actionSections={["beneficiaries","receipts","offline","credit"]} /></div>
+        <div className="mt-6 space-y-2">
+          {policyCompanyLoading&&<p role="status" className="text-sm text-muted-foreground">Loading companies…</p>}
+          {policyCompanyError&&<div className="flex flex-wrap items-center gap-2"><p role="alert" className="text-sm text-destructive">{policyCompanyError}</p>
+            <Button type="button" variant="outline" size="sm" onClick={()=>setPolicyCompanyRetry(n=>n+1)}>Retry company discovery</Button></div>}
+          <StagedCommercialPolicyPanel companies={mergedPolicyCompanies} allowEdit showWallet actionSections={["beneficiaries","receipts","offline","credit"]} />
+        </div>
 
         {/* ZERO-VALUE RESTORE SECTION */}
         {zeroValueOrders.length > 0 && (
