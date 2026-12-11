@@ -89,7 +89,7 @@ describe("receipts conserve value and never refund", () => {
 
 describe("offline cash, cheque and dishonour outcomes", () => {
   const cash = { declarationId: A, reason: "ok", evidenceReference: "ev", eventKey: KEY };
-  const verified = { ...cash, action: "verify" as const, payerIdentityKey: "payer-key-001", noEvent: true };
+  const verified = { ...cash, action: "verify" as const, payerIdentityKey: "payer-key-001", noEvent: true, bankDepositReference: "HANDOVER-001" };
   it("needs a legal payer identity to verify cash", async () => {
     const rpc = ok({});
     await expect(reviewCash({ ...cash, action: "verify" }, rpc)).rejects.toThrow("payer");
@@ -107,8 +107,8 @@ describe("offline cash, cheque and dishonour outcomes", () => {
     const rpc = ok({ declaration_id: A, state: "posted", receipt_id: B, already_applied: false });
     await reviewCash({ ...verified, bankDepositReference: " SLIP-DEP-0001 " }, rpc);
     expect(rpc.rpc).toHaveBeenLastCalledWith("review_offline_cash_v1", expect.objectContaining({ p_no_event_confirmed: true, p_event_ref: null, p_bank_deposit_reference: "SLIP-DEP-0001" }));
-    await reviewCash({ ...cash, action: "verify", payerIdentityKey: "payer-key-001", eventRef: "event-wedding-1" }, rpc);
-    expect(rpc.rpc).toHaveBeenLastCalledWith("review_offline_cash_v1", expect.objectContaining({ p_no_event_confirmed: false, p_event_ref: "event-wedding-1", p_bank_deposit_reference: null }));
+    await reviewCash({ ...cash, action: "verify", payerIdentityKey: "payer-key-001", eventRef: "event-wedding-1", bankDepositReference: "HANDOVER-002" }, rpc);
+    expect(rpc.rpc).toHaveBeenLastCalledWith("review_offline_cash_v1", expect.objectContaining({ p_no_event_confirmed: false, p_event_ref: "event-wedding-1", p_bank_deposit_reference: "HANDOVER-002" }));
   });
   it("treats a statutory block as blocked, never as a posted receipt", async () => {
     const result = await reviewCash(verified, ok({ declaration_id: A, state: "cash_exception", blocked: true, already_applied: false }));
@@ -154,7 +154,7 @@ describe("credit exposure facts", () => {
     await expect(setInvoiceDueDate({ finalInvoiceId: A, dueDate: "2026-12-31", basis: "commercial_version", creditDays: 30, reason: "r", evidenceReference: "e", idempotencyKey: KEY }, rpc)).rejects.toThrow();
     await expect(reserveCreditExposure({ finalInvoiceId: A, evidenceReference: "e", idempotencyKey: KEY, overdueExceptionReason: "too short" }, rpc)).rejects.toThrow("10 characters");
     expect(rpc.rpc).not.toHaveBeenCalled();
-    await expect(reserveCreditExposure({ finalInvoiceId: A, evidenceReference: "e", idempotencyKey: KEY, overdueExceptionReason: "Director approved shipment" }, ok({ reservation_id: B, amount_minor: 300000, state: "active", exception_id: C, already_applied: false }))).resolves.toMatchObject({ withException: true });
+    await expect(reserveCreditExposure({ finalInvoiceId: A, evidenceReference: "e", idempotencyKey: KEY, overdueExceptionReason: "Director approved shipment" }, ok({ reservation_id: B, amount_minor: 300000, state: "active", exception_id: C, expires_at: null, valid_for_clearance: true, already_applied: false }))).resolves.toMatchObject({ withException: true });
   });
 });
 
@@ -169,4 +169,11 @@ describe("repayment review keeps credit separate and reads real due dates", () =
     await expect(getRepaymentReview(C, ok(review({ ...line, due_date_confirmed: false })))).rejects.toThrow();
     await expect(getRepaymentReview(C, ok(review({ ...line, due_date: "31/12/2026" })))).rejects.toThrow();
   });
+});
+
+it("requires a verified handover reference and distinguishes an expired reservation replay", async () => {
+  const rpc = ok({});
+  await expect(reviewCash({ declarationId: A, action: "verify", reason: "ok", evidenceReference: "ev", eventKey: KEY, payerIdentityKey: "payer-key-001", noEvent: true }, rpc)).rejects.toThrow("handover");
+  expect(rpc.rpc).not.toHaveBeenCalled();
+  await expect(reserveCreditExposure({ finalInvoiceId: A, evidenceReference: "e", idempotencyKey: KEY }, ok({ reservation_id: B, amount_minor: 300000, state: "active", exception_id: null, expires_at: "2026-12-10T10:00:00Z", valid_for_clearance: false, already_applied: true }))).resolves.toMatchObject({ validForClearance: false, alreadyApplied: true, expiresAt: "2026-12-10T10:00:00Z" });
 });
