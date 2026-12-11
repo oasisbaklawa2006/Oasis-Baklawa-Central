@@ -180,11 +180,15 @@ it("requires a verified handover reference and distinguishes an expired reservat
 
 describe("Wave 1 exact Core contract boundaries", () => {
   const cash = { declarationId: A, action: "verify" as const, reason: "verified evidence", evidenceReference: "evidence", eventKey: KEY, payerIdentityKey: "payer-001", noEvent: true, bankDepositReference: "DEPOSIT-001" };
-  it("distinguishes date, event, statutory and unknown cash exceptions", async () => {
-    for (const reason of ["OFFLINE_COLLECTION_DATE_VERIFICATION_REQUIRED", "OFFLINE_COLLECTION_EVENT_DETERMINATION_REQUIRED", undefined, "NEW_CORE_REASON"]) {
-      const result = await reviewCash(cash, ok({ declaration_id: A, state: "cash_exception", blocked: true, hold_reason: reason, already_applied: false }));
-      expect(result).toMatchObject({ blocked: true, receiptId: null, holdReason: reason === "NEW_CORE_REASON" ? "UNKNOWN_CORE_CASH_EXCEPTION" : reason ?? null });
-    }
+  it.each([
+    { reason: "OFFLINE_COLLECTION_DATE_VERIFICATION_REQUIRED", expected: "OFFLINE_COLLECTION_DATE_VERIFICATION_REQUIRED" },
+    { reason: "OFFLINE_COLLECTION_EVENT_DETERMINATION_REQUIRED", expected: "OFFLINE_COLLECTION_EVENT_DETERMINATION_REQUIRED" },
+    { reason: undefined, expected: null },
+    { reason: null, expected: null },
+    { reason: "NEW_CORE_REASON", expected: "UNKNOWN_CORE_CASH_EXCEPTION" },
+  ])("maps cash exception $reason to $expected", async ({ reason, expected }) => {
+    const result = await reviewCash(cash, ok({ declaration_id: A, state: "cash_exception", blocked: true, hold_reason: reason, already_applied: false }));
+    expect(result).toMatchObject({ blocked: true, receiptId: null, holdReason: expected });
   });
   const recovery = { declarationId: A, receiptId: B, expectedMinor: 60000, amountMinor: 60000, bankReference: "NEW-BANK-001", receivedOn: "2026-12-11", reason: "replacement", evidenceReference: "bank evidence", eventKey: KEY };
   const result = { declaration_id: A, state: "dishonoured", reconciled: true, receipt_id: B, recovered_minor: 60000, already_applied: false };

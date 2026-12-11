@@ -120,6 +120,17 @@ export async function confirmCustody(i: { declarationId: string; reason: string;
   const r = object(await call(rpc, "confirm_offline_custody_v1", { p_declaration_id: i.declarationId, p_reason: i.reason.trim(), p_evidence_reference: i.evidenceReference.trim(), p_event_key: i.eventKey }));
   return { state: confirmState(r, i.declarationId, ["custody_confirmed"]) };
 }
+type CashExceptionReason = "OFFLINE_COLLECTION_EVENT_DETERMINATION_REQUIRED" | "OFFLINE_COLLECTION_DATE_VERIFICATION_REQUIRED" | "UNKNOWN_CORE_CASH_EXCEPTION" | null;
+function cashExceptionReason(state: OfflineState, reason: unknown): CashExceptionReason {
+  if (state !== "cash_exception" || reason == null) return null;
+  switch (reason) {
+    case "OFFLINE_COLLECTION_EVENT_DETERMINATION_REQUIRED":
+    case "OFFLINE_COLLECTION_DATE_VERIFICATION_REQUIRED":
+      return reason;
+    default:
+      return "UNKNOWN_CORE_CASH_EXCEPTION";
+  }
+}
 export async function reviewCash(i: { declarationId: string; action: "verify" | "reject"; reason: string; evidenceReference: string; eventKey: string; payerIdentityKey?: string; eventRef?: string; noEvent?: boolean; bankDepositReference?: string }, rpc: RpcClient = client) {
   need(uuid(i.declarationId) && (i.action === "verify" || i.action === "reject") && text(i.reason, 512) && text(i.evidenceReference, 256) && KEY.test(i.eventKey));
   const payer = i.payerIdentityKey?.trim().toLowerCase();
@@ -135,9 +146,7 @@ export async function reviewCash(i: { declarationId: string; action: "verify" | 
   const state = confirmState(r, i.declarationId, i.action === "reject" ? ["rejected"] : ["posted", "cash_exception"]);
   // Core omits hold_reason for the statutory aggregate limit. An unfamiliar reason is never a threshold diagnosis.
   if (state === "cash_exception" && r.blocked !== true) throw new Error("Core did not confirm the cash exception");
-  const holdReason = state !== "cash_exception" || r.hold_reason == null ? null
-    : r.hold_reason === "OFFLINE_COLLECTION_EVENT_DETERMINATION_REQUIRED" || r.hold_reason === "OFFLINE_COLLECTION_DATE_VERIFICATION_REQUIRED"
-      ? r.hold_reason : "UNKNOWN_CORE_CASH_EXCEPTION";
+  const holdReason = cashExceptionReason(state, r.hold_reason);
   return { state, blocked: state === "cash_exception", holdReason, receiptId: state === "posted" ? (uuid(r.receipt_id) ? r.receipt_id : (() => { throw new Error("Core did not return the posted receipt"); })()) : null };
 }
 export async function markChequeDeposited(i: { declarationId: string; evidenceReference: string; eventKey: string }, rpc: RpcClient = client) {
@@ -231,8 +240,8 @@ export async function reconcileDishonourHold(i: DishonourRecoveryInput, rpc: Rpc
     p_declaration_id: i.declarationId, p_bank_reference: bank, p_amount_minor: i.amountMinor,
     p_received_on: i.receivedOn, p_reason: i.reason.trim(), p_evidence_reference: i.evidenceReference.trim(), p_event_key: i.eventKey,
   }));
-  if (confirmState(r, i.declarationId, ["dishonoured"]) !== "dishonoured" || r.reconciled !== true
-    || r.receipt_id !== i.receiptId || minor(r.recovered_minor) !== i.expectedMinor) {
+  confirmState(r, i.declarationId, ["dishonoured"]);
+  if (r.reconciled !== true || r.receipt_id !== i.receiptId || minor(r.recovered_minor) !== i.expectedMinor) {
     throw new Error("Core did not confirm the exact replacement receipt");
   }
   return { declarationId: i.declarationId, receiptId: i.receiptId, recoveredMinor: i.expectedMinor, alreadyApplied: flag(r.already_applied) };
@@ -249,8 +258,8 @@ export async function proposeFinalInvoiceCreditTerm(i: CreditTermProposalInput, 
     p_final_invoice_id: i.finalInvoiceId, p_credit_days: i.creditDays, p_reason: i.reason.trim(),
     p_evidence_reference: i.evidenceReference.trim(), p_request_key: i.requestKey,
   });
-  need(uuid(id), "Core did not confirm a proposal identity");
-  return { proposalId: id as string };
+  if (!uuid(id)) throw new Error("Core did not confirm a proposal identity");
+  return { proposalId: id };
 }
 
 // Only a future authorized Core proposal projection may supply this record.
