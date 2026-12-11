@@ -46,6 +46,8 @@ describe("beneficiary and withdrawal decisions are confirmed by Core", () => {
     await expect(decideWithdrawal({ ...base, action: "confirm_paid" }, ok({}))).rejects.toThrow();
     await expect(decideWithdrawal({ ...base, action: "reserve", bankReference: "BANK1" }, ok({}))).rejects.toThrow();
     await expect(decideWithdrawal({ ...base, action: "confirm_paid", bankReference: "BANK1" }, ok({ request_id: A, status: "paid", already_applied: false }))).resolves.toMatchObject({ status: "paid" });
+    await expect(decideWithdrawal({ ...base, action: "cancel" }, ok({ request_id: A, status: "cancelled", already_applied: false }))).resolves.toMatchObject({ status: "cancelled" });
+    await expect(decideWithdrawal({ ...base, action: "cancel" }, ok({ request_id: A, status: "reserved", already_applied: false }))).rejects.toThrow("did not confirm");
   });
   it("does not accept a wrong outcome but tolerates an idempotent replay at a later status", async () => {
     const base = { requestId: A, action: "reserve" as const, reason: "ok", evidenceReference: "ev", eventKey: KEY };
@@ -87,20 +89,35 @@ describe("receipts conserve value and never refund", () => {
 
 describe("offline cash, cheque and dishonour outcomes", () => {
   const cash = { declarationId: A, reason: "ok", evidenceReference: "ev", eventKey: KEY };
+  const verified = { ...cash, action: "verify" as const, payerIdentityKey: "payer-key-001", noEvent: true };
   it("needs a legal payer identity to verify cash", async () => {
     const rpc = ok({});
     await expect(reviewCash({ ...cash, action: "verify" }, rpc)).rejects.toThrow("payer");
     await expect(reviewCash({ ...cash, action: "verify", payerIdentityKey: "short" }, rpc)).rejects.toThrow("payer");
     expect(rpc.rpc).not.toHaveBeenCalled();
   });
+  it("needs a linked event or an explicit no-event determination, and a sane deposit reference", async () => {
+    const rpc = ok({});
+    await expect(reviewCash({ ...cash, action: "verify", payerIdentityKey: "payer-key-001" }, rpc)).rejects.toThrow("no event");
+    await expect(reviewCash({ ...verified, eventRef: "event-wedding-1" }, rpc)).rejects.toThrow("no event");
+    await expect(reviewCash({ ...verified, bankDepositReference: "x" }, rpc)).rejects.toThrow("deposit");
+    expect(rpc.rpc).not.toHaveBeenCalled();
+  });
+  it("sends the determination and the verified deposit reference to Core", async () => {
+    const rpc = ok({ declaration_id: A, state: "posted", receipt_id: B, already_applied: false });
+    await reviewCash({ ...verified, bankDepositReference: " SLIP-DEP-0001 " }, rpc);
+    expect(rpc.rpc).toHaveBeenLastCalledWith("review_offline_cash_v1", expect.objectContaining({ p_no_event_confirmed: true, p_event_ref: null, p_bank_deposit_reference: "SLIP-DEP-0001" }));
+    await reviewCash({ ...cash, action: "verify", payerIdentityKey: "payer-key-001", eventRef: "event-wedding-1" }, rpc);
+    expect(rpc.rpc).toHaveBeenLastCalledWith("review_offline_cash_v1", expect.objectContaining({ p_no_event_confirmed: false, p_event_ref: "event-wedding-1", p_bank_deposit_reference: null }));
+  });
   it("treats a statutory block as blocked, never as a posted receipt", async () => {
-    const result = await reviewCash({ ...cash, action: "verify", payerIdentityKey: "payer-key-001" }, ok({ declaration_id: A, state: "cash_exception", blocked: true, already_applied: false }));
+    const result = await reviewCash(verified, ok({ declaration_id: A, state: "cash_exception", blocked: true, already_applied: false }));
     expect(result).toMatchObject({ state: "cash_exception", blocked: true, receiptId: null });
-    await expect(reviewCash({ ...cash, action: "verify", payerIdentityKey: "payer-key-001" }, ok({ declaration_id: A, state: "cash_exception", already_applied: false }))).rejects.toThrow();
+    await expect(reviewCash(verified, ok({ declaration_id: A, state: "cash_exception", already_applied: false }))).rejects.toThrow();
   });
   it("requires the receipt for a posted cash decision and a cleared cheque", async () => {
-    await expect(reviewCash({ ...cash, action: "verify", payerIdentityKey: "payer-key-001" }, ok({ declaration_id: A, state: "posted", receipt_id: B, already_applied: false }))).resolves.toMatchObject({ receiptId: B });
-    await expect(reviewCash({ ...cash, action: "verify", payerIdentityKey: "payer-key-001" }, ok({ declaration_id: A, state: "posted", already_applied: false }))).rejects.toThrow("receipt");
+    await expect(reviewCash(verified, ok({ declaration_id: A, state: "posted", receipt_id: B, already_applied: false }))).resolves.toMatchObject({ receiptId: B });
+    await expect(reviewCash(verified, ok({ declaration_id: A, state: "posted", already_applied: false }))).rejects.toThrow("receipt");
     await expect(realizeCheque({ declarationId: A, bankReference: "CLR-0001", clearedOn: "2026-12-09", clearingEvidenceReference: "stmt", eventKey: KEY }, ok({ declaration_id: A, state: "realized", already_applied: false }))).rejects.toThrow("receipt");
   });
   it("types a completed reversal and a hold differently", async () => {

@@ -151,8 +151,9 @@ describe("offline collections", () => {
     client.reviewCash.mockResolvedValue({ state: "cash_exception", blocked: true, receiptId: null });
     render(<OaFinPay002ActionCenter companyId={company} sections={["offline"]} />);
     await open("Verify and post cash");
-    fill("Legal payer identity key", "payer-key-001"); fill("Reason", "slip matched"); fill("Evidence reference", "stmt");
+    fill("Legal payer identity key", "payer-key-001"); fill("Linked event", "none"); fill("Verified bank deposit reference", "SLIP-DEP-0001"); fill("Reason", "slip matched"); fill("Evidence reference", "stmt");
     fireEvent.click(screen.getByRole("button", { name: "Verify and post" }));
+    expect(client.reviewCash).toHaveBeenCalledWith(expect.objectContaining({ noEvent: true, eventRef: undefined, bankDepositReference: "SLIP-DEP-0001" }));
     expect(await screen.findByTestId("governed-action-warn")).toHaveTextContent("Not accepted: Core blocked this cash at the statutory limit");
     expect(screen.queryByTestId("governed-action-ok")).not.toBeInTheDocument();
   });

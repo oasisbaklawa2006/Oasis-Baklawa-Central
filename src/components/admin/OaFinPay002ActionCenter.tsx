@@ -111,7 +111,7 @@ function Section({ title, note, children }: { title: string; note: string; child
 // ---------------------------------------------------------------- Beneficiaries and wallet withdrawals
 const WITHDRAWAL_STEPS: Partial<Record<string, { action: WithdrawalAction; label: string; bank?: boolean }[]>> = {
   requested: [{ action: "reserve", label: "Reserve funds" }, { action: "reject", label: "Reject request" }],
-  reserved: [{ action: "authorize_payout", label: "Authorize payout (independent approver)" }],
+  reserved: [{ action: "authorize_payout", label: "Authorize payout (independent approver)" }, { action: "cancel", label: "Cancel before payout (releases the reservation)" }],
   payout_pending: [{ action: "confirm_paid", label: "Confirm bank payout", bank: true }, { action: "confirm_failed", label: "Confirm payout failed (restores wallet)" }],
 };
 function BeneficiarySection({ companyId, canApprove, actorKey, refresh, bump }: { companyId: string; canApprove: boolean; actorKey: string; refresh: number; bump: () => void }) {
@@ -137,6 +137,7 @@ function BeneficiarySection({ companyId, canApprove, actorKey, refresh, bump }: 
     <ReadStatus result={wd} />
     {wd.state === "ready" && (wd.value.length === 0 ? <p className="text-xs text-muted-foreground">No withdrawal requests returned by Core.</p> : wd.value.map(w => <div key={w.requestId} className="rounded-md border p-2 space-y-2" data-testid="withdrawal-row">
       <p className="text-sm">{inr(w.amountMinor)} · {w.destinationReference} · <span className="font-medium">{w.status.replace(/_/g, " ")}</span></p>
+      <p className="text-xs text-muted-foreground break-all" data-testid="withdrawal-beneficiary">Beneficiary {w.beneficiaryId}{w.beneficiaryProofReference ? ` · proof ${w.beneficiaryProofReference}` : ""}</p>
       {canApprove && (WITHDRAWAL_STEPS[w.status] ?? []).map(step => <GovernedAction key={step.action} title={step.label} fields={step.bank ? [REASON, EVIDENCE, { name: "bank", label: "Bank payout reference" }] : [REASON, EVIDENCE]} submitLabel={step.label} onDone={bump}
         run={async (v, k) => { const r = await decideWithdrawal({ requestId: w.requestId, action: step.action, reason: v.reason, evidenceReference: v.evidence, eventKey: k, bankReference: step.bank ? v.bank : undefined }); return { tone: "ok", text: `Core confirmed status: ${r.status.replace(/_/g, " ")}.` }; }} />)}
     </div>))}
@@ -190,10 +191,13 @@ function OfflineSection({ companyId, canApprove, actorKey, refresh, bump }: { co
           fields={[REASON, EVIDENCE]} submitLabel="Confirm custody" onDone={bump}
           run={async (v, k) => { await confirmCustody({ declarationId: d.declarationId, reason: v.reason, evidenceReference: v.evidence, eventKey: k }); return { tone: "ok", text: "Core recorded you as the collector." }; }} />}
         {canApprove && cash && (open || d.state === "cash_exception") && <>
-          {open && <GovernedAction title="Verify and post cash" hint="Needs the legal payer identity for the statutory cash check. Core blocks the entry if it would reach ₹2,00,000."
-            fields={[{ name: "payer", label: "Legal payer identity key" }, { name: "event", label: "Linked event / occasion reference", optional: true }, REASON, EVIDENCE]} submitLabel="Verify and post" onDone={bump}
+          {open && <GovernedAction title="Verify and post cash" hint="Needs the legal payer identity for the statutory cash check, and either the linked event or NONE. Core blocks the entry if it would reach ₹2,00,000."
+            fields={[{ name: "payer", label: "Legal payer identity key" }, { name: "event", label: "Linked event / occasion reference (type NONE if this cash belongs to no event)" },
+              ...(d.mode === "branch_cash" ? [{ name: "deposit", label: "Verified bank deposit reference (from the bank slip)" }] : [{ name: "deposit", label: "Bank deposit reference (if already deposited)", optional: true }]), REASON, EVIDENCE]} submitLabel="Verify and post" onDone={bump}
             run={async (v, k) => {
-              const r = await reviewCash({ declarationId: d.declarationId, action: "verify", reason: v.reason, evidenceReference: v.evidence, eventKey: k, payerIdentityKey: v.payer, eventRef: v.event });
+              const noEvent = v.event.trim().toUpperCase() === "NONE";
+              const r = await reviewCash({ declarationId: d.declarationId, action: "verify", reason: v.reason, evidenceReference: v.evidence, eventKey: k, payerIdentityKey: v.payer,
+                eventRef: noEvent ? undefined : v.event, noEvent, bankDepositReference: v.deposit });
               return r.blocked ? { tone: "warn", text: "Not accepted: Core blocked this cash at the statutory limit and recorded it as an exception." } : { tone: "ok", text: "Core posted the cash receipt." };
             }} />}
           <GovernedAction title="Reject cash declaration" fields={[REASON, EVIDENCE]} submitLabel="Reject" onDone={bump}

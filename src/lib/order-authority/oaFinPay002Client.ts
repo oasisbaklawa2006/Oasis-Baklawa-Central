@@ -4,7 +4,7 @@ export type AdvanceTier = "zero" | "general" | "priority";
 export type RpcClient = { rpc(name: string, args: Record<string, unknown>): PromiseLike<{data:unknown;error:{message:string;code?:string}|null}> };
 const client = supabase as unknown as RpcClient;
 export type StagedPolicy = {companyId:string;version:number;tier:AdvanceTier;productionWithoutAdvance:boolean;runtimeEffective:false;reason:string|null};
-export type WithdrawalRow = {requestId:string;amountMinor:number;status:string;requestedAt:string;destinationReference:string};
+export type WithdrawalRow = {requestId:string;amountMinor:number;status:string;requestedAt:string;destinationReference:string;beneficiaryId:string;beneficiaryProofReference:string|null};
 export const uuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const isTier = (v:unknown): v is AdvanceTier => v === "zero" || v === "general" || v === "priority";
 export function minor(v:unknown):number {
@@ -59,19 +59,20 @@ export async function publishStagedPolicy(input:{companyId:string;expectedVersio
 }
 export async function listWalletWithdrawals(companyId:string,rpc:RpcClient=client):Promise<WithdrawalRow[]>{
   if(!uuid(companyId)) throw new Error("Valid company required");
-  const data=await call(rpc,"list_wallet_withdrawals_finance_v1",{p_company_id:companyId});
+  const data=await call(rpc,"list_wallet_withdrawals_finance_v2",{p_company_id:companyId});
   if(!Array.isArray(data)) throw new Error("Invalid wallet withdrawal queue");
   const ids=new Set<string>();
   return data.map(value=>{
     const row=object(value);
     if(!uuid(row.request_id)||ids.has(row.request_id)||typeof row.status!=="string"
-      ||!["requested","rejected","reserved","payout_pending","paid","payout_failed"].includes(row.status)
+      ||!["requested","rejected","reserved","payout_pending","paid","payout_failed","cancelled"].includes(row.status)
       ||typeof row.requested_at!=="string"||!Number.isFinite(Date.parse(row.requested_at))
-      ||typeof row.destination_reference!=="string") throw new Error("Invalid withdrawal record");
+      ||typeof row.destination_reference!=="string"||!uuid(row.beneficiary_id)
+      ||!(row.beneficiary_proof_reference===null||typeof row.beneficiary_proof_reference==="string")) throw new Error("Invalid withdrawal record");
     ids.add(row.request_id);
     const amountMinor=minor(row.amount_minor);
     if(amountMinor<=0) throw new Error("Invalid withdrawal amount");
-    return {requestId:row.request_id,amountMinor,status:row.status,requestedAt:row.requested_at,destinationReference:row.destination_reference};
+    return {requestId:row.request_id,amountMinor,status:row.status,requestedAt:row.requested_at,destinationReference:row.destination_reference,beneficiaryId:row.beneficiary_id,beneficiaryProofReference:typeof row.beneficiary_proof_reference==="string"?row.beneficiary_proof_reference:null};
   });
 }
 

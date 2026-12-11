@@ -43,8 +43,8 @@ export async function decideBeneficiary(i: { beneficiaryId: string; action: "ver
 }
 
 // ---------------------------------------------------------------- Wallet withdrawals
-export type WithdrawalAction = "reserve" | "reject" | "authorize_payout" | "confirm_paid" | "confirm_failed";
-const WITHDRAWAL_NEXT: Record<WithdrawalAction, string> = { reserve: "reserved", reject: "rejected", authorize_payout: "payout_pending", confirm_paid: "paid", confirm_failed: "payout_failed" };
+export type WithdrawalAction = "reserve" | "reject" | "authorize_payout" | "confirm_paid" | "confirm_failed" | "cancel";
+const WITHDRAWAL_NEXT: Record<WithdrawalAction, string> = { reserve: "reserved", reject: "rejected", authorize_payout: "payout_pending", confirm_paid: "paid", confirm_failed: "payout_failed", cancel: "cancelled" };
 export async function decideWithdrawal(i: { requestId: string; action: WithdrawalAction; reason: string; evidenceReference: string; eventKey: string; bankReference?: string }, rpc: RpcClient = client) {
   need(uuid(i.requestId) && i.action in WITHDRAWAL_NEXT && text(i.reason, 512) && text(i.evidenceReference, 256) && KEY.test(i.eventKey));
   const bank = i.bankReference?.trim();
@@ -120,12 +120,18 @@ export async function confirmCustody(i: { declarationId: string; reason: string;
   const r = object(await call(rpc, "confirm_offline_custody_v1", { p_declaration_id: i.declarationId, p_reason: i.reason.trim(), p_evidence_reference: i.evidenceReference.trim(), p_event_key: i.eventKey }));
   return { state: confirmState(r, i.declarationId, ["custody_confirmed"]) };
 }
-export async function reviewCash(i: { declarationId: string; action: "verify" | "reject"; reason: string; evidenceReference: string; eventKey: string; payerIdentityKey?: string; eventRef?: string }, rpc: RpcClient = client) {
+export async function reviewCash(i: { declarationId: string; action: "verify" | "reject"; reason: string; evidenceReference: string; eventKey: string; payerIdentityKey?: string; eventRef?: string; noEvent?: boolean; bankDepositReference?: string }, rpc: RpcClient = client) {
   need(uuid(i.declarationId) && (i.action === "verify" || i.action === "reject") && text(i.reason, 512) && text(i.evidenceReference, 256) && KEY.test(i.eventKey));
   const payer = i.payerIdentityKey?.trim().toLowerCase();
   need(i.action === "reject" || (payer !== undefined && payer.length >= 6 && payer.length <= 128), "A legal payer identity key (6 to 128 characters) is required to verify cash");
+  // Core's statutory event total is only authoritative when Finance says which it is: a linked event, or no event.
+  const event = i.eventRef?.trim() || undefined;
+  const deposit = i.bankDepositReference?.trim() || undefined;
+  need(i.action === "reject" || (event !== undefined) !== (i.noEvent === true), "State either the linked event reference or that this cash belongs to no event");
+  need(deposit === undefined || (deposit.length >= 6 && deposit.length <= 64), "The bank deposit reference must be 6 to 64 characters");
   const r = object(await call(rpc, "review_offline_cash_v1", { p_declaration_id: i.declarationId, p_action: i.action, p_reason: i.reason.trim(), p_evidence_reference: i.evidenceReference.trim(), p_event_key: i.eventKey,
-    p_payer_identity_key: i.action === "verify" ? payer : null, p_event_ref: i.eventRef?.trim() || null }));
+    p_payer_identity_key: i.action === "verify" ? payer : null, p_event_ref: event ?? null,
+    p_no_event_confirmed: i.action === "verify" && i.noEvent === true, p_bank_deposit_reference: i.action === "verify" ? deposit ?? null : null }));
   const state = confirmState(r, i.declarationId, i.action === "reject" ? ["rejected"] : ["posted", "cash_exception"]);
   // A statutory block is a normal, recorded outcome that must be shown as blocked, never as an accepted receipt.
   if (state === "cash_exception" && r.blocked !== true) throw new Error("Core did not confirm the cash exception");

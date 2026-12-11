@@ -28,6 +28,17 @@ describe("OA-FIN-PAY-002 governed staged client",()=>{
     rpc.rpc.mockResolvedValue({data:[],error:null});
     await expect(listWalletWithdrawals(company,rpc)).resolves.toEqual([]);
   });
+  it("reads the versioned Finance queue and keeps the exact beneficiary and proof",async()=>{
+    const request="55555555-5555-4555-8555-555555555555",beneficiary="66666666-6666-4666-8666-666666666666";
+    const base={request_id:request,amount_minor:20000,status:"cancelled",requested_at:"2026-12-10T10:00:00Z",destination_reference:"Holder / Bank / ****1234",beneficiary_id:beneficiary,beneficiary_proof_reference:"proof-1"};
+    const rpc={rpc:vi.fn().mockResolvedValue({data:[base],error:null})};
+    await expect(listWalletWithdrawals(company,rpc)).resolves.toEqual([{requestId:request,amountMinor:20000,status:"cancelled",requestedAt:"2026-12-10T10:00:00Z",destinationReference:"Holder / Bank / ****1234",beneficiaryId:beneficiary,beneficiaryProofReference:"proof-1"}]);
+    expect(rpc.rpc).toHaveBeenCalledWith("list_wallet_withdrawals_finance_v2",{p_company_id:company});
+    rpc.rpc.mockResolvedValue({data:[{...base,beneficiary_id:null}],error:null});
+    await expect(listWalletWithdrawals(company,rpc)).rejects.toThrow("Invalid withdrawal record");
+    rpc.rpc.mockResolvedValue({data:[{...base,beneficiary_proof_reference:null}],error:null});
+    await expect(listWalletWithdrawals(company,rpc)).resolves.toHaveLength(1);
+  });
 });
 
 describe("OA-FIN-PAY-002 accepted terms and review contracts",()=>{
