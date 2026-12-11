@@ -18,7 +18,7 @@ vi.mock("@/lib/order-authority/oaFinPay002Client", () => ({
 const client = vi.hoisted(() => ({
   listBeneficiaries: vi.fn(), decideBeneficiary: vi.fn(), decideWithdrawal: vi.fn(), listReceipts: vi.fn(), postReceipt: vi.fn(), creditInvoiceVariance: vi.fn(),
   listOfflineWorkflow: vi.fn(), confirmCustody: vi.fn(), reviewCash: vi.fn(), markChequeDeposited: vi.fn(), realizeCheque: vi.fn(), dishonourCheque: vi.fn(),
-  getCreditExposure: vi.fn(), setInvoiceDueDate: vi.fn(), reserveCreditExposure: vi.fn(), releaseCreditExposure: vi.fn(),
+  getCreditExposure: vi.fn(), setInvoiceDueDate: vi.fn(), reserveCreditExposure: vi.fn(), releaseCreditExposure: vi.fn(), reconcileDishonourHold: vi.fn(), proposeFinalInvoiceCreditTerm: vi.fn(),
 }));
 vi.mock("@/lib/order-authority/oaFinPay002ActionsClient", () => client);
 
@@ -145,7 +145,7 @@ describe("offline collections", () => {
   it("explains a statutory cash block and offers no further acceptance", async () => {
     client.listOfflineWorkflow.mockResolvedValue(offline("cash_exception", "branch_cash"));
     render(<OaFinPay002ActionCenter companyId={company} sections={["offline"]} />);
-    expect(await screen.findByTestId("offline-state-note")).toHaveTextContent("Blocked: cash did not pass the statutory ₹2,00,000 limit");
+    expect(await screen.findByTestId("offline-state-note")).toHaveTextContent("The list does not expose its reason");
     expect(screen.queryByText("Verify and post cash")).not.toBeInTheDocument();
     expect(screen.getByText("Reject cash declaration")).toBeInTheDocument();
   });
@@ -338,5 +338,75 @@ describe("company policy draft and sibling refresh", () => {
     expect(vi.mocked(getStagedPolicy).mock.calls.filter(([id])=>id===second)).toHaveLength(otherReads);
     fireEvent.change(screen.getByLabelText("Inspect customer commercial policy"), { target: { value: company } });
     await screen.findByText(/Version 2 ·/);
+  });
+});
+
+describe("Wave 1 Finance wiring", () => {
+  it.each([
+    ["OFFLINE_COLLECTION_DATE_VERIFICATION_REQUIRED", "collection date requires verification"],
+    ["OFFLINE_COLLECTION_EVENT_DETERMINATION_REQUIRED", "event determination is incomplete"],
+    [null, "blocked this cash at the statutory limit"],
+    ["UNKNOWN_CORE_CASH_EXCEPTION", "unrecognized cash exception"],
+  ])("reports the actual cash exception %s", async (holdReason, message) => {
+    client.listOfflineWorkflow.mockResolvedValue(offline("declared", "branch_cash"));
+    client.reviewCash.mockResolvedValue({ state: "cash_exception", blocked: true, holdReason, receiptId: null });
+    render(<OaFinPay002ActionCenter companyId={company} sections={["offline"]} />);
+    await open("Verify and post cash");
+    fill("Legal payer", "payer-001"); fill("Linked event", "NONE"); fill("Verified bank deposit", "DEPOSIT-001"); fill("Reason", "checked"); fill("Evidence reference", "ev");
+    fireEvent.click(screen.getByRole("button", { name: "Verify and post" }));
+    expect(await screen.findByTestId("governed-action-warn")).toHaveTextContent(message);
+    expect(screen.queryByTestId("governed-action-ok")).not.toBeInTheDocument();
+  });
+  it("requires confirmation and verified workflow readback for dishonour reconciliation", async () => {
+    const heldRow = { ...offline("dishonour_hold")[0], receiptId: company };
+    client.listOfflineWorkflow.mockResolvedValueOnce([heldRow]).mockResolvedValue([{ ...heldRow, state: "dishonoured" }]);
+    client.reconcileDishonourHold.mockResolvedValue({ declarationId: decl, receiptId: company, recoveredMinor: 60000, alreadyApplied: false });
+    render(<OaFinPay002ActionCenter companyId={company} sections={["offline"]} />);
+    await open("Reconcile dishonour with replacement funds");
+    fill("Replacement bank", "BANK-NEW-001"); fill("Replacement amount", "600"); fill("Replacement received", "2026-12-11");
+    fill("Reason", "replacement"); fill("Evidence reference", "statement");
+    const button = screen.getByRole("button", { name: "Reconcile dishonour" });
+    expect(button).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: /independently verified the full replacement/ }));
+    fireEvent.click(button);
+    expect(await screen.findByTestId("governed-action-ok")).toHaveTextContent("read back the dishonoured workflow");
+    expect(client.reconcileDishonourHold).toHaveBeenCalledWith(expect.objectContaining({ declarationId: decl, receiptId: company, amountMinor: 60000, expectedMinor: 60000 }));
+  });
+  it("does not confirm recovery when workflow readback is missing and retains the identical retry key", async () => {
+    const heldRow = { ...offline("dishonour_hold")[0], receiptId: company };
+    client.listOfflineWorkflow.mockResolvedValueOnce([heldRow]).mockResolvedValueOnce([]).mockResolvedValue([{ ...heldRow, state: "dishonoured" }]);
+    client.reconcileDishonourHold.mockResolvedValue({ declarationId: decl, receiptId: company, recoveredMinor: 60000, alreadyApplied: true });
+    render(<OaFinPay002ActionCenter companyId={company} sections={["offline"]} />);
+    await open("Reconcile dishonour with replacement funds");
+    fill("Replacement bank", "BANK-NEW-001"); fill("Replacement amount", "600"); fill("Replacement received", "2026-12-11");
+    fill("Reason", "replacement"); fill("Evidence reference", "statement");
+    fireEvent.click(screen.getByRole("checkbox", { name: /independently verified the full replacement/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Reconcile dishonour" }));
+    expect(await screen.findByTestId("governed-action-error")).toHaveTextContent("workflow readback is not confirmed");
+    expect(screen.queryByTestId("governed-action-ok")).not.toBeInTheDocument();
+    const key = client.reconcileDishonourHold.mock.calls[0][0].eventKey;
+    fireEvent.click(screen.getByRole("button", { name: "Reconcile dishonour" }));
+    expect(await screen.findByTestId("governed-action-ok")).toHaveTextContent("read back the dishonoured workflow");
+    expect(client.reconcileDishonourHold.mock.calls[1][0].eventKey).toBe(key);
+  });
+  it("proposes only a known company invoice after confirmation, without claiming sanction", async () => {
+    const invoice = { invoiceId: decl, orderId: company, invoiceNumber: "INV-1", currency: "INR", grossMinor: 100000, cashMinor: 0, walletMinor: 0, creditMinor: 0, unpaidMinor: 100000, adjustmentCount: 0, ambiguous: false, dueDateConfirmed: false, dueDate: null };
+    vi.mocked(getRepaymentReview).mockResolvedValueOnce({ rows: [invoice], truncated: false });
+    client.proposeFinalInvoiceCreditTerm.mockResolvedValue({ proposalId: company });
+    render(<OaFinPay002ActionCenter companyId={company} sections={["credit"]} />);
+    await open("Propose credit term — INV-1");
+    fill("Proposed credit days", "30"); fill("Reason", "verified terms"); fill("Evidence reference", "terms-evidence");
+    expect(screen.getByRole("button", { name: "Record proposal" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: /this is a proposal only/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Record proposal" }));
+    expect(await screen.findByTestId("governed-action-warn")).toHaveTextContent("no credit sanction or clearance confirmed");
+    expect(client.proposeFinalInvoiceCreditTerm).toHaveBeenCalledWith(expect.objectContaining({ finalInvoiceId: decl, creditDays: 30, requestKey: expect.any(String) }));
+    expect(screen.queryByTestId("governed-action-ok")).not.toBeInTheDocument();
+  });
+  it("holds credit approval without a trusted maker/checker read model and never calls approval by typed ID", async () => {
+    mockAuth = { user: { id: "manager" }, role: "OWNER" };
+    render(<OaFinPay002ActionCenter companyId={company} sections={["credit"]} />);
+    expect(await screen.findByTestId("credit-term-approval-held")).toHaveTextContent("No manual proposal-ID approval");
+    expect(screen.queryByRole("button", { name: "Approve credit term" })).not.toBeInTheDocument();
   });
 });

@@ -120,6 +120,17 @@ export async function confirmCustody(i: { declarationId: string; reason: string;
   const r = object(await call(rpc, "confirm_offline_custody_v1", { p_declaration_id: i.declarationId, p_reason: i.reason.trim(), p_evidence_reference: i.evidenceReference.trim(), p_event_key: i.eventKey }));
   return { state: confirmState(r, i.declarationId, ["custody_confirmed"]) };
 }
+type CashExceptionReason = "OFFLINE_COLLECTION_EVENT_DETERMINATION_REQUIRED" | "OFFLINE_COLLECTION_DATE_VERIFICATION_REQUIRED" | "UNKNOWN_CORE_CASH_EXCEPTION" | null;
+function cashExceptionReason(state: OfflineState, reason: unknown): CashExceptionReason {
+  if (state !== "cash_exception" || reason == null) return null;
+  switch (reason) {
+    case "OFFLINE_COLLECTION_EVENT_DETERMINATION_REQUIRED":
+    case "OFFLINE_COLLECTION_DATE_VERIFICATION_REQUIRED":
+      return reason;
+    default:
+      return "UNKNOWN_CORE_CASH_EXCEPTION";
+  }
+}
 export async function reviewCash(i: { declarationId: string; action: "verify" | "reject"; reason: string; evidenceReference: string; eventKey: string; payerIdentityKey?: string; eventRef?: string; noEvent?: boolean; bankDepositReference?: string }, rpc: RpcClient = client) {
   need(uuid(i.declarationId) && (i.action === "verify" || i.action === "reject") && text(i.reason, 512) && text(i.evidenceReference, 256) && KEY.test(i.eventKey));
   const payer = i.payerIdentityKey?.trim().toLowerCase();
@@ -133,9 +144,9 @@ export async function reviewCash(i: { declarationId: string; action: "verify" | 
     p_payer_identity_key: i.action === "verify" ? payer : null, p_event_ref: event ?? null,
     p_no_event_confirmed: i.action === "verify" && i.noEvent === true, p_bank_deposit_reference: i.action === "verify" ? deposit ?? null : null }));
   const state = confirmState(r, i.declarationId, i.action === "reject" ? ["rejected"] : ["posted", "cash_exception"]);
-  // A statutory block is a normal, recorded outcome that must be shown as blocked, never as an accepted receipt.
+  // Core omits hold_reason for the statutory aggregate limit. An unfamiliar reason is never a threshold diagnosis.
   if (state === "cash_exception" && r.blocked !== true) throw new Error("Core did not confirm the cash exception");
-  const holdReason = state === "cash_exception" && r.hold_reason === "OFFLINE_COLLECTION_EVENT_DETERMINATION_REQUIRED" ? r.hold_reason : null;
+  const holdReason = cashExceptionReason(state, r.hold_reason);
   return { state, blocked: state === "cash_exception", holdReason, receiptId: state === "posted" ? (uuid(r.receipt_id) ? r.receipt_id : (() => { throw new Error("Core did not return the posted receipt"); })()) : null };
 }
 export async function markChequeDeposited(i: { declarationId: string; evidenceReference: string; eventKey: string }, rpc: RpcClient = client) {
@@ -210,4 +221,68 @@ export async function releaseCreditExposure(i: { reservationId: string; reason: 
   const r = object(await call(rpc, "release_credit_exposure_v1", { p_reservation_id: i.reservationId, p_reason: i.reason.trim() }));
   if (r.reservation_id !== i.reservationId || r.state !== "released") throw new Error("Core did not confirm the release");
   return { alreadyApplied: flag(r.already_applied) };
+}
+
+
+// Wave 1: exact Core #686 recovery and credit-term contracts. No new grants or table access.
+export type DishonourRecoveryInput = {
+  declarationId: string; receiptId: string; expectedMinor: number; amountMinor: number;
+  bankReference: string; receivedOn: string; reason: string; evidenceReference: string; eventKey: string;
+};
+export async function reconcileDishonourHold(i: DishonourRecoveryInput, rpc: RpcClient = client) {
+  const bank = i.bankReference.trim(), bankKey = bank.toLowerCase().split("#")[0];
+  need(uuid(i.declarationId) && uuid(i.receiptId) && Number.isSafeInteger(i.expectedMinor) && i.expectedMinor > 0
+    && i.amountMinor === i.expectedMinor && bank.length >= 6 && bank.length <= 64
+    && bankKey.length >= 6 && !bankKey.startsWith("oa-alloc-") && DATE.test(i.receivedOn)
+    && text(i.reason, 512) && text(i.evidenceReference, 256) && KEY.test(i.eventKey),
+    "Full verified replacement funds and governed evidence are required");
+  const r = object(await call(rpc, "reconcile_dishonour_hold_v1", {
+    p_declaration_id: i.declarationId, p_bank_reference: bank, p_amount_minor: i.amountMinor,
+    p_received_on: i.receivedOn, p_reason: i.reason.trim(), p_evidence_reference: i.evidenceReference.trim(), p_event_key: i.eventKey,
+  }));
+  confirmState(r, i.declarationId, ["dishonoured"]);
+  if (r.reconciled !== true || r.receipt_id !== i.receiptId || minor(r.recovered_minor) !== i.expectedMinor) {
+    throw new Error("Core did not confirm the exact replacement receipt");
+  }
+  return { declarationId: i.declarationId, receiptId: i.receiptId, recoveredMinor: i.expectedMinor, alreadyApplied: flag(r.already_applied) };
+}
+
+export type CreditTermProposalInput = {
+  finalInvoiceId: string; creditDays: number; reason: string; evidenceReference: string; requestKey: string;
+};
+export async function proposeFinalInvoiceCreditTerm(i: CreditTermProposalInput, rpc: RpcClient = client) {
+  need(uuid(i.finalInvoiceId) && Number.isSafeInteger(i.creditDays) && i.creditDays >= 0 && i.creditDays <= 365
+    && text(i.reason, 512) && text(i.evidenceReference, 256) && KEY.test(i.requestKey),
+    "An issued invoice, 0–365 credit days and governed evidence are required");
+  const id = await call(rpc, "propose_final_invoice_credit_term_v1", {
+    p_final_invoice_id: i.finalInvoiceId, p_credit_days: i.creditDays, p_reason: i.reason.trim(),
+    p_evidence_reference: i.evidenceReference.trim(), p_request_key: i.requestKey,
+  });
+  if (!uuid(id)) throw new Error("Core did not confirm a proposal identity");
+  return { proposalId: id };
+}
+
+// Only a future authorized Core proposal projection may supply this record.
+// No current frontend is permitted to manufacture it from typed IDs or local state.
+export type VerifiedCreditTermProposal = {
+  proposalId: string; companyId: string; finalInvoiceId: string; proposedBy: string;
+  state: "pending"; creditDays: number;
+};
+export async function approveFinalInvoiceCreditTerm(i: {
+  proposal: VerifiedCreditTermProposal; companyId: string; actorId: string; actorRole: string;
+  reason: string; evidenceReference: string;
+}, rpc: RpcClient = client) {
+  const p = i.proposal;
+  need(uuid(p.proposalId) && uuid(p.finalInvoiceId) && uuid(p.companyId) && p.companyId === i.companyId
+    && uuid(p.proposedBy) && uuid(i.actorId) && p.proposedBy !== i.actorId
+    && p.state === "pending" && Number.isSafeInteger(p.creditDays) && p.creditDays >= 0 && p.creditDays <= 365
+    && ["OWNER", "ADMIN", "SUPER_ADMIN"].includes(i.actorRole)
+    && text(i.reason, 512) && text(i.evidenceReference, 256),
+    "Independent management approval of a verified pending proposal is required");
+  const id = await call(rpc, "approve_final_invoice_credit_term_v1", {
+    p_proposal_id: p.proposalId, p_reason: i.reason.trim(), p_evidence_reference: i.evidenceReference.trim(),
+  });
+  need(id === p.proposalId, "Core did not acknowledge the requested proposal");
+  // The UUID is an acknowledgment, not a separate approval readback.
+  return { proposalId: p.proposalId, readbackVerified: false as const };
 }

@@ -3,7 +3,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 import { FinanceActionHeldError, getRepaymentReview } from "../oaFinPay002Client";
 import {
   creditInvoiceVariance, decideBeneficiary, decideWithdrawal, dishonourCheque, getCreditExposure, listReceipts, postReceipt, realizeCheque,
-  reserveCreditExposure, reviewCash, setInvoiceDueDate,
+  reserveCreditExposure, reviewCash, setInvoiceDueDate, reconcileDishonourHold, proposeFinalInvoiceCreditTerm, approveFinalInvoiceCreditTerm,
 } from "../oaFinPay002ActionsClient";
 
 const A = "11111111-1111-4111-8111-111111111111";
@@ -176,4 +176,54 @@ it("requires a verified handover reference and distinguishes an expired reservat
   await expect(reviewCash({ declarationId: A, action: "verify", reason: "ok", evidenceReference: "ev", eventKey: KEY, payerIdentityKey: "payer-key-001", noEvent: true }, rpc)).rejects.toThrow("handover");
   expect(rpc.rpc).not.toHaveBeenCalled();
   await expect(reserveCreditExposure({ finalInvoiceId: A, evidenceReference: "e", idempotencyKey: KEY }, ok({ reservation_id: B, amount_minor: 300000, state: "active", exception_id: null, expires_at: "2026-12-10T10:00:00Z", valid_for_clearance: false, already_applied: true }))).resolves.toMatchObject({ validForClearance: false, alreadyApplied: true, expiresAt: "2026-12-10T10:00:00Z" });
+});
+
+describe("Wave 1 exact Core contract boundaries", () => {
+  const cash = { declarationId: A, action: "verify" as const, reason: "verified evidence", evidenceReference: "evidence", eventKey: KEY, payerIdentityKey: "payer-001", noEvent: true, bankDepositReference: "DEPOSIT-001" };
+  it.each([
+    { reason: "OFFLINE_COLLECTION_DATE_VERIFICATION_REQUIRED", expected: "OFFLINE_COLLECTION_DATE_VERIFICATION_REQUIRED" },
+    { reason: "OFFLINE_COLLECTION_EVENT_DETERMINATION_REQUIRED", expected: "OFFLINE_COLLECTION_EVENT_DETERMINATION_REQUIRED" },
+    { reason: undefined, expected: null },
+    { reason: null, expected: null },
+    { reason: "NEW_CORE_REASON", expected: "UNKNOWN_CORE_CASH_EXCEPTION" },
+  ])("maps cash exception $reason to $expected", async ({ reason, expected }) => {
+    const result = await reviewCash(cash, ok({ declaration_id: A, state: "cash_exception", blocked: true, hold_reason: reason, already_applied: false }));
+    expect(result).toMatchObject({ blocked: true, receiptId: null, holdReason: expected });
+  });
+  const recovery = { declarationId: A, receiptId: B, expectedMinor: 60000, amountMinor: 60000, bankReference: "NEW-BANK-001", receivedOn: "2026-12-11", reason: "replacement", evidenceReference: "bank evidence", eventKey: KEY };
+  const result = { declaration_id: A, state: "dishonoured", reconciled: true, receipt_id: B, recovered_minor: 60000, already_applied: false };
+  it("validates replacement amount, exact RPC args, identity and replay", async () => {
+    const rpc = ok(result);
+    await expect(reconcileDishonourHold(recovery, rpc)).resolves.toMatchObject({ receiptId: B, recoveredMinor: 60000, alreadyApplied: false });
+    expect(rpc.rpc).toHaveBeenCalledWith("reconcile_dishonour_hold_v1", { p_declaration_id: A, p_bank_reference: "NEW-BANK-001", p_amount_minor: 60000, p_received_on: "2026-12-11", p_reason: "replacement", p_evidence_reference: "bank evidence", p_event_key: KEY });
+    await expect(reconcileDishonourHold(recovery, ok({ ...result, already_applied: true }))).resolves.toMatchObject({ alreadyApplied: true });
+    for (const patch of [{ reconciled: false }, { recovered_minor: 59999 }, { receipt_id: C }, { state: "dishonour_hold" }]) await expect(reconcileDishonourHold(recovery, ok({ ...result, ...patch }))).rejects.toThrow();
+    rpc.rpc.mockClear();
+    for (const patch of [{ amountMinor: 59999 }, { bankReference: "oa-alloc-123" }, { eventKey: "short" }]) await expect(reconcileDishonourHold({ ...recovery, ...patch }, rpc)).rejects.toThrow();
+    expect(rpc.rpc).not.toHaveBeenCalled();
+    await expect(reconcileDishonourHold(recovery, fail("42501", "OFFLINE_COLLECTION_INDEPENDENT_REVIEW_REQUIRED"))).rejects.toThrow("INDEPENDENT_REVIEW");
+    await expect(reconcileDishonourHold(recovery, fail("42501", "permission denied for function reconcile_dishonour_hold_v1"))).rejects.toBeInstanceOf(FinanceActionHeldError);
+  });
+  it("binds the exact proposal RPC and rejects unsupported days or missing acknowledgement", async () => {
+    const input = { finalInvoiceId: A, creditDays: 30, reason: "terms", evidenceReference: "ev", requestKey: KEY };
+    const rpc = ok(B);
+    await expect(proposeFinalInvoiceCreditTerm(input, rpc)).resolves.toEqual({ proposalId: B });
+    expect(rpc.rpc).toHaveBeenCalledWith("propose_final_invoice_credit_term_v1", { p_final_invoice_id: A, p_credit_days: 30, p_reason: "terms", p_evidence_reference: "ev", p_request_key: KEY });
+    rpc.rpc.mockClear();
+    for (const creditDays of [-1, 1.5, 366]) await expect(proposeFinalInvoiceCreditTerm({ ...input, creditDays }, rpc)).rejects.toThrow();
+    expect(rpc.rpc).not.toHaveBeenCalled();
+    await expect(proposeFinalInvoiceCreditTerm(input, ok({ id: B }))).rejects.toThrow();
+  });
+  it("requires independent management, exact company and proposal acknowledgment without claiming readback", async () => {
+    const input = { proposal: { proposalId: B, companyId: A, finalInvoiceId: C, proposedBy: A, state: "pending" as const, creditDays: 30 }, companyId: A, actorId: C, actorRole: "OWNER", reason: "approved", evidenceReference: "ev" };
+    const rpc = ok(B);
+    await expect(approveFinalInvoiceCreditTerm(input, rpc)).resolves.toEqual({ proposalId: B, readbackVerified: false });
+    expect(rpc.rpc).toHaveBeenCalledWith("approve_final_invoice_credit_term_v1", { p_proposal_id: B, p_reason: "approved", p_evidence_reference: "ev" });
+    rpc.rpc.mockClear();
+    for (const patch of [{ actorId: A }, { actorRole: "FINANCE_HEAD" }, { companyId: C }]) await expect(approveFinalInvoiceCreditTerm({ ...input, ...patch }, rpc)).rejects.toThrow("Independent");
+    expect(rpc.rpc).not.toHaveBeenCalled();
+    await expect(approveFinalInvoiceCreditTerm(input, ok(A))).rejects.toThrow("acknowledge");
+    await expect(approveFinalInvoiceCreditTerm(input, fail("40001", "CREDIT_TERM_PROPOSAL_STALE"))).rejects.toThrow("STALE");
+    await expect(approveFinalInvoiceCreditTerm(input, fail("42501", "permission denied for function approve_final_invoice_credit_term_v1"))).rejects.toBeInstanceOf(FinanceActionHeldError);
+  });
 });
