@@ -372,6 +372,37 @@ describe("Wave 1 Finance wiring", () => {
     expect(await screen.findByTestId("governed-action-ok")).toHaveTextContent("read back the dishonoured workflow");
     expect(client.reconcileDishonourHold).toHaveBeenCalledWith(expect.objectContaining({ declarationId: decl, receiptId: company, amountMinor: 60000, expectedMinor: 60000 }));
   });
+  it("does not confirm recovery when workflow readback is missing and retains the identical retry key", async () => {
+    const heldRow = { ...offline("dishonour_hold")[0], receiptId: company };
+    client.listOfflineWorkflow.mockResolvedValueOnce([heldRow]).mockResolvedValueOnce([]).mockResolvedValue([{ ...heldRow, state: "dishonoured" }]);
+    client.reconcileDishonourHold.mockResolvedValue({ declarationId: decl, receiptId: company, recoveredMinor: 60000, alreadyApplied: true });
+    render(<OaFinPay002ActionCenter companyId={company} sections={["offline"]} />);
+    await open("Reconcile dishonour with replacement funds");
+    fill("Replacement bank", "BANK-NEW-001"); fill("Replacement amount", "600"); fill("Replacement received", "2026-12-11");
+    fill("Reason", "replacement"); fill("Evidence reference", "statement");
+    fireEvent.click(screen.getByRole("checkbox", { name: /independently verified the full replacement/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Reconcile dishonour" }));
+    expect(await screen.findByTestId("governed-action-error")).toHaveTextContent("workflow readback is not confirmed");
+    expect(screen.queryByTestId("governed-action-ok")).not.toBeInTheDocument();
+    const key = client.reconcileDishonourHold.mock.calls[0][0].eventKey;
+    fireEvent.click(screen.getByRole("button", { name: "Reconcile dishonour" }));
+    expect(await screen.findByTestId("governed-action-ok")).toHaveTextContent("read back the dishonoured workflow");
+    expect(client.reconcileDishonourHold.mock.calls[1][0].eventKey).toBe(key);
+  });
+  it("proposes only a known company invoice after confirmation, without claiming sanction", async () => {
+    const invoice = { invoiceId: decl, orderId: company, invoiceNumber: "INV-1", currency: "INR", grossMinor: 100000, cashMinor: 0, walletMinor: 0, creditMinor: 0, unpaidMinor: 100000, adjustmentCount: 0, ambiguous: false, dueDateConfirmed: false, dueDate: null };
+    vi.mocked(getRepaymentReview).mockResolvedValueOnce({ rows: [invoice], truncated: false });
+    client.proposeFinalInvoiceCreditTerm.mockResolvedValue({ proposalId: company });
+    render(<OaFinPay002ActionCenter companyId={company} sections={["credit"]} />);
+    await open("Propose credit term — INV-1");
+    fill("Proposed credit days", "30"); fill("Reason", "verified terms"); fill("Evidence reference", "terms-evidence");
+    expect(screen.getByRole("button", { name: "Record proposal" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: /this is a proposal only/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Record proposal" }));
+    expect(await screen.findByTestId("governed-action-warn")).toHaveTextContent("no credit sanction or clearance confirmed");
+    expect(client.proposeFinalInvoiceCreditTerm).toHaveBeenCalledWith(expect.objectContaining({ finalInvoiceId: decl, creditDays: 30, requestKey: expect.any(String) }));
+    expect(screen.queryByTestId("governed-action-ok")).not.toBeInTheDocument();
+  });
   it("holds credit approval without a trusted maker/checker read model and never calls approval by typed ID", async () => {
     mockAuth = { user: { id: "manager" }, role: "OWNER" };
     render(<OaFinPay002ActionCenter companyId={company} sections={["credit"]} />);
