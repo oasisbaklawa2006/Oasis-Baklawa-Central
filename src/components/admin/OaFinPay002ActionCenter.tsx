@@ -7,7 +7,7 @@ import { inr, rupeesToMinor } from "@/lib/order-authority/oaFinPay002Format";
 import { FinanceActionHeldError, getRepaymentReview, listWalletWithdrawals, type RepaymentRow, type WithdrawalRow } from "@/lib/order-authority/oaFinPay002Client";
 import {
   confirmCustody, creditInvoiceVariance, decideBeneficiary, decideWithdrawal, dishonourCheque, getCreditExposure, listBeneficiaries, listOfflineWorkflow,
-  listReceipts, markChequeDeposited, postReceipt, realizeCheque, releaseCreditExposure, reserveCreditExposure, reviewCash, setInvoiceDueDate,
+  listReceipts, markChequeDeposited, postReceipt, realizeCheque, reconcileDishonourHold, proposeFinalInvoiceCreditTerm, releaseCreditExposure, reserveCreditExposure, reviewCash, setInvoiceDueDate,
   type BeneficiaryRow, type CreditExposure, type OfflineWorkflowRow, type ReceiptRow, type WithdrawalAction,
 } from "@/lib/order-authority/oaFinPay002ActionsClient";
 
@@ -47,19 +47,20 @@ type Outcome = { tone: "ok" | "warn"; text: string };
  * idempotency key is reused for a retry of identical input and replaced only after a confirmed outcome. When Core has
  * not granted execution of the RPC in this environment, the control reports that plainly and records nothing.
  */
-export function GovernedAction({ title, hint, fields, submitLabel, run, onDone }: {
-  title: string; hint?: string; fields: readonly FieldSpec[]; submitLabel: string;
+export function GovernedAction({ title, hint, fields, submitLabel, run, onDone, confirmation }: {
+  title: string; hint?: string; fields: readonly FieldSpec[]; submitLabel: string; confirmation?: string;
   run: (values: Record<string, string>, key: string) => Promise<Outcome>; onDone?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
   const [message, setLocal] = useState<Reported | null>(null);
   const report = useContext(OutcomeContext);
   const setMessage = (m: Reported | null) => { if (m && report) report({ kind: m.kind, text: `${title}: ${m.text}` }); else setLocal(m); };
   const inFlight = useRef(false);
   const retry = useRef<{ identity: string; key: string } | null>(null);
-  const ready = fields.every(f => f.optional || (values[f.name] ?? "").trim().length > 0);
+  const ready = (!confirmation || confirmed) && fields.every(f => f.optional || (values[f.name] ?? "").trim().length > 0);
   const submit = async () => {
     if (!ready || inFlight.current) return;
     const identity = JSON.stringify(values);
@@ -69,7 +70,7 @@ export function GovernedAction({ title, hint, fields, submitLabel, run, onDone }
     try {
       const outcome = await run(values, key);
       setMessage({ kind: outcome.tone, text: outcome.text });
-      retry.current = null; setValues({}); onDone?.();
+      retry.current = null; setValues({}); setConfirmed(false); onDone?.();
     } catch (error) {
       if (error instanceof FinanceActionHeldError) setMessage({ kind: "held", text: error.message });
       else setMessage({ kind: "error", text: `${error instanceof Error ? error.message : "Not confirmed"}. Nothing was recorded as done; refresh Core facts before retrying.` });
@@ -85,9 +86,10 @@ export function GovernedAction({ title, hint, fields, submitLabel, run, onDone }
       <div className="grid gap-2 sm:grid-cols-2">
         {fields.map(f => <label key={f.name} className="text-xs">{f.label}{f.optional ? " (optional)" : ""}
           <input className="mt-1 block w-full rounded-md border bg-background p-2 text-sm" type={f.kind ?? "text"} placeholder={f.placeholder} value={values[f.name] ?? ""} disabled={busy}
-            onChange={e => { setValues(v => ({ ...v, [f.name]: e.target.value })); }} />
+            onChange={e => { setConfirmed(false); setValues(v => ({ ...v, [f.name]: e.target.value })); }} />
         </label>)}
       </div>
+      {confirmation && <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={confirmed} disabled={busy} onChange={e => setConfirmed(e.target.checked)} />{confirmation}</label>}
       <Button type="button" size="sm" disabled={!ready || busy} onClick={() => void submit()}>{busy ? "Waiting for Core…" : submitLabel}</Button>
     </div>}
     {message && <p role={message.kind === "error" ? "alert" : "status"} className={`text-xs ${message.kind === "error" ? "text-destructive" : message.kind === "held" || message.kind === "warn" ? "font-medium" : ""}`} data-testid={`governed-action-${message.kind}`}>{message.text}</p>}
@@ -173,8 +175,8 @@ function ReceiptSection({ companyId, canApprove, actorKey, invoices, refresh, bu
 
 // ---------------------------------------------------------------- Offline collections
 const STATE_NOTE: Partial<Record<string, string>> = {
-  cash_exception: "Blocked: cash did not pass the statutory ₹2,00,000 limit or event determination check. It is recorded, not accepted. Review the evidence or ask for a bank transfer.",
-  dishonour_hold: "Dishonour held: nothing was reversed because wallet funds from this receipt were already committed or a variance was already credited. Resolve that, then retry.",
+  cash_exception: "Blocked: Core recorded a cash exception, not an accepted receipt. The list does not expose its reason; review dated collection evidence, event determination and statutory aggregate eligibility.",
+  dishonour_hold: "Dishonour held: nothing was reversed because wallet funds from this receipt were already committed or a variance was already credited. Reconcile only with independently verified full replacement bank funds.",
 };
 function OfflineSection({ companyId, canApprove, actorKey, refresh, bump }: { companyId: string; canApprove: boolean; actorKey: string; refresh: number; bump: () => void }) {
   const load = useCallback(() => listOfflineWorkflow(companyId), [companyId]);
@@ -191,14 +193,18 @@ function OfflineSection({ companyId, canApprove, actorKey, refresh, bump }: { co
           fields={[REASON, EVIDENCE]} submitLabel="Confirm custody" onDone={bump}
           run={async (v, k) => { await confirmCustody({ declarationId: d.declarationId, reason: v.reason, evidenceReference: v.evidence, eventKey: k }); return { tone: "ok", text: "Core recorded you as the collector." }; }} />}
         {canApprove && cash && (open || d.state === "cash_exception") && <>
-          {open && <GovernedAction title="Verify and post cash" hint="Needs the legal payer identity for the statutory cash check, and either the linked event or NONE. Core blocks the entry if it would reach ₹2,00,000."
+          {open && <GovernedAction title="Verify and post cash" hint="Verify the actual dated bank slip or cashbook/handover evidence. Core accepts only same-day IST declarations for normal posting. Identify the legal payer and linked event or NONE; historical/future dates require exception handling, never re-dating."
             fields={[{ name: "payer", label: "Legal payer identity key" }, { name: "event", label: "Linked event / occasion reference (type NONE if this cash belongs to no event)" },
               ...(d.mode === "branch_cash" ? [{ name: "deposit", label: "Verified bank deposit reference (from the bank slip)" }] : [{ name: "deposit", label: "Verified counter / handover receipt reference" }]), REASON, EVIDENCE]} submitLabel="Verify and post" onDone={bump}
             run={async (v, k) => {
               const noEvent = v.event.trim().toUpperCase() === "NONE";
               const r = await reviewCash({ declarationId: d.declarationId, action: "verify", reason: v.reason, evidenceReference: v.evidence, eventKey: k, payerIdentityKey: v.payer,
                 eventRef: noEvent ? undefined : v.event, noEvent, bankDepositReference: v.deposit });
-              return r.blocked ? { tone: "warn", text: r.holdReason === "OFFLINE_COLLECTION_EVENT_DETERMINATION_REQUIRED" ? "Not accepted: Core recorded an exception because the cash event determination is incomplete." : "Not accepted: Core blocked this cash at the statutory limit and recorded it as an exception." } : { tone: "ok", text: "Core posted the cash receipt." };
+              if (!r.blocked) return { tone: "ok", text: "Core posted the cash receipt." };
+              if (r.holdReason === "OFFLINE_COLLECTION_DATE_VERIFICATION_REQUIRED") return { tone: "warn", text: "Not accepted: collection date requires verification. Review the actual dated evidence through the governed exception process; do not re-date the declaration." };
+              if (r.holdReason === "OFFLINE_COLLECTION_EVENT_DETERMINATION_REQUIRED") return { tone: "warn", text: "Not accepted: Core recorded an exception because the cash event determination is incomplete." };
+              if (r.holdReason != null) return { tone: "warn", text: "Not accepted: Core recorded an unrecognized cash exception. Review the authoritative evidence before proceeding." };
+              return { tone: "warn", text: "Not accepted: Core blocked this cash at the statutory limit and recorded it as an exception." };
             }} />}
           <GovernedAction title="Reject cash declaration" fields={[REASON, EVIDENCE]} submitLabel="Reject" onDone={bump}
             run={async (v, k) => { await reviewCash({ declarationId: d.declarationId, action: "reject", reason: v.reason, evidenceReference: v.evidence, eventKey: k }); return { tone: "ok", text: "Core confirmed the rejection." }; }} />
@@ -208,12 +214,28 @@ function OfflineSection({ companyId, canApprove, actorKey, refresh, bump }: { co
         {canApprove && !cash && d.state === "deposited" && <GovernedAction title="Realize cleared cheque / DD" hint="Posts a governed receipt for the declared amount."
           fields={[{ name: "bank", label: "Bank clearing reference" }, { name: "date", label: "Cleared on", kind: "date" }, { name: "evidence", label: "Clearing evidence" }]} submitLabel="Realize" onDone={bump}
           run={async (v, k) => { await realizeCheque({ declarationId: d.declarationId, bankReference: v.bank, clearedOn: v.date, clearingEvidenceReference: v.evidence, eventKey: k }); return { tone: "ok", text: "Core posted the receipt for the cleared instrument." }; }} />}
+        {canApprove && d.mode === "cheque_dd" && d.state === "dishonour_hold" && d.receiptId && d.collectedByStaffId !== actorKey && <GovernedAction
+          title="Reconcile dishonour with replacement funds" hint={`Full replacement of ${inr(d.amountMinor)} is required. Core checks independent AAL2 Finance authority, original receipt, bank identity and duplicate evidence. No new allocation or payout is initiated.`}
+          confirmation="I independently verified the full replacement bank funds and original dated evidence."
+          fields={[{ name: "bank", label: "Replacement bank reference" }, { name: "amount", label: "Replacement amount (₹)" }, { name: "date", label: "Replacement received on", kind: "date" }, REASON, EVIDENCE]}
+          submitLabel="Reconcile dishonour" onDone={bump}
+          run={async (v, k) => {
+            const amountMinor = rupeesToMinor(v.amount);
+            if (amountMinor === null || amountMinor !== d.amountMinor || !d.receiptId) throw new Error("The full original receipt amount is required");
+            const r = await reconcileDishonourHold({ declarationId: d.declarationId, receiptId: d.receiptId, expectedMinor: d.amountMinor,
+              amountMinor, bankReference: v.bank, receivedOn: v.date, reason: v.reason, evidenceReference: v.evidence, eventKey: k });
+            const current = (await listOfflineWorkflow(companyId)).find(row => row.declarationId === d.declarationId);
+            if (!current || current.state !== "dishonoured" || current.receiptId !== r.receiptId || current.amountMinor !== r.recoveredMinor) {
+              throw new Error("Core acknowledged recovery but workflow readback is not confirmed; retain the same evidence and retry");
+            }
+            return { tone: "ok", text: `Core confirmed replacement funds of ${inr(r.recoveredMinor)} and read back the dishonoured workflow. No duplicate allocation or payout.` };
+          }} />}
         {canApprove && !cash && (d.state === "deposited" || d.state === "realized" || d.state === "dishonour_hold") && <GovernedAction title={d.state === "dishonour_hold" ? "Retry dishonour reversal" : "Record dishonour"}
           hint="After clearance this reverses the receipt's allocations and any wallet surplus. If wallet funds are already committed Core holds it and reverses nothing."
           fields={[REASON, EVIDENCE]} submitLabel="Record dishonour" onDone={bump}
           run={async (v, k) => {
             const r = await dishonourCheque({ declarationId: d.declarationId, reason: v.reason, evidenceReference: v.evidence, eventKey: k });
-            if (r.state === "dishonour_hold") return { tone: "warn", text: `Held, nothing reversed (${r.holdReason === "WALLET_FUNDS_COMMITTED" ? "wallet funds already committed" : "variance already credited"}). Resolve that and retry.` };
+            if (r.state === "dishonour_hold") return { tone: "warn", text: `Held, nothing reversed (${r.holdReason === "WALLET_FUNDS_COMMITTED" ? "wallet funds already committed" : "variance already credited"}). Independent verification of full replacement bank funds is required.` };
             return { tone: "ok", text: r.reversed ? `Core reversed ${inr(r.reversedAppliedMinor)} of allocations and ${inr(r.reversedWalletMinor)} of wallet credit.` : "Core recorded the dishonour. No money had been posted." };
           }} />}
       </div>;
@@ -240,7 +262,18 @@ function CreditSection({ companyId, canApprove, actorKey, invoices, refresh, bum
           run={async v => { await releaseCreditExposure({ reservationId: r.id, reason: v.reason }); return { tone: "ok", text: "Core released the reservation." }; }} />}
       </div>)}
     </>}
+    <p role="status" className="text-xs text-muted-foreground" data-testid="credit-term-approval-held">Independent credit-term approval is held. Core does not expose an authorized proposal readback containing maker identity, company, invoice, version and approval state. No manual proposal-ID approval or inferred credit sanction is permitted.</p>
     {canApprove && <>
+      {invoices.filter(i => !i.ambiguous && i.currency === "INR").map(invoice => <GovernedAction
+        key={invoice.invoiceId} title={`Propose credit term — ${invoice.invoiceNumber}`} hint="For an issued invoice only. A proposal is not approval, a due date, repayment or dispatch clearance. Core requires AAL2 and an independent management checker."
+        confirmation="I confirm this is a proposal only and have verified the invoice and evidence."
+        fields={[{ name: "days", label: "Proposed credit days (0–365)", kind: "number" }, REASON, EVIDENCE]}
+        submitLabel="Record proposal" onDone={bump}
+        run={async (v, k) => {
+          if (!/^\d{1,3}$/.test(v.days.trim())) throw new Error("Enter whole credit days from 0 to 365");
+          const r = await proposeFinalInvoiceCreditTerm({ finalInvoiceId: invoice.invoiceId, creditDays: Number(v.days), reason: v.reason, evidenceReference: v.evidence, requestKey: k });
+          return { tone: "warn", text: `Core acknowledged proposal ${r.proposalId}. Independent approval and authoritative proposal readback are not available; no credit sanction or clearance confirmed.` };
+        }} />)}
       <GovernedAction title="Set invoice due date" hint={`Invoices: ${invoices.slice(0, 5).map(i => `${i.invoiceNumber} = ${i.invoiceId}`).join("; ") || "none loaded"}. Credit days must equal invoice date plus days; Core checks.`}
         fields={[{ name: "invoice", label: "Final invoice (ID)" }, { name: "date", label: "Due date", kind: "date" }, { name: "days", label: "Credit days (leave empty for an explicit commercial date)", kind: "number", optional: true }, REASON, EVIDENCE]}
         submitLabel="Set due date" onDone={bump}
