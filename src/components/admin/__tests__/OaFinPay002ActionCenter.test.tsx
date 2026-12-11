@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 let mockAuth = { user: { id: "finance-user" } as { id: string } | null, role: "FINANCE_HEAD" as string | null };
@@ -13,6 +13,7 @@ vi.mock("@/lib/order-authority/oaFinPay002Client", () => ({
   FinanceActionHeldError: held.FinanceActionHeldError,
   listWalletWithdrawals: vi.fn().mockResolvedValue([]),
   getRepaymentReview: vi.fn().mockResolvedValue({ rows: [], truncated: false }),
+  getStagedPolicy: vi.fn(), publishStagedPolicy: vi.fn(), listOfflineDeclarations: vi.fn().mockResolvedValue([]), getAcceptedOrderPolicy: vi.fn(),
 }));
 const client = vi.hoisted(() => ({
   listBeneficiaries: vi.fn(), decideBeneficiary: vi.fn(), decideWithdrawal: vi.fn(), listReceipts: vi.fn(), postReceipt: vi.fn(), creditInvoiceVariance: vi.fn(),
@@ -22,6 +23,8 @@ const client = vi.hoisted(() => ({
 vi.mock("@/lib/order-authority/oaFinPay002ActionsClient", () => client);
 
 import { OaFinPay002ActionCenter } from "../OaFinPay002ActionCenter";
+import { StagedCommercialPolicyPanel } from "../StagedCommercialPolicyPanel";
+import { getStagedPolicy, publishStagedPolicy, getRepaymentReview } from "@/lib/order-authority/oaFinPay002Client";
 import { inr, rupeesToMinor } from "@/lib/order-authority/oaFinPay002Format";
 
 const company = "11111111-1111-4111-8111-111111111111";
@@ -201,5 +204,77 @@ describe("credit exposure", () => {
     render(<OaFinPay002ActionCenter companyId={company} sections={["credit"]} />);
     expect(await screen.findByRole("alert")).toHaveTextContent("Core read unavailable");
     expect(screen.queryByTestId("credit-exposure")).not.toBeInTheDocument();
+  });
+});
+
+describe("company policy draft and sibling refresh", () => {
+  const saved = (version: number, tier: "zero" | "general" = "general") => ({
+    companyId: company, version, tier, productionWithoutAdvance: false, runtimeEffective: false,
+    transferWindowSeconds: 86400, providerRequired: false,
+  });
+  async function chooseCompany() {
+    fireEvent.change(screen.getByLabelText("Inspect customer commercial policy"), { target: { value: company } });
+    await screen.findByText(/Version 1 ·/);
+  }
+  async function postSiblingReceipt() {
+    await open("Post verified bank receipt");
+    fill("Bank reference", "UTR123456"); fill("Amount", "35000.00"); fill("Received on", "2026-12-10");
+    fill("Proof reference", "proof"); fill("Verification evidence", "ver");
+    fireEvent.click(screen.getByRole("button", { name: "Post receipt" }));
+    await screen.findByTestId("governed-action-ok");
+  }
+  beforeEach(() => {
+    mockAuth = { user: { id: "finance-user" }, role: "OWNER" };
+    vi.mocked(getStagedPolicy).mockReset().mockResolvedValue(saved(1) as Awaited<ReturnType<typeof getStagedPolicy>>);
+    vi.mocked(publishStagedPolicy).mockReset();
+    vi.mocked(getRepaymentReview).mockClear();
+    client.postReceipt.mockResolvedValue({ receiptId: decl, amountMinor: 3500000, appliedMinor: 3500000, walletCreditMinor: 0,
+      allocations: [{ invoiceId: company, allocatedMinor: 3500000, basis: "fifo" }], alreadyApplied: false });
+  });
+  it("keeps the prepared draft and refreshes parent repayment and credit reads after a sibling confirmation", async () => {
+    render(<StagedCommercialPolicyPanel companies={[{ id: company, name: "Company" }]} allowEdit showWallet actionSections={["receipts","credit"]} />);
+    await chooseCompany();
+    fireEvent.change(screen.getByLabelText("Advance tier"), { target: { value: "zero" } });
+    fill("Approval reason", "prepared approval"); fill("Approval evidence reference", "approved-1");
+    const initialRepaymentReads=vi.mocked(getRepaymentReview).mock.calls.length;
+    await postSiblingReceipt();
+    await waitFor(() => expect(getStagedPolicy).toHaveBeenCalledTimes(2));
+    await screen.findByText(/Version 1 ·/);
+    expect(screen.getByLabelText("Advance tier")).toHaveValue("zero");
+    expect(screen.getByLabelText("Approval reason")).toHaveValue("prepared approval");
+    expect(screen.getByLabelText("Approval evidence reference")).toHaveValue("approved-1");
+    expect(vi.mocked(getRepaymentReview).mock.calls.length).toBeGreaterThan(initialRepaymentReads);
+    expect(client.getCreditExposure.mock.calls.length).toBeGreaterThan(1);
+  });
+  it("blocks a stale prepared draft until explicitly discarded", async () => {
+    render(<StagedCommercialPolicyPanel companies={[{ id: company, name: "Company" }]} allowEdit actionSections={["receipts"]} />);
+    await chooseCompany();
+    fireEvent.change(screen.getByLabelText("Advance tier"), { target: { value: "zero" } });
+    fill("Approval reason", "prepared approval"); fill("Approval evidence reference", "approved-1");
+    vi.mocked(getStagedPolicy).mockResolvedValue(saved(2) as Awaited<ReturnType<typeof getStagedPolicy>>);
+    await postSiblingReceipt();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Core policy changed since this draft");
+    expect(screen.getByRole("button", { name: "Record staged policy" })).toBeDisabled();
+    expect(screen.getByLabelText("Advance tier")).toHaveValue("zero");
+    fireEvent.click(screen.getByRole("button", { name: "Discard prepared draft" }));
+    expect(screen.getByLabelText("Advance tier")).toHaveValue("general");
+    expect(screen.getByLabelText("Approval reason")).toHaveValue("");
+  });
+  it("reports and reconciles a publication that completes after a sibling refresh", async () => {
+    let complete: (version: number) => void = () => { throw new Error("publication not started"); };
+    vi.mocked(publishStagedPolicy).mockImplementation(() => new Promise<number>(resolve => { complete=resolve; }));
+    render(<StagedCommercialPolicyPanel companies={[{ id: company, name: "Company" }]} allowEdit actionSections={["receipts"]} />);
+    await chooseCompany();
+    fireEvent.change(screen.getByLabelText("Advance tier"), { target: { value: "zero" } });
+    fill("Approval reason", "prepared approval"); fill("Approval evidence reference", "approved-1");
+    fireEvent.click(screen.getByRole("button", { name: "Record staged policy" }));
+    await waitFor(() => expect(publishStagedPolicy).toHaveBeenCalledTimes(1));
+    await postSiblingReceipt();
+    await waitFor(() => expect(getStagedPolicy).toHaveBeenCalledTimes(2));
+    vi.mocked(getStagedPolicy).mockResolvedValue(saved(2,"zero") as Awaited<ReturnType<typeof getStagedPolicy>>);
+    await act(async () => { complete(2); });
+    expect(await screen.findByText(/Staged policy version 2 recorded/)).toBeInTheDocument();
+    await screen.findByText(/Version 2 ·/);
+    expect(screen.getByLabelText("Approval reason")).toHaveValue("");
   });
 });
