@@ -173,7 +173,7 @@ function ReceiptSection({ companyId, canApprove, actorKey, invoices, refresh, bu
 
 // ---------------------------------------------------------------- Offline collections
 const STATE_NOTE: Partial<Record<string, string>> = {
-  cash_exception: "Blocked: this cash would reach the statutory ₹2,00,000 limit for the payer, day, transaction or event. It is recorded, not accepted. Ask for a bank transfer.",
+  cash_exception: "Blocked: cash did not pass the statutory ₹2,00,000 limit or event determination check. It is recorded, not accepted. Review the evidence or ask for a bank transfer.",
   dishonour_hold: "Dishonour held: nothing was reversed because wallet funds from this receipt were already committed or a variance was already credited. Resolve that, then retry.",
 };
 function OfflineSection({ companyId, canApprove, actorKey, refresh, bump }: { companyId: string; canApprove: boolean; actorKey: string; refresh: number; bump: () => void }) {
@@ -193,12 +193,12 @@ function OfflineSection({ companyId, canApprove, actorKey, refresh, bump }: { co
         {canApprove && cash && (open || d.state === "cash_exception") && <>
           {open && <GovernedAction title="Verify and post cash" hint="Needs the legal payer identity for the statutory cash check, and either the linked event or NONE. Core blocks the entry if it would reach ₹2,00,000."
             fields={[{ name: "payer", label: "Legal payer identity key" }, { name: "event", label: "Linked event / occasion reference (type NONE if this cash belongs to no event)" },
-              ...(d.mode === "branch_cash" ? [{ name: "deposit", label: "Verified bank deposit reference (from the bank slip)" }] : [{ name: "deposit", label: "Bank deposit reference (if already deposited)", optional: true }]), REASON, EVIDENCE]} submitLabel="Verify and post" onDone={bump}
+              ...(d.mode === "branch_cash" ? [{ name: "deposit", label: "Verified bank deposit reference (from the bank slip)" }] : [{ name: "deposit", label: "Verified counter / handover receipt reference" }]), REASON, EVIDENCE]} submitLabel="Verify and post" onDone={bump}
             run={async (v, k) => {
               const noEvent = v.event.trim().toUpperCase() === "NONE";
               const r = await reviewCash({ declarationId: d.declarationId, action: "verify", reason: v.reason, evidenceReference: v.evidence, eventKey: k, payerIdentityKey: v.payer,
                 eventRef: noEvent ? undefined : v.event, noEvent, bankDepositReference: v.deposit });
-              return r.blocked ? { tone: "warn", text: "Not accepted: Core blocked this cash at the statutory limit and recorded it as an exception." } : { tone: "ok", text: "Core posted the cash receipt." };
+              return r.blocked ? { tone: "warn", text: r.holdReason === "OFFLINE_COLLECTION_EVENT_DETERMINATION_REQUIRED" ? "Not accepted: Core recorded an exception because the cash event determination is incomplete." : "Not accepted: Core blocked this cash at the statutory limit and recorded it as an exception." } : { tone: "ok", text: "Core posted the cash receipt." };
             }} />}
           <GovernedAction title="Reject cash declaration" fields={[REASON, EVIDENCE]} submitLabel="Reject" onDone={bump}
             run={async (v, k) => { await reviewCash({ declarationId: d.declarationId, action: "reject", reason: v.reason, evidenceReference: v.evidence, eventKey: k }); return { tone: "ok", text: "Core confirmed the rejection." }; }} />
@@ -253,7 +253,7 @@ function CreditSection({ companyId, canApprove, actorKey, invoices, refresh, bum
         fields={[{ name: "invoice", label: "Final invoice (ID)" }, EVIDENCE, { name: "exception", label: "Overdue exception reason (only if Core reports overdue)", optional: true }]} submitLabel="Reserve" onDone={bump}
         run={async (v, k) => {
           const r = await reserveCreditExposure({ finalInvoiceId: v.invoice.trim(), evidenceReference: v.evidence, idempotencyKey: k, overdueExceptionReason: v.exception });
-          return { tone: "ok", text: `Core reserved ${inr(r.amountMinor)}${r.withException ? " under a recorded overdue exception" : ""}.` };
+          return r.validForClearance ? { tone: "ok", text: `Core confirmed reservation of ${inr(r.amountMinor)}${r.withException ? " under a recorded overdue exception" : ""}${r.expiresAt ? ` until ${r.expiresAt}` : ""}.` } : { tone: "warn", text: `Core returned reservation state ${r.state}; it cannot fund clearance now. Refresh credit facts before proceeding.` };
         }} />
     </>}
   </Section>;
