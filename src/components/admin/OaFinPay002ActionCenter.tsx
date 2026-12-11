@@ -89,7 +89,7 @@ export function GovernedAction({ title, hint, fields, submitLabel, run, onDone, 
             onChange={e => { setConfirmed(false); setValues(v => ({ ...v, [f.name]: e.target.value })); }} />
         </label>)}
       </div>
-      {confirmation && <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={confirmed} disabled={busy} onChange={e => setConfirmed(e.target.checked)} />{confirmation}</label>}
+      {confirmation && <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={confirmed} disabled={busy} onChange={e => { setConfirmed(e.target.checked); }} />{confirmation}</label>}
       <Button type="button" size="sm" disabled={!ready || busy} onClick={() => void submit()}>{busy ? "Waiting for Core…" : submitLabel}</Button>
     </div>}
     {message && <p role={message.kind === "error" ? "alert" : "status"} className={`text-xs ${message.kind === "error" ? "text-destructive" : message.kind === "held" || message.kind === "warn" ? "font-medium" : ""}`} data-testid={`governed-action-${message.kind}`}>{message.text}</p>}
