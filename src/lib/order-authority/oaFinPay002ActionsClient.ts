@@ -128,14 +128,15 @@ export async function reviewCash(i: { declarationId: string; action: "verify" | 
   const event = i.eventRef?.trim() || undefined;
   const deposit = i.bankDepositReference?.trim() || undefined;
   need(i.action === "reject" || (event !== undefined) !== (i.noEvent === true), "State either the linked event reference or that this cash belongs to no event");
-  need(deposit === undefined || (deposit.length >= 6 && deposit.length <= 64), "The bank deposit reference must be 6 to 64 characters");
+  need(i.action === "reject" || (deposit !== undefined && deposit.length >= 6 && deposit.length <= 64), "A verified deposit or handover reference (6 to 64 characters) is required");
   const r = object(await call(rpc, "review_offline_cash_v1", { p_declaration_id: i.declarationId, p_action: i.action, p_reason: i.reason.trim(), p_evidence_reference: i.evidenceReference.trim(), p_event_key: i.eventKey,
     p_payer_identity_key: i.action === "verify" ? payer : null, p_event_ref: event ?? null,
     p_no_event_confirmed: i.action === "verify" && i.noEvent === true, p_bank_deposit_reference: i.action === "verify" ? deposit ?? null : null }));
   const state = confirmState(r, i.declarationId, i.action === "reject" ? ["rejected"] : ["posted", "cash_exception"]);
   // A statutory block is a normal, recorded outcome that must be shown as blocked, never as an accepted receipt.
   if (state === "cash_exception" && r.blocked !== true) throw new Error("Core did not confirm the cash exception");
-  return { state, blocked: state === "cash_exception", receiptId: state === "posted" ? (uuid(r.receipt_id) ? r.receipt_id : (() => { throw new Error("Core did not return the posted receipt"); })()) : null };
+  const holdReason = state === "cash_exception" && r.hold_reason === "OFFLINE_COLLECTION_EVENT_DETERMINATION_REQUIRED" ? r.hold_reason : null;
+  return { state, blocked: state === "cash_exception", holdReason, receiptId: state === "posted" ? (uuid(r.receipt_id) ? r.receipt_id : (() => { throw new Error("Core did not return the posted receipt"); })()) : null };
 }
 export async function markChequeDeposited(i: { declarationId: string; evidenceReference: string; eventKey: string }, rpc: RpcClient = client) {
   need(uuid(i.declarationId) && text(i.evidenceReference, 256) && KEY.test(i.eventKey));
@@ -199,7 +200,10 @@ export async function reserveCreditExposure(i: { finalInvoiceId: string; evidenc
   const r = object(await call(rpc, "reserve_credit_exposure_v1", { p_final_invoice_id: i.finalInvoiceId, p_evidence_reference: i.evidenceReference.trim(), p_idempotency_key: i.idempotencyKey, p_overdue_exception_reason: reason || null }));
   const amountMinor = minor(r.amount_minor);
   if (!uuid(r.reservation_id) || amountMinor <= 0 || (r.state !== "active" && r.state !== "converted" && r.state !== "released")) throw new Error("Core did not confirm the reservation");
-  return { reservationId: r.reservation_id, amountMinor, state: r.state as "active" | "converted" | "released", withException: r.exception_id != null, alreadyApplied: flag(r.already_applied) };
+  const expiresAt = r.expires_at === null ? null : stamp(r.expires_at);
+  const validForClearance = flag(r.valid_for_clearance);
+  if (validForClearance && r.state !== "active") throw new Error("Invalid reservation validity");
+  return { reservationId: r.reservation_id, amountMinor, state: r.state as "active" | "converted" | "released", expiresAt, validForClearance, withException: r.exception_id != null, alreadyApplied: flag(r.already_applied) };
 }
 export async function releaseCreditExposure(i: { reservationId: string; reason: string }, rpc: RpcClient = client) {
   need(uuid(i.reservationId) && text(i.reason, 512));
