@@ -142,7 +142,7 @@ describe("offline collections", () => {
   it("explains a statutory cash block and offers no further acceptance", async () => {
     client.listOfflineWorkflow.mockResolvedValue(offline("cash_exception", "branch_cash"));
     render(<OaFinPay002ActionCenter companyId={company} sections={["offline"]} />);
-    expect(await screen.findByTestId("offline-state-note")).toHaveTextContent("Blocked: this cash would reach the statutory ₹2,00,000 limit");
+    expect(await screen.findByTestId("offline-state-note")).toHaveTextContent("Blocked: cash did not pass the statutory ₹2,00,000 limit");
     expect(screen.queryByText("Verify and post cash")).not.toBeInTheDocument();
     expect(screen.getByText("Reject cash declaration")).toBeInTheDocument();
   });
