@@ -24,7 +24,7 @@ vi.mock("@/lib/order-authority/oaFinPay002ActionsClient", () => client);
 
 import { OaFinPay002ActionCenter } from "../OaFinPay002ActionCenter";
 import { StagedCommercialPolicyPanel } from "../StagedCommercialPolicyPanel";
-import { getStagedPolicy, publishStagedPolicy, getRepaymentReview } from "@/lib/order-authority/oaFinPay002Client";
+import { getStagedPolicy, publishStagedPolicy, getRepaymentReview, type StagedPolicy } from "@/lib/order-authority/oaFinPay002Client";
 import { inr, rupeesToMinor } from "@/lib/order-authority/oaFinPay002Format";
 
 const company = "11111111-1111-4111-8111-111111111111";
@@ -208,9 +208,9 @@ describe("credit exposure", () => {
 });
 
 describe("company policy draft and sibling refresh", () => {
-  const saved = (version: number, tier: "zero" | "general" = "general") => ({
+  const saved = (version: number, tier: "zero" | "general" = "general"): StagedPolicy => ({
     companyId: company, version, tier, productionWithoutAdvance: false, runtimeEffective: false,
-    transferWindowSeconds: 86400, providerRequired: false,
+    reason: null,
   });
   async function chooseCompany() {
     fireEvent.change(screen.getByLabelText("Inspect customer commercial policy"), { target: { value: company } });
@@ -225,7 +225,7 @@ describe("company policy draft and sibling refresh", () => {
   }
   beforeEach(() => {
     mockAuth = { user: { id: "finance-user" }, role: "OWNER" };
-    vi.mocked(getStagedPolicy).mockReset().mockResolvedValue(saved(1) as Awaited<ReturnType<typeof getStagedPolicy>>);
+    vi.mocked(getStagedPolicy).mockReset().mockResolvedValue(saved(1));
     vi.mocked(publishStagedPolicy).mockReset();
     vi.mocked(getRepaymentReview).mockClear();
     client.postReceipt.mockResolvedValue({ receiptId: decl, amountMinor: 3500000, appliedMinor: 3500000, walletCreditMinor: 0,
@@ -251,7 +251,7 @@ describe("company policy draft and sibling refresh", () => {
     await chooseCompany();
     fireEvent.change(screen.getByLabelText("Advance tier"), { target: { value: "zero" } });
     fill("Approval reason", "prepared approval"); fill("Approval evidence reference", "approved-1");
-    vi.mocked(getStagedPolicy).mockResolvedValue(saved(2) as Awaited<ReturnType<typeof getStagedPolicy>>);
+    vi.mocked(getStagedPolicy).mockResolvedValue(saved(2));
     await postSiblingReceipt();
     expect(await screen.findByRole("alert")).toHaveTextContent("Core policy changed since this draft");
     expect(screen.getByRole("button", { name: "Record staged policy" })).toBeDisabled();
@@ -271,7 +271,7 @@ describe("company policy draft and sibling refresh", () => {
     await waitFor(() => expect(publishStagedPolicy).toHaveBeenCalledTimes(1));
     await postSiblingReceipt();
     await waitFor(() => expect(getStagedPolicy).toHaveBeenCalledTimes(2));
-    vi.mocked(getStagedPolicy).mockResolvedValue(saved(2,"zero") as Awaited<ReturnType<typeof getStagedPolicy>>);
+    vi.mocked(getStagedPolicy).mockResolvedValue(saved(2,"zero"));
     await act(async () => { complete(2); });
     expect(await screen.findByText(/Staged policy version 2 recorded/)).toBeInTheDocument();
     await screen.findByText(/Version 2 ·/);
