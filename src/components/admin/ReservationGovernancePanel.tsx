@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { GovernancePrerequisiteList } from "@/components/admin/GovernancePrerequisiteList";
+import { RgsMatchingEvidence } from "@/components/admin/RgsMatchingEvidence";
 import { createAndReserveInventoryForOrder } from "@/lib/inventory-reservations/createGovernedReservation";
 import {
   buildReservationCreateBlockers,
@@ -539,6 +540,8 @@ export function ReservationGovernancePanel() {
           {message && <p className="text-sm">{message}</p>}
         </CardContent>
       </Card>
+
+      {selectedOrderId ? <RgsMatchingEvidence orderId={selectedOrderId} reloadKey={context} /> : null}
 
       <Card>
         <CardHeader className="pb-2">

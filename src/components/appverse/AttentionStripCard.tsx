@@ -11,6 +11,8 @@ interface AttentionStripCardProps {
   onSkip?: (id: string) => void;
   onRestore?: (id: string) => void;
   canSkip?: boolean;
+  /** Overrides the default "Skip for this session" label (e.g. when the snooze is saved to the account). */
+  skipLabel?: string;
 }
 
 function urgencyLabel(item: AttentionItem): { label: string; tone: "error" | "warning" | "ready" } | null {
@@ -38,6 +40,7 @@ export default function AttentionStripCard({
   onSkip,
   onRestore,
   canSkip = false,
+  skipLabel = "Skip for this session",
 }: AttentionStripCardProps) {
   const urgency = urgencyLabel(item);
   const dueOrAge = item.dueAt
@@ -120,7 +123,7 @@ export default function AttentionStripCard({
               }}
               className="text-xs font-semibold text-muted-foreground underline-offset-2 hover:underline"
             >
-              Skip for this session
+              {skipLabel}
             </button>
           )
         )}

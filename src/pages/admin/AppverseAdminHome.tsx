@@ -4,6 +4,7 @@ import AppverseWave1Launchpad from "@/components/appverse/AppverseWave1Launchpad
 import AttentionStrip from "@/components/appverse/AttentionStrip";
 import { useAuth } from "@/hooks/useAuth";
 import { useAttentionItems } from "@/hooks/useAttentionItems";
+import { useTriageSnoozes } from "@/hooks/useTriageSnoozes";
 import { getAllowedModulesForRole, hasModuleAccess } from "@/lib/appverse/roleAccess";
 import { getInternalApps } from "@/lib/appverse/appRegistry";
 import { getTvSurfacesForRole } from "@/lib/appverse/tvSurfaces";
@@ -17,6 +18,7 @@ export default function AppverseAdminHome() {
   const isExecutive = normalizedRole === "SUPER_ADMIN" || normalizedRole === "ADMIN";
   const canOpenManagementCmd = hasModuleAccess(allowedModules, "management_reporting");
   const attention = useAttentionItems();
+  const triage = useTriageSnoozes();
 
   return (
     <div className="space-y-8">
@@ -25,6 +27,7 @@ export default function AppverseAdminHome() {
         isLoading={attention.loading}
         unavailableReason={attention.error}
         onRetry={attention.refresh}
+        triage={triage}
       />
       <Link
         to="/admin/appverse-launch"
