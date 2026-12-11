@@ -43,8 +43,10 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { queueNotification } from "@/utils/notificationOutbox";
+import { StagedCommercialPolicyPanel, financeCompanyOptions } from "@/components/admin/StagedCommercialPolicyPanel";
 import { LedgerDisputesPanel } from "@/components/admin/LedgerDisputesPanel";
 import { exportTallyBridgeV1ToCsv, isOrderReadyForTallyExportV1 } from "@/utils/tallyExportV1";
 import {
@@ -188,6 +190,11 @@ const PAYMENT_MODES = ["NEFT/RTGS", "UPI", "Cheque", "Cash", "Wire Transfer", "C
 const AdminFinance = () => {
   const { user } = useAuth();
   const [orders, setOrders] = useState<FinanceOrder[]>([]);
+  // Policy management must reach companies that have no orders yet, so the picker is not derived from the order queue alone.
+  const [policyCompanies, setPolicyCompanies] = useState<{ id: string; name: string }[]>([]);
+  const [policyCompanyError, setPolicyCompanyError] = useState<string | null>(null);
+  const [policyCompanyLoading, setPolicyCompanyLoading] = useState(false);
+  const [policyCompanyRetry, setPolicyCompanyRetry] = useState(0);
   const [creditRequests, setCreditRequests] = useState<CreditRequest[]>([]);
   const [returnRecords, setReturnRecords] = useState<ReturnRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -536,6 +543,32 @@ const AdminFinance = () => {
       }
     })();
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setPolicyCompanies([]);
+    setPolicyCompanyError(null);
+    setPolicyCompanyLoading(true);
+    void (async () => {
+      try {
+        const { data, error } = await supabase.from("companies").select("id, business_name").order("business_name", { ascending: true }).limit(2000);
+        if (controller.signal.aborted) return;
+        if (error) throw error;
+        setPolicyCompanies((data ?? []).filter((c) => c.id).map((c) => ({ id: c.id as string, name: (c.business_name as string | null) ?? (c.id as string) })));
+      } catch {
+        if (!controller.signal.aborted) setPolicyCompanyError("Company discovery unavailable. Companies from existing orders remain available; retry to include companies without orders.");
+      } finally {
+        if (!controller.signal.aborted) setPolicyCompanyLoading(false);
+      }
+    })();
+    return () => { controller.abort(); };
+  }, [policyCompanyRetry, user?.id]);
+
+  const mergedPolicyCompanies = useMemo(() => {
+    const byId = new Map(financeCompanyOptions(orders).map((c) => [c.id, c]));
+    for (const c of policyCompanies) if (!byId.has(c.id)) byId.set(c.id, c);
+    return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  }, [orders, policyCompanies]);
 
   useEffect(() => {
     if (!tallyExportOrderId) {
@@ -994,6 +1027,13 @@ const AdminFinance = () => {
               </span>
             </button>
           ))}
+        </div>
+
+        <div className="mt-6 space-y-2">
+          {policyCompanyLoading&&<p role="status" className="text-sm text-muted-foreground">Loading companies…</p>}
+          {policyCompanyError&&<div className="flex flex-wrap items-center gap-2"><p role="alert" className="text-sm text-destructive">{policyCompanyError}</p>
+            <Button type="button" variant="outline" size="sm" onClick={()=>{ setPolicyCompanyRetry(n=>n+1); }}>Retry company discovery</Button></div>}
+          <StagedCommercialPolicyPanel companies={mergedPolicyCompanies} allowEdit showWallet actionSections={["beneficiaries","receipts","offline","credit"]} />
         </div>
 
         {/* ZERO-VALUE RESTORE SECTION */}

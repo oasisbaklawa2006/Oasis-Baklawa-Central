@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import {
   fetchOrderDispatchAttentionItems,
   type OrderDispatchAttentionItemsResult,
@@ -19,7 +20,7 @@ export function useAttentionItems() {
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    fetchOrderDispatchAttentionItems().then((res) => {
+    fetchOrderDispatchAttentionItems(supabase).then((res) => {
       if (!cancelled) {
         setResult(res);
         setLoading(false);

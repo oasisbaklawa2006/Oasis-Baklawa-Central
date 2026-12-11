@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   mapOrderDispatchFactsToAttentionItem,
   mapOrderDispatchFactsToAttentionItems,
+  mapOrderDispatchDisplayItems,
   needsDispatchAttention,
   type OrderDispatchAttentionInput,
 } from "../orderDispatchAttentionAdapter";
+import { canSkipForSession } from "../attentionStrip";
 import type { OrderPriorityOwnerSlaFacts } from "@/lib/order-priority-owner-sla/orderPriorityOwnerSlaTypes";
 
 function facts(overrides: Partial<OrderPriorityOwnerSlaFacts> = {}): OrderPriorityOwnerSlaFacts {
@@ -57,6 +59,7 @@ describe("mapOrderDispatchFactsToAttentionItem", () => {
     };
     const item = mapOrderDispatchFactsToAttentionItem(input);
     expect(item?.id).toBe("triage-2");
+    expect(item?.triageItemId).toBe("triage-2");
     expect(item?.kind).toBe("dispatch_exception");
     expect(item?.recordLabel).toBe("OB-1042");
     expect(item?.hardStop).toBe(true);
@@ -86,7 +89,7 @@ describe("mapOrderDispatchFactsToAttentionItem", () => {
   it("falls back openedAt to fetchedAt when the order has no createdAt", () => {
     const item = mapOrderDispatchFactsToAttentionItem({
       triageItemId: "triage-3",
-      facts: facts({ fetchedAt: "2026-12-05T00:00:00.000Z" }),
+      facts: facts({ fetchedAt: "2026-12-05T00:00:00.000Z", sla: { ...facts().sla, overdue: true } }),
       orderNumber: "OB-2",
       createdAt: null,
     });
@@ -116,5 +119,20 @@ describe("mapOrderDispatchFactsToAttentionItems", () => {
     ]);
     expect(items).toHaveLength(1);
     expect(items[0].id).toBe("triage-b");
+  });
+});
+
+describe("order-only warnings remain separate from Core producer records", () => {
+  it("preserves panic and breached warnings without granting a persistent snooze identity", () => {
+    const items = mapOrderDispatchDisplayItems([
+      { facts: facts(), orderNumber: null, createdAt: null },
+      { facts: facts({ orderId: "panic", priority: { ...facts().priority, band: "panic" } }), orderNumber: null, createdAt: null },
+      { facts: facts({ orderId: "breach", sla: { ...facts().sla, overdue: true } }), orderNumber: null, createdAt: null },
+    ]);
+    expect(items.map(item => item.id)).toEqual(["order-dispatch:panic", "order-dispatch:breach"]);
+    for (const item of items) {
+      expect(item.triageItemId).toBeUndefined();
+      expect(canSkipForSession(item)).toBe(false);
+    }
   });
 });
