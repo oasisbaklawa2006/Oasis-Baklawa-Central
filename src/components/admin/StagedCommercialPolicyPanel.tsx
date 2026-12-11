@@ -18,8 +18,8 @@ export function financeCompanyOptions(rows:readonly {company_id?:string|null;com
 function CompanyPolicyDetail({companyId,editable,showWallet,refreshSignal,onRefresh}:{companyId:string;editable:boolean;showWallet:boolean;refreshSignal:number;onRefresh:()=>void}){
   const {user}=useAuth();
   const [policy,setPolicy]=useState<StagedPolicy|null>(null);
-  const [tier,setTier]=useState<AdvanceTier>("general");
-  const [production,setProduction]=useState(false);
+  // A prepared draft has its own base version; background reads never rewrite it.
+  const [draft,setDraft]=useState<{tier:AdvanceTier;production:boolean;baseVersion:number}|null>(null);
   const [reason,setReason]=useState("");
   const [evidence,setEvidence]=useState("");
   const [wallet,setWallet]=useState<WithdrawalRow[]|null>(null);
@@ -29,6 +29,7 @@ function CompanyPolicyDetail({companyId,editable,showWallet,refreshSignal,onRefr
   const [saving,setSaving]=useState(false);
   const [message,setMessage]=useState<string|null>(null);
   const seq=useRef(0);
+  const mounted=useRef(false);
   const inFlight=useRef(false);
   const retry=useRef<{identity:string;key:string}|null>(null);
   const load=useCallback(async()=>{
@@ -39,7 +40,7 @@ function CompanyPolicyDetail({companyId,editable,showWallet,refreshSignal,onRefr
     if(seq.current!==request)return;
     if(p.status==="fulfilled"){
       const fresh=p.value as StagedPolicy;
-      setPolicy(fresh);setTier(fresh.tier);setProduction(fresh.productionWithoutAdvance);
+      setPolicy(fresh);
     }else setError(p.reason instanceof Error?p.reason.message:"Policy read unavailable");
     // The withdrawal read is requested only when the wallet queue is shown.
     if(showWallet){
@@ -49,26 +50,33 @@ function CompanyPolicyDetail({companyId,editable,showWallet,refreshSignal,onRefr
     }
     setLoading(false);
   },[companyId,showWallet]);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;}},[]);
   useEffect(()=>{void load();return()=>{seq.current+=1;}},[load,refreshSignal]);
+  const tier=draft?.tier??policy?.tier??"general";
+  const production=draft?.production??policy?.productionWithoutAdvance??false;
+  const conflicted=!!draft&&!!policy&&draft.baseVersion!==policy.version;
+  const ensureDraft=()=>{if(policy)setDraft(previous=>previous??{tier:policy.tier,production:policy.productionWithoutAdvance,baseVersion:policy.version});};
+  const discardDraft=()=>{setDraft(null);setReason("");setEvidence("");retry.current=null;setMessage(null);};
   const save=async()=>{
-    if(!policy||!editable||!user||inFlight.current||!reason.trim()||!evidence.trim())return;
-    const input={companyId,expectedVersion:policy.version,tier,productionWithoutAdvance:production,reason,evidenceReference:evidence};
+    if(!policy||!editable||!user||inFlight.current||loading||conflicted||!reason.trim()||!evidence.trim())return;
+    const input={companyId,expectedVersion:draft?.baseVersion??policy.version,tier,productionWithoutAdvance:production,reason,evidenceReference:evidence};
     const identity=JSON.stringify([user.id,input]);
     const key=retry.current?.identity===identity?retry.current.key:crypto.randomUUID();
     retry.current={identity,key};
-    const request=seq.current;
     inFlight.current=true;setSaving(true);setMessage(null);
     try{
       const version=await publishStagedPolicy({...input,idempotencyKey:key});
-      if(seq.current!==request)return;
+      if(!mounted.current)return;
       setMessage(`Staged policy version ${version} recorded. No existing order or release was changed.`);
-      setReason("");setEvidence("");retry.current=null;
-      await load();
+      setDraft(null);setReason("");setEvidence("");retry.current=null;
+      // A read refresh may have started while the write was pending. Retire it
+      // and ask the parent to refresh every company-scoped read after confirmation.
+      seq.current+=1;setPolicy(null);onRefresh();
     }catch{
-      if(seq.current!==request)return;
+      if(!mounted.current)return;
       setMessage("Publication was not confirmed. Refresh Core facts before retrying. No policy or release success is assumed.");
     }finally{
-      inFlight.current=false;setSaving(false);
+      inFlight.current=false;if(mounted.current)setSaving(false);
     }
   };
   return <div className="space-y-3" data-testid="oa-fin-pay-002-company-policy">
@@ -82,15 +90,17 @@ function CompanyPolicyDetail({companyId,editable,showWallet,refreshSignal,onRefr
       <p className="text-sm">Version {policy.version} · {TIER_LABELS[policy.tier]} · 24-hour accepted-order transfer window</p>
       <p className="text-xs text-muted-foreground">Staged only. Existing production and dispatch clearance remains authoritative; this policy is not yet active.</p>
       {editable&&<div className="grid gap-3 sm:grid-cols-2">
+        {conflicted&&<p role="alert" className="sm:col-span-2 text-sm text-destructive">Core policy changed since this draft was prepared. Discard the draft explicitly before editing the new version.</p>}
+        {draft&&<Button type="button" variant="outline" size="sm" disabled={saving} onClick={discardDraft}>Discard prepared draft</Button>}
         <label className="space-y-1 text-sm">Advance tier
-          <select className="block w-full rounded-md border bg-background p-2" value={tier} disabled={saving} onChange={e=>{const value=e.target.value as AdvanceTier;setTier(value);if(value==="priority")setProduction(false);}}>
+          <select className="block w-full rounded-md border bg-background p-2" value={tier} disabled={saving||conflicted} onChange={e=>{const value=e.target.value as AdvanceTier;setDraft(previous=>({tier:value,production:value==="priority"?false:previous?.production??policy.productionWithoutAdvance,baseVersion:previous?.baseVersion??policy.version}));}}>
             {Object.entries(TIER_LABELS).map(([value,label])=><option key={value} value={value}>{label}</option>)}
           </select>
         </label>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={production} disabled={saving||tier==="priority"} onChange={e=>{setProduction(e.target.checked);}}/>Permit production without advance (staged policy)</label>
-        <label className="text-sm">Approval reason<input className="block w-full rounded-md border bg-background p-2" value={reason} maxLength={512} disabled={saving} onChange={e=>{setReason(e.target.value);}}/></label>
-        <label className="text-sm">Approval evidence reference<input className="block w-full rounded-md border bg-background p-2" value={evidence} maxLength={256} disabled={saving} onChange={e=>{setEvidence(e.target.value);}}/></label>
-        <Button type="button" disabled={saving||loading||!reason.trim()||!evidence.trim()} onClick={()=>void save()}>{saving?"Recording…":"Record staged policy"}</Button>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={production} disabled={saving||conflicted||tier==="priority"} onChange={e=>{const value=e.target.checked;setDraft(previous=>({tier:previous?.tier??policy.tier,production:value,baseVersion:previous?.baseVersion??policy.version}));}}/>Permit production without advance (staged policy)</label>
+        <label className="text-sm">Approval reason<input className="block w-full rounded-md border bg-background p-2" value={reason} maxLength={512} disabled={saving||conflicted} onChange={e=>{ensureDraft();setReason(e.target.value);}}/></label>
+        <label className="text-sm">Approval evidence reference<input className="block w-full rounded-md border bg-background p-2" value={evidence} maxLength={256} disabled={saving||conflicted} onChange={e=>{ensureDraft();setEvidence(e.target.value);}}/></label>
+        <Button type="button" disabled={saving||loading||conflicted||!reason.trim()||!evidence.trim()} onClick={()=>void save()}>{saving?"Recording…":"Record staged policy"}</Button>
       </div>}
     </>}
     {message&&<p role="status" className="text-sm">{message}</p>}
