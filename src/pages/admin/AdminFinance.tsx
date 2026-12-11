@@ -545,23 +545,23 @@ const AdminFinance = () => {
   }, []);
 
   useEffect(() => {
-    let current = true;
+    const controller = new AbortController();
     setPolicyCompanies([]);
     setPolicyCompanyError(null);
     setPolicyCompanyLoading(true);
     void (async () => {
       try {
         const { data, error } = await supabase.from("companies").select("id, business_name").order("business_name", { ascending: true }).limit(2000);
-        if (!current) return;
+        if (controller.signal.aborted) return;
         if (error) throw error;
         setPolicyCompanies((data ?? []).filter((c) => c.id).map((c) => ({ id: c.id as string, name: (c.business_name as string | null) ?? (c.id as string) })));
       } catch {
-        if (current) setPolicyCompanyError("Company discovery unavailable. Companies from existing orders remain available; retry to include companies without orders.");
+        if (!controller.signal.aborted) setPolicyCompanyError("Company discovery unavailable. Companies from existing orders remain available; retry to include companies without orders.");
       } finally {
-        if (current) setPolicyCompanyLoading(false);
+        if (!controller.signal.aborted) setPolicyCompanyLoading(false);
       }
     })();
-    return () => { current = false; };
+    return () => { controller.abort(); };
   }, [policyCompanyRetry, user?.id]);
 
   const mergedPolicyCompanies = useMemo(() => {
@@ -1032,7 +1032,7 @@ const AdminFinance = () => {
         <div className="mt-6 space-y-2">
           {policyCompanyLoading&&<p role="status" className="text-sm text-muted-foreground">Loading companies…</p>}
           {policyCompanyError&&<div className="flex flex-wrap items-center gap-2"><p role="alert" className="text-sm text-destructive">{policyCompanyError}</p>
-            <Button type="button" variant="outline" size="sm" onClick={()=>setPolicyCompanyRetry(n=>n+1)}>Retry company discovery</Button></div>}
+            <Button type="button" variant="outline" size="sm" onClick={()=>{ setPolicyCompanyRetry(n=>n+1); }}>Retry company discovery</Button></div>}
           <StagedCommercialPolicyPanel companies={mergedPolicyCompanies} allowEdit showWallet actionSections={["beneficiaries","receipts","offline","credit"]} />
         </div>
 
