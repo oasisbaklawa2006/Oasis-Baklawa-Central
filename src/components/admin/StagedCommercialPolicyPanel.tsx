@@ -55,13 +55,17 @@ function CompanyPolicyDetail({companyId,editable,showWallet,refreshSignal,onRefr
   const tier=draft?.tier??policy?.tier??"general";
   const production=draft?.production??policy?.productionWithoutAdvance??false;
   const conflicted=!!draft&&!!policy&&draft.baseVersion!==policy.version;
+  const input=policy?{companyId,expectedVersion:draft?.baseVersion??policy.version,tier,productionWithoutAdvance:production,reason,evidenceReference:evidence}:null;
+  const identity=user&&input?JSON.stringify([user.id,input]):null;
+  const pending=retry.current;
+  // A lost response can leave a committed version behind. Permit only the
+  // exact previous request/key to reconcile that outcome, never a stale edit.
+  const sameKeyRecovery=identity!==null&&pending!==null&&pending.identity===identity;
   const ensureDraft=()=>{if(policy)setDraft(previous=>previous??{tier:policy.tier,production:policy.productionWithoutAdvance,baseVersion:policy.version});};
   const discardDraft=()=>{setDraft(null);setReason("");setEvidence("");retry.current=null;setMessage(null);};
   const save=async()=>{
-    if(!policy||!editable||!user||inFlight.current||loading||conflicted||!reason.trim()||!evidence.trim())return;
-    const input={companyId,expectedVersion:draft?.baseVersion??policy.version,tier,productionWithoutAdvance:production,reason,evidenceReference:evidence};
-    const identity=JSON.stringify([user.id,input]);
-    const key=retry.current?.identity===identity?retry.current.key:crypto.randomUUID();
+    if(!input||!identity||!editable||inFlight.current||loading||(conflicted&&!sameKeyRecovery)||!reason.trim()||!evidence.trim())return;
+    const key=pending&&pending.identity===identity?pending.key:crypto.randomUUID();
     retry.current={identity,key};
     inFlight.current=true;setSaving(true);setMessage(null);
     try{
@@ -92,7 +96,7 @@ function CompanyPolicyDetail({companyId,editable,showWallet,refreshSignal,onRefr
       <p className="text-sm">Version {policy.version} · {TIER_LABELS[policy.tier]} · 24-hour accepted-order transfer window</p>
       <p className="text-xs text-muted-foreground">Staged only. Existing production and dispatch clearance remains authoritative; this policy is not yet active.</p>
       {editable&&<div className="grid gap-3 sm:grid-cols-2">
-        {conflicted&&<p role="alert" className="sm:col-span-2 text-sm text-destructive">Core policy changed since this draft was prepared. Discard the draft explicitly before editing the new version.</p>}
+        {conflicted&&<p role="alert" className="sm:col-span-2 text-sm text-destructive">{sameKeyRecovery?"Core policy changed after an unconfirmed publication. Recover the exact prior request, or explicitly discard the draft.":"Core policy changed since this draft was prepared. Discard the draft explicitly before editing the new version."}</p>}
         {draft&&<Button type="button" variant="outline" size="sm" disabled={saving} onClick={discardDraft}>Discard prepared draft</Button>}
         <label className="space-y-1 text-sm">Advance tier
           <select className="block w-full rounded-md border bg-background p-2" value={tier} disabled={saving||conflicted} onChange={e=>{const value=e.target.value as AdvanceTier;setDraft(previous=>({tier:value,production:value==="priority"?false:previous?.production??policy.productionWithoutAdvance,baseVersion:previous?.baseVersion??policy.version}));}}>
@@ -102,7 +106,7 @@ function CompanyPolicyDetail({companyId,editable,showWallet,refreshSignal,onRefr
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={production} disabled={saving||conflicted||tier==="priority"} onChange={e=>{const value=e.target.checked;setDraft(previous=>({tier:previous?.tier??policy.tier,production:value,baseVersion:previous?.baseVersion??policy.version}));}}/>Permit production without advance (staged policy)</label>
         <label className="text-sm">Approval reason<input className="block w-full rounded-md border bg-background p-2" value={reason} maxLength={512} disabled={saving||conflicted} onChange={e=>{ensureDraft();setReason(e.target.value);}}/></label>
         <label className="text-sm">Approval evidence reference<input className="block w-full rounded-md border bg-background p-2" value={evidence} maxLength={256} disabled={saving||conflicted} onChange={e=>{ensureDraft();setEvidence(e.target.value);}}/></label>
-        <Button type="button" disabled={saving||loading||conflicted||!reason.trim()||!evidence.trim()} onClick={()=>void save()}>{saving?"Recording…":"Record staged policy"}</Button>
+        <Button type="button" disabled={saving||loading||(conflicted&&!sameKeyRecovery)||!reason.trim()||!evidence.trim()} onClick={()=>{void save();}}>{saving?"Recording…":conflicted&&sameKeyRecovery?"Recover previous publication":"Record staged policy"}</Button>
       </div>}
     </>}
     {message&&<p role="status" className="text-sm">{message}</p>}

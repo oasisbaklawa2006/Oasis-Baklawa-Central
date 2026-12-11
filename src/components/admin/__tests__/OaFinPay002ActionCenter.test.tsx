@@ -277,6 +277,26 @@ describe("company policy draft and sibling refresh", () => {
     await screen.findByText(/Version 2 ·/);
     expect(screen.getByLabelText("Approval reason")).toHaveValue("");
   });
+  it("recovers a committed policy with the exact prior key after a lost response and refresh", async () => {
+    vi.mocked(publishStagedPolicy).mockRejectedValueOnce(new Error("response lost")).mockResolvedValueOnce(2);
+    render(<StagedCommercialPolicyPanel companies={[{id:company,name:"Company"}]} allowEdit />);
+    await chooseCompany();
+    fireEvent.change(screen.getByLabelText("Advance tier"), { target: { value: "zero" } });
+    fill("Approval reason", "prepared approval"); fill("Approval evidence reference", "approved-1");
+    fireEvent.click(screen.getByRole("button", { name: "Record staged policy" }));
+    await screen.findByText(/Publication was not confirmed/);
+    const original=vi.mocked(publishStagedPolicy).mock.calls[0][0];
+    vi.mocked(getStagedPolicy).mockResolvedValue(saved(2,"zero"));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh Core facts" }));
+    await screen.findByText(/Version 2 ·/);
+    expect(screen.getByLabelText("Advance tier")).toBeDisabled();
+    expect(screen.getByLabelText("Approval reason")).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Recover previous publication" }));
+    await screen.findByText(/Staged policy version 2 recorded/);
+    expect(vi.mocked(publishStagedPolicy).mock.calls[1][0]).toEqual(original);
+    await screen.findByText(/Version 2 ·/);
+    expect(screen.getByLabelText("Approval reason")).toHaveValue("");
+  });
   it("reloads the remounted original company when an earlier publication confirms", async () => {
     const second = "44444444-4444-4444-8444-444444444444";
     let versionA = 1;
