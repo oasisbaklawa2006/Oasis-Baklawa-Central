@@ -1,0 +1,54 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import CoreTriageQueue from "../CoreTriageQueue";
+import type { MyTriageItemsController } from "@/hooks/useMyTriageItems";
+
+const OWNER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const item = (n: number, hardStop = false, sourceKey = `src.${n}`) => ({ itemId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`, sourceKey, ownerId: OWNER, hardStop });
+const ctl = (over: Partial<MyTriageItemsController>): MyTriageItemsController => ({ status: "ready", items: [], truncated: false, stale: false, ...over });
+
+describe("CoreTriageQueue (WA-01)", () => {
+  it("never calls an empty queue proof that other domains are clear", () => {
+    render(<CoreTriageQueue triage={ctl({})} />);
+    expect(screen.getByTestId("core-triage-empty")).toHaveTextContent("does not prove that other operational domains are clear");
+  });
+
+  it("shows opaque source keys and a hard-stop flag, with hard stops never snoozed", () => {
+    const hard = item(1, true);
+    const soft = item(2, false);
+    render(<CoreTriageQueue triage={ctl({ items: [hard, soft] })} snoozedUntilByItemId={new Map([[hard.itemId, "2026-12-12T10:00:00Z"], [soft.itemId, "2026-12-12T10:00:00Z"]])} />);
+    const rows = screen.getAllByTestId("core-triage-item");
+    expect(rows[0]).toHaveAttribute("data-hard-stop", "true");
+    expect(within(rows[0]).getByTestId("core-triage-hard-stop")).toHaveTextContent("cannot be snoozed");
+    expect(within(rows[0]).queryByTestId("core-triage-snoozed")).not.toBeInTheDocument();
+    expect(within(rows[1]).getByTestId("core-triage-snoozed")).toBeInTheDocument();
+    expect(screen.getByTestId("core-triage-summary")).toHaveTextContent("2 unresolved · 1 hard stop");
+  });
+
+  it("does not render invented domain, severity or title", () => {
+    render(<CoreTriageQueue triage={ctl({ items: [item(1, false, "finance.cash")] })} />);
+    expect(screen.getByTestId("core-triage-item")).toHaveTextContent("Source finance.cash");
+    expect(screen.queryByText(/critical|severity|overdue/i)).not.toBeInTheDocument();
+  });
+
+  it("states unavailable/forbidden/error honestly and marks stale lists", () => {
+    const { rerender } = render(<CoreTriageQueue triage={ctl({ status: "unavailable" })} />);
+    expect(screen.getByTestId("core-triage-unavailable")).toHaveTextContent("not evidence that nothing needs attention");
+    expect(screen.queryByTestId("core-triage-empty")).not.toBeInTheDocument();
+    rerender(<CoreTriageQueue triage={ctl({ status: "forbidden" })} />);
+    expect(screen.getByTestId("core-triage-unavailable")).toBeInTheDocument();
+    rerender(<CoreTriageQueue triage={ctl({ status: "read_error", stale: true, items: [item(1)] })} />);
+    expect(screen.getByTestId("core-triage-error")).toHaveTextContent("last confirmed list");
+    expect(screen.getAllByTestId("core-triage-item")).toHaveLength(1);
+    rerender(<CoreTriageQueue triage={ctl({ status: "read_error" })} />);
+    expect(screen.queryByTestId("core-triage-empty")).not.toBeInTheDocument();
+  });
+
+  it("reports loading and truncation", () => {
+    const { rerender } = render(<CoreTriageQueue triage={ctl({ status: "loading" })} />);
+    expect(screen.getByTestId("core-triage-loading")).toBeInTheDocument();
+    rerender(<CoreTriageQueue triage={ctl({ items: [item(1)], truncated: true })} />);
+    expect(screen.getByTestId("core-triage-truncated")).toBeInTheDocument();
+    expect(screen.getByTestId("core-triage-summary")).toHaveTextContent("1+ unresolved");
+  });
+});

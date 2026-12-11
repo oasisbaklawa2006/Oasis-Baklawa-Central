@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { CreditTermCheckerReview } from "@/components/admin/CreditTermCheckerReview";
 import { useAuth } from "@/hooks/useAuth";
 import { normalizeRole } from "@/lib/auth-routing";
 import { inr, rupeesToMinor } from "@/lib/order-authority/oaFinPay002Format";
@@ -262,7 +263,7 @@ function CreditSection({ companyId, canApprove, actorKey, invoices, refresh, bum
           run={async v => { await releaseCreditExposure({ reservationId: r.id, reason: v.reason }); return { tone: "ok", text: "Core released the reservation." }; }} />}
       </div>)}
     </>}
-    <p role="status" className="text-xs text-muted-foreground" data-testid="credit-term-approval-held">Independent credit-term approval is held. Core does not expose an authorized proposal readback containing maker identity, company, invoice, version and approval state. No manual proposal-ID approval or inferred credit sanction is permitted.</p>
+    <CreditTermCheckerReview companyId={companyId} actorId={actorKey} isManagement={canApprove} refresh={refresh} />
     {canApprove && <>
       {invoices.filter(i => !i.ambiguous && i.currency === "INR").map(invoice => <GovernedAction
         key={invoice.invoiceId} title={`Propose credit term — ${invoice.invoiceNumber}`} hint="For an issued invoice only. A proposal is not approval, a due date, repayment or dispatch clearance. Core requires AAL2 and an independent management checker."
