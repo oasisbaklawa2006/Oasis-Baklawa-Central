@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { fetchOrderPriorityOwnerSlaFactsBatch } from "@/lib/order-priority-owner-sla/orderPriorityOwnerSlaClient";
-import { mapOrderDispatchFactsToAttentionItems } from "./orderDispatchAttentionAdapter";
+import { mapOrderDispatchDisplayItems } from "./orderDispatchAttentionAdapter";
 import type { AttentionItem } from "./attentionStrip";
 
 /**
@@ -16,9 +16,11 @@ const NON_ACTIONABLE_ORDER_STATUSES = ["draft", "cart", "cancelled", "closed", "
 /** Bounds the candidate read -- see sourceReadWarnings for truncation. */
 const MAX_CANDIDATE_ORDERS = 1000;
 
+export const TRIAGE_PRODUCER_UNAVAILABLE = "Saved triage priorities are unavailable until Core exposes the authorized ops_triage_items read contract. Showing verified order dispatch warnings only.";
+
 export interface OrderDispatchAttentionItemsResult {
   items: AttentionItem[];
-  /** null = query failed or hasn't resolved yet -- never coerce to []. */
+  /** Non-null means one or more domains are unavailable; items may contain verified order warnings. */
   error: string | null;
 }
 
@@ -44,7 +46,7 @@ export async function fetchOrderDispatchAttentionItems(
       .limit(MAX_CANDIDATE_ORDERS);
 
     if (candidatesError) {
-      return { items: [], error: candidatesError.message ?? "orders read failed" };
+      return { items: [], error: "Order dispatch warnings could not be read. The authorized Core triage producer read contract is also unavailable." };
     }
 
     const rows = (candidates ?? []) as Array<{
@@ -52,12 +54,12 @@ export async function fetchOrderDispatchAttentionItems(
       order_number: string | null;
       created_at: string | null;
     }>;
-    if (rows.length === 0) return { items: [], error: null };
+    if (rows.length === 0) return { items: [], error: TRIAGE_PRODUCER_UNAVAILABLE };
 
     const metaByOrderId = new Map(rows.map((row) => [row.id, row]));
     const factsByOrderId = await fetchOrderPriorityOwnerSlaFactsBatch(rows.map((row) => row.id));
 
-    const items = mapOrderDispatchFactsToAttentionItems(
+    const items = mapOrderDispatchDisplayItems(
       [...factsByOrderId.values()].map((facts) => ({
         facts,
         orderNumber: metaByOrderId.get(facts.orderId)?.order_number ?? null,
@@ -65,8 +67,8 @@ export async function fetchOrderDispatchAttentionItems(
       })),
     );
 
-    return { items, error: null };
-  } catch (err) {
-    return { items: [], error: err instanceof Error ? err.message : "dispatch attention read failed" };
+    return { items, error: TRIAGE_PRODUCER_UNAVAILABLE };
+  } catch {
+    return { items: [], error: "Order dispatch warnings could not be read. The authorized Core triage producer read contract is also unavailable." };
   }
 }
