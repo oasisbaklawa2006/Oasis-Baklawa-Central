@@ -66,12 +66,14 @@ function CompanyPolicyDetail({companyId,editable,showWallet,refreshSignal,onRefr
     inFlight.current=true;setSaving(true);setMessage(null);
     try{
       const version=await publishStagedPolicy({...input,idempotencyKey:key});
+      // The parent owns actor/company invalidation, even when this detail was
+      // replaced during publication. Only this instance's local state is guarded.
+      onRefresh();
       if(!mounted.current)return;
       setMessage(`Staged policy version ${version} recorded. No existing order or release was changed.`);
       setDraft(null);setReason("");setEvidence("");retry.current=null;
-      // A read refresh may have started while the write was pending. Retire it
-      // and ask the parent to refresh every company-scoped read after confirmation.
-      seq.current+=1;setPolicy(null);onRefresh();
+      // Retire a read that may have started while the write was pending.
+      seq.current+=1;setPolicy(null);
     }catch{
       if(!mounted.current)return;
       setMessage("Publication was not confirmed. Refresh Core facts before retrying. No policy or release success is assumed.");
@@ -117,10 +119,21 @@ export function StagedCommercialPolicyPanel({companies,allowEdit=false,showWalle
   const {user,role}=useAuth();
   const normalized=normalizeRole(role)??"";
   const [selected,setSelected]=useState("");
-  const [facts,setFacts]=useState(0);
-  const refreshFacts=useCallback(()=>{setFacts(n=>n+1);},[]);
-  if(!user||!READERS.has(normalized))return null;
+  const [factsByScope,setFactsByScope]=useState(()=>new Map<string,number>());
   const company=companies.find(c=>c.id===selected);
+  const scope=user&&company?JSON.stringify([user.id,company.id]):"";
+  const facts=factsByScope.get(scope)||0;
+  // Each callback retains the actor/company of the mutation that created it.
+  // A late completion refreshes that scope, never the newly selected company.
+  const refreshFacts=useCallback(()=>{
+    if(!scope)return;
+    setFactsByScope(previous=>{
+      const next=new Map(previous);
+      next.set(scope,(previous.get(scope)||0)+1);
+      return next;
+    });
+  },[scope]);
+  if(!user||!READERS.has(normalized))return null;
   const editable=allowEdit&&MANAGEMENT.has(normalized);
   return <section className="rounded-xl border bg-card p-4 space-y-3" aria-label="Staged commercial policy">
     <label className="block text-sm font-medium">Inspect customer commercial policy
