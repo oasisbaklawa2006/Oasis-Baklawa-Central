@@ -16,7 +16,8 @@ describe("CoreTriageQueue (WA-01)", () => {
   it("shows opaque source keys and a hard-stop flag, with hard stops never snoozed", () => {
     const hard = item(1, true);
     const soft = item(2, false);
-    render(<CoreTriageQueue triage={ctl({ items: [hard, soft] })} snoozedUntilByItemId={new Map([[hard.itemId, "2026-12-12T10:00:00Z"], [soft.itemId, "2026-12-12T10:00:00Z"]])} />);
+    const futureExpiry = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    render(<CoreTriageQueue triage={ctl({ items: [hard, soft] })} snoozedUntilByItemId={new Map([[hard.itemId, futureExpiry], [soft.itemId, futureExpiry]])} />);
     const rows = screen.getAllByTestId("core-triage-item");
     expect(rows[0]).toHaveAttribute("data-hard-stop", "true");
     expect(within(rows[0]).getByTestId("core-triage-hard-stop")).toHaveTextContent("cannot be snoozed");
