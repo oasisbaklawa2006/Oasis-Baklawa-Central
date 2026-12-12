@@ -62,4 +62,12 @@ describe("CreditTermCheckerReview (WA-05 visibility)", () => {
     render(<CreditTermCheckerReview companyId={COMPANY} actorId={CHECKER} isManagement client={client({ data: [] })} />);
     await waitFor(() => expect(screen.getByTestId("credit-term-empty")).toBeInTheDocument());
   });
+
+  it("says more proposals MAY exist when the read limit is reached", async () => {
+    const page = (n: number) => Array.from({ length: 100 }, (_, i) => row(n * 100 + i + 1));
+    const rpc = vi.fn();
+    for (let n = 0; n < 5; n += 1) rpc.mockResolvedValueOnce({ data: page(n), error: null });
+    render(<CreditTermCheckerReview companyId={COMPANY} actorId={CHECKER} isManagement client={{ rpc } as unknown as CoreRpcClient} />);
+    expect(await screen.findByTestId("credit-term-truncated")).toHaveTextContent("Read limit reached; additional proposals may exist.");
+  });
 });

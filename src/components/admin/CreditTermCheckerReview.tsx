@@ -66,6 +66,6 @@ export function CreditTermCheckerReview({ companyId, actorId, isManagement, refr
         </p>
       </div>;
     })}
-    {state.status === "ready" && state.truncated && <p className="text-xs text-muted-foreground" data-testid="credit-term-truncated">Showing the first proposals only; more exist than this view reads.</p>}
+    {state.status === "ready" && state.truncated && <p className="text-xs text-muted-foreground" data-testid="credit-term-truncated">Read limit reached; additional proposals may exist.</p>}
   </div>;
 }

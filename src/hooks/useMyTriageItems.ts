@@ -30,6 +30,8 @@ export function useMyTriageItems(
   const [status, setStatus] = useState<MyTriageItemsStatus>("loading");
   const [items, setItems] = useState<readonly CoreTriageItem[]>([]);
   const [truncated, setTruncated] = useState(false);
+  // The owner whose read produced the stored state. Anything stored for a different owner is never returned.
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const alive = useRef(true);
   const requestSeq = useRef(0);
   const active = enabled && ownerId !== null;
@@ -39,6 +41,7 @@ export function useMyTriageItems(
     const result = await listMyTriageItems(client, ownerId);
     // Only the newest read may update state: an older, slower response must not overwrite a newer one.
     if (!alive.current || seq !== requestSeq.current) return;
+    setLoadedFor(ownerId);
     if (result.ok === false) {
       if (result.failure === "unavailable" || result.failure === "forbidden") {
         setItems([]);
@@ -60,6 +63,7 @@ export function useMyTriageItems(
     alive.current = active;
     setItems([]);
     setTruncated(false);
+    setLoadedFor(null);
     setStatus("loading");
     if (!active) {
       return () => {
@@ -80,5 +84,7 @@ export function useMyTriageItems(
     };
   }, [active, reload]);
 
+  // On the render where the owner changed in place, the effect has not yet cleared the previous actor's state.
+  if (loadedFor !== ownerId) return { status: "loading", items: [], truncated: false, stale: false };
   return { status, items, truncated, stale: status === "read_error" && items.length > 0 };
 }

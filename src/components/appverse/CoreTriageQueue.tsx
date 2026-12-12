@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import type { MyTriageItemsController } from "@/hooks/useMyTriageItems";
 import { describeTriageItemsFailure } from "@/lib/core-contracts/opsTriageItemsContract";
 
@@ -8,6 +9,31 @@ interface Props {
 }
 
 const EMPTY_SNOOZES: ReadonlyMap<string, string> = new Map();
+
+const MAX_TIMER_MS = 2_147_483_647;
+
+/** A snooze counts only while its expiry is in the future at `now`; an unparseable time is not an active snooze. */
+function activeSnooze(iso: string | undefined, now: number): string | undefined {
+  if (!iso) return undefined;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) && ms > now ? iso : undefined;
+}
+
+function nextSnoozeExpiry(
+  items: MyTriageItemsController["items"],
+  snoozes: ReadonlyMap<string, string>,
+  now: number,
+): number | null {
+  let next: number | null = null;
+  for (const item of items) {
+    if (item.hardStop) continue;
+    const iso = activeSnooze(snoozes.get(item.itemId), now);
+    if (iso === undefined) continue;
+    const ms = Date.parse(iso);
+    if (next === null || ms < next) next = ms;
+  }
+  return next;
+}
 
 function formatUntil(iso: string): string {
   const ms = Date.parse(iso);
@@ -21,6 +47,15 @@ function formatUntil(iso: string): string {
  */
 export default function CoreTriageQueue({ triage, snoozedUntilByItemId = EMPTY_SNOOZES }: Props) {
   const { status, items, truncated, stale } = triage;
+  // Snooze expiry is judged against the clock at render time, and a timer re-renders at the next expiry, so an expired
+  // snooze never lingers until the next read. Hard stops are never snoozed.
+  const [now, setNow] = useState(() => Date.now());
+  const nextExpiry = nextSnoozeExpiry(items, snoozedUntilByItemId, now);
+  useEffect(() => {
+    if (nextExpiry === null) return undefined;
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.min(Math.max(nextExpiry - Date.now(), 0) + 50, MAX_TIMER_MS));
+    return () => window.clearTimeout(timer);
+  }, [nextExpiry]);
   const hardStops = items.filter((item) => item.hardStop).length;
 
   return (
@@ -67,7 +102,7 @@ export default function CoreTriageQueue({ triage, snoozedUntilByItemId = EMPTY_S
               </p>
               <ul className="mt-2 space-y-2">
                 {items.map((item) => {
-                  const snoozedUntil = item.hardStop ? undefined : snoozedUntilByItemId.get(item.itemId);
+                  const snoozedUntil = item.hardStop ? undefined : activeSnooze(snoozedUntilByItemId.get(item.itemId), now);
                   return (
                     <li
                       key={item.itemId}
@@ -96,7 +131,7 @@ export default function CoreTriageQueue({ triage, snoozedUntilByItemId = EMPTY_S
               </ul>
               {truncated && (
                 <p className="mt-2 text-xs text-muted-foreground" data-testid="core-triage-truncated">
-                  Showing the first {items.length} items; more exist.
+                  Showing the first {items.length} items; more may exist.
                 </p>
               )}
             </>

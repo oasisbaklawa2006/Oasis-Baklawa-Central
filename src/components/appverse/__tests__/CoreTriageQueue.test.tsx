@@ -1,5 +1,5 @@
-import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import CoreTriageQueue from "../CoreTriageQueue";
 import type { MyTriageItemsController } from "@/hooks/useMyTriageItems";
 
@@ -50,5 +50,32 @@ describe("CoreTriageQueue (WA-01)", () => {
     rerender(<CoreTriageQueue triage={ctl({ items: [item(1)], truncated: true })} />);
     expect(screen.getByTestId("core-triage-truncated")).toBeInTheDocument();
     expect(screen.getByTestId("core-triage-summary")).toHaveTextContent("1+ unresolved");
+  });
+
+  it("words truncation as possible, not certain", () => {
+    render(<CoreTriageQueue triage={ctl({ items: [item(1)], truncated: true })} />);
+    expect(screen.getByTestId("core-triage-truncated")).toHaveTextContent("more may exist");
+  });
+
+  describe("snooze expiry is evaluated at render time", () => {
+    afterEach(() => vi.useRealTimers());
+
+    it("does not label an already-expired snooze", () => {
+      const soft = item(2);
+      render(<CoreTriageQueue triage={ctl({ items: [soft] })} snoozedUntilByItemId={new Map([[soft.itemId, new Date(Date.now() - 1000).toISOString()]])} />);
+      expect(screen.queryByTestId("core-triage-snoozed")).not.toBeInTheDocument();
+    });
+
+    it("clears the label at the expiry time without waiting for a refresh", () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-12-12T10:00:00.000Z"));
+      const soft = item(2);
+      render(<CoreTriageQueue triage={ctl({ items: [soft] })} snoozedUntilByItemId={new Map([[soft.itemId, "2026-12-12T10:00:30.000Z"]])} />);
+      expect(screen.getByTestId("core-triage-snoozed")).toBeInTheDocument();
+      act(() => { vi.advanceTimersByTime(29_000); });
+      expect(screen.getByTestId("core-triage-snoozed")).toBeInTheDocument();
+      act(() => { vi.advanceTimersByTime(2_000); });
+      expect(screen.queryByTestId("core-triage-snoozed")).not.toBeInTheDocument();
+    });
   });
 });

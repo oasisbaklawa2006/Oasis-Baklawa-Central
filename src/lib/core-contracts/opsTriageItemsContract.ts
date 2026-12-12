@@ -10,7 +10,10 @@ import { callCoreRpc, errorHas, isRpcUnavailable, isUuid, type CoreRpcClient } f
  * hard stops cannot be snoozed. This contract is read-only: it never calls a mutation RPC.
  */
 export const TRIAGE_ITEMS_PAGE_LIMIT = 100;
-/** Bounds the read so a runaway queue cannot loop forever; truncation is reported, never hidden. */
+/**
+ * Bounds the read so a runaway queue cannot loop forever; truncation is reported, never hidden. `truncated` means the page
+ * ceiling was reached, so more items MAY exist (a queue of exactly the ceiling is indistinguishable without a lookahead).
+ */
 export const TRIAGE_ITEMS_MAX_PAGES = 10;
 
 export interface CoreTriageItem {
@@ -24,7 +27,7 @@ export interface CoreTriageItem {
 export type TriageItemsFailure = "forbidden" | "invalid" | "unavailable" | "unknown";
 
 export type TriageItemsResult =
-  | { ok: true; items: readonly CoreTriageItem[]; truncated: boolean }
+  | { ok: true; items: readonly CoreTriageItem[]; /** Read ceiling reached: more items may exist. */ truncated: boolean }
   | { ok: false; failure: TriageItemsFailure };
 
 function classify(error: { code?: string | null; message?: string | null }): TriageItemsFailure {
