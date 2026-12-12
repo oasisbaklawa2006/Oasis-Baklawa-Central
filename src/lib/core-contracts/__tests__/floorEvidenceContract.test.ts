@@ -33,7 +33,7 @@ describe("floor evidence contracts (Core #679/#680)", () => {
     const ready = await floorReadyToCollect(client({ data: [{ event_type: "ready_to_collect", source_id: ID, occurred_at: "2026-12-09T09:00:00Z", acknowledged_at: "2026-12-09T09:30:00Z", status: "declared" }] }), ID);
     expect(ready.status).toBe("found");
     expect(await floorPackingOk(client({ data: [] }), ID)).toEqual({ status: "not_evidenced" });
-    expect(await floorReadyToCollect(client({ data: [{ event_type: "packing_ok", source_id: ID }] }), ID)).toEqual({ status: "not_evidenced" });
+    expect(await floorReadyToCollect(client({ data: [{ event_type: "packing_ok", source_id: ID }] }), ID)).toEqual({ status: "failed", failure: "unknown" });
   });
 
   it("reads the SLA clock and leaves absent target/due as null", async () => {
@@ -51,5 +51,26 @@ describe("floor evidence contracts (Core #679/#680)", () => {
     const c = client({ data: [] });
     expect(await floorReadyToCollect(c, "nope")).toEqual({ status: "failed", failure: "invalid" });
     expect(c.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("exact floor evidence identity", () => {
+  it("rejects mismatched, duplicated and malformed evidence", async () => {
+    const valid = { event_type: "packing_ok", source_id: ID, occurred_at: "2026-12-09T08:00:00Z", acknowledged_at: null };
+    for (const data of [[{ ...valid, source_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }], [valid, valid], [{ ...valid, occurred_at: null }], [{ ...valid, acknowledged_at: "invalid" }]]) {
+      expect(await floorPackingOk(client({ data }), ID)).toEqual({ status: "failed", failure: "unknown" });
+    }
+  });
+});
+
+describe("floor evidence timestamp integrity", () => {
+  const valid = { event_type: "packing_ok", source_id: ID, occurred_at: "2026-12-09T08:00:00Z", acknowledged_at: null };
+  it.each(["2026", "2026-12-09", "2026-12-09T08:00:00", "2026-02-29T08:00:00Z", "2026-04-31T08:00:00Z", "2026-12-09T24:00:00Z", "2026-12-09T08:60:00Z", "2026-12-09T08:00:00+24:00"])("rejects incomplete or invalid timestamp %s in either field", async (timestamp) => {
+    expect(await floorPackingOk(client({ data: [{ ...valid, occurred_at: timestamp }] }), ID)).toEqual({ status: "failed", failure: "unknown" });
+    expect(await floorPackingOk(client({ data: [{ ...valid, acknowledged_at: timestamp }] }), ID)).toEqual({ status: "failed", failure: "unknown" });
+  });
+  it.each(["2024-02-29T08:00:00Z", "2026-12-09T08:00:00.123456+05:30", "2026-12-09T08:00:00.1-04:00"])("preserves valid Core timestamps %s", async (timestamp) => {
+    const result = await floorPackingOk(client({ data: [{ ...valid, occurred_at: timestamp, acknowledged_at: timestamp }] }), ID);
+    expect(result).toEqual({ status: "found", value: { eventType: "packing_ok", sourceId: ID, occurredAt: timestamp, acknowledgedAt: timestamp, status: null } });
   });
 });
