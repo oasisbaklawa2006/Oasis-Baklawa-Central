@@ -70,9 +70,24 @@ export interface FloorEvent {
   status: string | null;
 }
 
-function toEvent(eventType: FloorEvent["eventType"], row: unknown): FloorEvent | null {
+/** Require a complete Core timestamptz, including timezone, and reject calendar rollover. */
+function isEvidenceTimestamp(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.exec(value);
+  if (!match) return false;
+  const [year, month, day, hour, minute, second] = match.slice(1, 7).map(Number);
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return year > 0 && month >= 1 && month <= 12 && day >= 1 && day <= days[month - 1] &&
+    hour <= 23 && minute <= 59 && second <= 59 && Number.isFinite(Date.parse(value));
+}
+
+function toEvent(eventType: FloorEvent["eventType"], sourceId: string, row: unknown): FloorEvent | null {
   const r = row as Record<string, unknown>;
-  if (!r || r.event_type !== eventType || typeof r.source_id !== "string") return null;
+  if (!r || r.event_type !== eventType || !isUuid(r.source_id) ||
+      r.source_id.toLowerCase() !== sourceId.toLowerCase() ||
+      !isEvidenceTimestamp(r.occurred_at) ||
+      (r.acknowledged_at != null && !isEvidenceTimestamp(r.acknowledged_at))) return null;
   return {
     eventType,
     sourceId: r.source_id,
@@ -87,8 +102,9 @@ async function readEvent(client: CoreRpcClient, fn: string, arg: Record<string, 
   const { data, error } = await callCoreRpc(client, fn, arg);
   if (error) return { status: "failed", failure: isRpcUnavailable(error) ? "unavailable" : "unknown" };
   if (!Array.isArray(data)) return { status: "failed", failure: "unknown" };
-  const event = data.length > 0 ? toEvent(eventType, data[0]) : null;
-  return event ? { status: "found", value: event } : { status: "not_evidenced" };
+  if (data.length === 0) return { status: "not_evidenced" };
+  const event = data.length === 1 ? toEvent(eventType, id, data[0]) : null;
+  return event ? { status: "found", value: event } : { status: "failed", failure: "unknown" };
 }
 
 export const floorPackingOk = (client: CoreRpcClient, issueId: string) =>
