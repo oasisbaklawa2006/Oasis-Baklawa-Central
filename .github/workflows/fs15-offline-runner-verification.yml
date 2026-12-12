@@ -1,0 +1,45 @@
+name: FS-15 isolated offline report verification
+on:
+  pull_request:
+    branches: [prep/fs15-eng06-declared-runner]
+    paths: ['.github/workflows/fs15-offline-runner-verification.yml']
+permissions:
+  contents: read
+jobs:
+  clean-offline:
+    if: github.event.pull_request.head.ref == 'verify/fs15-offline-runner-37ef8862'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 37ef8862b6ba838f07c1e3ad0a7d4ba9a83e50df
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Strict clean install of exact prep commit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "37ef8862b6ba838f07c1e3ad0a7d4ba9a83e50df"
+          test ! -d node_modules
+          npm ci --no-audit --no-fund
+          git diff --exit-code -- package.json package-lock.json
+          node -v
+          npm -v
+      - name: Execute all report launchers in a network-isolated process
+        shell: bash
+        run: |
+          set -euo pipefail
+          # No credentials, no external network, no app environment, no registry fallback.
+          sudo unshare --net --setuid "$(id -u)" --setgid "$(id -g)" -- env -i HOME="$HOME" PATH="$PATH" CI=true npm_config_offline=true bash --noprofile --norc -euc '
+            node scripts/generate-batch001-catalogue-readiness.mjs
+            node scripts/generate-batch001-first5-pilot-pack.mjs
+            node scripts/generate-batch001-launch-readiness-wave.mjs
+          '
+          for report in docs/BATCH001_CATALOGUE_READINESS.md docs/BATCH001_FIRST5_PILOT_EXECUTION_PACK.md docs/BATCH001_PILOT_LAUNCH_CHECKLIST.md docs/BATCH001_MEDIA_GAP_REPORT.md docs/BATCH001_ALIAS_COMPLETION_PLAN.md docs/BATCH001_RESOLVER_READINESS.md docs/BATCH001_PILOT_GO_NO_GO.md data/catalogue/batch001_first5_media_shotlist.csv data/catalogue/batch001_first5_description_drafts.csv data/catalogue/batch001_first5_visibility_activation_checklist.csv; do
+            test -s "$report"
+            printf 'verified output: %s\n' "$report"
+          done
+          git diff --exit-code -- package.json package-lock.json
+          echo "FS15_CLEAN_INSTALL_OFFLINE_REPORT_GENERATION_PASS 37ef8862b6ba838f07c1e3ad0a7d4ba9a83e50df"
