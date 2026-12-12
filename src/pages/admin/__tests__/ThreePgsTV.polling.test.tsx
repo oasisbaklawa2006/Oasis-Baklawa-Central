@@ -108,6 +108,42 @@ describe("ThreePgsTV initial state", () => {
   });
 });
 
+describe("ThreePgsTV bounded snapshots", () => {
+  it("qualifies capped empty demand, preserves stale warning on failure and clears it only after a below-cap refresh", async () => {
+    const capped: Snapshot = {
+      ...EMPTY_THREE_PGS_SNAPSHOT,
+      procurement: Array.from({ length: 100 }, (_, index) => ({
+        id: "p" + index, requirement_number: "P-" + index, sku: "BOX-1",
+        destination_store_code: "3PGS", shortage_qty: 0, fulfilled_qty: 1,
+        vendor_reference: null, expected_at: null, status: "closed",
+      })),
+    };
+    h.load = () => ok(capped);
+    render(<ThreePgsTV />);
+    await settle(0);
+    expect(screen.getByText("Live / bounded")).toBeTruthy();
+    expect(screen.getByTestId("three-pgs-read-limit").textContent).toContain("procurement (100)");
+    expect(screen.getByText("No demand in the returned subset; additional items may exist.")).toBeTruthy();
+    expect(screen.queryByText("No outstanding governed demand.")).toBeNull();
+    const stamp = lastSuccess();
+
+    h.load = () => Promise.resolve({ snapshot: null, error: "bounded refresh failed" });
+    await settle(REFRESH_MS);
+    expect(screen.getByText("Stale / error")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("bounded refresh failed");
+    expect(screen.getByTestId("three-pgs-read-limit")).toBeTruthy();
+    expect(lastSuccess()).toBe(stamp);
+
+    h.load = () => ok(EMPTY_THREE_PGS_SNAPSHOT);
+    await settle(REFRESH_MS);
+    expect(screen.getByText("Live")).toBeTruthy();
+    expect(screen.queryByTestId("three-pgs-read-limit")).toBeNull();
+    expect(screen.getByText("No outstanding governed demand.")).toBeTruthy();
+    expect(screen.queryByText("Stale / error")).toBeNull();
+    expect(lastSuccess()).not.toBe(stamp);
+  });
+});
+
 describe("ThreePgsTV after data exists", () => {
   it("a later failure keeps the last snapshot, marks it stale, and the last-success time does not move with the wall clock", async () => {
     render(<ThreePgsTV />);
