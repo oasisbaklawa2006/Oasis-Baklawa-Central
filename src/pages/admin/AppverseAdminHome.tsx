@@ -2,15 +2,17 @@ import { Link } from "react-router-dom";
 import AppverseRoleHome from "@/components/appverse/AppverseRoleHome";
 import AppverseWave1Launchpad from "@/components/appverse/AppverseWave1Launchpad";
 import AttentionStrip from "@/components/appverse/AttentionStrip";
+import CoreTriageQueue from "@/components/appverse/CoreTriageQueue";
 import { useAuth } from "@/hooks/useAuth";
 import { useAttentionItems } from "@/hooks/useAttentionItems";
+import { useMyTriageItems } from "@/hooks/useMyTriageItems";
 import { useTriageSnoozes } from "@/hooks/useTriageSnoozes";
 import { getAllowedModulesForRole, hasModuleAccess } from "@/lib/appverse/roleAccess";
 import { getInternalApps } from "@/lib/appverse/appRegistry";
 import { getTvSurfacesForRole } from "@/lib/appverse/tvSurfaces";
 
 export default function AppverseAdminHome() {
-  const { role } = useAuth();
+  const { role, user } = useAuth();
   const allowedModules = getAllowedModulesForRole(role);
   const tvSurfaces = getTvSurfacesForRole(role);
   const internalApps = getInternalApps();
@@ -19,6 +21,7 @@ export default function AppverseAdminHome() {
   const canOpenManagementCmd = hasModuleAccess(allowedModules, "management_reporting");
   const attention = useAttentionItems();
   const triage = useTriageSnoozes();
+  const coreTriage = useMyTriageItems(user?.id ?? null);
 
   return (
     <div className="space-y-8">
@@ -29,6 +32,7 @@ export default function AppverseAdminHome() {
         onRetry={attention.refresh}
         triage={triage}
       />
+      <CoreTriageQueue triage={coreTriage} snoozedUntilByItemId={triage.snoozedUntilByItemId} />
       <Link
         to="/admin/appverse-launch"
         className="inline-flex text-xs font-semibold text-[hsl(var(--appverse-olive))] hover:underline"
