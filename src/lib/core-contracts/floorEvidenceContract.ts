@@ -70,12 +70,24 @@ export interface FloorEvent {
   status: string | null;
 }
 
+/** Require a complete Core timestamptz, including timezone, and reject calendar rollover. */
+function isEvidenceTimestamp(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.exec(value);
+  if (!match) return false;
+  const [year, month, day, hour, minute, second] = match.slice(1, 7).map(Number);
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return year > 0 && month >= 1 && month <= 12 && day >= 1 && day <= days[month - 1] &&
+    hour <= 23 && minute <= 59 && second <= 59 && Number.isFinite(Date.parse(value));
+}
+
 function toEvent(eventType: FloorEvent["eventType"], sourceId: string, row: unknown): FloorEvent | null {
   const r = row as Record<string, unknown>;
   if (!r || r.event_type !== eventType || !isUuid(r.source_id) ||
       r.source_id.toLowerCase() !== sourceId.toLowerCase() ||
-      typeof r.occurred_at !== "string" || !Number.isFinite(Date.parse(r.occurred_at)) ||
-      (r.acknowledged_at != null && (typeof r.acknowledged_at !== "string" || !Number.isFinite(Date.parse(r.acknowledged_at))))) return null;
+      !isEvidenceTimestamp(r.occurred_at) ||
+      (r.acknowledged_at != null && !isEvidenceTimestamp(r.acknowledged_at))) return null;
   return {
     eventType,
     sourceId: r.source_id,
