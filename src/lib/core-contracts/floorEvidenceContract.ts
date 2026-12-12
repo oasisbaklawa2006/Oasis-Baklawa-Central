@@ -70,9 +70,12 @@ export interface FloorEvent {
   status: string | null;
 }
 
-function toEvent(eventType: FloorEvent["eventType"], row: unknown): FloorEvent | null {
+function toEvent(eventType: FloorEvent["eventType"], sourceId: string, row: unknown): FloorEvent | null {
   const r = row as Record<string, unknown>;
-  if (!r || r.event_type !== eventType || typeof r.source_id !== "string") return null;
+  if (!r || r.event_type !== eventType || !isUuid(r.source_id) ||
+      r.source_id.toLowerCase() !== sourceId.toLowerCase() ||
+      typeof r.occurred_at !== "string" || !Number.isFinite(Date.parse(r.occurred_at)) ||
+      (r.acknowledged_at != null && (typeof r.acknowledged_at !== "string" || !Number.isFinite(Date.parse(r.acknowledged_at))))) return null;
   return {
     eventType,
     sourceId: r.source_id,
@@ -87,8 +90,9 @@ async function readEvent(client: CoreRpcClient, fn: string, arg: Record<string, 
   const { data, error } = await callCoreRpc(client, fn, arg);
   if (error) return { status: "failed", failure: isRpcUnavailable(error) ? "unavailable" : "unknown" };
   if (!Array.isArray(data)) return { status: "failed", failure: "unknown" };
-  const event = data.length > 0 ? toEvent(eventType, data[0]) : null;
-  return event ? { status: "found", value: event } : { status: "not_evidenced" };
+  if (data.length === 0) return { status: "not_evidenced" };
+  const event = data.length === 1 ? toEvent(eventType, id, data[0]) : null;
+  return event ? { status: "found", value: event } : { status: "failed", failure: "unknown" };
 }
 
 export const floorPackingOk = (client: CoreRpcClient, issueId: string) =>
