@@ -121,19 +121,19 @@ export function threePgsCommandCentreMetrics(snapshot: Snapshot) {
 
 // Mirrors the explicit bounds in loadThreePgsCommandCentreSnapshot.
 // Reaching a bound does not prove that more rows exist.
-const READ_BOUNDS = [
-  { source: "balances", label: "stock", limit: 1000 },
-  { source: "demand", label: "priority demand", limit: 100 },
-  { source: "procurement", label: "procurement", limit: 100 },
-  { source: "assembly", label: "P&A requirements", limit: 100 },
-  { source: "receipts", label: "receipts", limit: 100 },
-] as const satisfies ReadonlyArray<{ source: keyof Snapshot; label: string; limit: number }>;
-
-type BoundedSource = (typeof READ_BOUNDS)[number]["source"];
+type BoundedSource = "balances" | "demand" | "procurement" | "assembly" | "receipts";
 
 export function threePgsReachedReadLimits(snapshot: Snapshot, sources?: readonly BoundedSource[]): string[] {
-  return READ_BOUNDS
-    .filter(({ source, limit }) => (!sources || sources.includes(source)) && snapshot[source].length >= limit)
+  // Read only explicitly named fields rather than dynamically indexing the snapshot.
+  const bounds: ReadonlyArray<{ source: BoundedSource; label: string; count: number; limit: number }> = [
+    { source: "balances", label: "stock", count: snapshot.balances.length, limit: 1000 },
+    { source: "demand", label: "priority demand", count: snapshot.demand.length, limit: 100 },
+    { source: "procurement", label: "procurement", count: snapshot.procurement.length, limit: 100 },
+    { source: "assembly", label: "P&A requirements", count: snapshot.assembly.length, limit: 100 },
+    { source: "receipts", label: "receipts", count: snapshot.receipts.length, limit: 100 },
+  ];
+  return bounds
+    .filter(({ source, count, limit }) => (!sources || sources.includes(source)) && count >= limit)
     .map(({ label, limit }) => `${label} (${limit})`);
 }
 
