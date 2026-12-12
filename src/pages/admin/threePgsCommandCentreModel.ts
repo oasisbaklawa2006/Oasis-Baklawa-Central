@@ -118,3 +118,22 @@ export function threePgsCommandCentreMetrics(snapshot: Snapshot) {
 
   return { available, reserved, exceptions, openProcurement, openAssembly, receiptsAwaitingGrn };
 }
+
+/** Mirrors the explicit bounds in loadThreePgsCommandCentreSnapshot; reaching a bound does not prove more rows exist. */
+export function threePgsReachedReadLimits(snapshot: Snapshot): string[] {
+  const bounds = [
+    { label: "stock", count: snapshot.balances.length, limit: 1000 },
+    { label: "priority demand", count: snapshot.demand.length, limit: 100 },
+    { label: "procurement", count: snapshot.procurement.length, limit: 100 },
+    { label: "P&A requirements", count: snapshot.assembly.length, limit: 100 },
+    { label: "receipts", count: snapshot.receipts.length, limit: 100 },
+  ];
+  return bounds.filter(({ count, limit }) => count >= limit).map(({ label, limit }) => `${label} (${limit})`);
+}
+
+export function threePgsReadLimitNotice(snapshot: Snapshot): string | null {
+  const reached = threePgsReachedReadLimits(snapshot);
+  return reached.length > 0
+    ? `Read limits reached: ${reached.join(", ")}. Displayed quantities and queues may be incomplete; they are not certified full-store totals.`
+    : null;
+}
