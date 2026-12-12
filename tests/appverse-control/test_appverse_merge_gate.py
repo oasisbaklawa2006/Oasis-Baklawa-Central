@@ -1459,5 +1459,22 @@ class ModeGuardTests(GateTestCase):
         update.assert_called_once_with(1, "authoritative")
 
 
+class AdditionalFailClosedPrepTests(GateTestCase):
+    """Regression coverage for unverifiable ruleset targets and timestamp evidence."""
+    def test_main_included_but_excluded_is_not_protected(self):
+        for exclusion in ("refs/heads/main", "~DEFAULT_BRANCH", "refs/heads/*"):
+            with self.subTest(exclusion=exclusion):
+                rule = ok_status_rule()
+                rule["conditions"]["ref_name"]["exclude"] = [exclusion]
+                self.assertTrue(any("exclusions" in problem for problem in gate._main_ruleset_problems("CI", rule)))
+
+    def test_completion_timestamp_requires_timezone(self):
+        for value in (None, 123, "", "2026-12-12", "2026-12-12T12:00:00", "invalid"):
+            with self.subTest(value=value):
+                self.assertIsNone(gate.parse_time(value))
+        self.assertIsNotNone(gate.parse_time("2026-12-12T12:00:00Z"))
+        self.assertIsNotNone(gate.parse_time("2026-12-12T12:00:00+05:30"))
+
+
 if __name__ == "__main__":
     unittest.main()

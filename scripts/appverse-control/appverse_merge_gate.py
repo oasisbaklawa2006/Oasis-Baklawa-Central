@@ -237,6 +237,10 @@ def _main_ruleset_problems(label: str, ruleset: dict) -> list[str]:
     targets = (ruleset.get("conditions") or {}).get("ref_name") or {}
     if not {"refs/heads/main", "~DEFAULT_BRANCH"}.intersection(targets.get("include") or []):
         problems.append(f"{label}: does not target main")
+    # Exact main protection cannot be attested if any exclusions are present.
+    # Do not approximate GitHub's pattern semantics with local glob matching.
+    if targets.get("exclude"):
+        problems.append(f"{label}: branch exclusions configured; cannot attest uninterrupted main protection")
     return problems
 
 
@@ -591,10 +595,13 @@ def utc_now() -> datetime.datetime:
 
 def parse_time(value: str | None) -> datetime.datetime | None:
     """Parse the given timestamp into a timezone-aware UTC value."""
+    if not isinstance(value, str):
+        return None
     try:
-        return datetime.datetime.fromisoformat((value or "").replace("Z", "+00:00"))
+        parsed = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError:
         return None
+    return parsed if parsed.tzinfo is not None and parsed.utcoffset() is not None else None
 
 
 def stamped(summary: str, now: datetime.datetime) -> str:

@@ -113,3 +113,7 @@ Neither certificate is a substitute for the other, and `PR MERGED != STAGE CLEAR
 5. Verify (and record) a freshness-safe merging mechanism before any unattended actor exists.
 6. Run the live negative spoof test of the checklist above and record it.
 
+
+## FS-17 isolated preparation — not activation authorization
+
+Reject any branch exclusions in the required rulesets until uninterrupted main coverage can be independently attested. Completion times without a timezone are not valid freshness evidence. This does not resolve the two external commissioning blockers: demonstrate bypass visibility using the actual dedicated identity (never infer missing actors), and establish an enforceable live merge-time freshness mechanism. A publisher outage cannot revoke a prior GitHub check by source changes alone. Native auto-merge stays disabled; no publisher, environment, credential or ruleset change is authorized. Do not treat a green offline suite as closure of either review thread. Independent offline tests plus live negative commissioning under separately granted authority are required.
