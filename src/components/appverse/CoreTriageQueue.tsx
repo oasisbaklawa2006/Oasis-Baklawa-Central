@@ -53,8 +53,13 @@ export default function CoreTriageQueue({ triage, snoozedUntilByItemId = EMPTY_S
   const nextExpiry = nextSnoozeExpiry(items, snoozedUntilByItemId, now);
   useEffect(() => {
     if (nextExpiry === null) return undefined;
-    const timer = window.setTimeout(() => setNow(Date.now()), Math.min(Math.max(nextExpiry - Date.now(), 0) + 50, MAX_TIMER_MS));
-    return () => window.clearTimeout(timer);
+    const delay = Math.min(Math.max(nextExpiry - Date.now(), 0) + 50, MAX_TIMER_MS);
+    const timer = window.setTimeout(() => {
+      setNow(Date.now());
+    }, delay);
+    return () => {
+      window.clearTimeout(timer);
+    };
   }, [nextExpiry]);
   const hardStops = items.filter((item) => item.hardStop).length;
 
