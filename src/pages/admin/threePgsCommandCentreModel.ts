@@ -119,16 +119,27 @@ export function threePgsCommandCentreMetrics(snapshot: Snapshot) {
   return { available, reserved, exceptions, openProcurement, openAssembly, receiptsAwaitingGrn };
 }
 
-/** Mirrors the explicit bounds in loadThreePgsCommandCentreSnapshot; reaching a bound does not prove more rows exist. */
-export function threePgsReachedReadLimits(snapshot: Snapshot): string[] {
-  const bounds = [
-    { label: "stock", count: snapshot.balances.length, limit: 1000 },
-    { label: "priority demand", count: snapshot.demand.length, limit: 100 },
-    { label: "procurement", count: snapshot.procurement.length, limit: 100 },
-    { label: "P&A requirements", count: snapshot.assembly.length, limit: 100 },
-    { label: "receipts", count: snapshot.receipts.length, limit: 100 },
-  ];
-  return bounds.filter(({ count, limit }) => count >= limit).map(({ label, limit }) => `${label} (${limit})`);
+// Mirrors the explicit bounds in loadThreePgsCommandCentreSnapshot.
+// Reaching a bound does not prove that more rows exist.
+const READ_BOUNDS = [
+  { source: "balances", label: "stock", limit: 1000 },
+  { source: "demand", label: "priority demand", limit: 100 },
+  { source: "procurement", label: "procurement", limit: 100 },
+  { source: "assembly", label: "P&A requirements", limit: 100 },
+  { source: "receipts", label: "receipts", limit: 100 },
+] as const satisfies ReadonlyArray<{ source: keyof Snapshot; label: string; limit: number }>;
+
+type BoundedSource = (typeof READ_BOUNDS)[number]["source"];
+
+export function threePgsReachedReadLimits(snapshot: Snapshot, sources?: readonly BoundedSource[]): string[] {
+  return READ_BOUNDS
+    .filter(({ source, limit }) => (!sources || sources.includes(source)) && snapshot[source].length >= limit)
+    .map(({ label, limit }) => `${label} (${limit})`);
+}
+
+/** Only these sources feed the urgent queue; use raw counts before filtering receipts. */
+export function threePgsUrgentQueueMayBeIncomplete(snapshot: Snapshot): boolean {
+  return threePgsReachedReadLimits(snapshot, ["demand", "assembly", "receipts"]).length > 0;
 }
 
 export function threePgsReadLimitNotice(snapshot: Snapshot): string | null {

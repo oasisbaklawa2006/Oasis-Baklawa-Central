@@ -109,7 +109,7 @@ describe("ThreePgsTV initial state", () => {
 });
 
 describe("ThreePgsTV bounded snapshots", () => {
-  it("qualifies capped empty demand, preserves stale warning on failure and clears it only after a below-cap refresh", async () => {
+  it("keeps empty demand accurate for a procurement-only cap, preserves stale warning and clears it on recovery", async () => {
     const capped: Snapshot = {
       ...EMPTY_THREE_PGS_SNAPSHOT,
       procurement: Array.from({ length: 100 }, (_, index) => ({
@@ -123,8 +123,8 @@ describe("ThreePgsTV bounded snapshots", () => {
     await settle(0);
     expect(screen.getByText("Live / bounded")).toBeTruthy();
     expect(screen.getByTestId("three-pgs-read-limit").textContent).toContain("procurement (100)");
-    expect(screen.getByText("No demand in the returned subset; additional items may exist.")).toBeTruthy();
-    expect(screen.queryByText("No outstanding governed demand.")).toBeNull();
+    expect(screen.getByText("No outstanding governed demand.")).toBeTruthy();
+    expect(screen.queryByText("No demand in the returned subset; additional items may exist.")).toBeNull();
     const stamp = lastSuccess();
 
     h.load = () => Promise.resolve({ snapshot: null, error: "bounded refresh failed" });

@@ -151,7 +151,7 @@ export default function ThreePgsTV() {
                 </div>
               ))}
               {topDemand.length === 0 ? (
-                <p className="text-white/70">{readLimitNotice ? "No demand in the returned subset; additional items may exist." : "No outstanding governed demand."}</p>
+                <p className="text-white/70">No outstanding governed demand.</p>
               ) : null}
             </div>
           </section>
