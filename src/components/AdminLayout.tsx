@@ -6,12 +6,14 @@ import {
   ScanLine, CalendarDays, Warehouse, Box, Boxes, ListOrdered, AlertOctagon, ScanBarcode, Network, Gauge, LayoutGrid, Search, PackageMinus,
   Workflow, Link2, Inbox, Brain, ChevronDown, CalendarCheck2, ScrollText, PackageSearch, Receipt,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { canResolveCommercialComplaint, COMPLAINT_FINANCE_ROUTE } from "@/lib/support/complaintBridge";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
 import { useApplicationBadge } from "@/hooks/useApplicationBadge";
+import { useWhatsAppNeedsActionCount } from "@/hooks/useWhatsAppNeedsActionCount";
+import { useWhatsAppPermissions } from "@/hooks/useWhatsAppPermissions";
 import { showsPendingApplicationBadge } from "@/components/adminNavBadges";
 import logoImg from "@/assets/logo-open.png";
 import PanicAlertBanner from "@/components/PanicAlertBanner";
@@ -29,6 +31,10 @@ import { getAllowedModulesForRole, hasModuleAccess, type AppVerseModuleKey } fro
 import { canAccessGoldenChainOperatorRoute } from "@/lib/appverse/routeAccess";
 import { canAccessCentralOrderPool } from "@/lib/centralOrderPool/centralOrderPoolAccess";
 import AdminRouteSuspense from "@/components/AdminRouteSuspense.tsx";
+import AppverseCommandPalette from "@/components/appverse/AppverseCommandPalette";
+import { hasOpenModalDialog } from "@/lib/appverse/openModal";
+import AppverseAlertsDrawer from "@/components/appverse/AppverseAlertsDrawer";
+import { AppverseShellContainerProvider } from "@/components/appverse/AppverseShellContainer";
 
 interface NavItem {
   to: string; icon: React.ElementType; label: string; end?: boolean; moduleKey: AppVerseModuleKey;
@@ -37,6 +43,22 @@ interface NavItem {
 const AdminLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showAllTools, setShowAllTools] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [shellNode, setShellNode] = useState<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        // Never open the palette over another modal: Radix hides the shell (aria-hidden) while one is open.
+        setCommandPaletteOpen((isOpen) => (isOpen ? false : !hasOpenModalDialog()));
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
   const { user, loading: authLoading, role: authRole } = useAuth();
   const role = authRole ? authRole.trim().toUpperCase() : null;
   const navigate = useNavigate();
@@ -45,6 +67,9 @@ const AdminLayout = () => {
   const isAdmin = role === "SUPER_ADMIN" || role === "ADMIN";
   const pendingApplications = useApplicationBadge(isAdmin);
   useAdminRealtimeToasts(!!user && !authLoading);
+  const waPermissions = useWhatsAppPermissions();
+  const canSeeWhatsAppInbox = !waPermissions.loading && waPermissions.has("wa.intake.read");
+  const whatsAppNeedsAction = useWhatsAppNeedsActionCount(canSeeWhatsAppInbox, user?.id ?? null);
 
   const navSections: { title: string; items: NavItem[] }[] = [
     {
@@ -121,7 +146,6 @@ const AdminLayout = () => {
         { to: "/admin/audit", icon: Shield, label: t("Audit Trail"), moduleKey: "audit" },
         { to: "/admin/inventory", icon: PackageCheck, label: t("Factory Stock"), moduleKey: "inventory" },
         { to: "/admin/support", icon: Headphones, label: t("Support"), moduleKey: "support" },
-        { to: "/admin/operator-inbox", icon: MessageCircle, label: "WhatsApp Inbox", moduleKey: "support" },
         { to: "/admin/logistics", icon: Truck, label: t("Logistics"), moduleKey: "settings" },
         { to: "/admin/notifications", icon: Bell, label: t("Notifications"), moduleKey: "settings" },
         { to: "/admin/announcements", icon: Megaphone, label: t("Announcements"), moduleKey: "settings" },
@@ -165,7 +189,16 @@ const AdminLayout = () => {
   const isAppverseHome = location.pathname === "/admin" || location.pathname === "/admin/";
 
   return (
-    <div className="appverse-shell min-h-screen flex bg-background max-w-[100vw] overflow-x-hidden">
+    <div
+      ref={setShellNode}
+      className="appverse-shell min-h-screen flex bg-background max-w-[100vw] overflow-x-hidden"
+    >
+      <AppverseShellContainerProvider value={shellNode}>
+      <AppverseCommandPalette
+        open={commandPaletteOpen}
+        onOpenChange={setCommandPaletteOpen}
+        sections={filteredSections}
+      />
       {sidebarOpen && <div className="fixed inset-0 bg-black/30 z-40 lg:hidden" onClick={() => setSidebarOpen(false)} />}
 
       <aside className={`fixed lg:static inset-y-0 left-0 z-50 w-72 flex flex-col bg-card border-r border-border transition-transform lg:translate-x-0 ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}`}
@@ -180,6 +213,28 @@ const AdminLayout = () => {
         </div>
 
         <div className="flex-1 overflow-y-auto px-3 py-4">
+          {canSeeWhatsAppInbox && hasAccess("support") && (
+            <NavLink
+              to="/admin/operator-inbox"
+              onClick={() => {
+                setSidebarOpen(false);
+              }}
+              data-nav-primary-whatsapp-inbox
+              className={({ isActive }) => `mb-4 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${isActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted"}`}
+            >
+              <MessageCircle size={18} />
+              <span className="flex-1">WhatsApp Inbox</span>
+              {whatsAppNeedsAction !== null && whatsAppNeedsAction > 0 && (
+                <span
+                  className="ml-auto flex h-[20px] min-w-[20px] items-center justify-center rounded-full bg-destructive px-1.5 text-[11px] font-bold text-destructive-foreground"
+                  aria-label={`${whatsAppNeedsAction} need action`}
+                  data-nav-whatsapp-needs-action
+                >
+                  {whatsAppNeedsAction > 99 ? "99+" : whatsAppNeedsAction}
+                </span>
+              )}
+            </NavLink>
+          )}
           <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Workspaces</p>
           <AppverseWorkspaceRail allowedModules={allowedModules} onNavigate={() => setSidebarOpen(false)} />
 
@@ -231,11 +286,16 @@ const AdminLayout = () => {
             <span className="block text-ui-h5 text-primary">Oasis App-Verse</span>
             <span className="block text-[10px] text-muted-foreground">Role-based command view</span>
           </div>
+          <div className="ml-auto">
+            <AppverseAlertsDrawer />
+          </div>
         </header>
         <div className="hidden lg:flex items-center justify-end gap-3 px-5 h-7 bg-card/60 border-b border-border text-[10px] font-medium tracking-wide">
           <span className="flex items-center gap-1.5 text-emerald-700"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />Security: OTP verification active</span>
           <span className="text-muted-foreground/50">|</span>
           <span className="flex items-center gap-1.5 text-primary"><Sparkles size={10} /> AI Engine: 0.98 Disciplined</span>
+          <span className="text-muted-foreground/50">|</span>
+          <AppverseAlertsDrawer />
         </div>
         <PanicAlertBanner />
         <main className="flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:pb-6 overflow-y-auto overflow-x-hidden max-w-full">
@@ -253,6 +313,7 @@ const AdminLayout = () => {
       <AppverseMobileNav allowedModules={allowedModules} />
       <AdminHelpSidebar />
       <OnboardingOverlay />
+      </AppverseShellContainerProvider>
     </div>
   );
 };

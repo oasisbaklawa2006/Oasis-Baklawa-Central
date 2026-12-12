@@ -3,7 +3,7 @@ import { AlertTriangle, Boxes, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { loadThreePgsCommandCentreSnapshotSafe, type ThreePgsSnapshotLoadResult } from "@/lib/threePgsSnapshotLoader";
 import { buildThreePgsTvLanes } from "@/lib/threePgsSatelliteModel";
-import type { Snapshot } from "./threePgsCommandCentreModel";
+import { threePgsReadLimitNotice, type Snapshot } from "./threePgsCommandCentreModel";
 
 const REFRESH_MS = 30000;
 /** Upper bound for one governed snapshot read; shorter than the refresh interval so a hung read cannot freeze the wall. */
@@ -79,10 +79,11 @@ export default function ThreePgsTV() {
   }, [load]);
 
   const lanes = useMemo(() => (snapshot ? buildThreePgsTvLanes(snapshot) : []), [snapshot]);
+  const readLimitNotice = snapshot ? threePgsReadLimitNotice(snapshot) : null;
   const topDemand = snapshot ? snapshot.demand.slice(0, 8) : [];
   // Three distinct states: still loading, unavailable (no authoritative snapshot yet), and data (possibly stale).
   const unavailable = snapshot === null && !loading;
-  const status = snapshot === null ? (unavailable ? "Unavailable" : "Loading") : error ? "Stale / error" : loading ? "Refreshing" : "Live";
+  const status = snapshot === null ? (unavailable ? "Unavailable" : "Loading") : error ? "Stale / error" : loading ? "Refreshing" : readLimitNotice ? "Live / bounded" : "Live";
 
   return (
     <div className="min-h-screen bg-slate-950 p-6 text-white" data-testid="three-pgs-tv">
@@ -123,6 +124,7 @@ export default function ThreePgsTV() {
         )
       ) : (
         <>
+          {readLimitNotice ? <p role="status" data-testid="three-pgs-read-limit" className="mb-4 rounded-xl border border-amber-400/50 p-4 text-amber-100">{readLimitNotice}</p> : null}
           <div className="mb-8 grid gap-4 md:grid-cols-3 xl:grid-cols-6">
             {lanes.map((lane) => (
               <div key={lane.key} className="rounded-2xl border border-white/10 bg-white/5 p-5">

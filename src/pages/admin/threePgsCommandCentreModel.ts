@@ -118,3 +118,33 @@ export function threePgsCommandCentreMetrics(snapshot: Snapshot) {
 
   return { available, reserved, exceptions, openProcurement, openAssembly, receiptsAwaitingGrn };
 }
+
+// Mirrors the explicit bounds in loadThreePgsCommandCentreSnapshot.
+// Reaching a bound does not prove that more rows exist.
+type BoundedSource = "balances" | "demand" | "procurement" | "assembly" | "receipts";
+
+export function threePgsReachedReadLimits(snapshot: Snapshot, sources?: readonly BoundedSource[]): string[] {
+  // Read only explicitly named fields rather than dynamically indexing the snapshot.
+  const bounds: ReadonlyArray<{ source: BoundedSource; label: string; count: number; limit: number }> = [
+    { source: "balances", label: "stock", count: snapshot.balances.length, limit: 1000 },
+    { source: "demand", label: "priority demand", count: snapshot.demand.length, limit: 100 },
+    { source: "procurement", label: "procurement", count: snapshot.procurement.length, limit: 100 },
+    { source: "assembly", label: "P&A requirements", count: snapshot.assembly.length, limit: 100 },
+    { source: "receipts", label: "receipts", count: snapshot.receipts.length, limit: 100 },
+  ];
+  return bounds
+    .filter(({ source, count, limit }) => (!sources || sources.includes(source)) && count >= limit)
+    .map(({ label, limit }) => `${label} (${limit})`);
+}
+
+/** Only these sources feed the urgent queue; use raw counts before filtering receipts. */
+export function threePgsUrgentQueueMayBeIncomplete(snapshot: Snapshot): boolean {
+  return threePgsReachedReadLimits(snapshot, ["demand", "assembly", "receipts"]).length > 0;
+}
+
+export function threePgsReadLimitNotice(snapshot: Snapshot): string | null {
+  const reached = threePgsReachedReadLimits(snapshot);
+  return reached.length > 0
+    ? `Read limits reached: ${reached.join(", ")}. Displayed quantities and queues may be incomplete; they are not certified full-store totals.`
+    : null;
+}

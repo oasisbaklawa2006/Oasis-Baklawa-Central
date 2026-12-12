@@ -1,4 +1,16 @@
 import type { Config } from "tailwindcss";
+import tailwindcssAnimate from "tailwindcss-animate";
+
+/**
+ * Alpha-compatible colour for the Operations design pack (see the note at the `ops` palette below). Tailwind calls
+ * this with the opacity it wants applied; the *-channel CSS variables hold space-separated RGB (src/index.css).
+ * Expressed as a function rather than a Tailwind placeholder template string, so static analysers do not read the
+ * placeholder text as HTML.
+ */
+const opsColor =
+  (name: string) =>
+  ({ opacityValue }: { opacityValue?: string }): string =>
+    opacityValue === undefined ? `rgb(var(--ops-${name}-channel))` : `rgb(var(--ops-${name}-channel) / ${opacityValue})`;
 
 export default {
   darkMode: ["class"],
@@ -63,6 +75,45 @@ export default {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
         },
+        // Operations design pack named palette (Olive/Earth "Quiet Arabian
+        // Luxury"). Only meaningful inside .appverse-shell, where these CSS
+        // variables are defined — see src/index.css.
+        // Resolved through opsColor() (rgb(var(--ops-x-channel) / alpha)) rather than a
+        // bare var(--ops-x) so Tailwind 3.4.17 can generate alpha-modified
+        // utilities (bg-ops-x/10, border-ops-x/40, etc.) -- a bare hex custom
+        // property cannot carry an injected alpha channel, so Tailwind
+        // silently drops any such utility. The *-channel variables (space-
+        // separated RGB, src/index.css) are the alpha-compatible source of
+        // truth; the original hex variables stay for existing direct
+        // consumers (e.g. bg-[var(--ops-error-bg)]).
+        ops: {
+          canvas: opsColor("canvas"),
+          panel: opsColor("panel"),
+          parchment: opsColor("parchment"),
+          cornsilk: opsColor("cornsilk"),
+          hover: opsColor("hover"),
+          neutral: opsColor("neutral"),
+          espresso: opsColor("espresso"),
+          "secondary-ink": opsColor("secondary-ink"),
+          "muted-ink": opsColor("muted-ink"),
+          champagne: opsColor("champagne"),
+          "gold-muted": opsColor("gold-muted"),
+          "gold-highlight": opsColor("gold-highlight"),
+          "olive-leaf": opsColor("olive-leaf"),
+          "black-forest": opsColor("black-forest"),
+          "sunlit-clay": opsColor("sunlit-clay"),
+          copperwood: opsColor("copperwood"),
+          border: opsColor("border"),
+          "olive-grey": opsColor("olive-grey"),
+          focus: opsColor("focus"),
+          "ready-ink": opsColor("ready-ink"),
+          "ready-bg": opsColor("ready-bg"),
+          "warning-ink": opsColor("warning-ink"),
+          "warning-bg": opsColor("warning-bg"),
+          "error-ink": opsColor("error-ink"),
+          "error-bg": opsColor("error-bg"),
+          inverse: opsColor("inverse"),
+        },
       },
       borderRadius: {
         lg: "var(--radius)",
@@ -93,5 +144,5 @@ export default {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [tailwindcssAnimate],
 } satisfies Config;

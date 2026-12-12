@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { Outlet } from "react-router-dom";
 import App from "../App";
@@ -67,6 +67,14 @@ afterEach(() => {
 });
 
 describe("App production Operator Inbox route", () => {
+  // Resolve the real lazy route module before timing its DOM assertions.
+  // Under full-suite CPU contention Vite's initial module transformation can
+  // outlast the DOM wait, even while the second (cached) route test passes.
+  // App's real route, permission gates and Suspense boundary remain mounted.
+  beforeAll(async () => {
+    await import("../pages/OperatorInbox.tsx");
+  }, 60000);
+
   it("mounts source-to-packet handoff on real /admin/operator-inbox for a read-and-triage operator", async () => {
     window.history.pushState({}, "", "/admin/operator-inbox");
     render(<App />);

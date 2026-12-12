@@ -13,6 +13,7 @@ import {
   receiptDisplayGrn,
   receiptHasFinalisedGrn,
   threePgsCommandCentreMetrics,
+  threePgsReadLimitNotice,
 } from "./threePgsCommandCentreModel";
 import type { Snapshot } from "./threePgsCommandCentreModel";
 
@@ -34,6 +35,7 @@ export default function ThreePgsCommandCentre() {
     void load();
   }, [load]);
 
+  const readLimitNotice = threePgsReadLimitNotice(snapshot);
   const metrics = useMemo(() => threePgsCommandCentreMetrics(snapshot), [snapshot]);
   const filteredBalances = useMemo(() => {
     const needle = skuFilter.trim().toLowerCase();
@@ -67,6 +69,8 @@ export default function ThreePgsCommandCentre() {
           <AlertTriangle className="h-4 w-4" aria-hidden />{error}
         </CardContent></Card>
       ) : null}
+
+      {readLimitNotice ? <p role="status" data-testid="three-pgs-read-limit" className="rounded-md border border-amber-500/50 p-3 text-sm">{readLimitNotice}</p> : null}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
         <Metric icon={<Boxes className="h-4 w-4" />} label="Available" value={metrics.available} />

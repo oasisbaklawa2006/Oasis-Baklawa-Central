@@ -25,13 +25,22 @@ interface Props {
   client?: TvRpcClient;
 }
 
-const BLOCK_COPY: Record<Exclude<TvDeviceStatusResult, "ACTIVE">, string> = {
-  NOT_REGISTERED: "This display is not registered as a TV device. Ask an administrator to register it.",
-  DISABLED: "This display has been disabled by an administrator.",
-  REVOKED: "This display's access has been revoked.",
-  GROUP_MISMATCH: "This display is registered for a different department screen.",
-  UNAVAILABLE: "Display access could not be verified. Nothing is shown until it can.",
-};
+// Exhaustive over every non-ACTIVE status: a new TvDeviceStatusResult fails to compile here, and the
+// closed union is never used as a dynamic property key.
+function blockCopy(status: Exclude<TvDeviceStatusResult, "ACTIVE">): string {
+  switch (status) {
+    case "NOT_REGISTERED":
+      return "This display is not registered as a TV device. Ask an administrator to register it.";
+    case "DISABLED":
+      return "This display has been disabled by an administrator.";
+    case "REVOKED":
+      return "This display's access has been revoked.";
+    case "GROUP_MISMATCH":
+      return "This display is registered for a different department screen.";
+    case "UNAVAILABLE":
+      return "Display access could not be verified. Nothing is shown until it can.";
+  }
+}
 
 function TvDeviceStatusGate({ group, children, client }: Pick<Props, "group" | "children" | "client">) {
   // The status is stored WITH the group it was checked for. If the route's group changes, an earlier ACTIVE answer for
@@ -67,22 +76,31 @@ function TvDeviceStatusGate({ group, children, client }: Pick<Props, "group" | "
 
   if (status === "CHECKING") {
     return (
-      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-gray-900" data-testid="tv-device-checking">
-        <Loader2 size={64} className="animate-spin text-emerald-400" />
+      <div className="appverse-shell fixed inset-0 z-[100] flex items-center justify-center bg-ops-espresso" data-testid="tv-device-checking">
+        <Loader2 size={72} className="animate-spin text-ops-gold-highlight" />
       </div>
     );
   }
   if (status !== "ACTIVE") {
-    const Icon = status === "UNAVAILABLE" ? AlertTriangle : MonitorOff;
+    // V07 (Display stale/offline): UNAVAILABLE is the one status this gate's own 60s poll keeps
+    // re-checking on its own, so it gets the "reconnecting" framing. Every other status (V08, Display
+    // access unavailable) is a standing denial an administrator must clear -- not something that resolves itself.
+    const isStale = status === "UNAVAILABLE";
+    const Icon = isStale ? AlertTriangle : MonitorOff;
     return (
       <div
-        className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-gray-900 px-8 text-center text-white"
+        className="appverse-shell fixed inset-0 z-[100] flex flex-col items-center justify-center gap-5 bg-ops-espresso px-8 text-center text-ops-inverse"
         data-testid="tv-device-blocked"
         data-tv-device-status={status}
       >
-        <Icon size={64} className="text-red-500" />
-        <p className="text-2xl font-bold">Display not authorised</p>
-        <p className="max-w-xl text-gray-400">{BLOCK_COPY[status]}</p>
+        <Icon size={72} className="text-ops-copperwood" />
+        <p className="font-ui text-4xl font-semibold">{isStale ? "Display stale / offline" : "Display access unavailable"}</p>
+        <p className="font-ui max-w-xl text-xl text-ops-inverse/70">{blockCopy(status)}</p>
+        {isStale && (
+          <p className="font-ui text-lg uppercase tracking-[0.18em] text-ops-sunlit-clay">
+            Reconnecting · resumes automatically
+          </p>
+        )}
       </div>
     );
   }

@@ -3,6 +3,7 @@ import { AlertTriangle, PackageSearch, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { threePgsProcurementRpc } from "@/lib/threePgsProcurementRpc";
+import { PackingOkEvidence } from "@/components/admin/PackingOkEvidence";
 import {
   EMPTY_THREE_PGS_RECEIPT_DRAFT,
   parseThreePgsReceiptDisposition,
@@ -743,6 +744,7 @@ export default function ThreePgsProcurementQueue() {
                         >
                           Acknowledge receipt
                         </Button>
+                        <PackingOkEvidence issueId={issueEvent.id} />
                       </div>
                     ))}
                   </div>

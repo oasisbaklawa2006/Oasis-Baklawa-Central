@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { loadThreePgsCommandCentreSnapshotSafe, applyThreePgsSnapshotLoadResult } from "@/lib/threePgsSnapshotLoader";
 import { buildThreePgsMobileUrgentItems } from "@/lib/threePgsSatelliteModel";
-import { THREE_PGS_OPERATOR_QUEUE_ANCHOR, EMPTY_THREE_PGS_SNAPSHOT } from "./threePgsCommandCentreModel";
+import { THREE_PGS_OPERATOR_QUEUE_ANCHOR, EMPTY_THREE_PGS_SNAPSHOT, threePgsReadLimitNotice, threePgsUrgentQueueMayBeIncomplete } from "./threePgsCommandCentreModel";
 
 export default function ThreePgsMobileUrgent() {
   const [snapshot, setSnapshot] = useState(EMPTY_THREE_PGS_SNAPSHOT);
@@ -25,6 +25,8 @@ export default function ThreePgsMobileUrgent() {
     void load();
   }, [load]);
 
+  const readLimitNotice = threePgsReadLimitNotice(snapshot);
+  const urgentQueueMayBeIncomplete = threePgsUrgentQueueMayBeIncomplete(snapshot);
   const urgentItems = useMemo(() => buildThreePgsMobileUrgentItems(snapshot), [snapshot]);
 
   return (
@@ -56,6 +58,8 @@ export default function ThreePgsMobileUrgent() {
         </Card>
       ) : null}
 
+      {readLimitNotice ? <p role="status" data-testid="three-pgs-read-limit" className="rounded-md border border-amber-500/50 p-3 text-sm">{readLimitNotice}</p> : null}
+
       <div className="space-y-3" role="list" aria-label="Urgent 3PGS work items">
         {urgentItems.map((item) => (
           <article
@@ -76,7 +80,7 @@ export default function ThreePgsMobileUrgent() {
           </article>
         ))}
         {!loading && urgentItems.length === 0 ? (
-          <p className="text-center text-sm text-muted-foreground">No urgent 3PGS work right now.</p>
+          <p className="text-center text-sm text-muted-foreground">{urgentQueueMayBeIncomplete ? "No urgent items in the returned subset; additional items may exist." : "No urgent 3PGS work right now."}</p>
         ) : null}
       </div>
     </div>
