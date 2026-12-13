@@ -457,6 +457,13 @@ export function WhatsAppInbox() {
     const signal = opts?.signal;
     if (signal?.aborted) return;
     const gen = ++inboxLoadGenerationRef.current;
+    const onInterrupted = (reason: string) => {
+      if (gen !== inboxLoadGenerationRef.current) return;
+      setIsRefreshing(false);
+      setLoading(false);
+      if (silent) setRefreshError(reason);
+      else setError(reason);
+    };
     try {
       // Warnings are replaced only when the replacement packets are ready (below). Clearing them up front would
       // let a failed silent refresh leave partial packets on screen with no warning, so the exception filter would
@@ -474,6 +481,7 @@ export function WhatsAppInbox() {
         OPERATOR_INBOX_LOAD_TIMEOUT_MS,
         "Timed out loading the inbox packet list. The server may be slow or unavailable.",
         signal,
+        onInterrupted,
       );
       let mergedRows = rows;
       if (deepLinkPacketId && !rows.some((row) => row.id.toLowerCase() === deepLinkPacketId)) {
@@ -482,6 +490,7 @@ export function WhatsAppInbox() {
           OPERATOR_INBOX_LOAD_TIMEOUT_MS,
           "Timed out loading the deep-linked packet.",
           signal,
+          onInterrupted,
         );
         if (deepRow) {
           mergedRows = [deepRow, ...rows.filter((row) => row.id.toLowerCase() !== deepLinkPacketId)];
@@ -493,6 +502,7 @@ export function WhatsAppInbox() {
         OPERATOR_INBOX_LOAD_TIMEOUT_MS,
         "Timed out loading governed conversation context.",
         signal,
+        onInterrupted,
       );
       const providerMessageIds = Array.from(
         new Set(
@@ -527,6 +537,7 @@ export function WhatsAppInbox() {
           OPERATOR_INBOX_LOAD_TIMEOUT_MS,
           "Timed out loading governed potential-order and evidence context.",
           signal,
+          onInterrupted,
         );
         potentialData = potentialResult.data ?? [];
         potentialError = potentialResult.error;

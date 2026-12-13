@@ -76,23 +76,38 @@ export async function withInboxReadTimeout<T>(
   ms: number,
   message: string,
   parent?: AbortSignal,
+  onInterrupted?: (reason: string) => void,
 ): Promise<T> {
   if (!parent) return withTimeout(operation(), ms, message);
   if (parent.aborted) throw new Error("Inbox refresh cancelled");
+
   const controller = new AbortController();
-  const abort = () => controller.abort();
-  parent.addEventListener("abort", abort, { once: true });
-  const timer = setTimeout(abort, ms);
+  let interruption: string | undefined;
+  const onParentAbort = () => interrupt("Inbox refresh cancelled");
+  const cleanup = () => {
+    clearTimeout(timer);
+    parent.removeEventListener("abort", onParentAbort);
+  };
+  const interrupt = (reason: string) => {
+    if (interruption !== undefined) return;
+    interruption = reason;
+    cleanup();
+    controller.abort();
+    // Notify UI immediately, but keep the polling promise outstanding until
+    // the real transport settles. A noncooperative transport cannot publish.
+    onInterrupted?.(reason);
+  };
+  const timer = setTimeout(() => interrupt(message), ms);
+  parent.addEventListener("abort", onParentAbort, { once: true });
   try {
     const result = await operation(controller.signal);
-    if (controller.signal.aborted) throw new Error(parent.aborted ? "Inbox refresh cancelled" : message);
+    if (interruption !== undefined) throw new Error(interruption);
     return result;
   } catch (error) {
-    if (controller.signal.aborted) throw new Error(parent.aborted ? "Inbox refresh cancelled" : message);
+    if (interruption !== undefined) throw new Error(interruption);
     throw error;
   } finally {
-    clearTimeout(timer);
-    parent.removeEventListener("abort", abort);
+    cleanup();
   }
 }
 

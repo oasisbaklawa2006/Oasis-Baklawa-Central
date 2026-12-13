@@ -223,15 +223,19 @@ describe("signal-aware polling read deadlines", () => {
     const parent = new AbortController();
     let release: (value: string) => void = () => {};
     let received: AbortSignal | undefined;
+    const interrupted = vi.fn();
     const result = withInboxReadTimeout((signal) => {
       received = signal;
       return new Promise<string>((resolve) => { release = resolve; });
-    }, 20_000, "deadline", parent.signal);
+    }, 20_000, "deadline", parent.signal, interrupted);
     let settled = false;
     const observed = result.then(() => { settled = true; }, () => { settled = true; });
     await vi.advanceTimersByTimeAsync(20_000);
     expect(received?.aborted).toBe(true);
     expect(settled).toBe(false);
+    expect(interrupted).toHaveBeenCalledExactlyOnceWith("deadline");
+    parent.abort();
+    expect(interrupted).toHaveBeenCalledTimes(1);
     const assertion = expect(result).rejects.toThrow("deadline");
     release("late");
     await assertion;
