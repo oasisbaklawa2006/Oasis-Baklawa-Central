@@ -211,23 +211,25 @@ const AdminDashboard = () => {
   const { format } = useCurrency();
   const fetchGenerationRef = useRef(0);
 
-  const fetchData = useCallback(async () => {
+  const fetchData = useCallback(async (signal?: AbortSignal) => {
+    const cancellable = <Q extends { abortSignal: (signal: AbortSignal) => Q }>(query: Q): Q =>
+      signal ? query.abortSignal(signal) : query;
     const fetchGeneration = ++fetchGenerationRef.current;
     const [pendingApps, products, allOrders, unpaidOrders, supportTicketsRes, users, moqRules, exchangeRates, auditLogs, pricingSlabs, inventoryRes] = await Promise.all([
-      supabase.from("b2b_applications").select("id", { count: "exact", head: true }).eq("status", "pending"),
-      supabase.from("products").select("id", { count: "exact", head: true }),
-      supabase.from("orders").select("id, status, payment_status, sales_order_value, advance_paid, advance_required"),
-      supabase.from("orders").select("sales_order_value, advance_paid").neq("payment_status", "paid"),
-      loadActiveSupportTicketsPaginated(),
-      supabase.from("users").select("id", { count: "exact", head: true }),
-      supabase.from("moq_rules").select("id", { count: "exact", head: true }),
-      supabase.from("exchange_rates").select("id", { count: "exact", head: true }),
-      supabase.from("audit_logs").select("id, action_type, module_name, entity_name, created_at").order("created_at", { ascending: false }).limit(10),
-      supabase.from("pricing_slabs").select("id", { count: "exact", head: true }),
-      supabase.from("factory_inventory").select("product_id, quantity"),
+      cancellable(supabase.from("b2b_applications").select("id", { count: "exact", head: true }).eq("status", "pending")),
+      cancellable(supabase.from("products").select("id", { count: "exact", head: true })),
+      cancellable(supabase.from("orders").select("id, status, payment_status, sales_order_value, advance_paid, advance_required")),
+      cancellable(supabase.from("orders").select("sales_order_value, advance_paid").neq("payment_status", "paid")),
+      loadActiveSupportTicketsPaginated(signal),
+      cancellable(supabase.from("users").select("id", { count: "exact", head: true })),
+      cancellable(supabase.from("moq_rules").select("id", { count: "exact", head: true })),
+      cancellable(supabase.from("exchange_rates").select("id", { count: "exact", head: true })),
+      cancellable(supabase.from("audit_logs").select("id, action_type, module_name, entity_name, created_at").order("created_at", { ascending: false }).limit(10)),
+      cancellable(supabase.from("pricing_slabs").select("id", { count: "exact", head: true })),
+      cancellable(supabase.from("factory_inventory").select("product_id, quantity")),
     ]);
 
-    if (fetchGeneration !== fetchGenerationRef.current) return;
+    if (signal?.aborted || fetchGeneration !== fetchGenerationRef.current) return;
 
     const supportTicketsFailed = Boolean(supportTicketsRes.error);
     const activeSupportTickets = supportTicketsFailed

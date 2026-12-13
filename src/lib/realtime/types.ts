@@ -60,7 +60,7 @@ export type RealtimeSubscriptionConfig = {
   scope: RealtimeScope;
   changes: PostgresChangeSpec[];
   mode: RealtimeDeltaMode;
-  snapshot: () => Promise<void>;
+  snapshot: (signal?: AbortSignal) => Promise<void>;
   onDelta?: (payload: RealtimeDeltaPayload) => void;
   onStatusChange?: (status: RealtimeTransportStatus) => void;
   maxReconnectAttempts?: number;

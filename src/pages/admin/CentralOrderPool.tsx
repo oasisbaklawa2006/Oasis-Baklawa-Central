@@ -61,17 +61,18 @@ export default function CentralOrderPool() {
   const [tab, setTab] = useState("pending_review");
   const [actingId, setActingId] = useState<string | null>(null);
 
-  const fetchAll = useCallback(async (opts?: { silent?: boolean }) => {
+  const fetchAll = useCallback(async (opts?: { silent?: boolean; signal?: AbortSignal }) => {
     const silent = Boolean(opts?.silent);
     if (!silent) setLoading(true);
+    const ordersQuery = supabase.from("suggested_orders").select("*")
+      .order("created_at", { ascending: false }).limit(100);
+    const companiesQuery = supabase.from("companies").select("id, business_name").order("business_name");
+    const signal = opts?.signal;
     const [ordersRes, companiesRes] = await Promise.all([
-      supabase
-        .from("suggested_orders")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(100),
-      supabase.from("companies").select("id, business_name").order("business_name"),
+      signal ? ordersQuery.abortSignal(signal) : ordersQuery,
+      signal ? companiesQuery.abortSignal(signal) : companiesQuery,
     ]);
+    if (signal?.aborted) return;
     const rawOrders = (ordersRes.data ?? []) as unknown as Array<Omit<SuggestedOrder, "extracted_items"> & { extracted_items: unknown }>;
     const normalized: SuggestedOrder[] = rawOrders.map((o) => ({
       ...o,
@@ -82,8 +83,8 @@ export default function CentralOrderPool() {
     if (!silent) setLoading(false);
   }, []);
 
-  const fetchAllSnapshot = useCallback(async () => {
-    await fetchAll({ silent: true });
+  const fetchAllSnapshot = useCallback(async (signal?: AbortSignal) => {
+    await fetchAll({ silent: true, signal });
   }, [fetchAll]);
 
   useScopedRealtimeSubscription({

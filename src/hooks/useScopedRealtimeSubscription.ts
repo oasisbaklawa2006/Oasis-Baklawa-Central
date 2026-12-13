@@ -21,7 +21,7 @@ export type ScopedRealtimeSubscriptionOptions = {
   changes: PostgresChangeSpec[];
   enabled?: boolean;
   mode?: RealtimeDeltaMode;
-  snapshot: () => Promise<void>;
+  snapshot: (signal?: AbortSignal) => Promise<void>;
   onDelta?: () => void;
   onAcceptedDelta?: (payload: RealtimeDeltaPayload) => void;
   onStatusChange?: (status: RealtimeTransportStatus) => void;
@@ -81,7 +81,7 @@ export function useScopedRealtimeSubscription(options: ScopedRealtimeSubscriptio
         scope: currentScope,
         changes: currentChanges,
         mode,
-        snapshot: () => snapshotRef.current(),
+        snapshot: (signal) => snapshotRef.current(signal),
         onStatusChange: (status) => onStatusChangeRef.current?.(status),
         pollingFallbackMs,
         pollingOnly: true,
@@ -107,7 +107,7 @@ export function useScopedRealtimeSubscription(options: ScopedRealtimeSubscriptio
       scope: currentScope,
       changes: currentChanges,
       mode,
-      snapshot: () => snapshotRef.current(),
+      snapshot: (signal) => snapshotRef.current(signal),
       onDelta: (payload) => {
         if (mode === "refetch") {
           void snapshotRef.current();

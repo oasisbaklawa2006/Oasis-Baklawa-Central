@@ -43,6 +43,7 @@ import {
   OPERATOR_INBOX_LOAD_TIMEOUT_MS,
   OPERATOR_INBOX_PACKET_PAGE_SIZE,
   fetchOpenPacketsPage,
+  withInboxReadTimeout,
   fetchPacketById,
   mergeAppendUniqueByKey,
   mergeAppendUniqueById,
@@ -451,8 +452,10 @@ export function WhatsAppInbox() {
    * step is wrapped in `withTimeout`, so a failure always reaches the
    * catch/finally below and exits loading.
    */
-  const loadPackets = useCallback(async (opts?: { silent?: boolean }) => {
+  const loadPackets = useCallback(async (opts?: { silent?: boolean; signal?: AbortSignal }) => {
     const silent = Boolean(opts?.silent);
+    const signal = opts?.signal;
+    if (signal?.aborted) return;
     const gen = ++inboxLoadGenerationRef.current;
     try {
       // Warnings are replaced only when the replacement packets are ready (below). Clearing them up front would
@@ -466,27 +469,30 @@ export function WhatsAppInbox() {
         setLoading(true);
       }
 
-      const rows = await withTimeout(
-        fetchOpenPacketsPage(0, OPERATOR_INBOX_INITIAL_PACKET_LIMIT),
+      const rows = await withInboxReadTimeout(
+        (readSignal) => fetchOpenPacketsPage(0, OPERATOR_INBOX_INITIAL_PACKET_LIMIT, readSignal),
         OPERATOR_INBOX_LOAD_TIMEOUT_MS,
         "Timed out loading the inbox packet list. The server may be slow or unavailable.",
+        signal,
       );
       let mergedRows = rows;
       if (deepLinkPacketId && !rows.some((row) => row.id.toLowerCase() === deepLinkPacketId)) {
-        const deepRow = await withTimeout(
-          fetchPacketById(deepLinkPacketId),
+        const deepRow = await withInboxReadTimeout(
+          (readSignal) => fetchPacketById(deepLinkPacketId, readSignal),
           OPERATOR_INBOX_LOAD_TIMEOUT_MS,
           "Timed out loading the deep-linked packet.",
+          signal,
         );
         if (deepRow) {
           mergedRows = [deepRow, ...rows.filter((row) => row.id.toLowerCase() !== deepLinkPacketId)];
         }
       }
       const ids = mergedRows.map((r) => r.id);
-      const { byPacket: messagesByPacket, errors: batchMessageErrors } = await withTimeout(
-        fetchMessagesForPacketIdsBatch(ids),
+      const { byPacket: messagesByPacket, errors: batchMessageErrors } = await withInboxReadTimeout(
+        (readSignal) => fetchMessagesForPacketIdsBatch(ids, readSignal),
         OPERATOR_INBOX_LOAD_TIMEOUT_MS,
         "Timed out loading governed conversation context.",
+        signal,
       );
       const providerMessageIds = Array.from(
         new Set(
@@ -502,20 +508,25 @@ export function WhatsAppInbox() {
       let evidenceData: GovernedEvidenceLink[] = [];
       let evidenceError: { message: string } | null = null;
       if (providerMessageIds.length > 0) {
-        const [potentialResult, evidenceResult] = await withTimeout(
-          Promise.all([
-            supabase
+        const [potentialResult, evidenceResult] = await withInboxReadTimeout(
+          async (readSignal) => {
+            const potentialQuery = supabase
               .from("whatsapp_potential_orders")
               .select("id,provider_message_id,state,queue,next_action,next_action_due_at,owner_id")
               .eq("disposition", "ACTIVE_PENDING")
-              .in("provider_message_id", providerMessageIds),
-            supabase
+              .in("provider_message_id", providerMessageIds);
+            const evidenceQuery = supabase
               .from("whatsapp_commercial_evidence")
               .select("potential_order_id,provider_message_id,evidence_kind,media_count,processing_state")
-              .in("provider_message_id", providerMessageIds),
-          ]),
+              .in("provider_message_id", providerMessageIds);
+            return Promise.all([
+              readSignal ? potentialQuery.abortSignal(readSignal) : potentialQuery,
+              readSignal ? evidenceQuery.abortSignal(readSignal) : evidenceQuery,
+            ]);
+          },
           OPERATOR_INBOX_LOAD_TIMEOUT_MS,
           "Timed out loading governed potential-order and evidence context.",
+          signal,
         );
         potentialData = potentialResult.data ?? [];
         potentialError = potentialResult.error;
@@ -535,7 +546,7 @@ export function WhatsAppInbox() {
         };
       });
 
-      if (gen !== inboxLoadGenerationRef.current) return;
+      if (signal?.aborted || gen !== inboxLoadGenerationRef.current) return;
 
       const governanceWarnings = [
         ...batchMessageErrors.map(
@@ -572,7 +583,7 @@ export function WhatsAppInbox() {
       setObsRefreshKey((k) => k + 1);
       setAutonomyRevalidateKey((k) => k + 1);
     } catch (err) {
-      if (gen !== inboxLoadGenerationRef.current) return;
+      if (signal?.aborted || gen !== inboxLoadGenerationRef.current) return;
       const msg = err instanceof Error ? err.message : "Failed to load inbox";
       if (silent) {
         setRefreshError(msg);
@@ -918,8 +929,8 @@ export function WhatsAppInbox() {
     scope: { type: "global_staff" },
     changes: WHATSAPP_PACKETS_ALL_CHANGES,
     mode: "invalidate",
-    snapshot: async () => {
-      await loadPackets({ silent: true });
+    snapshot: async (signal) => {
+      await loadPackets({ silent: true, signal });
     },
     onAcceptedDelta: () => {
       scheduleRealtimeReload();

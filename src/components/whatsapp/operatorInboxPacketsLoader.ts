@@ -67,6 +67,35 @@ export function withTimeout<T>(promise: Promise<T>, ms: number, message: string)
   });
 }
 
+/**
+ * Polling reads use cooperative cancellation, not an abandoned promise race.
+ * Manual/non-polling callers retain the existing timeout behavior.
+ */
+export async function withInboxReadTimeout<T>(
+  operation: (signal?: AbortSignal) => Promise<T>,
+  ms: number,
+  message: string,
+  parent?: AbortSignal,
+): Promise<T> {
+  if (!parent) return withTimeout(operation(), ms, message);
+  if (parent.aborted) throw new Error("Inbox refresh cancelled");
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  parent.addEventListener("abort", abort, { once: true });
+  const timer = setTimeout(abort, ms);
+  try {
+    const result = await operation(controller.signal);
+    if (controller.signal.aborted) throw new Error(parent.aborted ? "Inbox refresh cancelled" : message);
+    return result;
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error(parent.aborted ? "Inbox refresh cancelled" : message);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    parent.removeEventListener("abort", abort);
+  }
+}
+
 // The empty `whatsapp_messages!...!inner()` embed is deliberately part of the
 // packet query rather than a client-side filter. Historical pre-atomic stitcher
 // races can leave an open packet shell after its messages are correctly claimed
@@ -121,12 +150,9 @@ function mapPacketRow(row: PacketSelectRow): OperatorInboxPacket {
 }
 
 /** Fetch a single packet by governed UUID for deep-link selection. */
-export async function fetchPacketById(packetId: string): Promise<OperatorInboxPacket | null> {
-  const { data, error } = await supabase
-    .from("whatsapp_message_packets")
-    .select(PACKET_SELECT)
-    .eq("id", packetId.toLowerCase())
-    .maybeSingle();
+export async function fetchPacketById(packetId: string, signal?: AbortSignal): Promise<OperatorInboxPacket | null> {
+  const query = supabase.from("whatsapp_message_packets").select(PACKET_SELECT).eq("id", packetId.toLowerCase());
+  const { data, error } = await (signal ? query.abortSignal(signal) : query).maybeSingle();
 
   if (error) throw error;
   return data ? mapPacketRow(data as PacketSelectRow) : null;
@@ -138,8 +164,8 @@ export async function fetchPacketById(packetId: string): Promise<OperatorInboxPa
  * The inner message relation excludes zero-message legacy packet shells at the
  * database boundary, preserving stable pagination over actual conversations.
  */
-export async function fetchOpenPacketsPage(offset: number, limit: number): Promise<OperatorInboxPacket[]> {
-  const { data, error } = await supabase
+export async function fetchOpenPacketsPage(offset: number, limit: number, signal?: AbortSignal): Promise<OperatorInboxPacket[]> {
+  const query = supabase
     .from("whatsapp_message_packets")
     .select(PACKET_SELECT)
     .eq("status", "open")
@@ -148,6 +174,7 @@ export async function fetchOpenPacketsPage(offset: number, limit: number): Promi
     .order("last_message_at", { ascending: false })
     .order("id", { ascending: false })
     .range(offset, offset + limit - 1);
+  const { data, error } = await (signal ? query.abortSignal(signal) : query);
 
   if (error) throw error;
   return (data ?? []).map((row) => mapPacketRow(row as PacketSelectRow));

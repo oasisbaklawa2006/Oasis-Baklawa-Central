@@ -18,6 +18,7 @@ export type BatchMessagesForPacketsResult = {
  */
 export async function fetchMessagesForPacketIdsBatch(
   packetIds: string[],
+  signal?: AbortSignal,
 ): Promise<BatchMessagesForPacketsResult> {
   const errors: string[] = [];
   const byPacket = new Map<string, Message[]>();
@@ -31,7 +32,8 @@ export async function fetchMessagesForPacketIdsBatch(
 
     let from = 0;
     for (;;) {
-      const { data, error } = await supabase
+      if (signal?.aborted) throw new Error("Inbox message read cancelled");
+      const query = supabase
         .from("whatsapp_messages")
         .select(
           "id, content, message_type, direction, created_at, packet_sequence, status, provider, provider_message_id, media_url, packet_id",
@@ -40,6 +42,8 @@ export async function fetchMessagesForPacketIdsBatch(
         .order("created_at", { ascending: true })
         .order("id", { ascending: true })
         .range(from, from + MESSAGES_PAGE_SIZE - 1);
+      const { data, error } = await (signal ? query.abortSignal(signal) : query);
+      if (signal?.aborted) throw new Error("Inbox message read cancelled");
 
       if (error) {
         const msg = `batched messages (packets ${i}-${i + chunk.length - 1}, rows ${from}-${from + MESSAGES_PAGE_SIZE - 1}): ${error.message}`;

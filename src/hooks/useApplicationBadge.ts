@@ -14,12 +14,13 @@ import {
 export function useApplicationBadge(isAdmin: boolean) {
   const [pendingCount, setPendingCount] = useState(0);
 
-  const fetchCount = useCallback(async () => {
-    const { count, error } = await supabase
+  const fetchCount = useCallback(async (signal?: AbortSignal) => {
+    const query = supabase
       .from("b2b_applications")
       .select("id", { count: "exact", head: true })
       .eq("status", "pending");
-    if (!error && count !== null) {
+    const { count, error } = await (signal ? query.abortSignal(signal) : query);
+    if (!signal?.aborted && !error && count !== null) {
       setPendingCount(count);
     }
   }, []);

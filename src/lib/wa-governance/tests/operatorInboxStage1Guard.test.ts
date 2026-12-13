@@ -152,7 +152,10 @@ describe("operator inbox Stage-1 guardrails", () => {
     expect(inbox).toContain('.from("whatsapp_commercial_evidence")');
     expect(inbox).toContain("Governed action:");
     expect(inbox).toContain('.in("provider_message_id", providerMessageIds)');
-    expect(inbox.indexOf("setPotentialOrders(potentialData")).toBeGreaterThan(inbox.indexOf("if (gen !== inboxLoadGenerationRef.current) return;"));
+    const initialStart = inbox.indexOf("const loadPackets = useCallback");
+    const guard = inbox.indexOf("if (signal?.aborted || gen !== inboxLoadGenerationRef.current) return;", initialStart);
+    expect(guard).toBeGreaterThan(initialStart);
+    expect(inbox.indexOf("setPotentialOrders(potentialData", initialStart)).toBeGreaterThan(guard);
     expect(inbox).toContain("Governed context unavailable because message history is incomplete:");
     expect(inbox).toContain("Governed potential-order context unavailable:");
     expect(inbox).toContain("governedContextError");

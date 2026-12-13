@@ -105,14 +105,16 @@ const AdminPricing = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [showMissingOnly, setShowMissingOnly] = useState(false);
 
-  const fetchProducts = useCallback(async (opts?: { silent?: boolean }) => {
+  const fetchProducts = useCallback(async (opts?: { silent?: boolean; signal?: AbortSignal }) => {
     const silent = Boolean(opts?.silent);
     if (!silent) setLoading(true);
 
-    const { data, error } = await supabase
+    const query = supabase
       .from("products")
       .select("id, name, category, mrp, price_b2b, price_horeca, price_special, base_price, wholesale_price, price_per_kg")
       .order("name");
+    const { data, error } = await (opts?.signal ? query.abortSignal(opts.signal) : query);
+    if (opts?.signal?.aborted) return;
 
     if (error) {
       toast.error("Failed to load products: " + error.message);
@@ -135,8 +137,8 @@ const AdminPricing = () => {
     if (!silent) setLoading(false);
   }, []);
 
-  const fetchProductsSnapshot = useCallback(async () => {
-    await fetchProducts({ silent: true });
+  const fetchProductsSnapshot = useCallback(async (signal?: AbortSignal) => {
+    await fetchProducts({ silent: true, signal });
   }, [fetchProducts]);
 
   useEffect(() => {

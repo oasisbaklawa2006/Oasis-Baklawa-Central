@@ -112,26 +112,37 @@ const CMDWarRoom = () => {
     setAliasDrawerOpen(true);
   }, []);
 
-  const fetchShadowCompanies = useCallback(async () => {
-    const { data } = await supabase
+  const fetchShadowCompanies = useCallback(async (signal?: AbortSignal) => {
+    if (signal?.aborted) return;
+    const cancellable = <Q extends { abortSignal: (signal: AbortSignal) => Q }>(query: Q): Q =>
+      signal ? query.abortSignal(signal) : query;
+    const { data } = await cancellable(supabase
       .from("companies")
       .select("id, business_name, gst_number, phone, fssai_number, registered_address, created_at")
       .eq("status", "shadow")
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false }));
+    if (signal?.aborted) return;
     setShadowCompanies((data as ShadowCompany[]) ?? []);
   }, []);
 
-  const fetchActiveCompanies = useCallback(async () => {
-    const { data } = await supabase
+  const fetchActiveCompanies = useCallback(async (signal?: AbortSignal) => {
+    if (signal?.aborted) return;
+    const cancellable = <Q extends { abortSignal: (signal: AbortSignal) => Q }>(query: Q): Q =>
+      signal ? query.abortSignal(signal) : query;
+    const { data } = await cancellable(supabase
       .from("companies")
       .select("id, business_name")
       .eq("status", "active")
-      .order("business_name");
+      .order("business_name"));
+    if (signal?.aborted) return;
     setActiveCompanies((data as { id: string; business_name: string }[]) ?? []);
   }, []);
 
-  const fetchOrders = useCallback(async () => {
-    const { data } = await supabase
+  const fetchOrders = useCallback(async (signal?: AbortSignal) => {
+    if (signal?.aborted) return;
+    const cancellable = <Q extends { abortSignal: (signal: AbortSignal) => Q }>(query: Q): Q =>
+      signal ? query.abortSignal(signal) : query;
+    const { data } = await cancellable(supabase
       .from("orders")
       .select(
         "id, status, payment_status, advance_paid, advance_required, created_at, sales_order_value, dispatch_urgency, requested_dispatch_date, admin_promised_date, estimated_despatch_date, system_estimated_date, wamid, company_id, total_weight_kg, needs_clarification, is_waste, is_duplicate, duplicate_of_order_id",
@@ -139,17 +150,19 @@ const CMDWarRoom = () => {
       .not("status", "in", '("closed","cancelled")')
       .eq("is_waste", false)
       .order("created_at", { ascending: false })
-      .limit(200);
+      .limit(200));
+    if (signal?.aborted) return;
 
     if (!data) return;
 
     const companyIds = [...new Set(data.map((o) => o.company_id).filter(Boolean))] as string[];
     const companyMap: Record<string, { name: string; status: string | null; phone: string | null; gst: string | null; address: string | null }> = {};
     if (companyIds.length) {
-      const { data: companies } = await supabase
+      const { data: companies } = await cancellable(supabase
         .from("companies")
         .select("id, business_name, status, phone, gst_number, registered_address")
-        .in("id", companyIds);
+        .in("id", companyIds));
+    if (signal?.aborted) return;
       companies?.forEach((c) => {
         companyMap[c.id] = {
           name: c.business_name,
@@ -162,16 +175,18 @@ const CMDWarRoom = () => {
     }
 
     const orderIds = data.map((o) => o.id);
-    const { data: tickets } = await supabase
+    const { data: tickets } = await cancellable(supabase
       .from("support_tickets")
       .select("order_id")
-      .in("order_id", orderIds);
+      .in("order_id", orderIds));
+    if (signal?.aborted) return;
     const complainedOrders = new Set(tickets?.map((t) => t.order_id) ?? []);
 
-    const { data: items } = await supabase
+    const { data: items } = await cancellable(supabase
       .from("order_items")
       .select("id, order_id, quantity, weight_kg, product_id, notes, products(name, aliases)")
-      .in("order_id", orderIds);
+      .in("order_id", orderIds));
+    if (signal?.aborted) return;
 
     const itemsByOrder: Record<string, OrderItem[]> = {};
     items?.forEach((item) => {
@@ -203,18 +218,22 @@ const CMDWarRoom = () => {
     });
 
     // Pull WhatsApp attachments per order from order_attachments (image URLs)
-    const { data: attachments } = await supabase
+    const { data: attachments } = await cancellable(supabase
       .from("order_attachments")
       .select("order_id, file_url, attachment_type")
-      .in("order_id", orderIds);
+      .in("order_id", orderIds));
+    if (signal?.aborted) return;
     const eligibleAttachments = (attachments ?? []).filter((a) => {
       const t = (a.attachment_type || "").toLowerCase();
       const url = (a.file_url || "").toLowerCase();
       const looksImage = t.includes("image") || /\.(png|jpe?g|gif|webp)$/i.test(url);
       return looksImage && a.order_id && a.file_url;
     });
-    const resolvedAttachments = await Promise.all(
-      eligibleAttachments.map(async (a) => {
+    // Storage signing does not expose a verified abort API. Keep outstanding
+    // promises accounted for, limit fan-out, and never start another batch
+    // or publish results after cancellation.
+    const resolveAttachment = async (a: typeof eligibleAttachments[number]) => {
+        if (signal?.aborted) return null;
         if (!a.file_url!.startsWith("storage:")) {
           return { orderId: a.order_id!, url: a.file_url! };
         }
@@ -224,8 +243,15 @@ const CMDWarRoom = () => {
         } catch {
           return null;
         }
-      })
-    );
+    };
+    const resolvedAttachments: Awaited<ReturnType<typeof resolveAttachment>>[] = [];
+    const signingConcurrency = 4;
+    for (let offset = 0; offset < eligibleAttachments.length; offset += signingConcurrency) {
+      if (signal?.aborted) return;
+      const batch = await Promise.all(eligibleAttachments.slice(offset, offset + signingConcurrency).map(resolveAttachment));
+      if (signal?.aborted) return;
+      resolvedAttachments.push(...batch);
+    }
     const attByOrder: Record<string, string[]> = {};
     for (const resolved of resolvedAttachments) {
       if (!resolved) continue;
@@ -286,21 +312,26 @@ const CMDWarRoom = () => {
   }, []);
 
   /** Fetch soft-rejected orders (is_waste=true) for the Rejected tab. Lightweight — last 100. */
-  const fetchRejectedOrders = useCallback(async () => {
-    const { data } = await supabase
+  const fetchRejectedOrders = useCallback(async (signal?: AbortSignal) => {
+    if (signal?.aborted) return;
+    const cancellable = <Q extends { abortSignal: (signal: AbortSignal) => Q }>(query: Q): Q =>
+      signal ? query.abortSignal(signal) : query;
+    const { data } = await cancellable(supabase
       .from("orders")
       .select("id, status, created_at, sales_order_value, dispatch_urgency, company_id, total_weight_kg, needs_clarification, is_waste, is_duplicate, duplicate_of_order_id")
       .eq("is_waste", true)
       .order("created_at", { ascending: false })
-      .limit(100);
+      .limit(100));
+    if (signal?.aborted) return;
     if (!data) { setRejectedOrders([]); return; }
     const companyIds = [...new Set(data.map((o) => o.company_id).filter(Boolean))] as string[];
     const companyMap: Record<string, { name: string; status: string | null }> = {};
     if (companyIds.length) {
-      const { data: companies } = await supabase
+      const { data: companies } = await cancellable(supabase
         .from("companies")
         .select("id, business_name, status")
-        .in("id", companyIds);
+        .in("id", companyIds));
+    if (signal?.aborted) return;
       companies?.forEach((c) => {
         companyMap[c.id] = { name: c.business_name, status: c.status };
       });
@@ -317,12 +348,12 @@ const CMDWarRoom = () => {
     );
   }, []);
 
-  const refreshOrdersAndRejected = useCallback(async () => {
-    await Promise.all([fetchOrders(), fetchRejectedOrders()]);
+  const refreshOrdersAndRejected = useCallback(async (signal?: AbortSignal) => {
+    await Promise.all([fetchOrders(signal), fetchRejectedOrders(signal)]);
   }, [fetchOrders, fetchRejectedOrders]);
 
-  const refreshCompanies = useCallback(async () => {
-    await Promise.all([fetchShadowCompanies(), fetchActiveCompanies()]);
+  const refreshCompanies = useCallback(async (signal?: AbortSignal) => {
+    await Promise.all([fetchShadowCompanies(signal), fetchActiveCompanies(signal)]);
   }, [fetchShadowCompanies, fetchActiveCompanies]);
 
   useScopedRealtimeSubscription({
