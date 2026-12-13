@@ -174,7 +174,7 @@ export default function RawIntelligenceTab() {
       });
 
       setMessages(filtered);
-    }, () => setLoading(false));
+    }, () => { setLoading(false); });
   }, []);
 
   const handleWebhookDelta = useCallback(

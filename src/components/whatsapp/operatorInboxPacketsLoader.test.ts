@@ -208,7 +208,7 @@ describe("signal-aware polling read deadlines", () => {
     const result = withInboxReadTimeout((signal) => {
       received = signal;
       return new Promise<string>((_resolve, reject) => {
-        signal?.addEventListener("abort", () => reject(new Error("transport aborted")), { once: true });
+        signal?.addEventListener("abort", () => { reject(new Error("transport aborted")); }, { once: true });
       });
     }, 20_000, "deadline", parent.signal);
     const assertion = expect(result).rejects.toThrow("Inbox refresh cancelled");

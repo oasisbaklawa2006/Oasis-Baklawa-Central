@@ -83,7 +83,7 @@ export async function withInboxReadTimeout<T>(
 
   const controller = new AbortController();
   let interruption: string | undefined;
-  const onParentAbort = () => interrupt("Inbox refresh cancelled");
+  const onParentAbort = () => { interrupt("Inbox refresh cancelled"); };
   const cleanup = () => {
     clearTimeout(timer);
     parent.removeEventListener("abort", onParentAbort);
@@ -97,7 +97,7 @@ export async function withInboxReadTimeout<T>(
     // the real transport settles. A noncooperative transport cannot publish.
     onInterrupted?.(reason);
   };
-  const timer = setTimeout(() => interrupt(message), ms);
+  const timer = setTimeout(() => { interrupt(message); }, ms);
   parent.addEventListener("abort", onParentAbort, { once: true });
   try {
     let result: T;
