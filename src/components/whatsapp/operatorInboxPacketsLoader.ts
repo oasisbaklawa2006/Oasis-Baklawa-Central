@@ -100,12 +100,15 @@ export async function withInboxReadTimeout<T>(
   const timer = setTimeout(() => interrupt(message), ms);
   parent.addEventListener("abort", onParentAbort, { once: true });
   try {
-    const result = await operation(controller.signal);
+    let result: T;
+    try {
+      result = await operation(controller.signal);
+    } catch (error) {
+      if (interruption !== undefined) throw new Error(interruption);
+      throw error;
+    }
     if (interruption !== undefined) throw new Error(interruption);
     return result;
-  } catch (error) {
-    if (interruption !== undefined) throw new Error(interruption);
-    throw error;
   } finally {
     cleanup();
   }

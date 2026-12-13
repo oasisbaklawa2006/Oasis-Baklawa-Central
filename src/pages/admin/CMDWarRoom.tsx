@@ -162,7 +162,7 @@ const CMDWarRoom = () => {
         .from("companies")
         .select("id, business_name, status, phone, gst_number, registered_address")
         .in("id", companyIds));
-    if (signal?.aborted) return;
+      if (signal?.aborted) return;
       companies?.forEach((c) => {
         companyMap[c.id] = {
           name: c.business_name,
@@ -232,17 +232,17 @@ const CMDWarRoom = () => {
     // Storage signing does not expose a verified abort API. Keep outstanding
     // promises accounted for, limit fan-out, and never start another batch
     // or publish results after cancellation.
-    const resolveAttachment = async (a: typeof eligibleAttachments[number]) => {
+    const resolveAttachment = async (attachment: typeof eligibleAttachments[number]) => {
+      const { order_id: orderId, file_url: fileUrl } = attachment;
+      if (signal?.aborted || !orderId || !fileUrl) return null;
+      if (!fileUrl.startsWith("storage:")) return { orderId, url: fileUrl };
+      try {
+        const url = await resolvePersistedReferenceAccessUrl(supabase, fileUrl, "private");
         if (signal?.aborted) return null;
-        if (!a.file_url!.startsWith("storage:")) {
-          return { orderId: a.order_id!, url: a.file_url! };
-        }
-        try {
-          const url = await resolvePersistedReferenceAccessUrl(supabase, a.file_url!, "private");
-          return { orderId: a.order_id!, url };
-        } catch {
-          return null;
-        }
+        return { orderId, url };
+      } catch {
+        return null;
+      }
     };
     const resolvedAttachments: Awaited<ReturnType<typeof resolveAttachment>>[] = [];
     const signingConcurrency = 4;
@@ -331,7 +331,7 @@ const CMDWarRoom = () => {
         .from("companies")
         .select("id, business_name, status")
         .in("id", companyIds));
-    if (signal?.aborted) return;
+      if (signal?.aborted) return;
       companies?.forEach((c) => {
         companyMap[c.id] = { name: c.business_name, status: c.status };
       });
