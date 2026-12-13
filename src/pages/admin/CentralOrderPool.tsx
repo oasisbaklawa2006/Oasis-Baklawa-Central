@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import {
@@ -61,18 +61,23 @@ export default function CentralOrderPool() {
   const [tab, setTab] = useState("pending_review");
   const [actingId, setActingId] = useState<string | null>(null);
 
+  const readGenerationRef = useRef(0);
+
   const fetchAll = useCallback(async (opts?: { silent?: boolean; signal?: AbortSignal }) => {
+    const signal = opts?.signal;
+    if (signal?.aborted) return;
+    const generation = ++readGenerationRef.current;
     const silent = Boolean(opts?.silent);
     if (!silent) setLoading(true);
     const ordersQuery = supabase.from("suggested_orders").select("*")
       .order("created_at", { ascending: false }).limit(100);
     const companiesQuery = supabase.from("companies").select("id, business_name").order("business_name");
-    const signal = opts?.signal;
     const [ordersRes, companiesRes] = await Promise.all([
       signal ? ordersQuery.abortSignal(signal) : ordersQuery,
       signal ? companiesQuery.abortSignal(signal) : companiesQuery,
     ]);
-    if (signal?.aborted) return;
+    if (generation !== readGenerationRef.current) return;
+    if (signal?.aborted) { setLoading(false); return; }
     const rawOrders = (ordersRes.data ?? []) as unknown as Array<Omit<SuggestedOrder, "extracted_items"> & { extracted_items: unknown }>;
     const normalized: SuggestedOrder[] = rawOrders.map((o) => ({
       ...o,
@@ -80,7 +85,7 @@ export default function CentralOrderPool() {
     }));
     setOrders(normalized);
     setCompanies((companiesRes.data as Company[]) ?? []);
-    if (!silent) setLoading(false);
+    setLoading(false);
   }, []);
 
   const fetchAllSnapshot = useCallback(async (signal?: AbortSignal) => {

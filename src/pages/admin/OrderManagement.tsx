@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -108,14 +108,19 @@ const OrderManagement = () => {
   const [traceOrderId, setTraceOrderId] = useState<string | null>(null);
   const [packingBlockersByOrder, setPackingBlockersByOrder] = useState<Record<string, PackedReadyBlocker[] | undefined>>({});
 
+  const ordersGenerationRef = useRef(0);
+
   const fetchOrders = useCallback(async (signal?: AbortSignal) => {
+    if (signal?.aborted) return;
+    const generation = ++ordersGenerationRef.current;
     const query = supabase
       .from("orders")
       .select("id, order_number, status, created_at, sales_order_value, payment_status, advance_paid, advance_required, company_id, company:companies(business_name)")
       .neq("status", "draft")
       .order("created_at", { ascending: false });
     const { data, error } = await (signal ? query.abortSignal(signal) : query);
-    if (signal?.aborted) return;
+    if (generation !== ordersGenerationRef.current) return;
+    if (signal?.aborted) { setLoading(false); return; }
 
     if (error) {
       console.error("OrderManagement fetch error:", error);

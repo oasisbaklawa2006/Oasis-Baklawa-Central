@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Eye, EyeOff, RefreshCw, Tag } from "lucide-react";
 import { toast } from "sonner";
@@ -112,8 +112,14 @@ const CMDWarRoom = () => {
     setAliasDrawerOpen(true);
   }, []);
 
+  const shadowCompaniesGenerationRef = useRef(0);
+  const activeCompaniesGenerationRef = useRef(0);
+  const ordersGenerationRef = useRef(0);
+  const rejectedOrdersGenerationRef = useRef(0);
+
   const fetchShadowCompanies = useCallback(async (signal?: AbortSignal) => {
     if (signal?.aborted) return;
+    const generation = ++shadowCompaniesGenerationRef.current;
     const cancellable = <Q extends { abortSignal: (signal: AbortSignal) => Q }>(query: Q): Q =>
       signal ? query.abortSignal(signal) : query;
     const { data } = await cancellable(supabase
@@ -121,12 +127,13 @@ const CMDWarRoom = () => {
       .select("id, business_name, gst_number, phone, fssai_number, registered_address, created_at")
       .eq("status", "shadow")
       .order("created_at", { ascending: false }));
-    if (signal?.aborted) return;
+    if (signal?.aborted || generation !== shadowCompaniesGenerationRef.current) return;
     setShadowCompanies((data as ShadowCompany[]) ?? []);
   }, []);
 
   const fetchActiveCompanies = useCallback(async (signal?: AbortSignal) => {
     if (signal?.aborted) return;
+    const generation = ++activeCompaniesGenerationRef.current;
     const cancellable = <Q extends { abortSignal: (signal: AbortSignal) => Q }>(query: Q): Q =>
       signal ? query.abortSignal(signal) : query;
     const { data } = await cancellable(supabase
@@ -134,12 +141,13 @@ const CMDWarRoom = () => {
       .select("id, business_name")
       .eq("status", "active")
       .order("business_name"));
-    if (signal?.aborted) return;
+    if (signal?.aborted || generation !== activeCompaniesGenerationRef.current) return;
     setActiveCompanies((data as { id: string; business_name: string }[]) ?? []);
   }, []);
 
   const fetchOrders = useCallback(async (signal?: AbortSignal) => {
     if (signal?.aborted) return;
+    const generation = ++ordersGenerationRef.current;
     const cancellable = <Q extends { abortSignal: (signal: AbortSignal) => Q }>(query: Q): Q =>
       signal ? query.abortSignal(signal) : query;
     const { data } = await cancellable(supabase
@@ -151,7 +159,7 @@ const CMDWarRoom = () => {
       .eq("is_waste", false)
       .order("created_at", { ascending: false })
       .limit(200));
-    if (signal?.aborted) return;
+    if (signal?.aborted || generation !== ordersGenerationRef.current) return;
 
     if (!data) return;
 
@@ -162,7 +170,7 @@ const CMDWarRoom = () => {
         .from("companies")
         .select("id, business_name, status, phone, gst_number, registered_address")
         .in("id", companyIds));
-      if (signal?.aborted) return;
+      if (signal?.aborted || generation !== ordersGenerationRef.current) return;
       companies?.forEach((c) => {
         companyMap[c.id] = {
           name: c.business_name,
@@ -179,14 +187,14 @@ const CMDWarRoom = () => {
       .from("support_tickets")
       .select("order_id")
       .in("order_id", orderIds));
-    if (signal?.aborted) return;
+    if (signal?.aborted || generation !== ordersGenerationRef.current) return;
     const complainedOrders = new Set(tickets?.map((t) => t.order_id) ?? []);
 
     const { data: items } = await cancellable(supabase
       .from("order_items")
       .select("id, order_id, quantity, weight_kg, product_id, notes, products(name, aliases)")
       .in("order_id", orderIds));
-    if (signal?.aborted) return;
+    if (signal?.aborted || generation !== ordersGenerationRef.current) return;
 
     const itemsByOrder: Record<string, OrderItem[]> = {};
     items?.forEach((item) => {
@@ -222,7 +230,7 @@ const CMDWarRoom = () => {
       .from("order_attachments")
       .select("order_id, file_url, attachment_type")
       .in("order_id", orderIds));
-    if (signal?.aborted) return;
+    if (signal?.aborted || generation !== ordersGenerationRef.current) return;
     const eligibleAttachments = (attachments ?? []).filter((a) => {
       const t = (a.attachment_type || "").toLowerCase();
       const url = (a.file_url || "").toLowerCase();
@@ -234,11 +242,11 @@ const CMDWarRoom = () => {
     // or publish results after cancellation.
     const resolveAttachment = async (attachment: typeof eligibleAttachments[number]) => {
       const { order_id: orderId, file_url: fileUrl } = attachment;
-      if (signal?.aborted || !orderId || !fileUrl) return null;
+      if (signal?.aborted || generation !== ordersGenerationRef.current || !orderId || !fileUrl) return null;
       if (!fileUrl.startsWith("storage:")) return { orderId, url: fileUrl };
       try {
         const url = await resolvePersistedReferenceAccessUrl(supabase, fileUrl, "private");
-        if (signal?.aborted) return null;
+        if (signal?.aborted || generation !== ordersGenerationRef.current) return null;
         return { orderId, url };
       } catch {
         return null;
@@ -247,9 +255,9 @@ const CMDWarRoom = () => {
     const resolvedAttachments: Awaited<ReturnType<typeof resolveAttachment>>[] = [];
     const signingConcurrency = 4;
     for (let offset = 0; offset < eligibleAttachments.length; offset += signingConcurrency) {
-      if (signal?.aborted) return;
+      if (signal?.aborted || generation !== ordersGenerationRef.current) return;
       const batch = await Promise.all(eligibleAttachments.slice(offset, offset + signingConcurrency).map(resolveAttachment));
-      if (signal?.aborted) return;
+      if (signal?.aborted || generation !== ordersGenerationRef.current) return;
       resolvedAttachments.push(...batch);
     }
     const attByOrder: Record<string, string[]> = {};
@@ -314,6 +322,7 @@ const CMDWarRoom = () => {
   /** Fetch soft-rejected orders (is_waste=true) for the Rejected tab. Lightweight — last 100. */
   const fetchRejectedOrders = useCallback(async (signal?: AbortSignal) => {
     if (signal?.aborted) return;
+    const generation = ++rejectedOrdersGenerationRef.current;
     const cancellable = <Q extends { abortSignal: (signal: AbortSignal) => Q }>(query: Q): Q =>
       signal ? query.abortSignal(signal) : query;
     const { data } = await cancellable(supabase
@@ -322,7 +331,7 @@ const CMDWarRoom = () => {
       .eq("is_waste", true)
       .order("created_at", { ascending: false })
       .limit(100));
-    if (signal?.aborted) return;
+    if (signal?.aborted || generation !== rejectedOrdersGenerationRef.current) return;
     if (!data) { setRejectedOrders([]); return; }
     const companyIds = [...new Set(data.map((o) => o.company_id).filter(Boolean))] as string[];
     const companyMap: Record<string, { name: string; status: string | null }> = {};
@@ -331,7 +340,7 @@ const CMDWarRoom = () => {
         .from("companies")
         .select("id, business_name, status")
         .in("id", companyIds));
-      if (signal?.aborted) return;
+      if (signal?.aborted || generation !== rejectedOrdersGenerationRef.current) return;
       companies?.forEach((c) => {
         companyMap[c.id] = { name: c.business_name, status: c.status };
       });
