@@ -158,6 +158,9 @@ describe("WA-100 actual password activation and session recovery", () => {
     fireEvent.click(screen.getByRole("button", { name: "Retry sign out" }));
     await waitFor(() => expect(supabase.auth.signOut).toHaveBeenCalledTimes(2));
     expect(supabase.auth.updateUser).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith(
+      "/staff/login", { replace: true },
+    ), { timeout: 2500 });
   });
 
   it("completes the staff-login return when the original session is already signed out, without a second password update", async () => {
