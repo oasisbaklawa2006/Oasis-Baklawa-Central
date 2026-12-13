@@ -63,6 +63,26 @@ Execution remains repository-local. This ASM does not authorize one repository/t
 
 Canonical assignment record: [`docs/APPVERSE_ASM_OASIS_CONNECT_2026-09-20.md`](docs/APPVERSE_ASM_OASIS_CONNECT_2026-09-20.md).
 
+## Routed repository work items — Indusfood Wave 2 dependency security
+
+The following bounded child assignments of APPVERSE-LINK-01 are limited to repository-local security maintenance. They do not clear existing dependency-graph stages or authorize releases. See [assignment record](docs/APPVERSE_ASM_WAVE2_DEPENDENCY_SECURITY_2026-12-14.md).
+
+- **ASM-ID:** `APPVERSE-TRACE-DEPSEC-01`
+- **THREAD-ID:** `trace-wave2-dependency-security-20261214`
+- **REPOSITORY:** `oasisbaklawa2006/oasis-trace`
+- **MISSION:** Trace #56 dependency remediation; remove residual esbuild 0.25 through the compatible lovable-tagger upgrade, retaining current Vite/Vitest and Trace/scan/custody authority.
+- **DEPENDENCIES:** current Trace main, compatible locked dependencies, strict install, repository CI/security, independent review. `TRACE-POINT95-99` and `CORE-TRACE-AUTHORITY` programme/release gates remain unchanged.
+- **STOP CONDITION:** exact-head source CI and substantive independent review with zero unresolved findings; return to Mission Control/CODEOWNER. No release, physical UAT or programme clearance.
+
+- **ASM-ID:** `APPVERSE-BUYER-DEPSEC-01`
+- **THREAD-ID:** `buyer-wave2-dependency-security-20261214`
+- **REPOSITORY:** `oasisbaklawa2006/oasis-baklawa`
+- **MISSION:** Buyer #105 evidenced dependency security defects, including decode-uri-component and fast-xml-parser; preserve Expo 51, React Native 0.74.5, Navigation 6 and canonical Core authority.
+- **DEPENDENCIES:** current Buyer main, compatible package/lock resolutions, strict install, CommonJS/Metro and native tooling compatibility, CI/security, independent review. `BUYER-APP-RECERT` and physical/provider gates remain unchanged.
+- **STOP CONDITION:** exact-head CI/security green, substantive independent review, zero unresolved findings and residual dependency risk explicitly accounted for; return to Mission Control/CODEOWNER. No production/device/provider/OTA release clearance.
+
+Neither lane may modify the other repository or Core's shared authority. These assignments become canonical only through the protected Mission Control merge of this record.
+
 ## Production change safety gate
 
 Mission Control may inspect, route, branch, test, compare and prepare non-production governance changes. It must **not** use programme-control authority to bypass the owning repository's production controls.
