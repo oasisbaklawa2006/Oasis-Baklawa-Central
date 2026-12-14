@@ -25,7 +25,7 @@ describe("operator inbox bounded initial load guardrails", () => {
 
   it("the initial load and explicit pagination both request bounded, newest-first pages", () => {
     const inbox = readRepoSource(REPO_ROOT, WHATSAPP_INBOX_INVOKE_SCAN_FILE);
-    expect(inbox).toContain("fetchOpenPacketsPage(0, OPERATOR_INBOX_INITIAL_PACKET_LIMIT)");
+    expect(inbox).toContain("fetchOpenPacketsPage(0, OPERATOR_INBOX_INITIAL_PACKET_LIMIT, readSignal)");
     expect(inbox).toContain("fetchOpenPacketsPage(offset, OPERATOR_INBOX_PACKET_PAGE_SIZE)");
     // hasMorePackets only clears once a page comes back short of a full page — never claims
     // all history is loaded just because the initial window was consumed.
@@ -35,9 +35,14 @@ describe("operator inbox bounded initial load guardrails", () => {
 
   it("a stalled Supabase dependency cannot hang the skeleton: every packet/messages/governed-context fetch is time-bounded", () => {
     const inbox = readRepoSource(REPO_ROOT, WHATSAPP_INBOX_INVOKE_SCAN_FILE);
-    const withTimeoutCalls = inbox.match(/await withTimeout\(/g) ?? [];
-    // fetchOpenPacketsPage + fetchMessagesForPacketIdsBatch + governed Promise.all, x2 (initial load + load more).
-    expect(withTimeoutCalls.length).toBeGreaterThanOrEqual(6);
+    const initial = inbox.slice(inbox.indexOf("const loadPackets = useCallback"), inbox.indexOf("const loadMorePackets = useCallback"));
+    const pagination = inbox.slice(inbox.indexOf("const loadMorePackets = useCallback"), inbox.indexOf("}, [packets.length, hasMorePackets, loadingMorePackets]);"));
+    expect(initial.match(/await withInboxReadTimeout\(/g) ?? []).toHaveLength(4);
+    expect(pagination.match(/await withTimeout\(/g) ?? []).toHaveLength(3);
+    expect(initial).toContain("fetchMessagesForPacketIdsBatch(ids, readSignal)");
+    expect(initial).toContain("potentialQuery.abortSignal(readSignal)");
+    expect(initial).toContain("evidenceQuery.abortSignal(readSignal)");
+    expect(initial).toContain("fetchPacketById(deepLinkPacketId, readSignal)");
   });
 
   it("loading always exits in the finally block regardless of success or failure", () => {

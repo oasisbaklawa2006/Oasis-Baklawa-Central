@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -108,12 +108,19 @@ const OrderManagement = () => {
   const [traceOrderId, setTraceOrderId] = useState<string | null>(null);
   const [packingBlockersByOrder, setPackingBlockersByOrder] = useState<Record<string, PackedReadyBlocker[] | undefined>>({});
 
-  const fetchOrders = useCallback(async () => {
-    const { data, error } = await supabase
+  const ordersGenerationRef = useRef(0);
+
+  const fetchOrders = useCallback(async (signal?: AbortSignal) => {
+    if (signal?.aborted) return;
+    const generation = ++ordersGenerationRef.current;
+    const query = supabase
       .from("orders")
       .select("id, order_number, status, created_at, sales_order_value, payment_status, advance_paid, advance_required, company_id, company:companies(business_name)")
       .neq("status", "draft")
       .order("created_at", { ascending: false });
+    const { data, error } = await (signal ? query.abortSignal(signal) : query);
+    if (generation !== ordersGenerationRef.current) return;
+    if (signal?.aborted) { setLoading(false); return; }
 
     if (error) {
       console.error("OrderManagement fetch error:", error);
@@ -361,7 +368,7 @@ const OrderManagement = () => {
             {pipelineView === "production" ? " · Production" : pipelineView === "packing" ? " · Packing & Dispatch" : ""}
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={fetchOrders} className="gap-2">
+        <Button variant="outline" size="sm" onClick={() => void fetchOrders()} className="gap-2">
           <RefreshCw size={14} /> Refresh
         </Button>
       </div>
