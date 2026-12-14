@@ -163,7 +163,7 @@ export async function createAppJwt({ appId, pem, now = Math.floor(Date.now() / 1
 
 /**
  * Staged, read-only, sanitized diagnostic. Stops at the first failing stage and reports only {stage, ok, code}.
- * Stages: pem -> import -> sign -> app (GET /app) -> installations (GET /app/installations) -> repo (installed on repo).
+ * Stages: pem -> import -> sign -> app (GET /app) -> installations (GET /app/installations) -> repo (GET /repos/{owner}/{repo}/installation using the App JWT).
  */
 export async function diagnose({ appId, pem, repoFullName, fetchImpl = globalThis.fetch, now, subtle }) {
   const results = [];
@@ -182,6 +182,8 @@ export async function diagnose({ appId, pem, repoFullName, fetchImpl = globalThi
     return results;
   }
   const call = async (path) => fetchImpl(`https://api.github.com${path}`, {
+    method: "GET",
+    redirect: "error",
     headers: { Authorization: `Bearer ${jwt}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "oasis-appverse-merge-gate" },
   });
   try {
@@ -193,10 +195,31 @@ export async function diagnose({ appId, pem, repoFullName, fetchImpl = globalThi
     const installs = await call("/app/installations");
     if (!installs.ok) return record("installations", false, `http_${installs.status}`), results;
     const list = await installs.json();
-    record("installations", Array.isArray(list) && list.length > 0, Array.isArray(list) && list.length > 0 ? "ok" : "none_installed");
-    const owner = (repoFullName ?? "").split("/")[0];
-    const hit = Array.isArray(list) && list.some((i) => i.account?.login === owner);
-    record("repo", hit, hit ? "ok" : "owner_not_installed");
+    if (!Array.isArray(list)) return record("installations", false, "invalid_response"), results;
+    if (list.length === 0) return record("installations", false, "none_installed"), results;
+    record("installations", true, "ok");
+
+    // Account membership on one page does not establish selected-repository access.
+    // The repository endpoint is authoritative and uses the same App JWT.
+    const parts = typeof repoFullName === "string" ? repoFullName.split("/") : [];
+    const [owner, repo] = parts;
+    if (parts.length !== 2 || !owner || !repo || /[^A-Za-z0-9-]/.test(owner) ||
+        /[^A-Za-z0-9_.-]/.test(repo) || repo === "." || repo === "..") {
+      return record("repo", false, "invalid_repository"), results;
+    }
+    const installation = await call("/repos/" + encodeURIComponent(owner) + "/" + encodeURIComponent(repo) + "/installation");
+    if (installation.status !== 200 || !installation.ok) {
+      return record("repo", false, installation.status === 404 ? "repo_not_installed" : "http_" + installation.status), results;
+    }
+    const target = await installation.json();
+    if (!target || !Number.isSafeInteger(target.id) || target.id <= 0 ||
+        String(target.app_id) !== String(appId) ||
+        typeof target.account?.login !== "string" || target.account.login.toLowerCase() !== owner.toLowerCase() ||
+        !Object.hasOwn(target, "suspended_at")) {
+      return record("repo", false, "invalid_installation"), results;
+    }
+    if (target.suspended_at !== null) return record("repo", false, "installation_suspended"), results;
+    record("repo", true, "ok");
   } catch {
     record("network", false, "fetch_failed");
   }

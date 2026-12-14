@@ -74,21 +74,25 @@ test("non-numeric App ids are refused", async () => {
 });
 
 const respond = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
+const installation = { id: 42, app_id: 5645415, account: { login: "oasisbaklawa2006" }, suspended_at: null };
 
 test("diagnose: healthy path reports every stage and never returns secret material", async () => {
   const calls = [];
   const fetchImpl = async (url, init) => {
-    calls.push({ url, auth: init.headers.Authorization });
+    calls.push({ url, auth: init.headers.Authorization, method: init.method, redirect: init.redirect });
     if (url.endsWith("/app")) return respond(200, { id: 5645415 });
-    return respond(200, [{ account: { login: "oasisbaklawa2006" } }]);
+    if (url.endsWith("/app/installations")) return respond(200, [installation]);
+    if (url.endsWith("/repos/oasisbaklawa2006/Oasis-Baklawa-Central/installation")) return respond(200, installation);
+    throw new Error("unexpected endpoint");
   };
   const out = await diagnose({ appId: 5645415, pem: PKCS1.privateKey, repoFullName: "oasisbaklawa2006/Oasis-Baklawa-Central", fetchImpl, now: NOW });
   assert.deepEqual(out.map((r) => r.stage), ["pem", "import", "sign", "app", "installations", "repo"]);
   assert.ok(out.every((r) => r.ok));
   const serialised = JSON.stringify(out);
   assert.doesNotMatch(serialised, /BEGIN|PRIVATE|eyJ|Bearer/);
-  assert.deepEqual(calls.map((c) => new URL(c.url).pathname), ["/app", "/app/installations"]);
-  assert.ok(calls.every((c) => c.url.startsWith("https://api.github.com/") && c.auth.startsWith("Bearer ")));
+  assert.deepEqual(calls.map((c) => new URL(c.url).pathname), ["/app", "/app/installations", "/repos/oasisbaklawa2006/Oasis-Baklawa-Central/installation"]);
+  assert.ok(calls.every((c) => c.url.startsWith("https://api.github.com/") && c.auth.startsWith("Bearer ") && c.method === "GET" && c.redirect === "error"));
+  assert.equal(new Set(calls.map((c) => c.auth)).size, 1);
 });
 
 test("diagnose: a bad key stops before any network request", async () => {
@@ -104,12 +108,80 @@ test("diagnose: distinguishes JWT rejection, App id mismatch, missing installati
   const run = (fetchImpl) => diagnose({ appId: 5645415, pem: PKCS8.privateKey, repoFullName: "o/r", fetchImpl, now: NOW });
   assert.deepEqual((await run(async () => respond(401, {}))).at(-1), { stage: "app", ok: false, code: "http_401" });
   assert.deepEqual((await run(async () => respond(200, { id: 7 }))).at(-1), { stage: "app", ok: false, code: "app_id_mismatch" });
-  const noInstall = async (url) => (url.endsWith("/app") ? respond(200, { id: 5645415 }) : respond(200, []));
-  assert.equal((await run(noInstall)).find((r) => r.stage === "installations").code, "none_installed");
-  const otherOwner = async (url) => (url.endsWith("/app") ? respond(200, { id: 5645415 }) : respond(200, [{ account: { login: "someone" } }]));
-  assert.deepEqual((await run(otherOwner)).at(-1), { stage: "repo", ok: false, code: "owner_not_installed" });
+  const noInstall = async (url) => {
+    if (url.endsWith("/app")) return respond(200, { id: 5645415 });
+    if (url.endsWith("/app/installations")) return respond(200, []);
+    throw new Error("unexpected repository lookup after failed stage");
+  };
+  assert.deepEqual((await run(noInstall)).at(-1), { stage: "installations", ok: false, code: "none_installed" });
+  const invalidList = async (url) => (url.endsWith("/app") ? respond(200, { id: 5645415 }) : respond(200, {}));
+  assert.deepEqual((await run(invalidList)).at(-1), { stage: "installations", ok: false, code: "invalid_response" });
   assert.deepEqual((await run(async () => { throw new Error("boom with secret"); })).at(-1), { stage: "network", ok: false, code: "fetch_failed" });
 });
+
+
+const runRepositoryDiagnostic = async ({ list = [installation], response = respond(200, installation), repo = "oasisbaklawa2006/Oasis-Baklawa-Central" } = {}) => {
+  const paths = [];
+  const result = await diagnose({
+    appId: 5645415, pem: PKCS8.privateKey, repoFullName: repo, now: NOW,
+    fetchImpl: async (url) => {
+      const path = new URL(url).pathname;
+      paths.push(path);
+      if (path === "/app") return respond(200, { id: 5645415 });
+      if (path === "/app/installations") return respond(200, list);
+      if (path === "/repos/" + repo + "/installation") return response;
+      throw new Error("unexpected endpoint");
+    },
+  });
+  return { result, paths };
+};
+
+test("selected installation for the same owner excluding the target repository fails closed", async () => {
+  const { result, paths } = await runRepositoryDiagnostic({
+    list: [{ ...installation, repository_selection: "selected" }],
+    response: respond(404, { message: "Not Found" }),
+  });
+  assert.deepEqual(result.at(-1), { stage: "repo", ok: false, code: "repo_not_installed" });
+  assert.equal(paths.at(-1), "/repos/oasisbaklawa2006/Oasis-Baklawa-Central/installation");
+});
+
+test("repo lookup succeeds even when first page contains only unrelated installations", async () => {
+  const { result } = await runRepositoryDiagnostic({
+    list: [{ ...installation, id: 7, account: { login: "another-owner" } }],
+    repo: "OASISBAKLAWA2006/Oasis-Baklawa-Central",
+  });
+  assert.ok(result.every((r) => r.ok));
+});
+
+for (const status of [401, 403, 429, 500, 503]) {
+  test("repository endpoint HTTP " + status + " fails closed without response contents", async () => {
+    const { result } = await runRepositoryDiagnostic({ response: respond(status, { message: "private response" }) });
+    assert.deepEqual(result.at(-1), { stage: "repo", ok: false, code: "http_" + status });
+  });
+}
+
+for (const [name, payload, code] of [
+  ["wrong App", { ...installation, app_id: 7 }, "invalid_installation"],
+  ["wrong account", { ...installation, account: { login: "someone" } }, "invalid_installation"],
+  ["invalid ID", { ...installation, id: 0 }, "invalid_installation"],
+  ["missing suspension status", { id: 42, app_id: 5645415, account: installation.account }, "invalid_installation"],
+  ["suspended", { ...installation, suspended_at: "2026-12-01T00:00:00Z" }, "installation_suspended"],
+  ["malformed response", [], "invalid_installation"],
+  ["null response", null, "invalid_installation"],
+]) {
+  test("repository endpoint rejects " + name, async () => {
+    const { result } = await runRepositoryDiagnostic({ response: respond(200, payload) });
+    assert.deepEqual(result.at(-1), { stage: "repo", ok: false, code });
+  });
+}
+
+for (const repo of ["", "owner", "owner/repo/extra", "owner/..", "owner/.", "owner/repo?x=1", "owner/repo#x", "owner/%2e%2e", "owner/repo\\bad", "owner/repo\n"]) {
+  test("invalid repository identifier never reaches repository lookup: " + JSON.stringify(repo), async () => {
+    const { result, paths } = await runRepositoryDiagnostic({ repo });
+    assert.deepEqual(result.at(-1), { stage: "repo", ok: false, code: "invalid_repository" });
+    assert.deepEqual(paths, ["/app", "/app/installations"]);
+  });
+}
 
 // ---- how secrets are commonly stored wrongly (the Worker fails at the "pem" stage) -------------------------------------
 const body = (pem) => pem.split("\n").slice(1, -2).join("");
