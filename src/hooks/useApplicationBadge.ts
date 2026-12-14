@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useState, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useScopedRealtimeSubscription } from "@/hooks/useScopedRealtimeSubscription";
@@ -14,12 +14,17 @@ import {
 export function useApplicationBadge(isAdmin: boolean) {
   const [pendingCount, setPendingCount] = useState(0);
 
-  const fetchCount = useCallback(async () => {
-    const { count, error } = await supabase
+  const countGenerationRef = useRef(0);
+
+  const fetchCount = useCallback(async (signal?: AbortSignal) => {
+    if (signal?.aborted) return;
+    const generation = ++countGenerationRef.current;
+    const query = supabase
       .from("b2b_applications")
       .select("id", { count: "exact", head: true })
       .eq("status", "pending");
-    if (!error && count !== null) {
+    const { count, error } = await (signal ? query.abortSignal(signal) : query);
+    if (generation === countGenerationRef.current && !signal?.aborted && !error && count !== null) {
       setPendingCount(count);
     }
   }, []);

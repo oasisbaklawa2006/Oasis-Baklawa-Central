@@ -158,7 +158,7 @@ export default function ScanTimeline() {
           </CardHeader>
           <CardContent className="space-y-2">
             {anomalies.map((a) => (
-              <div key={`${a.kind}:${a.relatedScanIds.join("-")}`} className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2">
+              <div key={`${a.kind}:${a.relatedScanIds.join("-")}`} className="rounded-md border border-ops-sunlit-clay/40 bg-ops-sunlit-clay/10 px-3 py-2">
                 <p className="text-xs font-mono font-medium">{a.kind}</p>
                 <p className="mt-1 text-[11px] text-muted-foreground">{a.detail}</p>
               </div>

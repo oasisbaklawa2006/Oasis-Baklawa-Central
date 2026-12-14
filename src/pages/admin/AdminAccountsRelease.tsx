@@ -28,6 +28,8 @@ import {
   loadGovernedFinanceExitProjection,
 } from "@/lib/order-authority/financeExitProjection";
 import { isGovernedHttpsPaymentLink } from "@/lib/order-authority/governedPaymentLink";
+import { AcceptedOrderPolicyPanel } from "@/components/admin/OaFinPay002ReviewPanels";
+import { StagedCommercialPolicyPanel, financeCompanyOptions } from "@/components/admin/StagedCommercialPolicyPanel";
 import { clearOrderForDispatch } from "@/lib/order-authority/orderAuthorityClient";
 
 type FinanceOrder = Pick<
@@ -208,6 +210,8 @@ const AdminAccountsRelease = () => {
         </p>
       </div>
 
+      <StagedCommercialPolicyPanel companies={financeCompanyOptions(orders)} actionSections={["receipts","offline"]} />
+
       <div className="grid gap-5 xl:grid-cols-[minmax(320px,0.8fr)_minmax(540px,1.2fr)]">
         <section className="rounded-xl border bg-card">
           <div className="border-b px-4 py-3 font-semibold">Orders</div>
@@ -239,6 +243,7 @@ const AdminAccountsRelease = () => {
         </section>
 
         <section className="space-y-4">
+          {selected&&<AcceptedOrderPolicyPanel orderId={selected.id} companyId={selected.company_id}/>}
           {!selected ? (
             <div className="rounded-xl border bg-card p-10 text-center text-muted-foreground">
               Select an order to load canonical Finance Exit facts.

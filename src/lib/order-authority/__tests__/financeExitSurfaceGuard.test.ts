@@ -64,7 +64,9 @@ describe("Finance Exit surface authority guard", () => {
     const page = source("src/pages/admin/AdminB2bSecurityGate.tsx");
     expect(page).toContain('.from("b2b_dispatch_cartons")');
     expect(page).toContain("releaseB2bCartonAtDispatchGate");
-    expect(page).toContain('from("operational_scan_records")');
+    expect(page).toContain("recordB2bDispatchGateScan");
+    expect(page).toContain("scan.scanId");
+    expect(page).not.toContain('.from("operational_scan_records")');
     expect(page).toContain("recordDispatchProof");
     expect(page).toContain("getFinanceExitFacts");
     expect(page).toContain("final invoice date");
@@ -82,15 +84,66 @@ describe("Finance Exit surface authority guard", () => {
     ]) expect(page).not.toContain(forbidden);
   });
 
-  it("B2B gate treats operational scan evidence as immutable", () => {
+  it("B2B gate obtains authoritative immutable evidence from Core before release", () => {
     const page = source("src/pages/admin/AdminB2bSecurityGate.tsx");
-    const scanStart = page.indexOf('.from("operational_scan_records")');
+    const client = source("src/lib/order-authority/gateExitAuthorityClient.ts");
+    const scanStart = page.indexOf("await recordB2bDispatchGateScan(");
+    const releaseStart = page.indexOf("await releaseB2bCartonAtDispatchGate(");
     expect(scanStart).toBeGreaterThan(-1);
-    expect(page).toContain("GATE_SCAN_PRE_RELEASE_STATUS");
+    expect(releaseStart).toBeGreaterThan(scanStart);
+    expect(page).toContain('.ilike("carton_code", escapeGateBarcodeIlikeLiteral(barcode))');
+    expect(page).toContain("matchUniqueCaseInsensitiveGateCarton(matchingCartons, barcode)");
+    expect(page).not.toContain('.eq("carton_code", barcode)');
+    expect(page).toContain("gateScanCorrelationId(carton.id, barcode.toLowerCase())");
+    expect(page).toContain("scan.scanId");
+    expect(page).not.toContain('.from("operational_scan_records")');
     expect(page).not.toContain("GATE_SCAN_POST_RELEASE_STATUS");
     expect(page).not.toContain("GATE_SCAN_RELEASE_DENIED_STATUS");
-    expect(page).not.toMatch(/from\("operational_scan_records"\)[\s\S]{0,160}\.update\(/);
+    expect(client).toContain('supabase.rpc("record_b2b_dispatch_gate_scan_v1"');
+    expect(client).not.toContain('.from("operational_scan_records")');
     expect(page).toContain("b2b_dispatch_gate_decisions");
+  });
+
+  it("Point38 synthetic Gate certification records governed evidence only after carton readiness", () => {
+    const script = source("scripts/point100-certification/finalize-point38-canonical-tail.mjs");
+    const ready = script.indexOf('"mark_b2b_dispatch_carton_ready_to_load_v1"');
+    const scan = script.indexOf('await gateRole.client.rpc("record_b2b_dispatch_gate_scan_v1"');
+    const release = script.indexOf('await gateRole.client.rpc("release_b2b_dispatch_carton_at_gate_v1"');
+    expect(ready).toBeGreaterThan(-1);
+    expect(scan).toBeGreaterThan(ready);
+    expect(release).toBeGreaterThan(scan);
+    expect(script).toContain("p_idempotency_key: gateScanCorrelation");
+    expect(script).toContain("gateScan?.carton_id !== cartonId");
+    // Zero synthetic fallbacks: no pinned legacy fixture, no direct evidence insert/update by the harness.
+    expect(script).not.toContain("POINT100_PRE507_LEGACY_FIXTURE_ONLY");
+    expect(script).not.toContain("legacyPinnedSyntheticGateFixture");
+    expect(script).not.toContain("POINT100_DISPATCH_PRODUCTION_VERIFIED");
+    expect(script).not.toContain('.update({ verification_status: "verified" })');
+    // The only operational_scan_records access is the negative probe proving a direct insert is REJECTED.
+    // Exactly ONE table access may exist, and it must be that probe; a second insert earlier in the file must not be able
+    // to hide inside the probe's exemption window.
+    const tableAccesses = script.match(/\.from\("operational_scan_records"\)/g) ?? [];
+    expect(tableAccesses).toHaveLength(1);
+    const probe = /gateRole\.client\.from\("operational_scan_records"\)\.insert\(\{[\s\S]*?\}\), "B2B_GATE_SCAN_DIRECT_INSERT_FORBIDDEN"\)/.exec(script);
+    expect(probe).not.toBeNull();
+    expect(script.replace(probe![0], "")).not.toContain('.from("operational_scan_records")');
+  });
+
+  it("Point100 Playwright dispatch tail enforces carton-ready and governed Gate scan after Core #507", () => {
+    const tail = source("tests/point100/canonicalDispatchTail.ts");
+    const ready = tail.indexOf('dispatchReady.rpc("mark_b2b_dispatch_carton_ready_to_load_v1"');
+    const governed = tail.indexOf('gate.rpc("record_b2b_dispatch_gate_scan_v1"');
+    const release = tail.indexOf('gate.rpc("release_b2b_dispatch_carton_at_gate_v1"');
+    expect(ready).toBeGreaterThan(-1);
+    expect(governed).toBeGreaterThan(ready);
+    expect(release).toBeGreaterThan(governed);
+    expect(tail).not.toContain("POINT100_PRE507_LEGACY_FIXTURE_ONLY");
+    expect(tail).not.toContain("legacyPinnedSyntheticGateFixture");
+    expect(tail).not.toContain("POINT100_DISPATCH_PRODUCTION_VERIFIED");
+    expect(tail).not.toContain('.from("operational_scan_records")');
+    expect(tail).not.toContain('.update({ verification_status: "verified" })');
+    const governedPath = tail.slice(governed, release);
+    expect(governedPath).toContain('gate.rpc("record_b2b_dispatch_gate_scan_v1"');
   });
 
   it("Finance DPL receipt client accepts no browser DPL snapshot, lines or carton IDs", () => {
@@ -111,4 +164,31 @@ describe("Finance Exit surface authority guard", () => {
     expect(client).toContain('complaintClockBasis !== "FINAL_INVOICE_DATE"');
     expect(client).toContain("not anchored to final invoice date");
   });
+  it("Gate dispatch proof and customer communication catch missing or mismatched scan-order preflight errors", () => {
+    const page = source("src/pages/admin/AdminB2bSecurityGate.tsx");
+    const proofStart = page.indexOf("const freezeDispatchProof = async");
+    const proofEnd = page.indexOf("const visual =", proofStart);
+    const customerStart = page.indexOf("const sendCustomerDispatchCommunication = async");
+    const customerEnd = page.indexOf("const communicationEligibility =", customerStart);
+    expect(proofStart).toBeGreaterThan(-1);
+    expect(proofEnd).toBeGreaterThan(proofStart);
+    expect(customerStart).toBeGreaterThan(-1);
+    expect(customerEnd).toBeGreaterThan(customerStart);
+    const proof = page.slice(proofStart, proofEnd);
+    const communication = page.slice(customerStart, customerEnd);
+    for (const [label, handler] of [["dispatch proof", proof], ["customer communication", communication]] as const) {
+      const startTry = handler.indexOf("try {");
+      const preflight = handler.indexOf("const orderId = evidenceOrder();");
+      const catchError = handler.indexOf("} catch (error)");
+      const endFinally = handler.indexOf("} finally {");
+      expect(startTry, label).toBeGreaterThan(-1);
+      expect(preflight, label).toBeGreaterThan(startTry);
+      expect(catchError, label).toBeGreaterThan(preflight);
+      expect(endFinally, label).toBeGreaterThan(catchError);
+      expect(handler, label).toContain("toast.error(");
+    }
+    expect(proof).not.toContain('.from("orders")');
+    expect(communication).not.toContain('.from("operational_scan_records")');
+  });
+
 });

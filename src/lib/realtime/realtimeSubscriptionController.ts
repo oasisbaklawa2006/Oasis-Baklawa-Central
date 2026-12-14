@@ -94,31 +94,94 @@ export function createRealtimeSubscriptionController(
       clearInterval(pollingTimer);
       pollingTimer = null;
     }
+    releasePendingTick();
   };
 
-  const syncPollingFallback = () => {
-    const shouldPoll = shouldRunPollingFallback(status, pollingFallbackMs);
-    if (shouldPoll && !pollingTimer) {
-      pollingTimer = setInterval(() => {
-        void snapshot().catch(() => {
-          /* snapshot errors surface via caller; polling keeps trying */
-        });
-      }, pollingFallbackMs);
-    } else if (!shouldPoll && pollingTimer) {
-      clearInterval(pollingTimer);
-      pollingTimer = null;
+  /**
+   * Cancel the transport when a tick times out. Permit one identity-tracked recovery
+   * attempt, but cap outstanding non-cooperative requests to avoid an unbounded backlog.
+   * The abort signal is cooperative and does not change transport status.
+   */
+  let pendingTick: { abort: AbortController } | null = null;
+  let pendingTickTimer: ReturnType<typeof setTimeout> | null = null;
+  const abandonedTicks = new Set<{ abort: AbortController }>();
+
+  const releasePendingTick = (tick?: { abort: AbortController }) => {
+    if (tick !== undefined) {
+      abandonedTicks.delete(tick);
+      if (tick !== pendingTick) {
+        // Once an older transport settles, an already-aborted active tick
+        // may become the sole outstanding transport. Permit one recovery.
+        if (pendingTick?.abort.signal.aborted && abandonedTicks.size === 0) {
+          abandonedTicks.add(pendingTick);
+          pendingTick = null;
+          if (pendingTickTimer) clearTimeout(pendingTickTimer);
+          pendingTickTimer = null;
+        }
+        return;
+      }
+    }
+    if (tick === undefined && pendingTick) {
+      pendingTick.abort.abort();
+      abandonedTicks.add(pendingTick);
+    }
+    pendingTick = null;
+    if (pendingTickTimer) {
+      clearTimeout(pendingTickTimer);
+      pendingTickTimer = null;
     }
   };
 
-  const runSnapshot = async (): Promise<boolean> => {
+  const runPollingTick = () => {
+    if (stopped || pendingTick !== null || abandonedTicks.size > 1) return;
+    const tick = { abort: new AbortController() };
+    pendingTick = tick;
+    pendingTickTimer = setTimeout(() => {
+      if (pendingTick !== tick) return;
+      tick.abort.abort();
+      // Allow one recovery attempt if a legacy callback ignores cancellation.
+      // Never keep abandoning requests: a second hung transport retains the slot.
+      if (abandonedTicks.size === 0) {
+        abandonedTicks.add(tick);
+        pendingTick = null;
+        pendingTickTimer = null;
+      }
+    }, Math.max(60_000, pollingFallbackMs * 2));
+    let result: Promise<void>;
+    try {
+      result = snapshot(tick.abort.signal);
+    } catch {
+      releasePendingTick(tick);
+      return;
+    }
+    void result.then(
+      () => releasePendingTick(tick),
+      () => releasePendingTick(tick),
+    );
+  };
+
+  const syncPollingFallback = () => {
+    const shouldPoll = !stopped && shouldRunPollingFallback(status, pollingFallbackMs);
+    if (shouldPoll && !pollingTimer) {
+      pollingTimer = setInterval(runPollingTick, pollingFallbackMs);
+    } else if (!shouldPoll && pollingTimer) {
+      clearInterval(pollingTimer);
+      pollingTimer = null;
+      releasePendingTick();
+    }
+  };
+
+  const runSnapshot = async (snapshotGeneration: number): Promise<boolean> => {
     setStatus("snapshot_loading");
     snapshotCompleted = false;
     try {
       await snapshot();
     } catch {
+      if (stopped || snapshotGeneration !== generation) return false;
       setStatus("degraded");
       return false;
     }
+    if (stopped || snapshotGeneration !== generation) return false;
     snapshotCompleted = true;
     setStatus(nextStatusAfterSnapshot(status));
     return true;
@@ -182,7 +245,7 @@ export function createRealtimeSubscriptionController(
     if (stopped) return;
     const currentGen = ++generation;
     dedupe = createRealtimeDedupeState();
-    const snapshotOk = await runSnapshot();
+    const snapshotOk = await runSnapshot(currentGen);
     if (stopped || currentGen !== generation) return;
     if (pollingOnly) {
       if (snapshotOk) {

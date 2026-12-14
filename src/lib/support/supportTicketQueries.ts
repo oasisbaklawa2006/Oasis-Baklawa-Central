@@ -38,7 +38,7 @@ const ACTIVE_STATUS_FILTER =
  * remaining null-created_at rows ordered after this id; otherwise it is the
  * usual (created_at, id) boundary.
  */
-export async function loadActiveSupportTicketsPaginated(): Promise<SupportTicketQueryResult> {
+export async function loadActiveSupportTicketsPaginated(signal?: AbortSignal): Promise<SupportTicketQueryResult> {
   const rows: SupportTicketRow[] = [];
   let cursor: { createdAt: string | null; id: string } | null = null;
 
@@ -60,7 +60,9 @@ export async function loadActiveSupportTicketsPaginated(): Promise<SupportTicket
             );
     }
 
-    const { data, error } = await query;
+    if (signal?.aborted) return { data: [], error: { message: "Support ticket read cancelled" } };
+    const { data, error } = await (signal ? query.abortSignal(signal) : query);
+    if (signal?.aborted) return { data: [], error: { message: "Support ticket read cancelled" } };
 
     if (error) {
       return { data: [], error: { message: error.message } };

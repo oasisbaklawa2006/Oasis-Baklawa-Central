@@ -1,7 +1,8 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
+import { runOwnedRead } from "@/lib/realtime/runOwnedRead";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
-import { AlertCircle, RefreshCw, MessageSquare, Send, FileText, Mic, Image as ImageIcon, Package, Trash2, AlertTriangle, Tag } from "lucide-react";
+import { AlertCircle, RefreshCw, MessageSquare, Send, FileText, Mic, Image as ImageIcon, Trash2, AlertTriangle, Tag } from "lucide-react";
 import { toast } from "sonner";
 import { parseBanyanMessage } from "@/lib/banyan-parser";
 import { useScopedRealtimeSubscription } from "@/hooks/useScopedRealtimeSubscription";
@@ -64,7 +65,6 @@ export default function RawIntelligenceTab() {
   const [messages, setMessages] = useState<RawMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [aliases, setAliases] = useState<ProductAliasLookupRow[]>([]);
-  const [creatingDraft, setCreatingDraft] = useState<string | null>(null);
   const [markingWaste, setMarkingWaste] = useState<string | null>(null);
   const [merging, setMerging] = useState<string | null>(null);
   // sender phone (10-digit) → recent shadow/unknown order id available for merge
@@ -77,11 +77,20 @@ export default function RawIntelligenceTab() {
   // Pull aliases from BOTH sources: (1) product_aliases lookup table,
   // (2) products.aliases[] array column. The merged list is fed to the parser
   // so anything an admin adds via the AliasDrawer is recognized on the next message.
-  const fetchAliases = useCallback(async () => {
+  const aliasesGenerationRef = useRef(0);
+  const orphansGenerationRef = useRef(0);
+  const rawGenerationRef = useRef(0);
+
+  const fetchAliases = useCallback(async (signal?: AbortSignal) => {
+    if (signal?.aborted) return;
+    const generation = ++aliasesGenerationRef.current;
+    const aliasesQuery = supabase.from("product_aliases").select("alias_text, canonical_name");
+    const productsQuery = supabase.from("products").select("name, aliases").not("aliases", "is", null);
     const [{ data: lookup }, { data: prodAliasRows }] = await Promise.all([
-      supabase.from("product_aliases").select("alias_text, canonical_name"),
-      supabase.from("products").select("name, aliases").not("aliases", "is", null),
+      signal ? aliasesQuery.abortSignal(signal) : aliasesQuery,
+      signal ? productsQuery.abortSignal(signal) : productsQuery,
     ]);
+    if (signal?.aborted || generation !== aliasesGenerationRef.current) return;
     const merged: ProductAliasLookupRow[] = [...(lookup ?? [])];
     (prodAliasRows ?? []).forEach((product: ProductAliasSourceRow) => {
       (product.aliases ?? []).forEach((alias) => {
@@ -98,14 +107,18 @@ export default function RawIntelligenceTab() {
     setAliasDrawerOpen(true);
   }, []);
 
-  const fetchOrphans = useCallback(async () => {
+  const fetchOrphans = useCallback(async (signal?: AbortSignal) => {
+    if (signal?.aborted) return;
+    const generation = ++orphansGenerationRef.current;
     const tenMinAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-    const { data } = await supabase
+    const query = supabase
       .from("orders")
       .select("id, created_at, company_id, companies(business_name, phone, status)")
       .gte("created_at", tenMinAgo)
       .order("created_at", { ascending: false })
       .limit(40);
+    const { data } = await (signal ? query.abortSignal(signal) : query);
+    if (signal?.aborted || generation !== orphansGenerationRef.current) return;
     const map: Record<string, { orderId: string; createdAt: string }> = {};
     for (const order of (data ?? []) as OrphanOrderSnapshot[]) {
       const phone = (order.companies?.phone ?? "").replace(/\D/g, "").slice(-10);
@@ -123,42 +136,45 @@ export default function RawIntelligenceTab() {
     setOrphanByPhone(map);
   }, []);
 
-  const fetchRaw = useCallback(async () => {
-    setLoading(true);
-    const { data: rawData } = await supabase
-      .from("debug_webhooks")
-      .select(
-        "id, phone_number, raw_payload, created_at, error_message, processed, message_intent" as
-          "id, phone_number, raw_payload, created_at, error_message, processed",
-      )
-      .eq("direction", "inbound")
-      .order("created_at", { ascending: false })
-      .limit(80);
+  const fetchRaw = useCallback(async (signal?: AbortSignal) => {
+    await runOwnedRead(rawGenerationRef, signal, async (canPublish) => {
+      setLoading(true);
+      const query = supabase
+        .from("debug_webhooks")
+        .select(
+          "id, phone_number, raw_payload, created_at, error_message, processed, message_intent" as
+            "id, phone_number, raw_payload, created_at, error_message, processed",
+        )
+        .eq("direction", "inbound")
+        .order("created_at", { ascending: false })
+        .limit(80);
+      const { data: rawData } = await (signal ? query.abortSignal(signal) : query);
+      if (!canPublish()) return;
 
-    // Single boundary cast: message_intent exists at runtime but is absent from generated Row.
-    const data = rawData as DebugWebhookInboundRow[] | null;
+      // Single boundary cast: message_intent exists at runtime but is absent from generated Row.
+      const data = rawData as DebugWebhookInboundRow[] | null;
 
-    // Hard metadata filter — hide wamid-only acks, OAuthExceptions, and empty payloads.
-    const rows: RawMessage[] = (data ?? []).map((row) => ({
-      id: row.id,
-      phone_number: row.phone_number,
-      created_at: row.created_at,
-      error_message: row.error_message,
-      processed: row.processed,
-      raw_payload: row.raw_payload as WhatsAppWebhookPayload | null,
-      message_intent: row.message_intent ?? null,
-    }));
-    const filtered = rows.filter((m) => {
-      const str = JSON.stringify(m.raw_payload || "");
-      const hasMessage = !!m.raw_payload?.entry?.[0]?.changes?.[0]?.value?.messages?.[0];
-      if (!hasMessage) return false;                          // status pings, no actual content
-      if (str.includes("OAuthException")) return false;       // auth errors
-      if (str.includes("statuses") && !str.includes('"text"') && !str.includes('"image"')) return false;
-      return true;
-    });
+      // Hard metadata filter — hide wamid-only acks, OAuthExceptions, and empty payloads.
+      const rows: RawMessage[] = (data ?? []).map((row) => ({
+        id: row.id,
+        phone_number: row.phone_number,
+        created_at: row.created_at,
+        error_message: row.error_message,
+        processed: row.processed,
+        raw_payload: row.raw_payload as WhatsAppWebhookPayload | null,
+        message_intent: row.message_intent ?? null,
+      }));
+      const filtered = rows.filter((m) => {
+        const str = JSON.stringify(m.raw_payload || "");
+        const hasMessage = !!m.raw_payload?.entry?.[0]?.changes?.[0]?.value?.messages?.[0];
+        if (!hasMessage) return false;                          // status pings, no actual content
+        if (str.includes("OAuthException")) return false;       // auth errors
+        if (str.includes("statuses") && !str.includes('"text"') && !str.includes('"image"')) return false;
+        return true;
+      });
 
-    setMessages(filtered);
-    setLoading(false);
+      setMessages(filtered);
+    }, () => { setLoading(false); });
   }, []);
 
   const handleWebhookDelta = useCallback(
@@ -179,10 +195,12 @@ export default function RawIntelligenceTab() {
     scope: { type: "global_staff" },
     changes: DEBUG_WEBHOOKS_INSERT_UPDATE_CHANGES,
     mode: "invalidate",
-    snapshot: async () => {
-      await fetchRaw();
-      await fetchAliases();
-      await fetchOrphans();
+    snapshot: async (signal) => {
+      await fetchRaw(signal);
+      if (signal?.aborted) return;
+      await fetchAliases(signal);
+      if (signal?.aborted) return;
+      await fetchOrphans(signal);
     },
     onAcceptedDelta: handleWebhookDelta,
     pollingFallbackMs: 30_000,
@@ -307,65 +325,6 @@ export default function RawIntelligenceTab() {
     setMarkingWaste(null);
   };
 
-  const handleCreateDraftSO = async (msg: RawMessage) => {
-    setCreatingDraft(msg.id);
-    try {
-      const sender = extractSender(msg.raw_payload, msg.phone_number);
-      const text = extractText(msg.raw_payload);
-      const parsed = parseMessage(text, sender.phone);
-      const phone = sender.phone.replace(/\D/g, "");
-
-      if (parsed.missingQty) {
-        toast.info("The quantity was not detected. Please specify the required amount in Kg or Boxes to proceed.");
-      }
-      if (parsed.missingPhone) {
-        toast.info("The Customer Mobile number is required to generate the Portal Link. Please provide it to proceed.");
-      }
-      if (parsed.needsClarification) {
-        toast.warning("Low confidence SKU match — order will be flagged ORANGE for clarification.");
-      }
-
-      const wamid =
-        msg.raw_payload?.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.id || null;
-
-      const { data, error } = await supabase.functions.invoke("admin-create-draft", {
-        body: {
-          phone,
-          sku_items: parsed.matchedSKUs.map((m) => ({
-            name: m.name,
-            confidence: m.confidence,
-            quantity: m.quantity ?? undefined,
-            unit: m.unit ?? undefined,
-          })),
-          candidate_company_name: parsed.candidateCompanyName,
-          webhook_id: msg.id,
-          wamid,
-        },
-      });
-
-      if (error || !data?.ok) {
-        const endpointError = data?.error || error?.message || "Failed to create draft order";
-        if (String(endpointError).includes("Proxy employee order requires explicit client resolution")) {
-          toast.error("Client resolution required for proxy/staff order. Include the client business name before creating Draft SO.");
-        } else {
-          toast.error(endpointError);
-        }
-        setCreatingDraft(null);
-        return;
-      }
-
-      if (data.needs_clarification) {
-        toast.warning(`Order #${data.order_id.slice(0, 8).toUpperCase()} created — AWAITING CLARIFICATION`);
-      } else {
-        toast.success(`Draft SO created! Order #${data.order_id.slice(0, 8).toUpperCase()}`);
-      }
-      fetchRaw();
-    } catch (err) {
-      toast.error("Error creating draft SO");
-    }
-    setCreatingDraft(null);
-  };
-
   const msgTypeIcon = (type: string) => {
     switch (type) {
       case "image": return <ImageIcon size={12} className="text-blue-400" />;
@@ -441,7 +400,7 @@ export default function RawIntelligenceTab() {
           >
             <Tag size={12} /> Edit Aliases
           </button>
-          <button onClick={fetchRaw} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground px-2 py-1 rounded border border-border">
+          <button onClick={() => void fetchRaw()} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground px-2 py-1 rounded border border-border">
             <RefreshCw size={12} /> Refresh
           </button>
         </div>
@@ -608,17 +567,9 @@ export default function RawIntelligenceTab() {
                   <><Trash2 size={12} /> Mark as Waste</>
                 )}
               </button>
-              <button
-                onClick={() => handleCreateDraftSO(msg)}
-                disabled={creatingDraft === msg.id}
-                className="flex items-center gap-1.5 text-xs font-medium text-primary hover:text-primary/80 transition-colors px-3 py-1.5 rounded-md border border-primary/20 hover:bg-primary/5 disabled:opacity-50"
-              >
-                {creatingDraft === msg.id ? (
-                  <>Creating…</>
-                ) : (
-                  <><Package size={12} /> Create Draft SO</>
-                )}
-              </button>
+              {/* This legacy War Room tab is retired; its old Inbox link was
+                  unreachable. The mounted Operator Inbox now provides governed
+                  provider-message and sender-phone packet lookup directly. */}
                 </div>
               );
             })()}
@@ -654,7 +605,7 @@ export default function RawIntelligenceTab() {
         open={aliasDrawerOpen}
         onOpenChange={setAliasDrawerOpen}
         pendingToken={pendingAliasToken}
-        onAliasesChanged={fetchAliases}
+        onAliasesChanged={() => void fetchAliases()}
       />
     </div>
   );

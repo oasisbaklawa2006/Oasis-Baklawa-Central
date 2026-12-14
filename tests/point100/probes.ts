@@ -5,7 +5,7 @@ import { buildProbeOutcome, probeFixtureKeys, resolvedRpcForStage } from "../../
 import {
   POINT100_CORE_PRODUCTION_VERIFIED_SHA,
   POINT100_DISPATCH_FINALIZE_RPC,
-  POINT100_PRODUCTION_MIGRATION_GATE,
+  resolveProductionMigrationGate,
   formatUpstreamBlocker,
   isRpcOnCertifiedCorePin,
   productionGateBlockers,
@@ -41,7 +41,8 @@ const CENTRAL_CLIENT_BINDINGS = new Set([
 
 /** Explicit dotted member bindings exercised by the Point100 lifecycle. */
 const CENTRAL_DOTTED_BINDINGS = new Set([
-  "customerAppClient.submitOrder",
+  "customerAppClient.checkoutQuote",
+  "customerAppClient.submitQuotedOrder",
   "customerAppClient.complaint_window_status",
 ]);
 
@@ -55,7 +56,9 @@ const CENTRAL_DOTTED_BINDINGS = new Set([
 const POINT100_RPC_PROBE_ARGS: Record<string, Record<string, unknown>> = {
   add_customer_order_draft_line_v1: { p_product_id: null, p_quantity: null },
   clear_customer_order_draft_v1: {},
-  submit_customer_order_v1: { p_idempotency_key: null, p_requested_dispatch_date: null },
+  customer_checkout_quote_v1: {},
+  // Non-mutating signature probe; null fingerprint/idempotency cannot create a binding SO.
+  submit_customer_order_quoted_v1: { p_idempotency_key: null, p_quote_fingerprint: null, p_requested_dispatch_date: null },
   record_order_payment_proof_v1: {
     p_order_id: null, p_pi_id: null, p_commercial_version_id: null, p_payment_type: null,
     p_submitted_amount: null, p_currency: null, p_payment_mode: null, p_external_reference: null,
@@ -171,7 +174,7 @@ export async function certifiedDispatchFinalizeProbe(client?: SupabaseClient): P
   const onCertifiedPin = isRpcOnCertifiedCorePin(POINT100_DISPATCH_FINALIZE_RPC);
   const ready = onCertifiedPin && dispatchedRpc.exists;
   const note = ready
-    ? `canonical ${POINT100_DISPATCH_FINALIZE_RPC} present on certified Core pin ${POINT100_CORE_PRODUCTION_VERIFIED_SHA.slice(0, 8)} / ${POINT100_PRODUCTION_MIGRATION_GATE}`
+    ? `canonical ${POINT100_DISPATCH_FINALIZE_RPC} present on certified Core pin ${POINT100_CORE_PRODUCTION_VERIFIED_SHA.slice(0, 8)} / ${resolveProductionMigrationGate()}`
     : dispatchedRpc.exists
       ? "dispatch-finalize RPC exists but is not recognized on the certified Core pin"
       : `${POINT100_DISPATCH_FINALIZE_RPC} absent from certified Core pin ${POINT100_CORE_PRODUCTION_VERIFIED_SHA.slice(0, 8)}`;

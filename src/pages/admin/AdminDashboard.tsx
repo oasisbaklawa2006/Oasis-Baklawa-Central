@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useScopedRealtimeSubscription } from "@/hooks/useScopedRealtimeSubscription";
 import { GOVERNANCE_DASHBOARD_CHANGES } from "@/lib/realtime";
+import { runDashboardRead } from "@/lib/realtime/runOwnedRead";
 import { useLanguage } from "@/hooks/useLanguage";
 import { useCurrency } from "@/hooks/useCurrency";
 import { signOutAndClearSession } from "@/utils/authSession";
@@ -199,6 +200,7 @@ const ClusterCard = ({ title, icon: Icon, color, metrics, route }: {
 const AdminDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [loadTimeout, setLoadTimeout] = useState(false);
+  const [retryAttempt, setRetryAttempt] = useState(0);
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
   const [recentActions, setRecentActions] = useState<AuditEntry[]>([]);
   const [pipeline, setPipeline] = useState<Record<string, number>>({});
@@ -211,79 +213,84 @@ const AdminDashboard = () => {
   const { format } = useCurrency();
   const fetchGenerationRef = useRef(0);
 
-  const fetchData = useCallback(async () => {
-    const fetchGeneration = ++fetchGenerationRef.current;
-    const [pendingApps, products, allOrders, unpaidOrders, supportTicketsRes, users, moqRules, exchangeRates, auditLogs, pricingSlabs, inventoryRes] = await Promise.all([
-      supabase.from("b2b_applications").select("id", { count: "exact", head: true }).eq("status", "pending"),
-      supabase.from("products").select("id", { count: "exact", head: true }),
-      supabase.from("orders").select("id, status, payment_status, sales_order_value, advance_paid, advance_required"),
-      supabase.from("orders").select("sales_order_value, advance_paid").neq("payment_status", "paid"),
-      loadActiveSupportTicketsPaginated(),
-      supabase.from("users").select("id", { count: "exact", head: true }),
-      supabase.from("moq_rules").select("id", { count: "exact", head: true }),
-      supabase.from("exchange_rates").select("id", { count: "exact", head: true }),
-      supabase.from("audit_logs").select("id, action_type, module_name, entity_name, created_at").order("created_at", { ascending: false }).limit(10),
-      supabase.from("pricing_slabs").select("id", { count: "exact", head: true }),
-      supabase.from("factory_inventory").select("product_id, quantity"),
-    ]);
+  const fetchData = useCallback(async (signal?: AbortSignal) => {
+    await runDashboardRead(fetchGenerationRef, signal, async (canPublish) => {
+      const cancellable = <Q extends { abortSignal: (signal: AbortSignal) => Q }>(query: Q): Q =>
+        signal ? query.abortSignal(signal) : query;
+      const [pendingApps, products, allOrders, unpaidOrders, supportTicketsRes, users, moqRules, exchangeRates, auditLogs, pricingSlabs, inventoryRes] = await Promise.all([
+        cancellable(supabase.from("b2b_applications").select("id", { count: "exact", head: true }).eq("status", "pending")),
+        cancellable(supabase.from("products").select("id", { count: "exact", head: true })),
+        cancellable(supabase.from("orders").select("id, status, payment_status, sales_order_value, advance_paid, advance_required")),
+        cancellable(supabase.from("orders").select("sales_order_value, advance_paid").neq("payment_status", "paid")),
+        loadActiveSupportTicketsPaginated(signal),
+        cancellable(supabase.from("users").select("id", { count: "exact", head: true })),
+        cancellable(supabase.from("moq_rules").select("id", { count: "exact", head: true })),
+        cancellable(supabase.from("exchange_rates").select("id", { count: "exact", head: true })),
+        cancellable(supabase.from("audit_logs").select("id, action_type, module_name, entity_name, created_at").order("created_at", { ascending: false }).limit(10)),
+        cancellable(supabase.from("pricing_slabs").select("id", { count: "exact", head: true })),
+        cancellable(supabase.from("factory_inventory").select("product_id, quantity")),
+      ]);
 
-    if (fetchGeneration !== fetchGenerationRef.current) return;
+      if (!canPublish()) return false;
 
-    const supportTicketsFailed = Boolean(supportTicketsRes.error);
-    const activeSupportTickets = supportTicketsFailed
-      ? []
-      : (supportTicketsRes.data ?? []) as SupportTicketLifecycleFacts[];
-    const slaBreachedSupportTickets = activeSupportTickets.filter((ticket) => isSupportTicketSlaBreached(ticket));
+      const supportTicketsFailed = Boolean(supportTicketsRes.error);
+      const activeSupportTickets = supportTicketsFailed
+        ? []
+        : (supportTicketsRes.data ?? []) as SupportTicketLifecycleFacts[];
+      const slaBreachedSupportTickets = activeSupportTickets.filter((ticket) => isSupportTicketSlaBreached(ticket));
 
-    const orders = (allOrders.data ?? []) as { id: string; status: string; payment_status: string | null; sales_order_value: number | null; advance_paid: number | null; advance_required: number | null }[];
-    const actionableOrders = orders.filter(o => !["draft", "cart", "cancelled"].includes(o.status));
-    const pc: Record<string, number> = {};
-    ALL_STATUSES.forEach(s => pc[s] = 0);
-    actionableOrders.forEach(o => { if (o.status in pc) pc[o.status]++; });
-    setPipeline(pc);
+      const orders = (allOrders.data ?? []) as { id: string; status: string; payment_status: string | null; sales_order_value: number | null; advance_paid: number | null; advance_required: number | null }[];
+      const actionableOrders = orders.filter(o => !["draft", "cart", "cancelled"].includes(o.status));
+      const pc: Record<string, number> = {};
+      ALL_STATUSES.forEach(s => pc[s] = 0);
+      actionableOrders.forEach(o => { if (o.status in pc) pc[o.status]++; });
+      setPipeline(pc);
 
-    const invRows = (inventoryRes.data ?? []) as { product_id: string | null; quantity: number | null }[];
-    const stockMap: Record<string, number> = {};
-    invRows.forEach(r => { if (r.product_id) stockMap[r.product_id] = (stockMap[r.product_id] || 0) + (Number(r.quantity) || 0); });
-    const totalPhysicalStock = Object.values(stockMap).reduce((s, v) => s + v, 0);
-    const lowStockCount = Object.values(stockMap).filter(v => v < 10).length;
+      const invRows = (inventoryRes.data ?? []) as { product_id: string | null; quantity: number | null }[];
+      const stockMap: Record<string, number> = {};
+      invRows.forEach(r => { if (r.product_id) stockMap[r.product_id] = (stockMap[r.product_id] || 0) + (Number(r.quantity) || 0); });
+      const totalPhysicalStock = Object.values(stockMap).reduce((s, v) => s + v, 0);
+      const lowStockCount = Object.values(stockMap).filter(v => v < 10).length;
 
-    const immediateCash = orders.filter(o => o.status === "submitted").reduce((s, o) => s + (o.advance_required ?? 0), 0);
-    const pendingCollections = orders.filter(o => o.status === "dispatched").reduce((s, o) => s + ((o.sales_order_value ?? 0) - (o.advance_paid ?? 0)), 0);
-    const unpaid = (unpaidOrders.data ?? []) as { sales_order_value: number | null; advance_paid: number | null }[];
-    const totalDue = unpaid.reduce((s, o) => s + ((o.sales_order_value ?? 0) - (o.advance_paid ?? 0)), 0);
-    const financeHold = orders.filter(o => (o.advance_required ?? 0) > 0 && (o.advance_paid ?? 0) < (o.advance_required ?? 0)).length;
+      const immediateCash = orders.filter(o => o.status === "submitted").reduce((s, o) => s + (o.advance_required ?? 0), 0);
+      const pendingCollections = orders.filter(o => o.status === "dispatched").reduce((s, o) => s + ((o.sales_order_value ?? 0) - (o.advance_paid ?? 0)), 0);
+      const unpaid = (unpaidOrders.data ?? []) as { sales_order_value: number | null; advance_paid: number | null }[];
+      const totalDue = unpaid.reduce((s, o) => s + ((o.sales_order_value ?? 0) - (o.advance_paid ?? 0)), 0);
+      const financeHold = orders.filter(o => (o.advance_required ?? 0) > 0 && (o.advance_paid ?? 0) < (o.advance_required ?? 0)).length;
 
-    setCounts({
-      pendingApps: pendingApps.count ?? 0, products: products.count ?? 0,
-      pricingSlabs: pricingSlabs.count ?? 0, totalOrders: actionableOrders.length,
-      users: users.count ?? 0, moqRules: moqRules.count ?? 0,
-      exchangeRates: exchangeRates.count ?? 0,
-      supportOpen: supportTicketsFailed ? "—" : activeSupportTickets.length,
-      slaBreached: supportTicketsFailed ? "—" : slaBreachedSupportTickets.length,
-      totalDue, financeHold, totalPhysicalStock, lowStockCount, immediateCash, pendingCollections,
-    });
+      setCounts({
+        pendingApps: pendingApps.count ?? 0, products: products.count ?? 0,
+        pricingSlabs: pricingSlabs.count ?? 0, totalOrders: actionableOrders.length,
+        users: users.count ?? 0, moqRules: moqRules.count ?? 0,
+        exchangeRates: exchangeRates.count ?? 0,
+        supportOpen: supportTicketsFailed ? "—" : activeSupportTickets.length,
+        slaBreached: supportTicketsFailed ? "—" : slaBreachedSupportTickets.length,
+        totalDue, financeHold, totalPhysicalStock, lowStockCount, immediateCash, pendingCollections,
+      });
 
-    const a: AlertItem[] = [];
-    if ((pendingApps.count ?? 0) > 0) a.push({ label: "Pending Approvals", count: pendingApps.count ?? 0, route: "/admin/clients", severity: "high" });
-    if (pc.awaiting_final_payment > 0) a.push({ label: "Awaiting Payment", count: pc.awaiting_final_payment, route: "/admin/accounts-release", severity: "high" });
-    if (pc.cleared_for_dispatch > 0) a.push({ label: t("Dispatch Ready"), count: pc.cleared_for_dispatch, route: "/admin/packing-dispatch", severity: "medium" });
-    if (financeHold > 0) a.push({ label: "Finance Hold", count: financeHold, route: "/admin/accounts-release", severity: "high" });
-    if (supportTicketsFailed) {
-      a.push({ label: "Support Data Unavailable", count: 1, route: "/admin/exceptions", severity: "high" });
-    } else {
-      if (activeSupportTickets.length > 0) a.push({ label: "Support Escalations", count: activeSupportTickets.length, route: "/admin/exceptions", severity: "medium" });
-      if (slaBreachedSupportTickets.length > 0) a.push({ label: "SLA Breached", count: slaBreachedSupportTickets.length, route: "/admin/support", severity: "high" });
-    }
-    if (lowStockCount > 0) a.push({ label: "Low Stock", count: lowStockCount, route: "/admin/inventory", severity: "high" });
-    const packedAggregate = dashboardPackedCount(pc);
-    if (packedAggregate > 0 && packedAggregate > 3 * (pc.dispatched || 1)) {
-      a.push({ label: "Dispatch Bottleneck", count: packedAggregate, route: "/admin/packing-dispatch", severity: "medium" });
-    }
-    setAlerts(a);
-    setRecentActions((auditLogs.data as AuditEntry[]) ?? []);
-    setLastUpdated(new Date());
-    setLoading(false);
+      const a: AlertItem[] = [];
+      if ((pendingApps.count ?? 0) > 0) a.push({ label: "Pending Approvals", count: pendingApps.count ?? 0, route: "/admin/clients", severity: "high" });
+      if (pc.awaiting_final_payment > 0) a.push({ label: "Awaiting Payment", count: pc.awaiting_final_payment, route: "/admin/accounts-release", severity: "high" });
+      if (pc.cleared_for_dispatch > 0) a.push({ label: t("Dispatch Ready"), count: pc.cleared_for_dispatch, route: "/admin/packing-dispatch", severity: "medium" });
+      if (financeHold > 0) a.push({ label: "Finance Hold", count: financeHold, route: "/admin/accounts-release", severity: "high" });
+      if (supportTicketsFailed) {
+        a.push({ label: "Support Data Unavailable", count: 1, route: "/admin/exceptions", severity: "high" });
+      } else {
+        if (activeSupportTickets.length > 0) a.push({ label: "Support Escalations", count: activeSupportTickets.length, route: "/admin/exceptions", severity: "medium" });
+        if (slaBreachedSupportTickets.length > 0) a.push({ label: "SLA Breached", count: slaBreachedSupportTickets.length, route: "/admin/support", severity: "high" });
+      }
+      if (lowStockCount > 0) a.push({ label: "Low Stock", count: lowStockCount, route: "/admin/inventory", severity: "high" });
+      const packedAggregate = dashboardPackedCount(pc);
+      if (packedAggregate > 0 && packedAggregate > 3 * (pc.dispatched || 1)) {
+        a.push({ label: "Dispatch Bottleneck", count: packedAggregate, route: "/admin/packing-dispatch", severity: "medium" });
+      }
+      setAlerts(a);
+      setRecentActions((auditLogs.data as AuditEntry[]) ?? []);
+      setLastUpdated(new Date());
+      setLoading(false);
+      setLoadTimeout(false);
+      return true;
+    }, () => { setLoadTimeout(true); });
   }, [t]);
 
   useScopedRealtimeSubscription({
@@ -296,19 +303,28 @@ const AdminDashboard = () => {
   });
 
   useEffect(() => {
-    setLoadTimeout(false);
-    const timer = setTimeout(() => { if (loading) setLoadTimeout(true); }, 10000);
-    fetchData().finally(() => clearTimeout(timer));
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    void fetchData().catch(() => {
+      // The current generation has already exposed the retry fallback.
+    });
   }, [fetchData]);
+
+  // The retry deadline belongs to the loading UI, not any individual request.
+  // A superseded request settling cannot clear this timer.
+  useEffect(() => {
+    if (!loading) return;
+    const timer = setTimeout(() => { setLoadTimeout(true); }, 10_000);
+    return () => { clearTimeout(timer); };
+  }, [loading, retryAttempt]);
 
   const handleLogout = async () => { await signOutAndClearSession(); navigate("/splash"); };
 
   const handleRetry = () => {
     setLoadTimeout(false);
     setLoading(true);
-    fetchData();
+    setRetryAttempt((attempt) => attempt + 1);
+    void fetchData().catch(() => {
+      // The current generation has already exposed the retry fallback.
+    });
   };
 
   if (loading && !loadTimeout) return <div className="flex items-center justify-center py-20"><Loader2 size={24} className="animate-spin text-primary" /></div>;

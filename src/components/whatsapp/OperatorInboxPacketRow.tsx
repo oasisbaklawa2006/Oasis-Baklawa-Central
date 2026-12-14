@@ -1,46 +1,16 @@
 import { formatDistanceToNow } from "date-fns";
 import { ChevronRight, Clock, Pin } from "lucide-react";
 import type { MouseEvent } from "react";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { OperatorInboxPacket } from "./operatorInboxTypes";
 import {
   inferLocalIntentFromText,
-  inferPacketHealth,
   operatorInboxIntentRowBorderClass,
   operatorInboxPacketPreviewSummary,
-  packetAgeBucket,
-  packetSlaUiMeta,
   packetStitchedPlainText,
 } from "./operatorInboxUtils";
-import { OperatorInboxIntentDot, OperatorInboxPacketHealthBadge } from "./OperatorInboxReadOnlyPanels";
-
-function SidebarPacketMeta({ packet, compact }: { packet: OperatorInboxPacket; compact: boolean }) {
-  const msgs = packet.messages ?? [];
-  const inbound = msgs.filter((m) => m.direction === "inbound").length;
-  const outbound = msgs.filter((m) => m.direction === "outbound").length;
-  const age = packetAgeBucket(packet.last_message_at);
-  const sla = packetSlaUiMeta(age);
-  const health = inferPacketHealth(packet.last_message_at, msgs);
-  return (
-    <div className={cn("flex flex-wrap items-center gap-1", compact ? "mt-0.5" : "mt-1")}>
-      <Badge variant="outline" className="px-1.5 py-0 text-[10px] font-normal">
-        {packet.status}
-      </Badge>
-      <Badge variant="outline" className="px-1.5 py-0 text-[10px] font-normal">
-        in {inbound} · out {outbound}
-      </Badge>
-      <Badge
-        variant="outline"
-        className="border-teal-200 bg-teal-50 px-1.5 py-0 text-[10px] font-normal text-teal-900"
-        title={`SLA bucket: ${sla.title} (${sla.range} since last activity)`}
-      >
-        SLA {sla.title}
-      </Badge>
-      <OperatorInboxPacketHealthBadge health={health} />
-    </div>
-  );
-}
+import { OperatorInboxIntentDot } from "./OperatorInboxReadOnlyPanels";
+import { latestInboundSnippet, NEW_MESSAGE_LABEL, packetNeedsReview, packetPlainStatus } from "./operatorInboxTriage";
 
 export interface OperatorInboxPacketRowProps {
   packet: OperatorInboxPacket;
@@ -52,6 +22,8 @@ export interface OperatorInboxPacketRowProps {
   rowId?: string;
   /** Denser layout for virtualized list */
   compact?: boolean;
+  /** Plain-English "Team · Owner" line. Omitted (no line) when ownership could not be read; never guessed. */
+  teamOwnerLabel?: string;
 }
 
 export function OperatorInboxPacketRow({
@@ -62,9 +34,15 @@ export function OperatorInboxPacketRow({
   onPin,
   rowId,
   compact = false,
+  teamOwnerLabel,
 }: OperatorInboxPacketRowProps) {
   const stitchedText = packetStitchedPlainText(packet.stitched_content);
   const intent = inferLocalIntentFromText(stitchedText);
+  const needsReview = packetNeedsReview(packet.messages);
+  const status = packetPlainStatus(packet.messages);
+  // Prefer the customer's own latest words; fall back to the packet preview when messages are not loaded.
+  const snippet = latestInboundSnippet(packet.messages) || operatorInboxPacketPreviewSummary(packet);
+  const displayName = packet.customer_name?.trim() || packet.phone_number || "Unknown sender";
   return (
     <div
       id={rowId}
@@ -82,16 +60,18 @@ export function OperatorInboxPacketRow({
         "cursor-pointer border-b border-gray-200 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2",
         compact ? "p-2.5" : "p-4",
         selected ? "border-l-4 border-l-green-500 bg-green-50" : cn("border-l-4", operatorInboxIntentRowBorderClass(intent.tone), "hover:bg-gray-50"),
+        needsReview && !selected && "bg-green-50/40",
       )}
     >
-      <div className={cn("flex items-start justify-between gap-2", compact ? "mb-1" : "mb-2")}>
+      <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <p className={cn("truncate font-semibold text-gray-900", compact && "text-sm")}>{packet.customer_name}</p>
+            <p className={cn("truncate font-semibold text-gray-900", compact && "text-sm")}>{displayName}</p>
             <OperatorInboxIntentDot tone={intent.tone} label={intent.label} />
           </div>
-          <p className="truncate text-xs text-gray-500">{packet.phone_number}</p>
-          <SidebarPacketMeta packet={packet} compact={compact} />
+          {packet.customer_name?.trim() && packet.phone_number ? (
+            <p className="truncate text-xs text-gray-500">{packet.phone_number}</p>
+          ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <button
@@ -110,26 +90,32 @@ export function OperatorInboxPacketRow({
         </div>
       </div>
 
-      <p className={cn("text-gray-600", compact ? "mb-1 line-clamp-1 text-xs" : "mb-2 line-clamp-2 text-sm")}>
-        {operatorInboxPacketPreviewSummary(packet)}
+      <p className={cn("mt-1 line-clamp-2 text-gray-700", compact ? "text-xs" : "text-sm")} data-operator-inbox-snippet>
+        {snippet || "No message text"}
       </p>
 
-      <div className="flex items-center justify-between">
-        <span
-          className={cn(
-            "inline-block rounded bg-green-100 font-medium text-green-800",
-            compact ? "px-1.5 py-0.5 text-[10px]" : "px-2 py-1 text-xs",
-          )}
-        >
-          {packet.fragment_count} fragments
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-gray-600">
+        {needsReview ? (
+          <span
+            className="rounded bg-green-600 px-1.5 py-0.5 text-[10px] font-semibold text-white"
+            data-operator-inbox-new-message
+          >
+            {NEW_MESSAGE_LABEL}
+          </span>
+        ) : null}
+        <span className={cn("font-medium", status.tone === "needs_review" ? "text-amber-800" : "text-gray-600")} data-operator-inbox-status>
+          {status.label}
         </span>
-        <span className="flex items-center text-xs text-gray-500">
+        <span className="flex items-center text-gray-500">
           <Clock className="mr-1 h-3 w-3" aria-hidden />
-          {formatDistanceToNow(new Date(packet.last_message_at), {
-            addSuffix: true,
-          })}
+          {formatDistanceToNow(new Date(packet.last_message_at), { addSuffix: true })}
         </span>
       </div>
+      {teamOwnerLabel ? (
+        <p className="mt-0.5 truncate text-xs text-gray-500" data-operator-inbox-team-owner>
+          {teamOwnerLabel}
+        </p>
+      ) : null}
     </div>
   );
 }

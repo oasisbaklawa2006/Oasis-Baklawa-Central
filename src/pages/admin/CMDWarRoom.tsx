@@ -1,8 +1,9 @@
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Eye, EyeOff, RefreshCw, Tag } from "lucide-react";
 import { toast } from "sonner";
 import { useScopedRealtimeSubscription } from "@/hooks/useScopedRealtimeSubscription";
+import { beginOrderedSnapshot } from "@/lib/realtime/orderedSnapshot";
 import { resolvePersistedReferenceAccessUrl } from "@/lib/document-storage/documentStorageClient";
 import {
   COMPANIES_ALL_CHANGES,
@@ -112,26 +113,46 @@ const CMDWarRoom = () => {
     setAliasDrawerOpen(true);
   }, []);
 
-  const fetchShadowCompanies = useCallback(async () => {
-    const { data } = await supabase
+  const shadowCompaniesGenerationRef = useRef(0);
+  const activeCompaniesGenerationRef = useRef(0);
+  const ordersGenerationRef = useRef(0);
+  const publishedOrdersGenerationRef = useRef(0);
+  const rejectedOrdersGenerationRef = useRef(0);
+
+  const fetchShadowCompanies = useCallback(async (signal?: AbortSignal) => {
+    if (signal?.aborted) return;
+    const generation = ++shadowCompaniesGenerationRef.current;
+    const cancellable = <Q extends { abortSignal: (signal: AbortSignal) => Q }>(query: Q): Q =>
+      signal ? query.abortSignal(signal) : query;
+    const { data } = await cancellable(supabase
       .from("companies")
       .select("id, business_name, gst_number, phone, fssai_number, registered_address, created_at")
       .eq("status", "shadow")
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false }));
+    if (signal?.aborted || generation !== shadowCompaniesGenerationRef.current) return;
     setShadowCompanies((data as ShadowCompany[]) ?? []);
   }, []);
 
-  const fetchActiveCompanies = useCallback(async () => {
-    const { data } = await supabase
+  const fetchActiveCompanies = useCallback(async (signal?: AbortSignal) => {
+    if (signal?.aborted) return;
+    const generation = ++activeCompaniesGenerationRef.current;
+    const cancellable = <Q extends { abortSignal: (signal: AbortSignal) => Q }>(query: Q): Q =>
+      signal ? query.abortSignal(signal) : query;
+    const { data } = await cancellable(supabase
       .from("companies")
       .select("id, business_name")
       .eq("status", "active")
-      .order("business_name");
+      .order("business_name"));
+    if (signal?.aborted || generation !== activeCompaniesGenerationRef.current) return;
     setActiveCompanies((data as { id: string; business_name: string }[]) ?? []);
   }, []);
 
-  const fetchOrders = useCallback(async () => {
-    const { data } = await supabase
+  const fetchOrders = useCallback(async (signal?: AbortSignal) => {
+    if (signal?.aborted) return;
+    const snapshot = beginOrderedSnapshot(ordersGenerationRef, publishedOrdersGenerationRef, signal);
+    const cancellable = <Q extends { abortSignal: (signal: AbortSignal) => Q }>(query: Q): Q =>
+      signal ? query.abortSignal(signal) : query;
+    const { data } = await cancellable(supabase
       .from("orders")
       .select(
         "id, status, payment_status, advance_paid, advance_required, created_at, sales_order_value, dispatch_urgency, requested_dispatch_date, admin_promised_date, estimated_despatch_date, system_estimated_date, wamid, company_id, total_weight_kg, needs_clarification, is_waste, is_duplicate, duplicate_of_order_id",
@@ -139,17 +160,19 @@ const CMDWarRoom = () => {
       .not("status", "in", '("closed","cancelled")')
       .eq("is_waste", false)
       .order("created_at", { ascending: false })
-      .limit(200);
+      .limit(200));
+    if (!snapshot.canPublish()) return;
 
     if (!data) return;
 
     const companyIds = [...new Set(data.map((o) => o.company_id).filter(Boolean))] as string[];
     const companyMap: Record<string, { name: string; status: string | null; phone: string | null; gst: string | null; address: string | null }> = {};
     if (companyIds.length) {
-      const { data: companies } = await supabase
+      const { data: companies } = await cancellable(supabase
         .from("companies")
         .select("id, business_name, status, phone, gst_number, registered_address")
-        .in("id", companyIds);
+        .in("id", companyIds));
+      if (!snapshot.canPublish()) return;
       companies?.forEach((c) => {
         companyMap[c.id] = {
           name: c.business_name,
@@ -162,16 +185,18 @@ const CMDWarRoom = () => {
     }
 
     const orderIds = data.map((o) => o.id);
-    const { data: tickets } = await supabase
+    const { data: tickets } = await cancellable(supabase
       .from("support_tickets")
       .select("order_id")
-      .in("order_id", orderIds);
+      .in("order_id", orderIds));
+    if (!snapshot.canPublish()) return;
     const complainedOrders = new Set(tickets?.map((t) => t.order_id) ?? []);
 
-    const { data: items } = await supabase
+    const { data: items } = await cancellable(supabase
       .from("order_items")
       .select("id, order_id, quantity, weight_kg, product_id, notes, products(name, aliases)")
-      .in("order_id", orderIds);
+      .in("order_id", orderIds));
+    if (!snapshot.canPublish()) return;
 
     const itemsByOrder: Record<string, OrderItem[]> = {};
     items?.forEach((item) => {
@@ -203,29 +228,40 @@ const CMDWarRoom = () => {
     });
 
     // Pull WhatsApp attachments per order from order_attachments (image URLs)
-    const { data: attachments } = await supabase
+    const { data: attachments } = await cancellable(supabase
       .from("order_attachments")
       .select("order_id, file_url, attachment_type")
-      .in("order_id", orderIds);
+      .in("order_id", orderIds));
+    if (!snapshot.canPublish()) return;
     const eligibleAttachments = (attachments ?? []).filter((a) => {
       const t = (a.attachment_type || "").toLowerCase();
       const url = (a.file_url || "").toLowerCase();
       const looksImage = t.includes("image") || /\.(png|jpe?g|gif|webp)$/i.test(url);
       return looksImage && a.order_id && a.file_url;
     });
-    const resolvedAttachments = await Promise.all(
-      eligibleAttachments.map(async (a) => {
-        if (!a.file_url!.startsWith("storage:")) {
-          return { orderId: a.order_id!, url: a.file_url! };
-        }
-        try {
-          const url = await resolvePersistedReferenceAccessUrl(supabase, a.file_url!, "private");
-          return { orderId: a.order_id!, url };
-        } catch {
-          return null;
-        }
-      })
-    );
+    // Storage signing does not expose a verified abort API. Keep outstanding
+    // promises accounted for, limit fan-out, and never start another batch
+    // or publish results after cancellation.
+    const resolveAttachment = async (attachment: typeof eligibleAttachments[number]) => {
+      const { order_id: orderId, file_url: fileUrl } = attachment;
+      if (!snapshot.canPublish() || !orderId || !fileUrl) return null;
+      if (!fileUrl.startsWith("storage:")) return { orderId, url: fileUrl };
+      try {
+        const url = await resolvePersistedReferenceAccessUrl(supabase, fileUrl, "private");
+        if (!snapshot.canPublish()) return null;
+        return { orderId, url };
+      } catch {
+        return null;
+      }
+    };
+    const resolvedAttachments: Awaited<ReturnType<typeof resolveAttachment>>[] = [];
+    const signingConcurrency = 4;
+    for (let offset = 0; offset < eligibleAttachments.length; offset += signingConcurrency) {
+      if (!snapshot.canPublish()) return;
+      const batch = await Promise.all(eligibleAttachments.slice(offset, offset + signingConcurrency).map(resolveAttachment));
+      if (!snapshot.canPublish()) return;
+      resolvedAttachments.push(...batch);
+    }
     const attByOrder: Record<string, string[]> = {};
     for (const resolved of resolvedAttachments) {
       if (!resolved) continue;
@@ -233,26 +269,25 @@ const CMDWarRoom = () => {
       attByOrder[resolved.orderId].push(resolved.url);
     }
 
-    setOrders(
-      data.map((o) => {
-        const list = itemsByOrder[o.id] || [];
-        const confidences = list.map((i) => i.confidence).filter((c): c is number => typeof c === "number");
-        const minConf = confidences.length ? Math.min(...confidences) : null;
-        const cInfo = o.company_id ? companyMap[o.company_id] : null;
-        return {
-          ...o,
-          company_name: cInfo?.name ?? "Unknown",
-          company_status: cInfo?.status ?? null,
-          company_phone: cInfo?.phone ?? null,
-          company_gst: cInfo?.gst ?? null,
-          company_address: cInfo?.address ?? null,
-          has_complaint: complainedOrders.has(o.id),
-          items: list,
-          attachment_urls: attByOrder[o.id] || [],
-          min_confidence: minConf,
-        };
-      })
-    );
+    const nextOrders = data.map((o) => {
+      const list = itemsByOrder[o.id] || [];
+      const confidences = list.map((i) => i.confidence).filter((c): c is number => typeof c === "number");
+      const minConf = confidences.length ? Math.min(...confidences) : null;
+      const cInfo = o.company_id ? companyMap[o.company_id] : null;
+      return {
+        ...o,
+        company_name: cInfo?.name ?? "Unknown",
+        company_status: cInfo?.status ?? null,
+        company_phone: cInfo?.phone ?? null,
+        company_gst: cInfo?.gst ?? null,
+        company_address: cInfo?.address ?? null,
+        has_complaint: complainedOrders.has(o.id),
+        items: list,
+        attachment_urls: attByOrder[o.id] || [],
+        min_confidence: minConf,
+      };
+    });
+    snapshot.publish(() => { setOrders(nextOrders); });
   }, []);
 
   const fetchWaPulse = useCallback(async () => {
@@ -286,21 +321,27 @@ const CMDWarRoom = () => {
   }, []);
 
   /** Fetch soft-rejected orders (is_waste=true) for the Rejected tab. Lightweight — last 100. */
-  const fetchRejectedOrders = useCallback(async () => {
-    const { data } = await supabase
+  const fetchRejectedOrders = useCallback(async (signal?: AbortSignal) => {
+    if (signal?.aborted) return;
+    const generation = ++rejectedOrdersGenerationRef.current;
+    const cancellable = <Q extends { abortSignal: (signal: AbortSignal) => Q }>(query: Q): Q =>
+      signal ? query.abortSignal(signal) : query;
+    const { data } = await cancellable(supabase
       .from("orders")
       .select("id, status, created_at, sales_order_value, dispatch_urgency, company_id, total_weight_kg, needs_clarification, is_waste, is_duplicate, duplicate_of_order_id")
       .eq("is_waste", true)
       .order("created_at", { ascending: false })
-      .limit(100);
+      .limit(100));
+    if (signal?.aborted || generation !== rejectedOrdersGenerationRef.current) return;
     if (!data) { setRejectedOrders([]); return; }
     const companyIds = [...new Set(data.map((o) => o.company_id).filter(Boolean))] as string[];
     const companyMap: Record<string, { name: string; status: string | null }> = {};
     if (companyIds.length) {
-      const { data: companies } = await supabase
+      const { data: companies } = await cancellable(supabase
         .from("companies")
         .select("id, business_name, status")
-        .in("id", companyIds);
+        .in("id", companyIds));
+      if (signal?.aborted || generation !== rejectedOrdersGenerationRef.current) return;
       companies?.forEach((c) => {
         companyMap[c.id] = { name: c.business_name, status: c.status };
       });
@@ -317,12 +358,12 @@ const CMDWarRoom = () => {
     );
   }, []);
 
-  const refreshOrdersAndRejected = useCallback(async () => {
-    await Promise.all([fetchOrders(), fetchRejectedOrders()]);
+  const refreshOrdersAndRejected = useCallback(async (signal?: AbortSignal) => {
+    await Promise.all([fetchOrders(signal), fetchRejectedOrders(signal)]);
   }, [fetchOrders, fetchRejectedOrders]);
 
-  const refreshCompanies = useCallback(async () => {
-    await Promise.all([fetchShadowCompanies(), fetchActiveCompanies()]);
+  const refreshCompanies = useCallback(async (signal?: AbortSignal) => {
+    await Promise.all([fetchShadowCompanies(signal), fetchActiveCompanies(signal)]);
   }, [fetchShadowCompanies, fetchActiveCompanies]);
 
   useScopedRealtimeSubscription({

@@ -21,45 +21,56 @@ type SalesStockSummary = {
   reserved_qty: number;
 };
 
-export async function loadThreePgsCommandCentreSnapshot(): Promise<Snapshot> {
+/** Applies the cancellation signal to a governed read when one is supplied (the underlying PostgREST builder supports it). */
+function cancellable<Q>(query: Q, signal?: AbortSignal): Q {
+  return signal ? (query as unknown as { abortSignal: (s: AbortSignal) => Q }).abortSignal(signal) : query;
+}
+
+function throwIfCancelled(signal?: AbortSignal): void {
+  if (signal?.aborted) throw new Error("3PGS snapshot read cancelled");
+}
+
+export async function loadThreePgsCommandCentreSnapshot(signal?: AbortSignal): Promise<Snapshot> {
+  throwIfCancelled(signal);
   const [balances, demand, procurement, assembly, receipts] = await Promise.all([
-    governedReadDb.from<Balance>("inventory_stock_balances")
+    cancellable(governedReadDb.from<Balance>("inventory_stock_balances")
       .select("id, sku, location_code, available_qty, reserved_qty, picked_qty, damaged_qty, expired_qty, quarantine_qty")
       .eq("location_code", THREE_PGS_STORE_CODE)
       .order("sku", { ascending: true })
-      .limit(1000),
-    governedReadDb.from<PriorityDemand>("b2b_3pgs_pending_demand_priority")
+      .limit(1000), signal),
+    cancellable(governedReadDb.from<PriorityDemand>("b2b_3pgs_pending_demand_priority")
       .select("demand_id, demand_reference, demand_source_type, priority_rank, sku, location_code, outstanding_qty")
       .order("priority_rank", { ascending: true })
-      .limit(100),
-    governedReadDb.from<Procurement>("b2b_procurement_requirements")
+      .limit(100), signal),
+    cancellable(governedReadDb.from<Procurement>("b2b_procurement_requirements")
       .select("id, requirement_number, sku, destination_store_code, shortage_qty, fulfilled_qty, vendor_reference, expected_at, status")
       .eq("destination_store_code", THREE_PGS_STORE_CODE)
       .order("created_at", { ascending: false })
-      .limit(100),
-    governedReadDb.from<AssemblyRequirement>("b2b_assembly_3pgs_requirements")
+      .limit(100), signal),
+    cancellable(governedReadDb.from<AssemblyRequirement>("b2b_assembly_3pgs_requirements")
       .select("id, requirement_number, sku, source_store_code, requested_qty, fulfilled_qty, status, priority")
       .in("status", ["open", "partially_fulfilled"])
       .order("created_at", { ascending: true })
-      .limit(100),
-    governedReadDb.from<Receipt>("b2b_inventory_receipts")
+      .limit(100), signal),
+    cancellable(governedReadDb.from<Receipt>("b2b_inventory_receipts")
       .select("id, receipt_number, destination_store_code, status, created_at")
       .eq("destination_store_code", THREE_PGS_STORE_CODE)
       .order("created_at", { ascending: false })
-      .limit(100),
+      .limit(100), signal),
   ]);
 
   const sourceError = [balances, demand, procurement, assembly, receipts]
     .find((result) => result.error !== null)?.error;
   if (sourceError) throw new Error(sourceError.message);
 
+  throwIfCancelled(signal); // an abandoned read must not start the dependent GRN stage
   const receiptRows = receipts.data ?? [];
   const receiptIds = receiptRows.map((receipt) => receipt.id);
   const grns = receiptIds.length > 0
-    ? await governedReadDb.from<Grn>("b2b_inventory_grns")
+    ? await cancellable(governedReadDb.from<Grn>("b2b_inventory_grns")
       .select("id, grn_number, receipt_id, status, finalised_at")
       .in("receipt_id", receiptIds)
-      .order("created_at", { ascending: false })
+      .order("created_at", { ascending: false }), signal)
     : { data: [] as Grn[], error: null };
 
   if (grns.error) throw new Error(grns.error.message);
@@ -124,9 +135,9 @@ export async function loadThreePgsSalesSatelliteSnapshotSafe(): Promise<ThreePgs
   }
 }
 
-export async function loadThreePgsCommandCentreSnapshotSafe(): Promise<ThreePgsSnapshotLoadResult> {
+export async function loadThreePgsCommandCentreSnapshotSafe(signal?: AbortSignal): Promise<ThreePgsSnapshotLoadResult> {
   try {
-    return { snapshot: await loadThreePgsCommandCentreSnapshot(), error: null };
+    return { snapshot: await loadThreePgsCommandCentreSnapshot(signal), error: null };
   } catch (err) {
     return {
       snapshot: null,

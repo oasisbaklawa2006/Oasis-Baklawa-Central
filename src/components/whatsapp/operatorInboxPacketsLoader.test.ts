@@ -18,6 +18,7 @@ import {
   mergeAppendUniqueById,
   mergeAppendUniqueByKey,
   withTimeout,
+  withInboxReadTimeout,
 } from "./operatorInboxPacketsLoader";
 import type { OperatorInboxPacket } from "./operatorInboxTypes";
 
@@ -193,5 +194,64 @@ describe("pagination merge helpers — no silent duplication or reordering", () 
       { potential_order_id: "po1", provider_message_id: "m1" },
       { potential_order_id: "po2", provider_message_id: "m2" },
     ]);
+  });
+});
+
+describe("signal-aware polling read deadlines", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("forwards cancellation and removes the parent listener", async () => {
+    const parent = new AbortController();
+    const remove = vi.spyOn(parent.signal, "removeEventListener");
+    let received: AbortSignal | undefined;
+    const result = withInboxReadTimeout((signal) => {
+      received = signal;
+      return new Promise<string>((_resolve, reject) => {
+        signal?.addEventListener("abort", () => { reject(new Error("transport aborted")); }, { once: true });
+      });
+    }, 20_000, "deadline", parent.signal);
+    const assertion = expect(result).rejects.toThrow("Inbox refresh cancelled");
+    parent.abort();
+    await assertion;
+    expect(received?.aborted).toBe(true);
+    expect(remove).toHaveBeenCalledWith("abort", expect.any(Function));
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("aborts on deadline and reports timeout without accepting late success", async () => {
+    const parent = new AbortController();
+    let release: (value: string) => void = () => {};
+    let received: AbortSignal | undefined;
+    const interrupted = vi.fn();
+    const result = withInboxReadTimeout((signal) => {
+      received = signal;
+      return new Promise<string>((resolve) => { release = resolve; });
+    }, 20_000, "deadline", parent.signal, interrupted);
+    let settled = false;
+    const observed = result.then(() => { settled = true; }, () => { settled = true; });
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(received?.aborted).toBe(true);
+    expect(settled).toBe(false);
+    expect(interrupted).toHaveBeenCalledExactlyOnceWith("deadline");
+    parent.abort();
+    expect(interrupted).toHaveBeenCalledTimes(1);
+    const assertion = expect(result).rejects.toThrow("deadline");
+    release("late");
+    await assertion;
+    await observed;
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("does not start an already cancelled operation and preserves manual timeout", async () => {
+    const parent = new AbortController();
+    parent.abort();
+    const read = vi.fn(() => Promise.resolve("ok"));
+    await expect(withInboxReadTimeout(read, 20_000, "deadline", parent.signal)).rejects.toThrow("Inbox refresh cancelled");
+    expect(read).not.toHaveBeenCalled();
+    const pending = withInboxReadTimeout(() => new Promise<never>(() => {}), 20_000, "deadline");
+    const assertion = expect(pending).rejects.toThrow("deadline");
+    await vi.advanceTimersByTimeAsync(20_000);
+    await assertion;
   });
 });

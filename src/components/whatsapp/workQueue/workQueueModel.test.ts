@@ -4,6 +4,7 @@ import {
   applyWorkQueueFilters,
   availableActions,
   needsOverrideReason,
+  buildOwnerLabels,
   buildQueueItems,
   classifyView,
   countByView,
@@ -228,5 +229,111 @@ describe("override reasons and release-state handling", () => {
     expect(ownershipErrorMessage("relation public.something_else does not exist")).toBe(
       "The action could not be completed. Nothing was changed. Please try again.",
     );
+  });
+});
+
+describe("unanswered customer message classification", () => {
+  const reply = (unanswered: boolean) => ({
+    unanswered,
+    lastInboundAt: iso(-HOUR),
+    lastInboundSnippet: "Need 75 boxes of mixed baklawa by Friday",
+  });
+  const withReply = (id: string, state: ReturnType<typeof reply> | undefined) => [
+    { packetId: `packet-${id}`, customerName: "Asha", phoneNumber: "919800000001", ...(state ? { reply: state } : {}) },
+  ];
+  const build = (t: WorkQueueTaskRow, id: string, state: ReturnType<typeof reply> | undefined, me: string | null = ME) =>
+    buildQueueItems({ tasks: [t], contacts: withReply(id, state), staff: [], meUserId: me, now: NOW })[0];
+
+  it("moves an awaiting-customer case with an unanswered inbound message into Needs Action", () => {
+    const t = task({ id: "a" }, { status: "AWAITING_CUSTOMER" });
+    expect(classifyView(t, t.whatsapp_communication_cases, ME)).toBe("waiting");
+    expect(classifyView(t, t.whatsapp_communication_cases, ME, true)).toBe("needs_action");
+    const item = build(t, "a", reply(true));
+    expect(item.view).toBe("needs_action");
+    expect(item.newMessage).toBe(true);
+    expect(item.statusLabel).toBe("New message · Needs review");
+    expect(item.summary).toBe("Need 75 boxes of mixed baklawa by Friday");
+    expect(item.nextAction).toBe("Assign or reply");
+  });
+
+  it("treats blocked and needs-clarification tasks with an unanswered message the same way", () => {
+    const blocked = task({ id: "b", status: "BLOCKED" });
+    expect(build(blocked, "b", reply(true)).view).toBe("needs_action");
+    const clarify = task({ id: "c" }, { status: "NEEDS_CLARIFICATION" });
+    expect(build(clarify, "c", reply(true)).view).toBe("needs_action");
+  });
+
+  it("keeps work the viewer already owns in My Tasks but still flags the new message", () => {
+    const mine = task({ id: "d", assigned_user_id: ME }, { status: "AWAITING_CUSTOMER" });
+    const item = build(mine, "d", reply(true));
+    expect(item.view).toBe("my_tasks");
+    expect(item.newMessage).toBe(true);
+    const theirs = task({ id: "e", assigned_user_id: OTHER }, { status: "AWAITING_CUSTOMER" });
+    expect(build(theirs, "e", reply(true)).view).toBe("needs_action");
+  });
+
+  it("leaves a genuinely waiting conversation (we replied last) in Waiting", () => {
+    const t = task({ id: "f" }, { status: "AWAITING_CUSTOMER" });
+    const item = build(t, "f", reply(false));
+    expect(item.view).toBe("waiting");
+    expect(item.newMessage).toBe(false);
+  });
+
+  it("falls back to the case status when the message read failed (no reply field)", () => {
+    const t = task({ id: "g" }, { status: "AWAITING_CUSTOMER" });
+    expect(build(t, "g", undefined).view).toBe("waiting");
+  });
+
+  it("never reopens completed, cancelled or closed work", () => {
+    expect(build(task({ id: "h", status: "COMPLETED" }), "h", reply(true)).view).toBe("completed");
+    expect(build(task({ id: "i", status: "COMPLETED" }), "i", reply(true)).newMessage).toBe(false);
+    expect(build(task({ id: "j", status: "CANCELLED" }), "j", reply(true))).toBeUndefined();
+    expect(build(task({ id: "k" }, { status: "CLOSED" }), "k", reply(true))).toBeUndefined();
+  });
+
+  it("lists new messages ahead of other work at the same urgency", () => {
+    const quiet = task({ id: "m1" });
+    const fresh = task({ id: "m2" }, { status: "AWAITING_CUSTOMER" });
+    const items = buildQueueItems({
+      tasks: [quiet, fresh],
+      contacts: [
+        { packetId: "packet-m1", customerName: "Quiet", phoneNumber: null, reply: reply(false) },
+        { packetId: "packet-m2", customerName: "Fresh", phoneNumber: null, reply: reply(true) },
+      ],
+      staff: [],
+      meUserId: ME,
+      now: NOW,
+    });
+    const shown = applyWorkQueueFilters(items, { ...DEFAULT_WORK_QUEUE_FILTERS });
+    expect(shown.map((item) => item.taskId)).toEqual(["m2", "m1"]);
+    expect(countByView(items).needs_action).toBe(2);
+  });
+});
+
+describe("buildOwnerLabels", () => {
+  const ownership = new Map([
+    ["p-mine", { department: "CUSTOMER_SERVICE", ownerUserId: ME }],
+    ["p-other", { department: "SALES", ownerUserId: OTHER }],
+    ["p-open", { department: "CUSTOMER_SERVICE", ownerUserId: null }],
+  ]);
+  const base = { packetIds: ["p-mine", "p-other", "p-open", "p-none"], ownership, meUserId: ME, staffNames: new Map([[OTHER, "Asha"]]) };
+
+  it("labels owners and confirms Unassigned only after a complete lookup", () => {
+    const labels = buildOwnerLabels({ ...base, complete: true });
+    expect(labels.get("p-mine")).toBe("Customer Service · You");
+    expect(labels.get("p-other")).toBe("Sales · Asha");
+    expect(labels.get("p-open")).toBe("Customer Service · Unassigned");
+    expect(labels.get("p-none")).toBe("Unassigned");
+  });
+
+  it("never calls a packet Unassigned when the lookup was capped", () => {
+    const labels = buildOwnerLabels({ ...base, complete: false });
+    expect(labels.has("p-none")).toBe(false);
+    expect(labels.get("p-mine")).toBe("Customer Service · You");
+  });
+
+  it("falls back to a neutral name for an owner missing from the staff directory", () => {
+    const labels = buildOwnerLabels({ ...base, complete: true, staffNames: new Map() });
+    expect(labels.get("p-other")).toBe("Sales · Another colleague");
   });
 });

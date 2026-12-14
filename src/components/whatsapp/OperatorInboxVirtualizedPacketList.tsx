@@ -3,8 +3,8 @@ import { forwardRef, useImperativeHandle, type MouseEvent, type RefObject } from
 import type { OperatorInboxPacket } from "./operatorInboxTypes";
 import { OperatorInboxPacketRow } from "./OperatorInboxPacketRow";
 
-const ESTIMATE_ROW = 140;
-const ESTIMATE_ROW_COMPACT = 92;
+const ESTIMATE_ROW = 112;
+const ESTIMATE_ROW_COMPACT = 96;
 
 export type OperatorInboxVirtualizedPacketListHandle = {
   scrollToIndex: (index: number) => void;
@@ -19,13 +19,15 @@ type OperatorInboxVirtualizedPacketListProps = {
   onSelect: (p: OperatorInboxPacket) => void;
   onPin: (id: string, e: MouseEvent) => void;
   compact?: boolean;
+  /** packet id -> "Team · Owner" label; missing ids render as "Unassigned". */
+  teamOwnerLabels?: ReadonlyMap<string, string>;
 };
 
 export const OperatorInboxVirtualizedPacketList = forwardRef<
   OperatorInboxVirtualizedPacketListHandle,
   OperatorInboxVirtualizedPacketListProps
 >(function OperatorInboxVirtualizedPacketList(
-  { scrollRef, orderedPackets, selectedPacketId, pinnedIds, onSelect, onPin, compact = false },
+  { scrollRef, orderedPackets, selectedPacketId, pinnedIds, onSelect, onPin, compact = false, teamOwnerLabels },
   ref,
 ) {
   const virtualizer = useVirtualizer({
@@ -34,10 +36,7 @@ export const OperatorInboxVirtualizedPacketList = forwardRef<
     estimateSize: (i) => {
       const p = orderedPackets[i];
       if (!p) return compact ? ESTIMATE_ROW_COMPACT : ESTIMATE_ROW;
-      const frags = p.fragment_count ?? 0;
-      const extra = Math.min(4, Math.ceil(frags / 8));
-      const base = compact ? ESTIMATE_ROW_COMPACT : ESTIMATE_ROW;
-      return base + extra * (compact ? 8 : 12);
+      return compact ? ESTIMATE_ROW_COMPACT : ESTIMATE_ROW;
     },
     overscan: 10,
   });
@@ -86,6 +85,7 @@ export const OperatorInboxVirtualizedPacketList = forwardRef<
               onPin={onPin}
               rowId={`packet-row-${packet.id}`}
               compact={compact}
+              teamOwnerLabel={teamOwnerLabels?.get(packet.id)}
             />
           </div>
         );

@@ -1,8 +1,9 @@
-import { useEffect, useState, useMemo } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Loader2, Monitor, AlertTriangle, Package, Activity } from "lucide-react";
 import TopNavBar from "@/components/TopNavBar";
 import { motion } from "framer-motion";
+import { applyKeysetWindow, loadKeysetPages } from "@/lib/rgs/rgsKeysetLoader";
 
 const DEPARTMENTS = [
   "arabic_sweets",
@@ -67,73 +68,287 @@ interface Requisition {
   items: RequisitionItem[];
 }
 
-function getAgeHours(created_at: string | null): number {
+function getAgeHours(created_at: string | null, nowMs: number): number {
   if (!created_at) return 0;
-  return (Date.now() - new Date(created_at).getTime()) / (1000 * 60 * 60);
+  return (nowMs - new Date(created_at).getTime()) / (1000 * 60 * 60);
 }
 
+/** Data refresh cadence. Requisition ages are re-evaluated at the same cadence (minute-level labels). */
+const POLL_MS = 15_000;
+/** Upper bound for one whole refresh cycle (auth acquisition + both reads); shorter than one poll interval. */
+const FETCH_DEADLINE_MS = 10_000;
+
+/**
+ * Wall clock isolated in its own component so the per-second tick re-renders only this text,
+ * not the whole department board (cards, tabs and ticker).
+ */
+function LiveClock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return <>{now.toLocaleTimeString("en-IN", { hour12: true, hour: "2-digit", minute: "2-digit", second: "2-digit" })}</>;
+}
+
+type RequisitionRow = {
+  id: string;
+  order_id: string;
+  target_store: string;
+  status: string | null;
+  created_at: string | null;
+  notes: string | null;
+  store_requisition_items: Array<{
+    id: string;
+    product_id: string;
+    requested_qty: number;
+    fulfilled_qty: number | null;
+    product: RequisitionItem["product"];
+  }> | null;
+};
+
+const mapRequisition = (r: RequisitionRow): Requisition => ({
+  id: r.id,
+  order_id: r.order_id,
+  target_store: r.target_store,
+  status: r.status,
+  created_at: r.created_at,
+  notes: r.notes,
+  items: (r.store_requisition_items || []).map((i) => ({
+    id: i.id,
+    product_id: i.product_id,
+    requested_qty: i.requested_qty,
+    fulfilled_qty: i.fulfilled_qty,
+    product: i.product,
+  })),
+});
+
+/** Oldest first; a missing created_at sorts last (the same placement PostgreSQL gives NULLs in an ascending order). */
+const byAgeThenId = (a: Requisition, b: Requisition) => {
+  const ta = a.created_at ? Date.parse(a.created_at) : Number.POSITIVE_INFINITY;
+  const tb = b.created_at ? Date.parse(b.created_at) : Number.POSITIVE_INFINITY;
+  if (ta !== tb) return ta < tb ? -1 : 1;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+};
+
+/**
+ * Reads every row matching `query()` with the fail-closed keyset loader and PROVES completeness independently of it:
+ * the loader treats a short page as the end, so a server/API row limit below the page size would otherwise look like a
+ * complete (but truncated) result. The exact total reported with the first page must be reached, else the read fails.
+ * No page request starts once the owning cycle is closed (cancelled or expired), even if an earlier request that
+ * ignored cancellation eventually returns.
+ *
+ * Known limitation (documented, not hidden): a multi-page read is a series of independent requests, NOT one transactional
+ * snapshot. A commit between pages can change which rows are pending while the count still matches, so the board can
+ * briefly show a mix of two database states; the next 15 s cycle replaces it. A consistent snapshot would need a Core-side
+ * read (single RPC/view) - out of scope for Central, which must not create shadow read authority. Capped/short results are
+ * still rejected above.
+ */
+async function readAllRows<T extends { id: string }>(label: string, query: () => unknown, isOpen: () => boolean): Promise<T[]> {
+  const expected: { total: number | null } = { total: null };
+  const rows = await loadKeysetPages<T>({
+    label,
+    idOnly: true, // page by the primary key: one request while the dataset fits a page, no nullable-timestamp phase
+    getId: (r) => r.id,
+    getTimestamp: () => null,
+    fetchPage: async (request) => {
+      if (!isOpen()) throw new Error(`${label}: read cancelled`);
+      const result = await applyKeysetWindow(query(), "id", request);
+      if (!isOpen()) throw new Error(`${label}: read cancelled`);
+      const count = (result as { count?: number | null }).count;
+      if (request.after === null && typeof count === "number") expected.total = count;
+      return result;
+    },
+  });
+  if (expected.total === null) throw new Error(`${label}: completeness could not be verified`);
+  if (rows.length < expected.total) throw new Error(`${label}: incomplete read (${rows.length} of ${expected.total})`);
+  return rows;
+}
+
+/** UTC calendar date. Core writes daily_production_logs.log_date with DEFAULT CURRENT_DATE (UTC); keep in step. */
+const utcDate = (ms: number) => new Date(ms).toISOString().split("T")[0];
+
+/** One refresh attempt. Results may be published only while it is neither cancelled nor expired. */
+type Cycle = { cancelled: boolean; expired: boolean; controller: AbortController; timer?: ReturnType<typeof setTimeout>; wake?: () => void };
+
+/** Freshness is tracked per dataset: requisitions and the production total can succeed or fail independently. */
+type Freshness = { failed: boolean; okAt: Date | null };
+const NEVER: Freshness = { failed: false, okAt: null };
+
 const AdminDepartment = () => {
-  const [requisitions, setRequisitions] = useState<Requisition[]>([]);
-  const [loading, setLoading] = useState(true);
+  // null = not read successfully yet (distinct from a genuine empty queue / zero production).
+  const [requisitions, setRequisitions] = useState<Requisition[] | null>(null);
+  const [produced, setProduced] = useState<{ total: number; date: string } | null>(null);
+  const [reqFresh, setReqFresh] = useState<Freshness>(NEVER);
+  const [prodFresh, setProdFresh] = useState<Freshness>(NEVER);
+  const [firstCycleDone, setFirstCycleDone] = useState(false);
   const [activeDept, setActiveDept] = useState("arabic_sweets");
-  const [currentTime, setCurrentTime] = useState(new Date());
-  const [todayProduced, setTodayProduced] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  // The reporting day (UTC) the board is currently in. It flips exactly at UTC midnight (timer below), not at the next poll.
+  const [reportDay, setReportDay] = useState(() => utcDate(Date.now()));
+  const active = useRef<Cycle | null>(null);
+  // A "tab became visible" refresh requested while a cycle was running: run it as soon as that cycle releases the slot,
+  // so data read before the tab was hidden cannot linger until the next scheduled poll.
+  const pendingVisibleRefresh = useRef(false);
+  const refreshRef = useRef<() => Promise<void>>();
 
   useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    const timer = setInterval(() => setNowMs(Date.now()), POLL_MS);
     return () => clearInterval(timer);
   }, []);
 
-  const fetchData = async () => {
-    // Fetch pending requisitions with items and product info
-    const { data: reqs } = await supabase
-      .from("store_requisitions")
-      .select("id, order_id, target_store, status, created_at, notes, store_requisition_items(id, product_id, requested_qty, fulfilled_qty, product:products(name, department, production_department))")
-      .eq("status", "pending")
-      .order("created_at", { ascending: true });
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Re-arms itself when it wakes up on the SAME day (e.g. the wall clock was corrected backwards before midnight), so a
+    // clock correction cannot leave the board on yesterday's reporting day.
+    const arm = () => {
+      const now = Date.now();
+      const nextMidnight = Date.parse(`${utcDate(now)}T00:00:00Z`) + 24 * 60 * 60 * 1000;
+      timer = setTimeout(() => {
+        const today = utcDate(Date.now());
+        if (today !== reportDay) setReportDay(today);
+        else arm();
+      }, nextMidnight - now + 50);
+    };
+    arm();
+    return () => clearTimeout(timer);
+  }, [reportDay]);
 
-    if (reqs) {
-      const mapped: Requisition[] = (reqs as any[]).map((r) => ({
-        id: r.id,
-        order_id: r.order_id,
-        target_store: r.target_store,
-        status: r.status,
-        created_at: r.created_at,
-        notes: r.notes,
-        items: (r.store_requisition_items || []).map((i: any) => ({
-          id: i.id,
-          product_id: i.product_id,
-          requested_qty: i.requested_qty,
-          fulfilled_qty: i.fulfilled_qty,
-          product: i.product,
-        })),
-      }));
-      setRequisitions(mapped);
+  const refresh = useCallback(async () => {
+    // A slow cycle is never joined by another: skip this tick instead of overlapping.
+    if (active.current) return;
+    const cycle: Cycle = { cancelled: false, expired: false, controller: new AbortController() };
+    active.current = cycle;
+    const { signal } = cycle.controller;
+    const open = () => !cycle.cancelled && !cycle.expired;
+    const reportDate = utcDate(Date.now());
+    // Reconcile the reporting day on every refresh: the midnight timer handles normal rollovers, but a forward wall-clock
+    // correction would otherwise leave the board on yesterday's day until the timer fires. No-op when unchanged.
+    setReportDay(reportDate);
+    const done = { req: false, prod: false };
+
+    // Both reads start immediately and independently: one slow dataset can neither delay nor trigger the other.
+    // Each is read to completion with the fail-closed keyset loader (no implicit server row cap, no offset drift).
+    const requisitionTask = (async () => {
+      try {
+        const rows = await readAllRows<RequisitionRow>(
+          "store_requisitions",
+          () =>
+            supabase
+              .from("store_requisitions")
+              .select("id, order_id, target_store, status, created_at, notes, store_requisition_items(id, product_id, requested_qty, fulfilled_qty, product:products(name, department, production_department))", { count: "exact" })
+              .eq("status", "pending")
+              .abortSignal(signal),
+          open,
+        );
+        if (!open()) return;
+        setRequisitions(rows.map(mapRequisition).sort(byAgeThenId)); // oldest first, as before
+        setReqFresh({ failed: false, okAt: new Date() });
+      } catch {
+        if (open()) setReqFresh((f) => ({ ...f, failed: true })); // keep the last authoritative list
+      } finally {
+        done.req = true;
+      }
+    })();
+
+    const productionTask = (async () => {
+      try {
+        const rows = await readAllRows<{ id: string; produced_qty: number | null }>(
+          "daily_production_logs",
+          () => supabase.from("daily_production_logs").select("id, produced_qty", { count: "exact" }).eq("log_date", reportDate).abortSignal(signal),
+          open,
+        );
+        if (!open()) return;
+        setProduced({ total: rows.reduce((sum, l) => sum + (l.produced_qty || 0), 0), date: reportDate });
+        setProdFresh({ failed: false, okAt: new Date() });
+      } catch {
+        if (open()) setProdFresh((f) => ({ ...f, failed: true })); // keep the last total (shown only for its own date)
+      } finally {
+        done.prod = true;
+      }
+    })();
+
+    // Bound the WHOLE cycle (auth/session acquisition + both reads). The abort signal cancels network calls;
+    // the deadline also covers work that never settles at all.
+    const deadline = new Promise<void>((resolve) => {
+      cycle.wake = resolve;
+      cycle.timer = setTimeout(() => {
+        if (open()) {
+          if (!done.req) setReqFresh((f) => ({ ...f, failed: true }));
+          if (!done.prod) setProdFresh((f) => ({ ...f, failed: true }));
+        }
+        cycle.expired = true;
+        cycle.controller.abort();
+        resolve();
+      }, FETCH_DEADLINE_MS);
+    });
+
+    await Promise.race([Promise.allSettled([requisitionTask, productionTask]), deadline]);
+    clearTimeout(cycle.timer);
+    if (active.current === cycle) active.current = null; // never release a newer cycle's slot
+    if (!cycle.cancelled) {
+      setFirstCycleDone(true);
+      if (pendingVisibleRefresh.current) {
+        pendingVisibleRefresh.current = false;
+        // The tab may have been hidden again while the cycle ran: a hidden tab must not poll.
+        if (!document.hidden) void refreshRef.current?.();
+      }
     }
-
-    // Fetch today's production total
-    const today = new Date().toISOString().split("T")[0];
-    const { data: logs } = await supabase
-      .from("daily_production_logs")
-      .select("produced_qty")
-      .eq("log_date", today);
-
-    if (logs) {
-      setTodayProduced(logs.reduce((sum, l) => sum + (l.produced_qty || 0), 0));
-    }
-
-    setLoading(false);
-  };
+  }, []);
 
   useEffect(() => {
-    fetchData();
-    const interval = setInterval(fetchData, 15000);
-    return () => clearInterval(interval);
-  }, []);
+    refreshRef.current = refresh;
+  }, [refresh]);
+
+  useEffect(() => {
+    void refresh();
+    // Visibility-aware: a hidden tab does not poll; returning to the tab refreshes immediately.
+    const interval = setInterval(() => {
+      if (!document.hidden) void refresh();
+    }, POLL_MS);
+    const onVisible = () => {
+      if (!document.hidden) {
+        setNowMs(Date.now());
+        setReportDay(utcDate(Date.now()));
+        if (active.current) pendingVisibleRefresh.current = true;
+        else void refresh();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+      // Unmount (or StrictMode's simulated unmount): cancel the running cycle so it can neither publish nor hold the slot.
+      pendingVisibleRefresh.current = false;
+      const cycle = active.current;
+      if (cycle) {
+        cycle.cancelled = true;
+        clearTimeout(cycle.timer);
+        cycle.controller.abort();
+        cycle.wake?.();
+        active.current = null;
+      }
+    };
+  }, [refresh]);
+
+  const loading = !firstCycleDone && requisitions === null;
+  const hasLoadedRequisitions = requisitions !== null;
+  // "Produced today" is shown only if the stored total is for the CURRENT reporting date; after a rollover with
+  // a failed refresh, yesterday's total must not masquerade as today's.
+  const todayProduced = produced !== null && produced.date === reportDay ? produced.total : null;
+  const delayed: string[] = [];
+  const stamp = (f: Freshness) => (f.okAt ? `last updated ${f.okAt.toLocaleTimeString("en-IN", { hour12: true })}` : "not yet loaded");
+  const unavailable: string[] = [];
+  if (reqFresh.failed) delayed.push(`requisitions (${stamp(reqFresh)})`);
+  if (prodFresh.failed) {
+    // A retained total is only shown for its own reporting date; otherwise the ticker hides it, so say so.
+    if (todayProduced !== null) delayed.push(`production total (${stamp(prodFresh)})`);
+    else unavailable.push("today's production total");
+  }
 
   // Filter requisitions by department — match product's department or production_department (normalized)
   const filteredReqs = useMemo(() => {
-    return requisitions.filter((r) => r.items.some((i) => productDepartmentMatchesTab(activeDept, i.product)));
+    return (requisitions ?? []).filter((r) => r.items.some((i) => productDepartmentMatchesTab(activeDept, i.product)));
   }, [requisitions, activeDept]);
 
   // Split: URGENT = linked to sales orders (target_store typically != 'stock'), STANDBY = production for stock
@@ -149,11 +364,36 @@ const AdminDepartment = () => {
       </div>
     );
 
+  // First load failed: never present that as "no requirements". Polling keeps retrying.
+  if (!hasLoadedRequisitions)
+    return (
+      <div className="flex min-h-screen flex-col bg-[#0B101E] text-white">
+        <TopNavBar />
+        <div className="flex flex-1 items-center justify-center px-6">
+          <div role="alert" className="max-w-lg rounded-2xl border border-red-500/40 bg-[#161D2F] p-8 text-center">
+            <AlertTriangle size={40} className="mx-auto mb-4 text-red-500" />
+            <p className="text-2xl font-black tracking-wide">Unable to load factory floor data</p>
+            <p className="mt-2 text-slate-400">Retrying automatically every {POLL_MS / 1000} seconds.</p>
+          </div>
+        </div>
+      </div>
+    );
+
   return (
     <div className="bg-[#0B101E] min-h-screen text-white font-sans overflow-hidden flex flex-col">
       <TopNavBar />
 
       <div className="flex-1 flex flex-col px-6 pt-24 pb-4 overflow-hidden">
+        {(delayed.length > 0 || unavailable.length > 0) && (
+          <div
+            role="status"
+            className="mb-4 shrink-0 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm font-bold text-amber-300"
+          >
+            Live data delayed
+            {delayed.length > 0 && <> — showing the last update: {delayed.join("; ")}</>}
+            {unavailable.length > 0 && <>{delayed.length > 0 ? "; " : " — "}unavailable: {unavailable.join("; ")}</>}. Retrying…
+          </div>
+        )}
         {/* HEADER & DEPARTMENT TABS */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6 shrink-0">
           <div className="flex items-center gap-4">
@@ -163,8 +403,7 @@ const AdminDepartment = () => {
             <div>
               <h1 className="text-3xl font-bold tracking-wide text-white">FACTORY FLOOR — LIVE</h1>
               <p className="text-slate-400 font-medium">
-                Department Queue •{" "}
-                {currentTime.toLocaleTimeString("en-IN", { hour12: true, hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+                Department Queue • <LiveClock />
               </p>
             </div>
           </div>
@@ -203,7 +442,7 @@ const AdminDepartment = () => {
                   No urgent requirements.
                 </div>
               ) : (
-                urgentReqs.map((req) => <RequisitionCard key={req.id} req={req} />)
+                urgentReqs.map((req) => <RequisitionCard key={req.id} req={req} nowMs={nowMs} />)
               )}
             </div>
           </section>
@@ -223,7 +462,7 @@ const AdminDepartment = () => {
                   No standby production tasks.
                 </div>
               ) : (
-                standbyReqs.map((req) => <RequisitionCard key={req.id} req={req} />)
+                standbyReqs.map((req) => <RequisitionCard key={req.id} req={req} nowMs={nowMs} />)
               )}
             </div>
           </section>
@@ -240,7 +479,7 @@ const AdminDepartment = () => {
             >
               <Activity size={28} className="text-[#C4A052] shrink-0" />
               <div className="flex items-center gap-6 overflow-hidden">
-                <TickerItem label="PRODUCED TODAY" value={todayProduced} color={todayProduced >= DAILY_TARGET ? "text-emerald-400" : "text-[#C4A052]"} />
+                <TickerItem label="PRODUCED TODAY" value={todayProduced} color={todayProduced !== null && todayProduced >= DAILY_TARGET ? "text-emerald-400" : "text-[#C4A052]"} />
                 <span className="text-slate-600 text-3xl font-thin">/</span>
                 <TickerItem label="DAILY TARGET" value={DAILY_TARGET} color="text-slate-300" />
                 <span className="text-slate-600 text-3xl font-thin">•</span>
@@ -248,13 +487,13 @@ const AdminDepartment = () => {
                   <span className="text-sm font-black tracking-widest text-slate-500 uppercase">Progress</span>
                   <div className="w-48 h-4 bg-[#0B101E] rounded-full overflow-hidden border border-white/5">
                     <motion.div
-                      className={`h-full rounded-full ${todayProduced >= DAILY_TARGET ? "bg-emerald-500" : "bg-[#C4A052]"}`}
+                      className={`h-full rounded-full ${todayProduced !== null && todayProduced >= DAILY_TARGET ? "bg-emerald-500" : "bg-[#C4A052]"}`}
                       initial={{ width: 0 }}
-                      animate={{ width: `${Math.min((todayProduced / DAILY_TARGET) * 100, 100)}%` }}
+                      animate={{ width: `${Math.min(((todayProduced ?? 0) / DAILY_TARGET) * 100, 100)}%` }}
                       transition={{ duration: 1, ease: "easeOut" }}
                     />
                   </div>
-                  <span className="text-xl font-black text-white">{Math.round((todayProduced / DAILY_TARGET) * 100)}%</span>
+                  <span className="text-xl font-black text-white">{todayProduced === null ? "—" : `${Math.round((todayProduced / DAILY_TARGET) * 100)}%`}</span>
                 </div>
               </div>
             </motion.div>
@@ -267,8 +506,8 @@ const AdminDepartment = () => {
 
 /* ── Sub-Components ── */
 
-function RequisitionCard({ req }: { req: Requisition }) {
-  const ageHours = getAgeHours(req.created_at);
+const RequisitionCard = memo(function RequisitionCard({ req, nowMs }: { req: Requisition; nowMs: number }) {
+  const ageHours = getAgeHours(req.created_at, nowMs);
   const isOverdue = ageHours > 4;
 
   const borderClass = isOverdue
@@ -315,13 +554,13 @@ function RequisitionCard({ req }: { req: Requisition }) {
       </div>
     </motion.div>
   );
-}
+});
 
-function TickerItem({ label, value, color }: { label: string; value: number; color: string }) {
+function TickerItem({ label, value, color }: { label: string; value: number | null; color: string }) {
   return (
     <div className="flex items-center gap-3">
       <span className="text-sm font-black tracking-widest text-slate-500 uppercase">{label}</span>
-      <span className={`text-3xl font-black ${color}`}>{value.toLocaleString()}</span>
+      <span className={`text-3xl font-black ${color}`}>{value === null ? "—" : value.toLocaleString()}</span>
     </div>
   );
 }

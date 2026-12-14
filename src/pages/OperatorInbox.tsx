@@ -3,6 +3,7 @@ import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import WhatsAppInbox from "@/components/WhatsAppInbox";
 import { OperatorInboxWorkspacePersistenceGate } from "@/components/whatsapp/OperatorInboxWorkspacePersistenceGate";
 import { WhatsAppWorkQueue } from "@/components/whatsapp/workQueue/WhatsAppWorkQueue";
+import { OperatorInboxSourceHandoff } from "@/components/whatsapp/OperatorInboxSourceHandoff";
 import { useWhatsAppPermissions } from "@/hooks/useWhatsAppPermissions";
 
 /**
@@ -26,7 +27,7 @@ export default function OperatorInbox() {
     // Do not mount the full console (and its queries) until the viewer's permissions are known.
     if (wa.loading) {
       return (
-        <div className="flex h-screen items-center justify-center text-sm text-gray-600" role="status">
+        <div className="flex h-screen items-center justify-center text-sm text-ops-olive-grey" role="status">
           Checking your WhatsApp access…
         </div>
       );
@@ -38,11 +39,11 @@ export default function OperatorInbox() {
     return (
       <OperatorInboxWorkspacePersistenceGate>
         <div className="flex h-screen flex-col">
-          <div className="flex h-10 shrink-0 items-center border-b border-gray-200 bg-white px-3">
+          <div className="flex h-10 shrink-0 items-center border-b border-ops-border bg-ops-panel px-3">
             <button
               type="button"
               onClick={() => navigate("/admin/operator-inbox")}
-              className="inline-flex items-center gap-1 rounded text-sm font-medium text-gray-800 outline-none hover:text-green-700 focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2"
+              className="inline-flex items-center gap-1 rounded text-sm font-medium text-ops-secondary-ink outline-none hover:text-ops-olive-leaf focus-visible:ring-2 focus-visible:ring-ops-focus focus-visible:ring-offset-2"
               data-back-to-work-queue
             >
               <ArrowLeft className="h-4 w-4" aria-hidden /> Back to work queue
@@ -57,12 +58,17 @@ export default function OperatorInbox() {
   }
 
   return (
-    <div className="h-screen">
-      <WhatsAppWorkQueue
-        canViewAllConversations={canViewAll}
-        onOpenAllConversations={() => navigate("/admin/operator-inbox?view=all")}
-        onOpenConversation={(packetId) => navigate(`/admin/operator-inbox?packet=${encodeURIComponent(packetId)}`)}
-      />
+    <div className="flex h-screen min-h-0 flex-col">
+      {!wa.loading && wa.has("wa.intake.read") && wa.has("wa.intake.triage") && (
+        <OperatorInboxSourceHandoff />
+      )}
+      <div className="min-h-0 flex-1">
+        <WhatsAppWorkQueue
+          canViewAllConversations={canViewAll}
+          onOpenAllConversations={() => navigate("/admin/operator-inbox?view=all")}
+          onOpenConversation={(packetId) => navigate(`/admin/operator-inbox?packet=${encodeURIComponent(packetId)}`)}
+        />
+      </div>
     </div>
   );
 }
