@@ -263,6 +263,7 @@ export default function SuggestedOrdersTab({ activeCompanies }: Props) {
     sessionInFlightClarifications.add(clarifyTarget.id);
     clarificationInFlight.current = true;
     setClarifying(true);
+    let replyInvocationStarted = false;
     try {
       if (sessionAcceptedClarifications.has(clarifyTarget.id)) {
         await persistAcceptedClarification(clarifyTarget);
@@ -308,6 +309,7 @@ export default function SuggestedOrdersTab({ activeCompanies }: Props) {
         toast.error("The matching conversation has no verified phone number.");
         return;
       }
+      replyInvocationStarted = true;
       const { data, error } = await supabase.functions.invoke("whatsapp-operator-reply", {
         body: {
           packet_id: packet.id,
@@ -319,7 +321,24 @@ export default function SuggestedOrdersTab({ activeCompanies }: Props) {
         },
       });
       const result = data as { success?: boolean; status?: string; error?: string } | null;
-      if (error || result?.status === "ACCEPTANCE_UNKNOWN" || result?.status === "RECONCILIATION_PENDING") {
+      if (error) {
+        const response = (error as { context?: Response }).context;
+        let errorBody: { status?: string; error?: string } | null = null;
+        try {
+          errorBody = response ? await response.clone().json() as { status?: string; error?: string } : null;
+        } catch {
+          errorBody = null;
+        }
+        if (response?.status === 403 || response?.status === 502) {
+          toast.error("Governed WhatsApp reply was rejected: " + (errorBody?.error ?? error.message));
+          return;
+        }
+        blockClarificationForSession(clarifyTarget.id);
+        setNonRetryableClarifications(new Set(sessionBlockedClarifications));
+        toast.warning("Reply acceptance is unconfirmed. Do not resend until the provider timeline is reconciled.");
+        return;
+      }
+      if (result?.status === "ACCEPTANCE_UNKNOWN" || result?.status === "RECONCILIATION_PENDING") {
         blockClarificationForSession(clarifyTarget.id);
         setNonRetryableClarifications(new Set(sessionBlockedClarifications));
         toast.warning("Reply acceptance is unconfirmed. Do not resend until the provider timeline is reconciled.");
@@ -334,7 +353,12 @@ export default function SuggestedOrdersTab({ activeCompanies }: Props) {
       blockClarificationForSession(clarifyTarget.id);
       setNonRetryableClarifications(new Set(sessionBlockedClarifications));
       await persistAcceptedClarification(clarifyTarget);
-    } catch {
+    } catch (error: unknown) {
+      if (!replyInvocationStarted) {
+        toast.error("Could not verify the WhatsApp conversation: " +
+          (error instanceof Error ? error.message : "Please try again."));
+        return;
+      }
       blockClarificationForSession(clarifyTarget.id);
       setNonRetryableClarifications(new Set(sessionBlockedClarifications));
       toast.warning("Reply acceptance is unconfirmed. Do not resend until the provider timeline is reconciled.");

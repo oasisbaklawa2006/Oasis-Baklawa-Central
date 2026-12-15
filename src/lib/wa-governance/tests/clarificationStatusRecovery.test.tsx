@@ -79,10 +79,16 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Suggested Orders governed clarification reply", () => {
-  it("sends only through the governed operator reply function with verified packet context", async () => {
+  it("preserves an accepted reply and retries only the status write", async () => {
+    updateResult
+      .mockResolvedValueOnce({ data: null, error: { message: "Write temporarily unavailable" } })
+      .mockResolvedValueOnce({ data: [{ id: sampleRow.id, status: "needs_clarification" }], error: null });
     showSuggestions();
     await expandSuggestion();
     fireEvent.click(await screen.findByRole("button", { name: "Request Clarification" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Clarification message" }), {
+      target: { value: "CUSTOM ACCEPTED MESSAGE FOR TEST" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Confirm & Send" }));
 
     await waitFor(() => expect(invoke).toHaveBeenCalledTimes(1));
@@ -91,12 +97,39 @@ describe("Suggested Orders governed clarification reply", () => {
         packet_id: "packet-1",
         contact_id: "contact-1",
         phone_number: "919876543210",
-        message: expect.stringContaining("confirm the following details"),
+        message: "CUSTOM ACCEPTED MESSAGE FOR TEST",
         idempotency_key: expect.any(String),
         potential_order_id: null,
       }),
     });
-    await waitFor(() => expect(updateResult).toHaveBeenCalled());
+    await waitFor(() => expect(updateResult).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("Retry only after reconciliation")));
+    expect(screen.getByRole("textbox", { name: "Clarification message" })).toHaveValue("CUSTOM ACCEPTED MESSAGE FOR TEST");
+    expect(screen.getByRole("textbox", { name: "Clarification message" })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry status update only" }));
+    await waitFor(() => expect(updateResult).toHaveBeenCalledTimes(2));
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(toast.success).toHaveBeenCalledWith(expect.stringContaining("suggestion updated"));
+  });
+
+  it("allows retry after a definite HTTP provider rejection", async () => {
+    invoke
+      .mockResolvedValueOnce({
+        data: null,
+        error: Object.assign(new Error("Function returned 502"), {
+          context: new Response(JSON.stringify({ success: false, error: "Provider rejected reply" }), { status: 502 }),
+        }),
+      })
+      .mockResolvedValueOnce({ data: { success: true, status: "ACCEPTED" }, error: null });
+    showSuggestions();
+    await expandSuggestion();
+    fireEvent.click(await screen.findByRole("button", { name: "Request Clarification" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm & Send" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("Provider rejected reply")));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm & Send" }));
+    await waitFor(() => expect(invoke).toHaveBeenCalledTimes(2));
+    expect(updateResult).toHaveBeenCalled();
   });
 
   it("fails closed when multiple packets match and never invokes a send", async () => {
@@ -128,6 +161,21 @@ describe("Suggested Orders governed clarification reply", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirm & Send" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("unique matching conversation")));
     expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it("blocks retry after an unknown provider acceptance", async () => {
+    invoke.mockResolvedValue({
+      data: { success: false, status: "ACCEPTANCE_UNKNOWN", error: "reconciliation pending" },
+      error: null,
+    });
+    showSuggestions();
+    await expandSuggestion();
+    fireEvent.click(await screen.findByRole("button", { name: "Request Clarification" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm & Send" }));
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining("acceptance is unconfirmed")));
+    expect(screen.getByRole("button", { name: "Confirm & Send" })).toBeDisabled();
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(updateResult).not.toHaveBeenCalled();
   });
 
   it("does not reference the retired direct-send helper", () => {
