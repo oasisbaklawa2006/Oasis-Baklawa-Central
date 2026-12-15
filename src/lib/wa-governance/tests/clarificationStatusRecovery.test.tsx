@@ -180,6 +180,30 @@ describe("Suggested Orders governed clarification reply", () => {
     expect(updateResult).not.toHaveBeenCalled();
   });
 
+  it("blocks a duplicate send after remount while the first reply is in flight", async () => {
+    let resolveReply: ((value: { data: { success: boolean }; error: null }) => void) | undefined;
+    invoke.mockImplementationOnce(() => new Promise((resolve) => {
+      resolveReply = resolve as (value: { data: { success: boolean }; error: null }) => void;
+    }));
+
+    showSuggestions();
+    await expandSuggestion();
+    fireEvent.click(await screen.findByRole("button", { name: "Request Clarification" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm & Send" }));
+    await waitFor(() => expect(invoke).toHaveBeenCalledTimes(1));
+
+    cleanup();
+    showSuggestions();
+    await expandSuggestion();
+    fireEvent.click(await screen.findByRole("button", { name: "Request Clarification" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm & Send" }));
+    expect(invoke).toHaveBeenCalledTimes(1);
+
+    resolveReply?.({ data: { success: true }, error: null });
+    await waitFor(() => expect(updateResult).toHaveBeenCalledTimes(1));
+    expect(invoke).toHaveBeenCalledTimes(1);
+  });
+
   it("does not reference the retired direct-send helper", () => {
     expect(suggested).not.toContain("sendWhatsAppMessage");
     expect(suggested).not.toContain('invoke("send-whatsapp"');
