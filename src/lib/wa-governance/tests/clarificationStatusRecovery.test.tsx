@@ -19,7 +19,7 @@ vi.mock("sonner", () => ({
 
 const sampleRow = {
   id: "suggestion-test-id",
-  created_at: "2026-11-18T09:00:00.000Z",
+  created_at: new Date().toISOString(),
   sender_phone: "919876543210",
   sender_name: "Test customer",
   extracted_business_name: "Test customer",
