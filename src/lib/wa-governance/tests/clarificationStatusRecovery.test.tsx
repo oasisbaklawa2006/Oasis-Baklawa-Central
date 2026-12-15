@@ -111,7 +111,7 @@ describe("Suggested Orders governed clarification reply", () => {
         in: vi.fn(() => q),
         order: vi.fn(() => q),
         limit: vi.fn(() => table === "suggested_orders"
-          ? Promise.resolve({ data: [sampleRow], error: null })
+          ? Promise.resolve({ data: [{ ...sampleRow, id: "ambiguous-packet-suggestion" }], error: null })
           : table === "whatsapp_contacts"
             ? Promise.resolve({ data: [{ id: "contact-1", phone_number: "919876543210" }], error: null })
             : Promise.resolve({ data: [
