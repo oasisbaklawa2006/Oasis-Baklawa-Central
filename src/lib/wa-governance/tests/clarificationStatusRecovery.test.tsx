@@ -46,6 +46,10 @@ function showSuggestions() {
   ));
 }
 
+async function expandSuggestion() {
+  fireEvent.click(await screen.findByRole("button", { name: "Expand" }));
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
   packetRows = [{ id: "packet-1", contact_id: "contact-1", last_message_at: packetTime }];
@@ -77,6 +81,7 @@ afterEach(cleanup);
 describe("Suggested Orders governed clarification reply", () => {
   it("sends only through the governed operator reply function with verified packet context", async () => {
     showSuggestions();
+    await expandSuggestion();
     fireEvent.click(await screen.findByRole("button", { name: "Request Clarification" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirm & Send" }));
 
@@ -118,6 +123,7 @@ describe("Suggested Orders governed clarification reply", () => {
       return q as unknown as ReturnType<typeof supabase.from>;
     }) as typeof supabase.from);
     showSuggestions();
+    await expandSuggestion();
     fireEvent.click(await screen.findByRole("button", { name: "Request Clarification" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirm & Send" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("unique matching conversation")));

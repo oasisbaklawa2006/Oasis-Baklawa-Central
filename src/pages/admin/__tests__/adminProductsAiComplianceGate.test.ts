@@ -14,8 +14,9 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 describe("AdminProducts AI compliance review gate", () => {
   const source = readFileSync(join(__dirname, "../AdminProducts.tsx"), "utf8");
 
-  it("sets an unreviewed flag when AI compliance data is generated", () => {
-    expect(source).toMatch(/setAiComplianceUnreviewed\(true\)/);
+  it("keeps the retired generator from creating AI compliance data", () => {
+    expect(source).not.toContain("generate-product-attributes");
+    expect(source).not.toMatch(/setAiComplianceUnreviewed\(true\)/);
   });
 
   it("blocks handleSaveProduct while AI compliance data is unreviewed", () => {
