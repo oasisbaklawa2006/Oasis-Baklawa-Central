@@ -277,7 +277,7 @@ export default function SuggestedOrdersTab({ activeCompanies }: Props) {
 
       // Resolve exactly one active governed packet for this sender. The suggestions
       // table is diagnostic input and is never itself an authorization to send.
-      const digits = clarifyTarget.sender_phone.replace(/\\D/g, "");
+      const digits = clarifyTarget.sender_phone.replace(/\D/g, "");
       const phoneVariants = [...new Set([clarifyTarget.sender_phone, digits, `+${digits}`,
         ...(digits.length === 10 ? [`91${digits}`, `+91${digits}`] : [])])];
       const { data: contacts, error: contactsError } = await supabase
@@ -297,13 +297,8 @@ export default function SuggestedOrdersTab({ activeCompanies }: Props) {
         const packetTime = packet.last_message_at ? new Date(packet.last_message_at).getTime() : NaN;
         return Number.isFinite(packetTime) && Math.abs(packetTime - suggestionTime) <= 24 * 60 * 60 * 1000;
       });
-      candidates.sort((a, b) => Math.abs(new Date(a.last_message_at ?? "").getTime() - suggestionTime) -
-        Math.abs(new Date(b.last_message_at ?? "").getTime() - suggestionTime));
-      const packet = candidates[0];
-      const secondPacket = candidates[1];
-      if (!packet || (secondPacket &&
-          Math.abs(new Date(packet.last_message_at ?? "").getTime() - suggestionTime) ===
-          Math.abs(new Date(secondPacket.last_message_at ?? "").getTime() - suggestionTime))) {
+      const packet = candidates.length === 1 ? candidates[0] : null;
+      if (!packet) {
         toast.error("A unique matching conversation could not be verified. Open Operator Inbox and select the correct conversation.");
         return;
       }
