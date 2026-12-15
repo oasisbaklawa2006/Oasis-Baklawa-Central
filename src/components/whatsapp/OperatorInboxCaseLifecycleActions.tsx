@@ -93,7 +93,7 @@ function ScopeChecklist({
           </label>
         );
       })}
-    </section>
+    </div>
   );
 }
 

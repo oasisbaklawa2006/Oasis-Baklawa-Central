@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SuggestedOrdersTab from "@/components/warroom/SuggestedOrdersTab";
 import { supabase } from "@/integrations/supabase/client";
+import suggested from "../../../components/warroom/SuggestedOrdersTab.tsx?raw";
 import { toast } from "sonner";
 
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
@@ -123,7 +124,9 @@ describe("Suggested Orders governed clarification reply", () => {
     expect(invoke).not.toHaveBeenCalled();
   });
 
-  it("does not reference the retired direct-send helper", async () => {
-    expect(invoke).not.toHaveBeenCalledWith("send-whatsapp", expect.anything());
+  it("does not reference the retired direct-send helper", () => {
+    expect(suggested).not.toContain("sendWhatsAppMessage");
+    expect(suggested).not.toContain('invoke("send-whatsapp"');
+    expect(suggested).toContain('invoke("whatsapp-operator-reply"');
   });
 });

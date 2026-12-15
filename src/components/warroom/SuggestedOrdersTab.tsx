@@ -308,6 +308,11 @@ export default function SuggestedOrdersTab({ activeCompanies }: Props) {
         return;
       }
 
+      const phoneNumber = contacts[0].phone_number;
+      if (!phoneNumber) {
+        toast.error("The matching conversation has no verified phone number.");
+        return;
+      }
       const { data, error } = await supabase.functions.invoke("whatsapp-operator-reply", {
         body: {
           packet_id: packet.id,
@@ -334,7 +339,7 @@ export default function SuggestedOrdersTab({ activeCompanies }: Props) {
       blockClarificationForSession(clarifyTarget.id);
       setNonRetryableClarifications(new Set(sessionBlockedClarifications));
       await persistAcceptedClarification(clarifyTarget);
-    } catch (error: unknown) {
+    } catch {
       blockClarificationForSession(clarifyTarget.id);
       setNonRetryableClarifications(new Set(sessionBlockedClarifications));
       toast.warning("Reply acceptance is unconfirmed. Do not resend until the provider timeline is reconciled.");
