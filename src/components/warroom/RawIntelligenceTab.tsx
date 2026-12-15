@@ -367,15 +367,16 @@ export default function RawIntelligenceTab() {
   const processed = messages.filter((m) => m.processed && !m.error_message);
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">
+    <section className="space-y-3" role="region" aria-label="Raw WhatsApp intelligence">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-xs text-muted-foreground" aria-live="polite">
           {failed.length} inbound message{failed.length !== 1 ? "s" : ""} need attention
           {intentFilter ? ` · filtered: ${intentLabel(intentFilter)}` : ""}.
         </p>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           {/* Intent filter */}
           <select
+            aria-label="Filter inbound messages by intent"
             value={intentFilter}
             onChange={(e) => setIntentFilter(e.target.value)}
             className="h-7 rounded-md border border-border bg-card px-2 text-xs focus:ring-1 focus:ring-primary focus:outline-none cursor-pointer"
@@ -400,7 +401,7 @@ export default function RawIntelligenceTab() {
           >
             <Tag size={12} /> Edit Aliases
           </button>
-          <button onClick={() => void fetchRaw()} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground px-2 py-1 rounded border border-border">
+          <button type="button" aria-label="Refresh inbound messages" onClick={() => void fetchRaw()} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground px-2 py-1 rounded border border-border">
             <RefreshCw size={12} /> Refresh
           </button>
         </div>
@@ -607,6 +608,6 @@ export default function RawIntelligenceTab() {
         pendingToken={pendingAliasToken}
         onAliasesChanged={() => void fetchAliases()}
       />
-    </div>
+    </section>
   );
 }

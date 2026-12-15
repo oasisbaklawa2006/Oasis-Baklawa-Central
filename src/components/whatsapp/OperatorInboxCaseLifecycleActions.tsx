@@ -93,7 +93,7 @@ function ScopeChecklist({
           </label>
         );
       })}
-    </div>
+    </section>
   );
 }
 
@@ -321,13 +321,13 @@ export function OperatorInboxCaseLifecycleActions({
   };
 
   return (
-    <div className="mt-3 space-y-2" data-operator-inbox-interactive>
+    <section className="mt-3 space-y-2" data-operator-inbox-interactive role="region" aria-label="WhatsApp case lifecycle actions">
       <details className="rounded border border-slate-200 bg-white" open={!communicationCase.company_id}>
         <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-slate-800">1. Customer identity & disclosure authority</summary>
         <div className="border-t border-slate-100 p-3 text-xs">
           <p className="mb-2 text-slate-600">Selecting a company is a human authority action. Commercial disclosure scopes require step-up permission and expire.</p>
           <div className="flex gap-2">
-            <Input value={companyQuery} onChange={(event) => setCompanyQuery(event.target.value)} placeholder="Search company / phone / GST" />
+            <Input aria-label="Search company, phone, or GST" value={companyQuery} onChange={(event) => setCompanyQuery(event.target.value)} placeholder="Search company / phone / GST" />
             <Button type="button" variant="outline" size="sm" disabled={busy !== null || companyQuery.trim().length < 2} onClick={searchCompanies}>
               {busy === "company-search" ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1 h-3.5 w-3.5" />}Search
             </Button>
@@ -448,6 +448,6 @@ export function OperatorInboxCaseLifecycleActions({
       {!authority.loading && authority.error ? <ActionNotice error text={authority.error} /> : null}
       {communicationCase.closed_at ? <p className="flex items-center gap-1.5 rounded border border-emerald-200 bg-emerald-50 p-2 text-xs text-emerald-900"><CheckCircle2 className="h-3.5 w-3.5" />Case closed at {communicationCase.closed_at}.</p> : null}
       {latestMilestoneId ? <p className="text-[10px] text-slate-400">Latest lifecycle evidence: {shortId(latestMilestoneId)}</p> : null}
-    </div>
+    </section>
   );
 }
