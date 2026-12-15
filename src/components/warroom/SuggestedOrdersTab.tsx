@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { sendWhatsAppMessage } from "@/utils/whatsapp";
+import { useWhatsAppPermissions } from "@/hooks/useWhatsAppPermissions";
 import { useAuth } from "@/hooks/useAuth";
 import {
   CheckCircle2, XCircle, MessageSquare, Loader2, Building2,
@@ -123,6 +123,7 @@ function blockClarificationForSession(id: string): void {
 
 export default function SuggestedOrdersTab({ activeCompanies }: Props) {
   const { user } = useAuth();
+  const whatsappAuthority = useWhatsAppPermissions();
   const [rows, setRows] = useState<SuggestedOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -250,63 +251,117 @@ export default function SuggestedOrdersTab({ activeCompanies }: Props) {
     }
   };
 
-  /* ─── Send clarification (operator-confirmed) ─── */
+  /* ─── Send clarification through the governed operator reply edge function ─── */
   const handleSendClarification = async () => {
-    if (
-      !clarifyTarget ||
-      clarificationInFlight.current ||
-      sessionInFlightClarifications.has(clarifyTarget.id) ||
-      (sessionBlockedClarifications.has(clarifyTarget.id) &&
-        !sessionAcceptedClarifications.has(clarifyTarget.id))
-    ) return;
-    // Reserve the suggestion before the first await. This protects a new
-    // component mounted while an earlier request is still in progress.
+    if (!clarifyTarget || clarificationInFlight.current ||
+        sessionInFlightClarifications.has(clarifyTarget.id) ||
+        (sessionBlockedClarifications.has(clarifyTarget.id) && !sessionAcceptedClarifications.has(clarifyTarget.id))) return;
+    if (!whatsappAuthority.has("wa.reply.send")) {
+      toast.error("You do not have permission to send WhatsApp replies.");
+      return;
+    }
     sessionInFlightClarifications.add(clarifyTarget.id);
     clarificationInFlight.current = true;
     setClarifying(true);
+    let replyInvocationStarted = false;
     try {
       if (sessionAcceptedClarifications.has(clarifyTarget.id)) {
-        // Confirmed acceptance: retry the status update without another send.
         await persistAcceptedClarification(clarifyTarget);
         return;
       }
 
-      // Capture the exact outbound text before crossing the async provider
-      // boundary. Recovery always shows this accepted text, not a regenerated
-      // or subsequently edited template.
-      const submittedMessage = clarifyMessage;
-      const result = await sendWhatsAppMessage({
-        to: clarifyTarget.sender_phone,
-        message: submittedMessage,
-        companyId: clarifyTarget.matched_company_id ?? undefined,
-      });
-
-      if (!result.success) {
-        if (result.acceptanceUnknown) {
-          blockClarificationForSession(clarifyTarget.id);
-          setNonRetryableClarifications(new Set(sessionBlockedClarifications));
-          toast.warning(
-            "WhatsApp acceptance is unconfirmed. Do not resend until the provider timeline is reconciled.",
-          );
-          return;
-        }
-        toast.error("WhatsApp send failed: " + result.error);
+      const submittedMessage = clarifyMessage.trim();
+      if (!submittedMessage) {
+        toast.error("Enter a clarification message before sending.");
         return;
       }
 
-      // Preserve confirmed acceptance even when the local status update fails.
+      // Resolve exactly one active governed packet for this sender. The suggestions
+      // table is diagnostic input and is never itself an authorization to send.
+      const digits = clarifyTarget.sender_phone.replace(/\D/g, "");
+      const phoneVariants = [...new Set([clarifyTarget.sender_phone, digits, `+${digits}`,
+        ...(digits.length === 10 ? [`91${digits}`, `+91${digits}`] : [])])];
+      const { data: contacts, error: contactsError } = await supabase
+        .from("whatsapp_contacts").select("id,phone_number").in("phone_number", phoneVariants).limit(2);
+      if (contactsError) throw contactsError;
+      if (contacts?.length !== 1) {
+        toast.error("A unique WhatsApp contact could not be verified. Open Operator Inbox and select the correct conversation.");
+        return;
+      }
+      const { data: packets, error: packetsError } = await supabase
+        .from("whatsapp_message_packets").select("id,contact_id,last_message_at")
+        .eq("contact_id", contacts[0].id).eq("status", "open")
+        .order("last_message_at", { ascending: false }).limit(20);
+      if (packetsError) throw packetsError;
+      const suggestionTime = new Date(clarifyTarget.created_at).getTime();
+      const candidates = (packets ?? []).filter((packet) => {
+        const packetTime = packet.last_message_at ? new Date(packet.last_message_at).getTime() : NaN;
+        return Number.isFinite(packetTime) && Math.abs(packetTime - suggestionTime) <= 24 * 60 * 60 * 1000;
+      });
+      const packet = candidates.length === 1 ? candidates[0] : null;
+      if (!packet) {
+        toast.error("A unique matching conversation could not be verified. Open Operator Inbox and select the correct conversation.");
+        return;
+      }
+
+      const phoneNumber = contacts[0].phone_number;
+      if (!phoneNumber) {
+        toast.error("The matching conversation has no verified phone number.");
+        return;
+      }
+      replyInvocationStarted = true;
+      const { data, error } = await supabase.functions.invoke("whatsapp-operator-reply", {
+        body: {
+          packet_id: packet.id,
+          contact_id: packet.contact_id,
+          phone_number: phoneNumber,
+          message: submittedMessage,
+          idempotency_key: crypto.randomUUID(),
+          potential_order_id: null,
+        },
+      });
+      const result = data as { success?: boolean; status?: string; error?: string } | null;
+      if (error) {
+        const response = (error as { context?: Response }).context;
+        let errorBody: { status?: string; error?: string } | null = null;
+        try {
+          errorBody = response ? await response.clone().json() as { status?: string; error?: string } : null;
+        } catch {
+          errorBody = null;
+        }
+        if (response?.status === 403 || response?.status === 502) {
+          toast.error("Governed WhatsApp reply was rejected: " + (errorBody?.error ?? error.message));
+          return;
+        }
+        blockClarificationForSession(clarifyTarget.id);
+        setNonRetryableClarifications(new Set(sessionBlockedClarifications));
+        toast.warning("Reply acceptance is unconfirmed. Do not resend until the provider timeline is reconciled.");
+        return;
+      }
+      if (result?.status === "ACCEPTANCE_UNKNOWN" || result?.status === "RECONCILIATION_PENDING") {
+        blockClarificationForSession(clarifyTarget.id);
+        setNonRetryableClarifications(new Set(sessionBlockedClarifications));
+        toast.warning("Reply acceptance is unconfirmed. Do not resend until the provider timeline is reconciled.");
+        return;
+      }
+      if (!result?.success) {
+        toast.error("Governed WhatsApp reply was not accepted: " + (result?.error ?? "Unknown error"));
+        return;
+      }
+
       sessionAcceptedClarifications.set(clarifyTarget.id, submittedMessage);
       blockClarificationForSession(clarifyTarget.id);
-          setNonRetryableClarifications(new Set(sessionBlockedClarifications));
+      setNonRetryableClarifications(new Set(sessionBlockedClarifications));
       await persistAcceptedClarification(clarifyTarget);
-    } catch (_e: unknown) {
-      // A request may have left this browser before an unexpected exception.
-      // Fail closed rather than creating a duplicate operator-originated send.
+    } catch (error: unknown) {
+      if (!replyInvocationStarted) {
+        toast.error("Could not verify the WhatsApp conversation: " +
+          (error instanceof Error ? error.message : "Please try again."));
+        return;
+      }
       blockClarificationForSession(clarifyTarget.id);
-          setNonRetryableClarifications(new Set(sessionBlockedClarifications));
-      toast.warning(
-        "WhatsApp acceptance is unconfirmed. Do not resend until the provider timeline is reconciled.",
-      );
+      setNonRetryableClarifications(new Set(sessionBlockedClarifications));
+      toast.warning("Reply acceptance is unconfirmed. Do not resend until the provider timeline is reconciled.");
     } finally {
       sessionInFlightClarifications.delete(clarifyTarget.id);
       clarificationInFlight.current = false;
@@ -337,13 +392,14 @@ export default function SuggestedOrdersTab({ activeCompanies }: Props) {
 
   return (
     <>
-      <div className="space-y-3">
+      <div className="space-y-3" role="region" aria-label="Suggested orders">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <p className="text-xs text-muted-foreground">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs text-muted-foreground" aria-live="polite">
             <span className="font-semibold text-foreground">{rows.length}</span> suggestion{rows.length !== 1 ? "s" : ""} awaiting review
           </p>
           <button
+            type="button" aria-label="Refresh suggested orders"
             onClick={fetchRows}
             className="text-xs text-muted-foreground hover:text-foreground border border-border rounded-md px-2 py-1 transition-colors"
           >
@@ -569,7 +625,7 @@ export default function SuggestedOrdersTab({ activeCompanies }: Props) {
 
       {/* ─── Request Clarification Dialog ─── */}
       <Dialog open={!!clarifyTarget} onOpenChange={(open) => { if (!open && !clarifying) setClarifyTarget(null); }}>
-        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base">
               <MessageSquare size={16} className="text-primary" />
@@ -600,7 +656,7 @@ export default function SuggestedOrdersTab({ activeCompanies }: Props) {
                   value={clarifyMessage}
                   onChange={(e) => setClarifyMessage(e.target.value)}
                   disabled={clarifying || (!!clarifyTarget && sessionAcceptedClarifications.has(clarifyTarget.id))}
-                  className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground leading-relaxed resize-none focus:outline-none focus:ring-1 focus:ring-ring"
+                  aria-label="Clarification message" className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground leading-relaxed resize-none focus:outline-none focus:ring-1 focus:ring-ring"
                 />
               </div>
 

@@ -14,8 +14,9 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 describe("AdminProducts AI compliance review gate", () => {
   const source = readFileSync(join(__dirname, "../AdminProducts.tsx"), "utf8");
 
-  it("sets an unreviewed flag when AI compliance data is generated", () => {
-    expect(source).toMatch(/setAiComplianceUnreviewed\(true\)/);
+  it("keeps the retired generator from creating AI compliance data", () => {
+    expect(source).not.toContain("generate-product-attributes");
+    expect(source).not.toMatch(/setAiComplianceUnreviewed\(true\)/);
   });
 
   it("blocks handleSaveProduct while AI compliance data is unreviewed", () => {
@@ -48,26 +49,17 @@ describe("AdminProducts image upload validation", () => {
   });
 });
 
-// R2 / AdminProducts:510 — the generate-product-attributes Edge Function is retired
-// (HTTP 410). The generator button must stay disabled with a visible explanation.
+// The retired attribute endpoint must never be invoked.
 describe("AdminProducts AI attribute generator retirement", () => {
   const source = readFileSync(join(__dirname, "../AdminProducts.tsx"), "utf8");
 
-  it("declares the generator retired and short-circuits the handler before any invoke", () => {
-    expect(source).toMatch(/const aiAttributeGenerationRetired = true;/);
-    const handlerStart = source.indexOf("const handleAiFullGenerate = async () => {");
-    const invokeAt = source.indexOf('supabase.functions.invoke("generate-product-attributes"', handlerStart);
-    const guardAt = source.indexOf("if (aiAttributeGenerationRetired)", handlerStart);
-    expect(guardAt).toBeGreaterThan(handlerStart);
-    expect(guardAt).toBeLessThan(invokeAt);
+  it("keeps the manual-entry explanation and removes the retired function call", () => {
+    expect(source).toContain("AI attribute generation is unavailable");
+    expect(source).not.toContain("generate-product-attributes");
   });
 
-  it("disables the button and renders an explanatory message", () => {
+  it("keeps the retired generator control visibly disabled", () => {
     expect(source).toMatch(/disabled=\{aiAttributeGenerationRetired \|\|/);
     expect(source).toContain('data-testid="ai-attributes-unavailable"');
-  });
-
-  it("does not re-point the generator to catalogue-ai-copy", () => {
-    expect(source).not.toContain("catalogue-ai-copy");
   });
 });

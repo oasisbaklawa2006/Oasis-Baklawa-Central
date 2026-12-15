@@ -492,46 +492,11 @@ const AdminProducts = () => {
     setIsAiLoading(null);
   };
 
-  // The backing `generate-product-attributes` Edge Function is retired (returns HTTP 410 in
-  // production), so this generator cannot succeed. Kept disabled with an explicit message;
-  // do NOT re-point at another AI function without a governed Core change.
+  // The retired attribute endpoint returned HTTP 410. Keep the control disabled and
+  // explain manual entry without making a request to that endpoint.
   const aiAttributeGenerationRetired = true;
-
-  // AI compliance attributes (HSN/GST/allergens/ingredients) — nutrition excluded from auto-truth.
   const handleAiFullGenerate = async () => {
-    if (aiAttributeGenerationRetired) {
-      toast.info("AI attribute generation is unavailable. Enter HSN, GST, allergens and ingredients manually.");
-      return;
-    }
-    if (!formData.name) return toast.error("Enter Product Name first.");
-    setIsAiLoading("full");
-    try {
-      const { data, error } = await supabase.functions.invoke("generate-product-attributes", {
-        body: {
-          productName: formData.name,
-          description: formData.description || "",
-          category: formData.category || "",
-        },
-      });
-
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-
-      updateFormData((prev) => ({
-        ...prev,
-        allergen_warnings: data.allergen_warnings || prev.allergen_warnings,
-        hsn_code: data.hsn_code || prev.hsn_code,
-        gst_percentage: data.gst_percentage?.toString() || prev.gst_percentage,
-        ingredients: data.ingredients || prev.ingredients,
-      }));
-      setAiComplianceUnreviewed(true);
-      toast.success("AI generated HSN, GST, allergens & ingredients — review before save.", { icon: "⚡" });
-    } catch (err) {
-      console.error("AI generation error:", err);
-      toast.error(err instanceof Error ? err.message : "AI generation failed. Try again.");
-    } finally {
-      setIsAiLoading(null);
-    }
+    toast.info("AI attribute generation is unavailable. Enter HSN, GST, allergens and ingredients manually.");
   };
 
   const handlePlaceholderNutrition = () => {
