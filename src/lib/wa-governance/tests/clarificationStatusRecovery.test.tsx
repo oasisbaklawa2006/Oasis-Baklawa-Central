@@ -39,6 +39,7 @@ const sampleRow = {
 const packetTime = sampleRow.created_at;
 const updateResult = vi.fn();
 let packetRows = [{ id: "packet-1", contact_id: "contact-1", last_message_at: packetTime }];
+let suggestionSequence = 0;
 
 function showSuggestions() {
   return render(createElement(MemoryRouter, null,
@@ -52,6 +53,7 @@ async function expandSuggestion() {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  sampleRow.id = `suggestion-test-id-${++suggestionSequence}`;
   packetRows = [{ id: "packet-1", contact_id: "contact-1", last_message_at: packetTime }];
   invoke.mockResolvedValue({ data: { success: true }, error: null });
   updateResult.mockResolvedValue({
