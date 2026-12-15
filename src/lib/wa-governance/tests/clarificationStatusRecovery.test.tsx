@@ -196,7 +196,7 @@ describe("Suggested Orders governed clarification reply", () => {
     showSuggestions();
     await expandSuggestion();
     fireEvent.click(await screen.findByRole("button", { name: "Request Clarification" }));
-    fireEvent.click(screen.getByRole("button", { name: "Confirm & Send" }));
+    expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining("still in progress"));
     expect(invoke).toHaveBeenCalledTimes(1);
 
     resolveReply?.({ data: { success: true }, error: null });
