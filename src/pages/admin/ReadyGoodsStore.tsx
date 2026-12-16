@@ -238,7 +238,9 @@ export default function ReadyGoodsStore() {
       }
       if (!cancelled) setConversions(next);
     }
-    void loadConversions();
+    void loadConversions().catch(() => {
+      if (!cancelled) setConversions({});
+    });
     return () => { cancelled = true; };
   }, [demand]);
 
@@ -559,7 +561,7 @@ export default function ReadyGoodsStore() {
   }, [availability, demand, jobs, reservations, conversions]);
 
   const filtered = states.filter((row) => {
-    if (filter === "shortages") return row.shortageQty > 0 || row.conversion?.conversion_status !== "CONFIRMED";
+    if (filter === "shortages") return row.shortageQty > 0 || (row.requestedQty > 0 && row.conversion?.conversion_status !== "CONFIRMED");
     if (filter === "production") return row.jobs.some((job) => openJobStatuses.has(job.status));
     if (filter === "receipts") return row.jobs.some((job) => transfers.some((transfer) => transfer.job_id === job.id));
     return true;
@@ -742,8 +744,8 @@ export default function ReadyGoodsStore() {
           </CardHeader>
           <CardContent className="space-y-2">
             {filtered.map((row) => <button key={row.id} type="button" onClick={() => setSelectedId(row.id)} className={`w-full rounded-lg border p-3 text-left transition-colors ${selectedId === row.id ? "border-primary bg-primary/5" : "hover:bg-muted/40"}`}>
-              <div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="truncate text-sm font-semibold">{row.product?.name ?? row.sku}</p><p className="mt-1 text-[11px] text-muted-foreground">SO#{shortRef(row.order_id)} · {row.order?.company?.business_name ?? "Customer"}</p></div><Badge variant={row.shortageQty > 0 ? "destructive" : "outline"}>{row.conversion?.conversion_status !== "CONFIRMED" ? "Conversion pending" : row.shortageQty > 0 ? `${formatQty(row.shortageQty)} packs short` : "Available"}</Badge></div>
-              <p className="mt-2 text-[11px] text-muted-foreground">{formatQty(row.availableQty)} packs available · {row.conversion?.conversion_status === "CONFIRMED" ? `${formatQty(row.conversion.primary_pack_count)} packs required` : "conversion unavailable"} · {row.jobs.length} linked production job{row.jobs.length === 1 ? "" : "s"}</p>
+              <div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="truncate text-sm font-semibold">{row.product?.name ?? row.sku}</p><p className="mt-1 text-[11px] text-muted-foreground">SO#{shortRef(row.order_id)} · {row.order?.company?.business_name ?? "Customer"}</p></div><Badge variant={row.shortageQty > 0 ? "destructive" : "outline"}>{row.requestedQty <= 0 ? "Completed" : row.conversion?.conversion_status !== "CONFIRMED" ? "Conversion pending" : row.shortageQty > 0 ? `${formatQty(row.shortageQty)} packs short` : "Available"}</Badge></div>
+              <p className="mt-2 text-[11px] text-muted-foreground">{formatQty(row.availableQty)} packs available · {row.requestedQty <= 0 ? "No remaining demand" : row.conversion?.conversion_status === "CONFIRMED" ? `${formatQty(row.conversion.primary_pack_count)} packs required` : "conversion unavailable"} · {row.jobs.length} linked production job{row.jobs.length === 1 ? "" : "s"}</p>
             </button>)}
             {!loading && !filtered.length && <Empty text="No RGS demand matches this queue." />}
           </CardContent>
@@ -762,7 +764,7 @@ export default function ReadyGoodsStore() {
                 <Detail label="Rounding Variance" value={selected.conversion?.rounding_variance_kg != null ? `${formatQty(selected.conversion.rounding_variance_kg)} kg` : "Unavailable"} />
               </div>
 
-              {selected.conversion?.conversion_status !== "CONFIRMED" && (
+              {selected.requestedQty > 0 && selected.conversion?.conversion_status !== "CONFIRMED" && (
                 <p role="alert" className="text-sm text-amber-700">
                   {selected.conversion?.conversion_status === "MISSING_PACK_WEIGHT"
                     ? "Primary pack weight (kg) is missing. Configure kg_per_primary_pack in Product Master before allocation."
@@ -774,7 +776,7 @@ export default function ReadyGoodsStore() {
               <section className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-sm font-semibold">Shortage routing and production correlation</h2>
-                  {(selected.shortageQty > 0 || selected.conversion?.conversion_status !== "CONFIRMED") && (
+                  {selected.requestedQty > 0 && (selected.shortageQty > 0 || selected.conversion?.conversion_status !== "CONFIRMED") && (
                     <Button size="sm" disabled={custodyLocked || acting === selected.id || selected.ambiguousLegacyLineage || selected.conversion?.conversion_status !== "CONFIRMED"} onClick={() => void handleAllocateAndRouteShortage(selected)}>
                       {acting === selected.id ? "Working…" : "Allocate & route shortage"}
                     </Button>

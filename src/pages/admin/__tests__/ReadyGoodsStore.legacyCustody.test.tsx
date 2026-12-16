@@ -36,6 +36,8 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: v
 // Assert on numbers/booleans rather than passing DOM nodes into expect().
 const countOf = (query: () => unknown[]): number => query().length;
 const rpcCalls = (fn: string): number => h.rpc.mock.calls.filter(([name]) => name === fn).length;
+const allocationIsDisabled = (): boolean =>
+  screen.getByRole("button", { name: /Allocate & route shortage/ }).hasAttribute("disabled");
 
 const orderId = "order-1", productId = "product-1";
 const line = {
@@ -98,7 +100,7 @@ describe("ReadyGoodsStore governed legacy custody queue", () => {
     ];
     render(<ReadyGoodsStore />);
     await screen.findByText("Allocate & route shortage");
-    await waitFor(() => expect((screen.getByRole("button", { name: /Allocate & route shortage/ }) as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect(allocationIsDisabled()).toBe(false));
     expect(countOf(() => screen.queryAllByTestId("rgs-legacy-custody-queue"))).toBe(0);
     fireEvent.click(screen.getByRole("button", { name: /Allocate & route shortage/ }));
     await waitFor(() => expect(rpcCalls("reserve_rgs_stock")).toBe(1));
@@ -203,9 +205,20 @@ describe("Core order conversion display", () => {
     } : null, error: null }));
     render(<ReadyGoodsStore />);
     await screen.findByText("2.4 kg");
-    expect(screen.getByText("RGS Packs (Rounded Up)")).toBeTruthy();
-    expect(screen.getByText("2.5")).toBeTruthy();
-    expect(screen.getByText("0.1 kg")).toBeTruthy();
+    expect(screen.queryByText("RGS Packs (Rounded Up)") !== null).toBe(true);
+    expect(screen.queryByText("2.5") !== null).toBe(true);
+    expect(screen.queryByText("0.1 kg") !== null).toBe(true);
+  });
+
+  it("keeps completed demand out of shortages without requesting a conversion", async () => {
+    h.tables.order_items = [{ ...line, actual_packed_qty: line.quantity }];
+    render(<ReadyGoodsStore />);
+    await screen.findByText("No RGS demand matches this queue.");
+    fireEvent.click(screen.getByRole("button", { name: "all" }));
+    await screen.findByText(/No remaining demand/);
+    expect(screen.queryByRole("alert") === null).toBe(true);
+    expect(screen.queryByRole("button", { name: /Allocate & route shortage/ }) === null).toBe(true);
+    expect(rpcCalls("preview_rgs_order_conversion_v1")).toBe(0);
   });
 
   it("blocks allocation when Core reports a missing pack weight", async () => {
@@ -214,9 +227,8 @@ describe("Core order conversion display", () => {
     } : null, error: null }));
     render(<ReadyGoodsStore />);
     await screen.findByText(/Primary pack weight \(kg\) is missing/);
-    const button = screen.getByRole("button", { name: /Allocate & route shortage/ }) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-    fireEvent.click(button);
+    expect(allocationIsDisabled()).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: /Allocate & route shortage/ }));
     expect(rpcCalls("reserve_rgs_stock")).toBe(0);
   });
 });
