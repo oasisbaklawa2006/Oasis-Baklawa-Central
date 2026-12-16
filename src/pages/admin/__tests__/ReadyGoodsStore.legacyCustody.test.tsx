@@ -6,7 +6,7 @@ const h = vi.hoisted(() => ({
   tables: {} as Record<string, Array<Record<string, unknown>>>,
   fake: null as { from: (r: string) => unknown } | null,
   failReservationsAtPage: null as number | null,
-  rpc: vi.fn(async (_fn: string, _args: Record<string, unknown>) => ({ data: null, error: null as { message: string } | null })),
+  rpc: vi.fn(async (_fn: string, _args: Record<string, unknown>) => ({ data: null as Record<string, unknown> | null, error: null as { message: string } | null })),
 }));
 
 vi.mock("@/integrations/supabase/client", async () => {
@@ -49,6 +49,10 @@ const reservation = (n: number, over: Record<string, unknown> = {}) => ({
 });
 
 beforeEach(() => {
+  h.rpc.mockImplementation(async (fn, args) => fn === "preview_rgs_order_conversion_v1"
+    ? { data: { conversion_status: "CONFIRMED", commercial_quantity: args.p_quantity, commercial_uom: "kg",
+      primary_pack_count: args.p_quantity, manufacturing_quantity_kg: args.p_quantity, rounding_variance_kg: 0 }, error: null }
+    : { data: null, error: null });
   h.fake = null;
   h.failReservationsAtPage = null;
   h.tables = {
@@ -64,6 +68,7 @@ describe("ReadyGoodsStore governed legacy custody queue", () => {
     h.tables.inventory_reservations = [reservation(1, { id: "legacy-res-1" })];
     render(<ReadyGoodsStore />);
     const queue = await screen.findByTestId("rgs-legacy-custody-queue");
+    await screen.findByText(/Allocation is blocked: an open legacy RGS reservation/);
     expect(countOf(() => within(queue).queryAllByText(/Reservation LEGACY-R/i))).toBeGreaterThan(0);
     expect(countOf(() => within(queue).queryAllByText(/reference missing/))).toBeGreaterThan(0);
 
@@ -93,6 +98,7 @@ describe("ReadyGoodsStore governed legacy custody queue", () => {
     ];
     render(<ReadyGoodsStore />);
     await screen.findByText("Allocate & route shortage");
+    await waitFor(() => expect((screen.getByRole("button", { name: /Allocate & route shortage/ }) as HTMLButtonElement).disabled).toBe(false));
     expect(countOf(() => screen.queryAllByTestId("rgs-legacy-custody-queue"))).toBe(0);
     fireEvent.click(screen.getByRole("button", { name: /Allocate & route shortage/ }));
     await waitFor(() => expect(rpcCalls("reserve_rgs_stock")).toBe(1));
@@ -185,5 +191,32 @@ describe("ReadyGoodsStore governed legacy custody queue", () => {
     expect(countOf(() => screen.queryAllByText("Release"))).toBe(0);
     expect(countOf(() => screen.queryAllByText("Allocate & route shortage"))).toBe(0);
     expect(countOf(() => screen.queryAllByTestId("rgs-legacy-custody-queue"))).toBe(0);
+  });
+});
+
+describe("Core order conversion display", () => {
+  it("shows commercial quantity, whole packs, manufacturing kg and variance", async () => {
+    h.tables.order_items = [{ ...line, quantity: 2.4 }];
+    h.rpc.mockImplementation(async (fn) => ({ data: fn === "preview_rgs_order_conversion_v1" ? {
+      conversion_status: "CONFIRMED", commercial_quantity: 2.4, commercial_uom: "kg",
+      primary_pack_count: 5, manufacturing_quantity_kg: 2.5, rounding_variance_kg: 0.1,
+    } : null, error: null }));
+    render(<ReadyGoodsStore />);
+    await screen.findByText("2.4 kg");
+    expect(screen.getByText("RGS Packs (Rounded Up)")).toBeTruthy();
+    expect(screen.getByText("2.5")).toBeTruthy();
+    expect(screen.getByText("0.1 kg")).toBeTruthy();
+  });
+
+  it("blocks allocation when Core reports a missing pack weight", async () => {
+    h.rpc.mockImplementation(async (fn) => ({ data: fn === "preview_rgs_order_conversion_v1" ? {
+      conversion_status: "MISSING_PACK_WEIGHT", commercial_quantity: 10, commercial_uom: "kg",
+    } : null, error: null }));
+    render(<ReadyGoodsStore />);
+    await screen.findByText(/Primary pack weight \(kg\) is missing/);
+    const button = screen.getByRole("button", { name: /Allocate & route shortage/ }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.click(button);
+    expect(rpcCalls("reserve_rgs_stock")).toBe(0);
   });
 });

@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { productionGovernedRpc } from "@/lib/production-lifecycle";
 import { rgsGovernedRpc } from "@/lib/rgsGovernedRpc";
 import { factoryOrderLineReference, isFactoryJobForLine, resolveFactoryLineReservations, isLegacyReservation, isTerminalReservation, isUnresolvedLegacyReservation } from "@/lib/rgs/factoryOrderLineage";
+import { parseRgsConversion, type RgsConversion } from "@/lib/rgs/orderPackConversion";
 import { calculateOpenRgsReservationShortage } from "@/lib/rgs/openReservationShortage";
 import { applyKeysetWindow, compareTimestamps, loadKeysetPages, loadTableByKeyset, RGS_KEYSET_DEFAULT_PAGE_SIZE } from "@/lib/rgs/rgsKeysetLoader";
 import { toast } from "sonner";
@@ -99,6 +100,7 @@ type IssueEvent = {
 type DemandState = Demand & {
   sku: string;
   requestedQty: number;
+  conversion: RgsConversion | null;
   availableQty: number;
   shortageQty: number;
   jobs: ProductionJob[];
@@ -211,6 +213,34 @@ export default function ReadyGoodsStore() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [conversions, setConversions] = useState<Record<string, RgsConversion>>({});
+
+  // Core owns the conversion. An unavailable or stale preview cannot authorize allocation.
+  useEffect(() => {
+    let cancelled = false;
+    setConversions({});
+    async function loadConversions() {
+      const next: Record<string, RgsConversion> = {};
+      for (let offset = 0; offset < demand.length; offset += 8) {
+        await Promise.all(demand.slice(offset, offset + 8).map(async (row) => {
+          const quantity = Math.max(Number(row.quantity) - Number(row.actual_packed_qty ?? 0), 0);
+          if (!row.product_id || quantity <= 0) return;
+          try {
+            const { data, error: previewError } = await rgsGovernedRpc.rpc("preview_rgs_order_conversion_v1", {
+              p_order_item_id: row.id, p_quantity: quantity,
+            });
+            next[row.id] = parseRgsConversion(previewError ? null : data);
+          } catch {
+            next[row.id] = parseRgsConversion(null);
+          }
+        }));
+        if (cancelled) return;
+      }
+      if (!cancelled) setConversions(next);
+    }
+    void loadConversions();
+    return () => { cancelled = true; };
+  }, [demand]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -294,6 +324,10 @@ export default function ReadyGoodsStore() {
 
   const handleAllocateAndRouteShortage = useCallback(async (row: DemandState) => {
     if (!row.product_id) { toast.error("Demand line has no product mapped"); return; }
+    if (row.conversion?.conversion_status !== "CONFIRMED") {
+      toast.error("Configure the SKU primary pack weight and commercial UOM before allocation");
+      return;
+    }
     if (row.ambiguousLegacyLineage) {
       toast.error("This SKU has unassigned historical RGS reservations; reconcile exact order lines before allocating again");
       return;
@@ -502,7 +536,9 @@ export default function ReadyGoodsStore() {
     return demand.map((row): DemandState => {
       const requestedQty = Math.max(Number(row.quantity) - Number(row.actual_packed_qty ?? 0), 0);
       const remaining = row.product_id ? remainingByProduct.get(row.product_id) ?? 0 : 0;
-      const allocated = Math.min(remaining, requestedQty);
+      const conversion = conversions[row.id] ?? null;
+      const packQty = conversion?.conversion_status === "CONFIRMED" ? conversion.primary_pack_count : 0;
+      const allocated = Math.min(Math.floor(remaining), packQty);
       if (row.product_id) remainingByProduct.set(row.product_id, Math.max(remaining - allocated, 0));
       const attribution = resolveFactoryLineReservations(row, reservations);
       const rowReservations = attribution.matched;
@@ -512,17 +548,18 @@ export default function ReadyGoodsStore() {
         ...row,
         sku: row.product?.sku ?? "SKU not assigned",
         requestedQty,
+        conversion,
         availableQty: allocated,
-        shortageQty: Math.max(requestedQty - allocated, 0),
+        shortageQty: Math.max(packQty - allocated, 0),
         jobs: rowJobs,
         reservations: rowReservations,
         ambiguousLegacyLineage: attribution.ambiguousLegacy,
       };
     });
-  }, [availability, demand, jobs, reservations]);
+  }, [availability, demand, jobs, reservations, conversions]);
 
   const filtered = states.filter((row) => {
-    if (filter === "shortages") return row.shortageQty > 0;
+    if (filter === "shortages") return row.shortageQty > 0 || row.conversion?.conversion_status !== "CONFIRMED";
     if (filter === "production") return row.jobs.some((job) => openJobStatuses.has(job.status));
     if (filter === "receipts") return row.jobs.some((job) => transfers.some((transfer) => transfer.job_id === job.id));
     return true;
@@ -705,8 +742,8 @@ export default function ReadyGoodsStore() {
           </CardHeader>
           <CardContent className="space-y-2">
             {filtered.map((row) => <button key={row.id} type="button" onClick={() => setSelectedId(row.id)} className={`w-full rounded-lg border p-3 text-left transition-colors ${selectedId === row.id ? "border-primary bg-primary/5" : "hover:bg-muted/40"}`}>
-              <div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="truncate text-sm font-semibold">{row.product?.name ?? row.sku}</p><p className="mt-1 text-[11px] text-muted-foreground">SO#{shortRef(row.order_id)} · {row.order?.company?.business_name ?? "Customer"}</p></div><Badge variant={row.shortageQty > 0 ? "destructive" : "outline"}>{row.shortageQty > 0 ? `${formatQty(row.shortageQty)} short` : "Available"}</Badge></div>
-              <p className="mt-2 text-[11px] text-muted-foreground">{formatQty(row.availableQty)} available for {formatQty(row.requestedQty)} required · {row.jobs.length} linked production job{row.jobs.length === 1 ? "" : "s"}</p>
+              <div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="truncate text-sm font-semibold">{row.product?.name ?? row.sku}</p><p className="mt-1 text-[11px] text-muted-foreground">SO#{shortRef(row.order_id)} · {row.order?.company?.business_name ?? "Customer"}</p></div><Badge variant={row.shortageQty > 0 ? "destructive" : "outline"}>{row.conversion?.conversion_status !== "CONFIRMED" ? "Conversion pending" : row.shortageQty > 0 ? `${formatQty(row.shortageQty)} packs short` : "Available"}</Badge></div>
+              <p className="mt-2 text-[11px] text-muted-foreground">{formatQty(row.availableQty)} packs available · {row.conversion?.conversion_status === "CONFIRMED" ? `${formatQty(row.conversion.primary_pack_count)} packs required` : "conversion unavailable"} · {row.jobs.length} linked production job{row.jobs.length === 1 ? "" : "s"}</p>
             </button>)}
             {!loading && !filtered.length && <Empty text="No RGS demand matches this queue." />}
           </CardContent>
@@ -719,15 +756,26 @@ export default function ReadyGoodsStore() {
               <div className="grid gap-3 rounded-lg border bg-muted/20 p-4 sm:grid-cols-2 lg:grid-cols-4">
                 <Detail label="Customer order" value={`SO#${shortRef(selected.order_id)}`} />
                 <Detail label="SKU" value={selected.sku} />
-                <Detail label="Required" value={formatQty(selected.requestedQty)} />
-                <Detail label="RGS allocation" value={formatQty(selected.availableQty)} />
+                <Detail label="Commercial Order" value={selected.conversion?.commercial_quantity != null ? `${formatQty(selected.conversion.commercial_quantity)} ${selected.conversion.commercial_uom ?? ""}` : formatQty(selected.requestedQty)} />
+                <Detail label="RGS Packs (Rounded Up)" value={selected.conversion?.primary_pack_count != null ? formatQty(selected.conversion.primary_pack_count) : "Unavailable"} />
+                <Detail label="Production Requirement (kg)" value={selected.conversion?.manufacturing_quantity_kg != null ? formatQty(selected.conversion.manufacturing_quantity_kg) : "Unavailable"} />
+                <Detail label="Rounding Variance" value={selected.conversion?.rounding_variance_kg != null ? `${formatQty(selected.conversion.rounding_variance_kg)} kg` : "Unavailable"} />
               </div>
 
+              {selected.conversion?.conversion_status !== "CONFIRMED" && (
+                <p role="alert" className="text-sm text-amber-700">
+                  {selected.conversion?.conversion_status === "MISSING_PACK_WEIGHT"
+                    ? "Primary pack weight (kg) is missing. Configure kg_per_primary_pack in Product Master before allocation."
+                    : selected.conversion?.conversion_status === "INCOMPLETE_COMMERCIAL_UOM"
+                      ? "Commercial UOM cannot be converted. Correct the SKU unit specifications before allocation."
+                      : "Core conversion is unavailable. Refresh or check the SKU specifications before allocation."}
+                </p>
+              )}
               <section className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-sm font-semibold">Shortage routing and production correlation</h2>
-                  {selected.shortageQty > 0 && (
-                    <Button size="sm" disabled={custodyLocked || acting === selected.id || selected.ambiguousLegacyLineage} onClick={() => void handleAllocateAndRouteShortage(selected)}>
+                  {(selected.shortageQty > 0 || selected.conversion?.conversion_status !== "CONFIRMED") && (
+                    <Button size="sm" disabled={custodyLocked || acting === selected.id || selected.ambiguousLegacyLineage || selected.conversion?.conversion_status !== "CONFIRMED"} onClick={() => void handleAllocateAndRouteShortage(selected)}>
                       {acting === selected.id ? "Working…" : "Allocate & route shortage"}
                     </Button>
                   )}
