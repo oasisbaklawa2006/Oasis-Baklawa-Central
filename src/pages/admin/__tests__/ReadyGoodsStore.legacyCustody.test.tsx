@@ -221,6 +221,16 @@ describe("Core order conversion display", () => {
     expect(rpcCalls("preview_rgs_order_conversion_v1")).toBe(0);
   });
 
+  it("explains missing product mapping and blocks allocation without a preview", async () => {
+    h.tables.order_items = [{ ...line, product_id: null, product: null }];
+    render(<ReadyGoodsStore />);
+    await screen.findByText(/This order line has no product mapping/);
+    expect(screen.queryByText("Product missing") !== null).toBe(true);
+    expect(allocationIsDisabled()).toBe(true);
+    expect(rpcCalls("preview_rgs_order_conversion_v1")).toBe(0);
+    expect(rpcCalls("reserve_rgs_stock")).toBe(0);
+  });
+
   it("blocks allocation when the conversion request rejects", async () => {
     h.rpc.mockImplementation((fn) => fn === "preview_rgs_order_conversion_v1"
       ? Promise.reject(new Error("preview unavailable"))

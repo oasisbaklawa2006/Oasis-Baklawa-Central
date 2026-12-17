@@ -746,8 +746,8 @@ export default function ReadyGoodsStore() {
           </CardHeader>
           <CardContent className="space-y-2">
             {filtered.map((row) => <button key={row.id} type="button" onClick={() => setSelectedId(row.id)} className={`w-full rounded-lg border p-3 text-left transition-colors ${selectedId === row.id ? "border-primary bg-primary/5" : "hover:bg-muted/40"}`}>
-              <div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="truncate text-sm font-semibold">{row.product?.name ?? row.sku}</p><p className="mt-1 text-[11px] text-muted-foreground">SO#{shortRef(row.order_id)} · {row.order?.company?.business_name ?? "Customer"}</p></div><Badge variant={row.shortageQty > 0 ? "destructive" : "outline"}>{row.requestedQty <= 0 ? "Completed" : row.conversion?.conversion_status !== "CONFIRMED" ? "Conversion pending" : row.shortageQty > 0 ? `${formatQty(row.shortageQty)} packs short` : "Available"}</Badge></div>
-              <p className="mt-2 text-[11px] text-muted-foreground">{formatQty(row.availableQty)} packs available · {row.requestedQty <= 0 ? "No remaining demand" : row.conversion?.conversion_status === "CONFIRMED" ? `${formatQty(row.conversion.primary_pack_count)} packs required` : "conversion unavailable"} · {row.jobs.length} linked production job{row.jobs.length === 1 ? "" : "s"}</p>
+              <div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="truncate text-sm font-semibold">{row.product?.name ?? row.sku}</p><p className="mt-1 text-[11px] text-muted-foreground">SO#{shortRef(row.order_id)} · {row.order?.company?.business_name ?? "Customer"}</p></div><Badge variant={row.shortageQty > 0 ? "destructive" : "outline"}>{row.requestedQty <= 0 ? "Completed" : !row.product_id ? "Product missing" : row.conversion?.conversion_status !== "CONFIRMED" ? "Conversion pending" : row.shortageQty > 0 ? `${formatQty(row.shortageQty)} packs short` : "Available"}</Badge></div>
+              <p className="mt-2 text-[11px] text-muted-foreground">{formatQty(row.availableQty)} packs available · {row.requestedQty <= 0 ? "No remaining demand" : !row.product_id ? "Product mapping required" : row.conversion?.conversion_status === "CONFIRMED" ? `${formatQty(row.conversion.primary_pack_count)} packs required` : "conversion unavailable"} · {row.jobs.length} linked production job{row.jobs.length === 1 ? "" : "s"}</p>
             </button>)}
             {!loading && !filtered.length && <Empty text="No RGS demand matches this queue." />}
           </CardContent>
@@ -768,7 +768,9 @@ export default function ReadyGoodsStore() {
 
               {selected.requestedQty > 0 && selected.conversion?.conversion_status !== "CONFIRMED" && (
                 <p role="alert" className="text-sm text-amber-700">
-                  {selected.conversion?.conversion_status === "MISSING_PACK_WEIGHT"
+                  {!selected.product_id
+                    ? "This order line has no product mapping. Map the product in the order source before allocation."
+                    : selected.conversion?.conversion_status === "MISSING_PACK_WEIGHT"
                     ? "Primary pack weight (kg) is missing. Configure kg_per_primary_pack in Product Master before allocation."
                     : selected.conversion?.conversion_status === "INCOMPLETE_COMMERCIAL_UOM"
                       ? "Commercial UOM cannot be converted. Correct the SKU unit specifications before allocation."
