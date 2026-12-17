@@ -221,6 +221,16 @@ describe("Core order conversion display", () => {
     expect(rpcCalls("preview_rgs_order_conversion_v1")).toBe(0);
   });
 
+  it("blocks allocation when the conversion request rejects", async () => {
+    h.rpc.mockImplementation((fn) => fn === "preview_rgs_order_conversion_v1"
+      ? Promise.reject(new Error("preview unavailable"))
+      : Promise.resolve({ data: null, error: null }));
+    render(<ReadyGoodsStore />);
+    await screen.findByText(/Core conversion is unavailable/);
+    expect(allocationIsDisabled()).toBe(true);
+    expect(rpcCalls("reserve_rgs_stock")).toBe(0);
+  });
+
   it("blocks allocation when Core reports a missing pack weight", async () => {
     h.rpc.mockImplementation(async (fn) => ({ data: fn === "preview_rgs_order_conversion_v1" ? {
       conversion_status: "MISSING_PACK_WEIGHT", commercial_quantity: 10, commercial_uom: "kg",

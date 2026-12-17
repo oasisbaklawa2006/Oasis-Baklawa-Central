@@ -219,28 +219,30 @@ export default function ReadyGoodsStore() {
   useEffect(() => {
     let cancelled = false;
     setConversions({});
-    async function loadConversions() {
-      const next: Record<string, RgsConversion> = {};
-      for (let offset = 0; offset < demand.length; offset += 8) {
-        await Promise.all(demand.slice(offset, offset + 8).map(async (row) => {
-          const quantity = Math.max(Number(row.quantity) - Number(row.actual_packed_qty ?? 0), 0);
-          if (!row.product_id || quantity <= 0) return;
-          try {
-            const { data, error: previewError } = await rgsGovernedRpc.rpc("preview_rgs_order_conversion_v1", {
-              p_order_item_id: row.id, p_quantity: quantity,
-            });
-            next[row.id] = parseRgsConversion(previewError ? null : data);
-          } catch {
-            next[row.id] = parseRgsConversion(null);
-          }
-        }));
+    const next: Record<string, RgsConversion> = {};
+    let batches: Promise<unknown> = Promise.resolve();
+    for (let offset = 0; offset < demand.length; offset += 8) {
+      batches = batches.then(() => {
         if (cancelled) return;
-      }
-      if (!cancelled) setConversions(next);
+        return Promise.all(demand.slice(offset, offset + 8).map((row) => {
+          const quantity = Math.max(Number(row.quantity) - Number(row.actual_packed_qty ?? 0), 0);
+          if (!row.product_id || quantity <= 0) return Promise.resolve();
+          return Promise.resolve()
+            .then(() => rgsGovernedRpc.rpc("preview_rgs_order_conversion_v1", {
+              p_order_item_id: row.id, p_quantity: quantity,
+            }))
+            .then(({ data, error: previewError }) => {
+              next[row.id] = parseRgsConversion(previewError ? null : data);
+            })
+            .catch(() => {
+              next[row.id] = parseRgsConversion(null);
+            });
+        }));
+      });
     }
-    void loadConversions().catch(() => {
-      if (!cancelled) setConversions({});
-    });
+    void batches
+      .then(() => { if (!cancelled) setConversions(next); })
+      .catch(() => { if (!cancelled) setConversions({}); });
     return () => { cancelled = true; };
   }, [demand]);
 
