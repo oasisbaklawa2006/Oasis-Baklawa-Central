@@ -6,7 +6,7 @@ const h = vi.hoisted(() => ({
   tables: {} as Record<string, Array<Record<string, unknown>>>,
   fake: null as { from: (r: string) => unknown } | null,
   failReservationsAtPage: null as number | null,
-  rpc: vi.fn(async (_fn: string, _args: Record<string, unknown>) => ({ data: null, error: null as { message: string } | null })),
+  rpc: vi.fn(async (_fn: string, _args: Record<string, unknown>) => ({ data: null as Record<string, unknown> | null, error: null as { message: string } | null })),
 }));
 
 vi.mock("@/integrations/supabase/client", async () => {
@@ -36,6 +36,8 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: v
 // Assert on numbers/booleans rather than passing DOM nodes into expect().
 const countOf = (query: () => unknown[]): number => query().length;
 const rpcCalls = (fn: string): number => h.rpc.mock.calls.filter(([name]) => name === fn).length;
+const allocationIsDisabled = (): boolean =>
+  screen.getByRole("button", { name: /Allocate & route shortage/ }).hasAttribute("disabled");
 
 const orderId = "order-1", productId = "product-1";
 const line = {
@@ -49,6 +51,10 @@ const reservation = (n: number, over: Record<string, unknown> = {}) => ({
 });
 
 beforeEach(() => {
+  h.rpc.mockImplementation(async (fn, args) => fn === "preview_rgs_order_conversion_v1"
+    ? { data: { conversion_status: "CONFIRMED", commercial_quantity: args.p_quantity, commercial_uom: "kg",
+      primary_pack_count: args.p_quantity, manufacturing_quantity_kg: args.p_quantity, rounding_variance_kg: 0 }, error: null }
+    : { data: null, error: null });
   h.fake = null;
   h.failReservationsAtPage = null;
   h.tables = {
@@ -64,6 +70,7 @@ describe("ReadyGoodsStore governed legacy custody queue", () => {
     h.tables.inventory_reservations = [reservation(1, { id: "legacy-res-1" })];
     render(<ReadyGoodsStore />);
     const queue = await screen.findByTestId("rgs-legacy-custody-queue");
+    await screen.findByText(/Allocation is blocked: an open legacy RGS reservation/);
     expect(countOf(() => within(queue).queryAllByText(/Reservation LEGACY-R/i))).toBeGreaterThan(0);
     expect(countOf(() => within(queue).queryAllByText(/reference missing/))).toBeGreaterThan(0);
 
@@ -93,6 +100,7 @@ describe("ReadyGoodsStore governed legacy custody queue", () => {
     ];
     render(<ReadyGoodsStore />);
     await screen.findByText("Allocate & route shortage");
+    await waitFor(() => expect(allocationIsDisabled()).toBe(false));
     expect(countOf(() => screen.queryAllByTestId("rgs-legacy-custody-queue"))).toBe(0);
     fireEvent.click(screen.getByRole("button", { name: /Allocate & route shortage/ }));
     await waitFor(() => expect(rpcCalls("reserve_rgs_stock")).toBe(1));
@@ -185,5 +193,62 @@ describe("ReadyGoodsStore governed legacy custody queue", () => {
     expect(countOf(() => screen.queryAllByText("Release"))).toBe(0);
     expect(countOf(() => screen.queryAllByText("Allocate & route shortage"))).toBe(0);
     expect(countOf(() => screen.queryAllByTestId("rgs-legacy-custody-queue"))).toBe(0);
+  });
+});
+
+describe("Core order conversion display", () => {
+  it("shows commercial quantity, whole packs, manufacturing kg and variance", async () => {
+    h.tables.order_items = [{ ...line, quantity: 2.4 }];
+    h.rpc.mockImplementation(async (fn) => ({ data: fn === "preview_rgs_order_conversion_v1" ? {
+      conversion_status: "CONFIRMED", commercial_quantity: 2.4, commercial_uom: "kg",
+      primary_pack_count: 5, manufacturing_quantity_kg: 2.5, rounding_variance_kg: 0.1,
+    } : null, error: null }));
+    render(<ReadyGoodsStore />);
+    await screen.findByText("2.4 kg");
+    expect(screen.queryByText("RGS Packs (Rounded Up)") !== null).toBe(true);
+    expect(screen.queryByText("2.5") !== null).toBe(true);
+    expect(screen.queryByText("0.1 kg") !== null).toBe(true);
+  });
+
+  it("keeps completed demand out of shortages without requesting a conversion", async () => {
+    h.tables.order_items = [{ ...line, actual_packed_qty: line.quantity }];
+    render(<ReadyGoodsStore />);
+    await screen.findByText("No RGS demand matches this queue.");
+    fireEvent.click(screen.getByRole("button", { name: "all" }));
+    await screen.findByText(/No remaining demand/);
+    expect(screen.queryByRole("alert") === null).toBe(true);
+    expect(screen.queryByRole("button", { name: /Allocate & route shortage/ }) === null).toBe(true);
+    expect(rpcCalls("preview_rgs_order_conversion_v1")).toBe(0);
+  });
+
+  it("explains missing product mapping and blocks allocation without a preview", async () => {
+    h.tables.order_items = [{ ...line, product_id: null, product: null }];
+    render(<ReadyGoodsStore />);
+    await screen.findByText(/This order line has no product mapping/);
+    expect(screen.queryByText("Product missing") !== null).toBe(true);
+    expect(allocationIsDisabled()).toBe(true);
+    expect(rpcCalls("preview_rgs_order_conversion_v1")).toBe(0);
+    expect(rpcCalls("reserve_rgs_stock")).toBe(0);
+  });
+
+  it("blocks allocation when the conversion request rejects", async () => {
+    h.rpc.mockImplementation((fn) => fn === "preview_rgs_order_conversion_v1"
+      ? Promise.reject(new Error("preview unavailable"))
+      : Promise.resolve({ data: null, error: null }));
+    render(<ReadyGoodsStore />);
+    await screen.findByText(/Core conversion is unavailable/);
+    expect(allocationIsDisabled()).toBe(true);
+    expect(rpcCalls("reserve_rgs_stock")).toBe(0);
+  });
+
+  it("blocks allocation when Core reports a missing pack weight", async () => {
+    h.rpc.mockImplementation(async (fn) => ({ data: fn === "preview_rgs_order_conversion_v1" ? {
+      conversion_status: "MISSING_PACK_WEIGHT", commercial_quantity: 10, commercial_uom: "kg",
+    } : null, error: null }));
+    render(<ReadyGoodsStore />);
+    await screen.findByText(/Primary pack weight \(kg\) is missing/);
+    expect(allocationIsDisabled()).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: /Allocate & route shortage/ }));
+    expect(rpcCalls("reserve_rgs_stock")).toBe(0);
   });
 });
