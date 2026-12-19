@@ -21,7 +21,6 @@
         "npm:@dnd-kit/sortable@10",
         "npm:@dnd-kit/utilities@^3.2.2",
         "npm:@eslint/js@^9.32.0",
-        "npm:@hookform/resolvers@^3.10.0",
         "npm:@playwright/test@^1.57.0",
         "npm:@radix-ui/react-accordion@^1.2.11",
         "npm:@radix-ui/react-alert-dialog@^1.1.14",
@@ -51,7 +50,6 @@
         "npm:@radix-ui/react-toggle@^1.1.9",
         "npm:@radix-ui/react-tooltip@^1.2.7",
         "npm:@supabase/supabase-js@^2.100.1",
-        "npm:@tailwindcss/typography@~0.5.16",
         "npm:@tanstack/react-query@^5.83.0",
         "npm:@testing-library/jest-dom@^6.6.0",
         "npm:@testing-library/react@16",
@@ -93,8 +91,7 @@
         "npm:typescript@^5.8.3",
         "npm:vaul@~0.9.9",
         "npm:vite@^5.4.19",
-        "npm:vitest@^3.2.4",
-        "npm:zod@^3.25.76"
+        "npm:vitest@^3.2.4"
       ]
     }
   }
