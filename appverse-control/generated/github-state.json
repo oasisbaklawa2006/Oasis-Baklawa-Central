@@ -1,7 +1,7 @@
 {
   "authority": "OBJECTIVE_GITHUB_EVIDENCE_ONLY",
   "clearance_warning": "This file MUST NOT autonomously mark ASM stages CLEARED.",
-  "generated_at": "2026-12-20T06:16:44Z",
+  "generated_at": "2026-12-20T12:29:24Z",
   "repositories": {
     "oasisbaklawa2006/Oasis-Baklawa-Central": {
       "access_status": "readable",
@@ -19,33 +19,12 @@
       "open_prs": [
         {
           "base": "main",
-          "combined_status": "PENDING",
+          "combined_status": "FAILURE",
           "draft": false,
           "head": "72a079d4fc26d9c766be7027774c2a69a8493849",
           "mergeable": "MERGEABLE",
           "number": 341,
           "status_checks": [
-            {
-              "conclusion": null,
-              "context": "quality",
-              "status": "IN_PROGRESS",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-ai-studio/actions/runs/50590124113/job/156102024461",
-              "type": "check_run"
-            },
-            {
-              "conclusion": null,
-              "context": "CodeQL",
-              "status": "IN_PROGRESS",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-ai-studio/actions/runs/50590124134/job/156102024851",
-              "type": "check_run"
-            },
-            {
-              "conclusion": null,
-              "context": "lint",
-              "status": "IN_PROGRESS",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-ai-studio/actions/runs/50590124116/job/156102024320",
-              "type": "check_run"
-            },
             {
               "conclusion": "SKIPPED",
               "context": "SonarQube (requires configured server)",
@@ -62,9 +41,30 @@
             },
             {
               "conclusion": "SUCCESS",
+              "context": "quality",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-ai-studio/actions/runs/50590124113/job/156102024461",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
               "context": "Enforce oasis-ai-studio repo ownership boundaries",
               "status": "COMPLETED",
               "target_url": "https://github.com/oasisbaklawa2006/oasis-ai-studio/actions/runs/50590124198/job/156102024500",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "CodeQL",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-ai-studio/actions/runs/50590124134/job/156102024851",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "lint",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-ai-studio/actions/runs/50590124116/job/156102024320",
               "type": "check_run"
             },
             {
@@ -82,16 +82,16 @@
               "type": "check_run"
             },
             {
-              "conclusion": null,
+              "conclusion": "SUCCESS",
               "context": "Reviewdog ESLint",
-              "status": "IN_PROGRESS",
+              "status": "COMPLETED",
               "target_url": "https://github.com/oasisbaklawa2006/oasis-ai-studio/actions/runs/50590124134/job/156102024792",
               "type": "check_run"
             },
             {
-              "conclusion": null,
+              "conclusion": "SUCCESS",
               "context": "Coverage, build and boundaries",
-              "status": "IN_PROGRESS",
+              "status": "COMPLETED",
               "target_url": "https://github.com/oasisbaklawa2006/oasis-ai-studio/actions/runs/50590124134/job/156102024861",
               "type": "check_run"
             },
@@ -103,24 +103,18 @@
               "type": "check_run"
             },
             {
-              "conclusion": null,
+              "conclusion": "SUCCESS",
               "context": "Knip debt inventory",
-              "status": "IN_PROGRESS",
+              "status": "COMPLETED",
               "target_url": "https://github.com/oasisbaklawa2006/oasis-ai-studio/actions/runs/50590124134/job/156102024869",
               "type": "check_run"
             },
             {
-              "conclusion": null,
+              "conclusion": "ACTION_REQUIRED",
               "context": "Codacy Static Code Analysis",
-              "status": "IN_PROGRESS",
+              "status": "COMPLETED",
               "target_url": "https://app.codacy.com/gh/oasisbaklawa2006/oasis-ai-studio/pull-requests/341",
               "type": "check_run"
-            },
-            {
-              "context": "Vercel",
-              "state": "PENDING",
-              "target_url": "https://vercel.com/oasisbaklawa2006-6222s-projects/oasis-ai-studio/8ADLfBan8mNfpHuSStbBrs58sBfT",
-              "type": "status_context"
             },
             {
               "conclusion": "NEUTRAL",
@@ -131,10 +125,23 @@
             },
             {
               "conclusion": "SUCCESS",
+              "context": "CodeQL",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-ai-studio/runs/156102380923",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
               "context": "Trivy",
               "status": "COMPLETED",
               "target_url": "https://github.com/oasisbaklawa2006/oasis-ai-studio/runs/156102104787",
               "type": "check_run"
+            },
+            {
+              "context": "Vercel",
+              "state": "SUCCESS",
+              "target_url": "https://vercel.com/oasisbaklawa2006-6222s-projects/oasis-ai-studio/8ADLfBan8mNfpHuSStbBrs58sBfT",
+              "type": "status_context"
             },
             {
               "conclusion": "SUCCESS",
@@ -151,7 +158,7 @@
             }
           ],
           "title": "feat(studio): UX / design-system sweep + P&A visual SOP + Core parity smoke",
-          "updated_at": "2026-12-20T06:15:42Z",
+          "updated_at": "2026-12-20T06:17:08Z",
           "url": "https://github.com/oasisbaklawa2006/oasis-ai-studio/pull/341"
         }
       ],
