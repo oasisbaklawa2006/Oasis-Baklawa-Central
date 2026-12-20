@@ -1,7 +1,7 @@
 {
   "authority": "OBJECTIVE_GITHUB_EVIDENCE_ONLY",
   "clearance_warning": "This file MUST NOT autonomously mark ASM stages CLEARED.",
-  "generated_at": "2026-12-20T00:55:21Z",
+  "generated_at": "2026-12-20T06:16:44Z",
   "repositories": {
     "oasisbaklawa2006/Oasis-Baklawa-Central": {
       "access_status": "readable",
@@ -15,17 +15,157 @@
       "access_status": "readable",
       "archived": false,
       "default_branch": "main",
-      "open_pr_count": 0,
-      "open_prs": [],
+      "open_pr_count": 1,
+      "open_prs": [
+        {
+          "base": "main",
+          "combined_status": "PENDING",
+          "draft": false,
+          "head": "72a079d4fc26d9c766be7027774c2a69a8493849",
+          "mergeable": "MERGEABLE",
+          "number": 341,
+          "status_checks": [
+            {
+              "conclusion": null,
+              "context": "quality",
+              "status": "IN_PROGRESS",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-ai-studio/actions/runs/50590124113/job/156102024461",
+              "type": "check_run"
+            },
+            {
+              "conclusion": null,
+              "context": "CodeQL",
+              "status": "IN_PROGRESS",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-ai-studio/actions/runs/50590124134/job/156102024851",
+              "type": "check_run"
+            },
+            {
+              "conclusion": null,
+              "context": "lint",
+              "status": "IN_PROGRESS",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-ai-studio/actions/runs/50590124116/job/156102024320",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SKIPPED",
+              "context": "SonarQube (requires configured server)",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-ai-studio/actions/runs/50590124781/job/156102028040",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Enforce oasis-supabase-core backend authority",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-ai-studio/actions/runs/50590124135/job/156102024740",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Enforce oasis-ai-studio repo ownership boundaries",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-ai-studio/actions/runs/50590124198/job/156102024500",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Semgrep Community",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-ai-studio/actions/runs/50590124134/job/156102024953",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Trivy filesystem",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-ai-studio/actions/runs/50590124134/job/156102024779",
+              "type": "check_run"
+            },
+            {
+              "conclusion": null,
+              "context": "Reviewdog ESLint",
+              "status": "IN_PROGRESS",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-ai-studio/actions/runs/50590124134/job/156102024792",
+              "type": "check_run"
+            },
+            {
+              "conclusion": null,
+              "context": "Coverage, build and boundaries",
+              "status": "IN_PROGRESS",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-ai-studio/actions/runs/50590124134/job/156102024861",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Biome changed files",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-ai-studio/actions/runs/50590124134/job/156102024544",
+              "type": "check_run"
+            },
+            {
+              "conclusion": null,
+              "context": "Knip debt inventory",
+              "status": "IN_PROGRESS",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-ai-studio/actions/runs/50590124134/job/156102024869",
+              "type": "check_run"
+            },
+            {
+              "conclusion": null,
+              "context": "Codacy Static Code Analysis",
+              "status": "IN_PROGRESS",
+              "target_url": "https://app.codacy.com/gh/oasisbaklawa2006/oasis-ai-studio/pull-requests/341",
+              "type": "check_run"
+            },
+            {
+              "context": "Vercel",
+              "state": "PENDING",
+              "target_url": "https://vercel.com/oasisbaklawa2006-6222s-projects/oasis-ai-studio/8ADLfBan8mNfpHuSStbBrs58sBfT",
+              "type": "status_context"
+            },
+            {
+              "conclusion": "NEUTRAL",
+              "context": "CodeRabbit",
+              "status": "COMPLETED",
+              "target_url": "https://coderabbit.ai?utm_source=cr_app&utm_medium=github",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Trivy",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-ai-studio/runs/156102104787",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Vercel Preview Comments",
+              "status": "COMPLETED",
+              "target_url": "https://vercel.com/github",
+              "type": "check_run"
+            },
+            {
+              "context": "security/snyk (oasisbaklawa2006)",
+              "state": "SUCCESS",
+              "target_url": "https://app.snyk.io/org/oasisbaklawa2006/pr-checks/ba727bfa-c5ee-4e33-962d-dc4b5f2aa8e8",
+              "type": "status_context"
+            }
+          ],
+          "title": "feat(studio): UX / design-system sweep + P&A visual SOP + Core parity smoke",
+          "updated_at": "2026-12-20T06:15:42Z",
+          "url": "https://github.com/oasisbaklawa2006/oasis-ai-studio/pull/341"
+        }
+      ],
       "readable": true
     },
     "oasisbaklawa2006/oasis-baklawa": {
-      "access_status": "readable",
-      "archived": false,
-      "default_branch": "main",
-      "open_pr_count": 0,
-      "open_prs": [],
-      "readable": true
+      "access_status": "unreadable_with_configured_token",
+      "archived": null,
+      "default_branch": null,
+      "detail": "GitHub returned NOT_FOUND or FORBIDDEN for the configured token. The repository may be private, renamed or deleted; this file makes no claim about its state.",
+      "error_class": "FORBIDDEN",
+      "open_pr_count": null,
+      "open_prs": null,
+      "readable": false
     },
     "oasisbaklawa2006/oasis-supabase-core": {
       "access_status": "readable",
@@ -44,5 +184,7 @@
       "readable": true
     }
   },
-  "unreadable_repositories": []
+  "unreadable_repositories": [
+    "oasisbaklawa2006/oasis-baklawa"
+  ]
 }
