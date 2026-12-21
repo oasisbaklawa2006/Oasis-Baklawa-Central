@@ -321,10 +321,7 @@ const AdminProducts = () => {
       const loadedVariants = (varData || []).map((v) => ({
         id: v.id,
         variant_name: v.variant_key,
-        price: 0,
-        moq: 1,
         sku: v.sku || "",
-        is_active: true,
       }));
 
       if (!shouldApplyLoadedProduct(generation, loadGenerationRef.current)) return;
@@ -1913,7 +1910,7 @@ const AdminProducts = () => {
                     >
                       <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${formData.enable_variants ? "translate-x-6" : "translate-x-1"}`} />
                     </button>
-                    <span className="text-[9px] text-muted-foreground">Define size/weight variants with individual pricing & MOQ</span>
+                    <span className="text-[9px] text-muted-foreground">Define variant names and SKUs. Pricing and MOQ are managed on the product.</span>
                   </div>
                   {formData.enable_variants && (
                     <VariantManager variants={productVariants} onChange={setProductVariants} />

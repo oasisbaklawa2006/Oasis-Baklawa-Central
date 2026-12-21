@@ -3,10 +3,7 @@ import { Plus, Trash2 } from "lucide-react";
 export interface ProductVariant {
   id?: string;
   variant_name: string;
-  price: number;
-  moq: number;
   sku: string;
-  is_active: boolean;
 }
 
 interface VariantManagerProps {
@@ -16,10 +13,10 @@ interface VariantManagerProps {
 
 const VariantManager = ({ variants, onChange }: VariantManagerProps) => {
   const addVariant = () => {
-    onChange([...variants, { variant_name: "", price: 0, moq: 1, sku: "", is_active: true }]);
+    onChange([...variants, { variant_name: "", sku: "" }]);
   };
 
-  const updateVariant = (index: number, field: keyof ProductVariant, value: any) => {
+  const updateVariant = (index: number, field: "variant_name" | "sku", value: string) => {
     onChange(variants.map((v, i) => (i === index ? { ...v, [field]: value } : v)));
   };
 
@@ -32,7 +29,7 @@ const VariantManager = ({ variants, onChange }: VariantManagerProps) => {
       {variants.map((v, idx) => (
         <div key={idx} className="bg-muted/20 p-3 rounded-lg border border-border">
           <div className="grid grid-cols-12 gap-2 items-end">
-            <div className="col-span-4">
+            <div className="col-span-6">
               <label className="block text-[9px] font-semibold text-muted-foreground uppercase mb-1">Variant Name *</label>
               <input
                 value={v.variant_name}
@@ -41,25 +38,7 @@ const VariantManager = ({ variants, onChange }: VariantManagerProps) => {
                 className="w-full bg-background border border-border rounded-md p-2 text-xs outline-none focus:ring-1 focus:ring-[#C5A059]"
               />
             </div>
-            <div className="col-span-2">
-              <label className="block text-[9px] font-semibold text-muted-foreground uppercase mb-1">Price (₹) *</label>
-              <input
-                type="number"
-                value={v.price || ""}
-                onChange={(e) => updateVariant(idx, "price", parseFloat(e.target.value) || 0)}
-                className="w-full bg-background border border-border rounded-md p-2 text-xs outline-none focus:ring-1 focus:ring-[#C5A059]"
-              />
-            </div>
-            <div className="col-span-2">
-              <label className="block text-[9px] font-semibold text-muted-foreground uppercase mb-1">MOQ</label>
-              <input
-                type="number"
-                value={v.moq || ""}
-                onChange={(e) => updateVariant(idx, "moq", parseInt(e.target.value) || 1)}
-                className="w-full bg-background border border-border rounded-md p-2 text-xs outline-none focus:ring-1 focus:ring-[#C5A059]"
-              />
-            </div>
-            <div className="col-span-3">
+            <div className="col-span-5">
               <label className="block text-[9px] font-semibold text-muted-foreground uppercase mb-1">SKU</label>
               <input
                 value={v.sku}
@@ -89,7 +68,7 @@ const VariantManager = ({ variants, onChange }: VariantManagerProps) => {
       </button>
       {variants.length > 0 && (
         <p className="text-[9px] text-muted-foreground">
-          {variants.length} variant(s) defined. Main price/MOQ fields are hidden when variants are active.
+          {variants.length} variant(s) defined. Variant names and SKUs are saved here.
         </p>
       )}
     </div>
