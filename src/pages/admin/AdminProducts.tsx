@@ -758,14 +758,15 @@ const AdminProducts = () => {
 
       // Save Variants
       if (productId) {
-        await supabase.from("product_variants").delete().eq("product_id", productId);
+        const savedProductId = productId;
+        await supabase.from("product_variants").delete().eq("product_id", savedProductId);
         if (formData.enable_variants && productVariants.length > 0) {
           const basisSku = (formData.sku || editingProduct?.sku || "UNKNOWN").trim() || "UNKNOWN";
           const variantRows = productVariants
             .filter((v: ProductVariant) => v.variant_name.trim())
             .map((v: ProductVariant) => ({
-              product_id: productId!,
-              basis_product_id: productId!,
+              product_id: savedProductId,
+              basis_product_id: savedProductId,
               basis_sku: basisSku,
               variant_key: v.variant_name.trim(),
               sku: (v.sku || basisSku).trim() || basisSku,
