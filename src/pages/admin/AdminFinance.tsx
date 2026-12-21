@@ -886,7 +886,6 @@ const AdminFinance = () => {
         .from("order_returns")
         .update({
           final_credit_value: creditValue,
-          loss_amount: lossAmount > 0 ? lossAmount : 0,
           original_value: productValue,
           admin_approval: true,
           status: "settled",

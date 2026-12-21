@@ -39,6 +39,7 @@ export const queueNotification = async (params: {
   }
 
   const payload: OutboxInsert = {
+    channel: "email",
     event_type: params.eventType,
     message_body: params.messageBody,
     recipient_phone: params.recipientPhone || null,

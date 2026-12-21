@@ -37,6 +37,10 @@ if [ -d "supabase/migrations" ]; then
   SCAN_PATHS+=("supabase/migrations")
 fi
 
+# Production-reflected generated types may name Core/AI-Studio tables Central does
+# not own; consuming the contract is allowed, reintroducing Studio UI/schema is not.
+GENERATED_TYPES_FILE="src/integrations/supabase/database.types.ts"
+
 violations=0
 
 # Supabase schema/migration authority belongs exclusively to
@@ -62,6 +66,9 @@ done
 
 for pattern in "${FORBIDDEN_PATTERNS[@]}"; do
   matches="$(grep -rIl --fixed-strings -- "$pattern" "${SCAN_PATHS[@]}" 2>/dev/null || true)"
+  if [ -n "$matches" ]; then
+    matches="$(echo "$matches" | grep -vFx "$GENERATED_TYPES_FILE" || true)"
+  fi
   if [ -n "$matches" ]; then
     echo "BOUNDARY VIOLATION: forbidden pattern \"$pattern\" found in:"
     echo "$matches" | sed 's/^/  /'

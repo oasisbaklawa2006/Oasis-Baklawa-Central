@@ -11,6 +11,10 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
+type RpcMockResult = { data: unknown; error: { message: string } | null };
+const rpcSpy = () => supabase.rpc as ReturnType<typeof vi.fn>;
+const fromSpy = () => supabase.from as ReturnType<typeof vi.fn>;
+
 const company = {
   id: "shadow-company-id",
   business_name: "Test Bakery (WhatsApp)",
@@ -26,7 +30,7 @@ let updateError: unknown;
 beforeEach(() => {
   vi.resetAllMocks();
   updateError = null;
-  vi.mocked(supabase.from).mockImplementation(() => {
+  fromSpy().mockImplementation(() => {
     const result = Promise.resolve({ data: [], error: null });
     const query = {
       select: vi.fn().mockReturnThis(),
@@ -39,7 +43,7 @@ beforeEach(() => {
       update: vi.fn(() => ({ eq: vi.fn().mockResolvedValue({ error: updateError }) })),
       then: result.then.bind(result),
     };
-    return query as unknown as ReturnType<typeof supabase.from>;
+    return query;
   });
 });
 afterEach(cleanup);
@@ -59,7 +63,7 @@ describe("WA-100 Shadow Client approval and draft handoff", () => {
     { name: "no application ID", data: null, error: null, message: "Client Governance did not return an application ID." },
     { name: "an empty application ID", data: "", error: null, message: "Client Governance did not return an application ID." },
   ])("does not announce success for $name", async ({ data, error, message }) => {
-    vi.mocked(supabase.rpc).mockResolvedValue({ data, error } as Awaited<ReturnType<typeof supabase.rpc>>);
+    rpcSpy().mockResolvedValue({ data, error } satisfies RpcMockResult);
     await openTriage();
     fireEvent.click(screen.getByRole("button", { name: "Queue Client for Approval" }));
 
@@ -72,9 +76,11 @@ describe("WA-100 Shadow Client approval and draft handoff", () => {
 
   it("queues the selected company and announces success only after the RPC returns an ID", async () => {
     let resolveRequest!: (value: unknown) => void;
-    vi.mocked(supabase.rpc).mockReturnValue(new Promise((resolve) => {
-      resolveRequest = resolve;
-    }) as unknown as ReturnType<typeof supabase.rpc>);
+    rpcSpy().mockReturnValue(
+      new Promise<RpcMockResult>((resolve) => {
+        resolveRequest = resolve;
+      }),
+    );
     await openTriage();
     expect(screen.getByRole("link", { name: "Operator Inbox" })).toHaveAttribute("href", "/admin/operator-inbox");
     expect(screen.getByText(/confirm the customer and order lines/)).toHaveTextContent("If only debug history is available");

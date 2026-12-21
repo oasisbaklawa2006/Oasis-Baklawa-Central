@@ -133,12 +133,12 @@ const PACKET_SELECT = `
       first_message_at,
       last_message_at,
       stitched_content,
-      whatsapp_contacts (
+      whatsapp_contacts!whatsapp_message_packets_contact_id_fkey (
         phone_number,
         customer_name,
         wa_contact_id
       ),
-      whatsapp_messages!fk_whatsapp_messages_packet_id!inner()
+      whatsapp_messages!fk_whatsapp_messages_packet_id!inner(id)
     `;
 
 type PacketSelectRow = {
@@ -179,7 +179,7 @@ export async function fetchPacketById(packetId: string, signal?: AbortSignal): P
   const { data, error } = await (signal ? query.abortSignal(signal) : query).maybeSingle();
 
   if (error) throw error;
-  return data ? mapPacketRow(data as PacketSelectRow) : null;
+  return data ? mapPacketRow(data as unknown as PacketSelectRow) : null;
 }
 
 /**
@@ -201,7 +201,7 @@ export async function fetchOpenPacketsPage(offset: number, limit: number, signal
   const { data, error } = await (signal ? query.abortSignal(signal) : query);
 
   if (error) throw error;
-  return (data ?? []).map((row) => mapPacketRow(row as PacketSelectRow));
+  return (data ?? []).map((row) => mapPacketRow(row as unknown as PacketSelectRow));
 }
 
 /** Append-only merge that keeps prior order and drops duplicates already present (by id). */
