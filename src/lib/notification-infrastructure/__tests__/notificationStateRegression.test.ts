@@ -10,6 +10,7 @@ import {
 import { assertRecipientIsolation, inboxScopeMatchesRow } from "../recipientScope";
 import { projectOutboxRows } from "../outboxDeliveryView";
 import { adviseOutboxRetry } from "../retryDelegation";
+import { outboxTestRow } from "./outboxTestFixtures";
 
 /**
  * Synthetic regression matrix for Point21 read/delivery state.
@@ -128,18 +129,19 @@ describe("Point21 synthetic regression — outbox delivery state", () => {
       expect(normalizeOutboxDeliveryState({ status, sent_at })).toBe(deliveryState);
       expect(hasProviderDeliveryEvidence({ status, sent_at })).toBe(evident);
 
-      const projected = projectOutboxDelivery({
-        id: "syn-outbox",
-        event_type: "advance_requested",
-        message_body: "synthetic outbox",
-        recipient_email: "buyer@example.com",
-        recipient_phone: null,
-        priority: "high",
-        status,
-        sent_at,
-        error_log: status === "failed" ? "provider_timeout" : null,
-        created_at: "2026-09-06T10:00:00Z",
-      });
+      const projected = projectOutboxDelivery(
+        outboxTestRow({
+          id: "syn-outbox",
+          event_type: "advance_requested",
+          message_body: "synthetic outbox",
+          recipient_email: "buyer@example.com",
+          priority: "high",
+          status,
+          sent_at,
+          error_log: status === "failed" ? "provider_timeout" : null,
+          created_at: "2026-09-06T10:00:00Z",
+        }),
+      );
       expect(projected.deliveryState).toBe(deliveryState);
       expect(projected.providerDeliveryEvident).toBe(evident);
       expect(outboxDeliveryLabel(projected)).toBe(label);
@@ -147,18 +149,17 @@ describe("Point21 synthetic regression — outbox delivery state", () => {
   );
 
   it("regression: invoke-only success without sent_at must not increment processed count semantics", () => {
-    const invokeOnlySuccess = projectOutboxDelivery({
-      id: "o-invoke-only",
-      event_type: "wallet_credited",
-      message_body: "edge invoke returned 200",
-      recipient_email: "a@b.com",
-      recipient_phone: null,
-      priority: "normal",
-      status: "sent",
-      sent_at: null,
-      error_log: null,
-      created_at: "2026-09-06T10:00:00Z",
-    });
+    const invokeOnlySuccess = projectOutboxDelivery(
+      outboxTestRow({
+        id: "o-invoke-only",
+        event_type: "wallet_credited",
+        message_body: "edge invoke returned 200",
+        recipient_email: "a@b.com",
+        status: "sent",
+        sent_at: null,
+        created_at: "2026-09-06T10:00:00Z",
+      }),
+    );
     expect(invokeOnlySuccess.providerDeliveryEvident).toBe(false);
     expect(hasProviderDeliveryEvidence({ status: "sent", sent_at: null })).toBe(false);
     expect(adviseOutboxRetry(invokeOnlySuccess).action).toBe("none");
@@ -166,30 +167,24 @@ describe("Point21 synthetic regression — outbox delivery state", () => {
 
   it("regression: admin outbox projection batch preserves evidence rules", () => {
     const rows = projectOutboxRows([
-      {
+      outboxTestRow({
         id: "1",
         event_type: "a",
         message_body: "m1",
         recipient_email: "a@b.com",
-        recipient_phone: null,
-        priority: "normal",
         status: "sent",
         sent_at: "2026-09-06T10:00:00Z",
-        error_log: null,
         created_at: "2026-09-06T09:00:00Z",
-      },
-      {
+      }),
+      outboxTestRow({
         id: "2",
         event_type: "b",
         message_body: "m2",
         recipient_email: "c@d.com",
-        recipient_phone: null,
-        priority: "normal",
         status: "sent",
         sent_at: null,
-        error_log: null,
         created_at: "2026-09-06T09:01:00Z",
-      },
+      }),
     ]);
     expect(rows[0].providerDeliveryEvident).toBe(true);
     expect(rows[1].providerDeliveryEvident).toBe(false);

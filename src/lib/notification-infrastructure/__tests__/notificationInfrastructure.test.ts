@@ -11,6 +11,7 @@ import {
 import { assertRecipientIsolation, inboxScopeMatchesRow, resolveInboxRecipientScope } from "../recipientScope";
 import { adviseOutboxRetry, POINT24_RETRY_AUTHORITY } from "../retryDelegation";
 import { validateNotifyEventParams } from "../notifyEventValidation";
+import { outboxTestRow } from "./outboxTestFixtures";
 
 describe("notification infrastructure contract (Point21)", () => {
   const scope = { userId: "user-1", companyId: "company-1" };
@@ -90,18 +91,16 @@ describe("notification infrastructure contract (Point21)", () => {
     });
 
     it("labels outbox without false delivery claim", () => {
-      const pending = projectOutboxDelivery({
-        id: "o1",
-        event_type: "wallet_credited",
-        message_body: "credited",
-        recipient_email: "a@b.com",
-        recipient_phone: null,
-        priority: "normal",
-        status: "sent",
-        sent_at: null,
-        error_log: null,
-        created_at: "2026-01-01",
-      });
+      const pending = projectOutboxDelivery(
+        outboxTestRow({
+          id: "o1",
+          event_type: "wallet_credited",
+          message_body: "credited",
+          recipient_email: "a@b.com",
+          status: "sent",
+          sent_at: null,
+        }),
+      );
       expect(pending.providerDeliveryEvident).toBe(false);
       expect(outboxDeliveryLabel(pending)).toBe("pending");
     });
@@ -109,18 +108,19 @@ describe("notification infrastructure contract (Point21)", () => {
 
   describe("retry delegation (Point24)", () => {
     it("delegates failed rows to Core retry authority", () => {
-      const failed = projectOutboxDelivery({
-        id: "o2",
-        event_type: "x",
-        message_body: "m",
-        recipient_email: null,
-        recipient_phone: null,
-        priority: "normal",
-        status: "failed",
-        sent_at: null,
-        error_log: "provider error",
-        created_at: null,
-      });
+      const failed = projectOutboxDelivery(
+        outboxTestRow({
+          id: "o2",
+          event_type: "x",
+          message_body: "m",
+          recipient_email: null,
+          recipient_phone: null,
+          status: "failed",
+          sent_at: null,
+          error_log: "provider error",
+          created_at: null,
+        }),
+      );
       expect(adviseOutboxRetry(failed)).toEqual({
         action: "delegate_point24",
         reason: "failed_outbox_requires_core_retry_or_dead_letter_policy",
@@ -129,18 +129,18 @@ describe("notification infrastructure contract (Point21)", () => {
     });
 
     it("does not retry evidenced delivery", () => {
-      const sent = projectOutboxDelivery({
-        id: "o3",
-        event_type: "x",
-        message_body: "m",
-        recipient_email: "a@b.com",
-        recipient_phone: null,
-        priority: "normal",
-        status: "sent",
-        sent_at: "2026-01-01T00:00:00Z",
-        error_log: null,
-        created_at: null,
-      });
+      const sent = projectOutboxDelivery(
+        outboxTestRow({
+          id: "o3",
+          event_type: "x",
+          message_body: "m",
+          recipient_email: "a@b.com",
+          status: "sent",
+          sent_at: "2026-01-01T00:00:00Z",
+          error_log: null,
+          created_at: null,
+        }),
+      );
       expect(adviseOutboxRetry(sent).action).toBe("none");
     });
   });

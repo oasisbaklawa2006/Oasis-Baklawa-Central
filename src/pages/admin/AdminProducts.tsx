@@ -320,11 +320,11 @@ const AdminProducts = () => {
         .order("created_at");
       const loadedVariants = (varData || []).map((v) => ({
         id: v.id,
-        variant_name: v.variant_name,
-        price: v.price,
-        moq: v.moq,
+        variant_name: v.variant_key,
+        price: 0,
+        moq: 1,
         sku: v.sku || "",
-        is_active: v.is_active,
+        is_active: true,
       }));
 
       if (!shouldApplyLoadedProduct(generation, loadGenerationRef.current)) return;
@@ -760,15 +760,15 @@ const AdminProducts = () => {
       if (productId) {
         await supabase.from("product_variants").delete().eq("product_id", productId);
         if (formData.enable_variants && productVariants.length > 0) {
+          const basisSku = (formData.sku || editingProduct?.sku || "UNKNOWN").trim() || "UNKNOWN";
           const variantRows = productVariants
             .filter((v: ProductVariant) => v.variant_name.trim())
             .map((v: ProductVariant) => ({
               product_id: productId!,
-              variant_name: v.variant_name,
-              price: v.price || 0,
-              moq: v.moq || 1,
-              sku: v.sku || null,
-              is_active: v.is_active ?? true,
+              basis_product_id: productId!,
+              basis_sku: basisSku,
+              variant_key: v.variant_name.trim(),
+              sku: (v.sku || basisSku).trim() || basisSku,
             }));
           if (variantRows.length > 0) {
             await supabase.from("product_variants").insert(variantRows);
