@@ -73,12 +73,21 @@ export async function findOperatorInboxSourcePackets(
   const byId = new Map(contacts.map((c) => [c.id, c]));
   const { data, error } = await supabase
     .from("whatsapp_message_packets")
-    .select("id,contact_id,status,last_message_at,whatsapp_messages!fk_whatsapp_messages_packet_id!inner()")
+    .select(
+      "id,contact_id,status,last_message_at,whatsapp_messages!fk_whatsapp_messages_packet_id!inner(id)",
+    )
     .in("contact_id", [...byId.keys()])
     .order("last_message_at", { ascending: false })
     .limit(MAX_MATCHES);
   if (error) throw error;
-  return (data ?? []).map((row) => {
+  type PacketLookupRow = {
+    id: string;
+    contact_id: string;
+    status: string;
+    last_message_at: string | null;
+  };
+  const packetRows = (data ?? []) as unknown as PacketLookupRow[];
+  return packetRows.map((row) => {
     const contact = byId.get(row.contact_id);
     return {
       id: row.id,
