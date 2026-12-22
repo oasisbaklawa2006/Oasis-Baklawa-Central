@@ -29,7 +29,7 @@ type CustomerAppFunctions = {
   customer_order_finance_facts_v1: { Args: { p_order_id: string }; Returns: Json }
   get_sales_order_pi_final_payment_request_v1: { Args: { p_order_id: string }; Returns: Json }
   customer_proforma_invoice_facts_v1: { Args: never; Returns: { pi_id: string; customer_visible_pi_number: string | null; order_id: string; order_number: string; commercial_version_id: string; commercial_version_number: number; status: string; issued_at: string | null; frozen_customer_total: number | null; created_at: string }[] }
-  customer_documents_v1: { Args: never; Returns: { document_type: string; document_id: string; document_number: string | null; order_id: string; order_number: string; commercial_version_id: string | null; status: string; issued_at: string | null; customer_total: number | null; availability_state: string }[] }
+  customer_documents_v1: { Args: never; Returns: { document_type: string; document_id: string; document_number: string | null; order_id: string; order_number: string; commercial_version_id: string | null; status: string | null; issued_at: string | null; customer_total: number | null; availability_state: string | null; download_grant_url: string | null }[] }
   customer_statement_v1: { Args: never; Returns: Json }
   customer_product_favourites_v1: { Args: never; Returns: { product_id: string; created_at: string }[] }
   set_customer_product_favourite_v1: { Args: { p_product_id: string; p_is_favourite: boolean }; Returns: { product_id: string; is_favourite: boolean }[] }

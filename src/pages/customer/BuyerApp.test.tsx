@@ -506,9 +506,9 @@ describe("Buyer App governed commercial handoff", () => {
 
   it("maps issued, preparing and unavailable documents without fabricating files", async () => {
     buyerMock.documents.mockResolvedValue([
-      { document_type: "SALES_ORDER", document_id: "so-doc", document_number: "SO2026/09-0001", order_id: "order-1", order_number: "SO2026/09-0001", commercial_version_id: "version-2", status: "ISSUED", issued_at: "2026-09-01T00:00:00.000Z", customer_total: 18750, availability_state: "issued" },
-      { document_type: "FINAL_INVOICE", document_id: "invoice-doc", document_number: null, order_id: "order-1", order_number: "SO2026/09-0001", commercial_version_id: "version-2", status: "PREPARING", issued_at: null, customer_total: null, availability_state: "preparing" },
-      { document_type: "PROFORMA_INVOICE", document_id: "pi-doc", document_number: null, order_id: "order-1", order_number: "SO2026/09-0001", commercial_version_id: "version-2", status: "UNAVAILABLE", issued_at: null, customer_total: null, availability_state: "unavailable" },
+      { document_type: "SALES_ORDER", document_id: "so-doc", document_number: "SO2026/09-0001", order_id: "order-1", order_number: "SO2026/09-0001", commercial_version_id: "version-2", status: "ISSUED", issued_at: "2026-09-01T00:00:00.000Z", customer_total: 18750, availability_state: "issued", download_grant_url: null },
+      { document_type: "FINAL_INVOICE", document_id: "invoice-doc", document_number: null, order_id: "order-1", order_number: "SO2026/09-0001", commercial_version_id: "version-2", status: "PREPARING", issued_at: null, customer_total: null, availability_state: "preparing", download_grant_url: null },
+      { document_type: "PROFORMA_INVOICE", document_id: "pi-doc", document_number: null, order_id: "order-1", order_number: "SO2026/09-0001", commercial_version_id: "version-2", status: "UNAVAILABLE", issued_at: null, customer_total: null, availability_state: "unavailable", download_grant_url: null },
     ]);
     render(<MemoryRouter initialEntries={["/buyer/documents"]}><BuyerApp /></MemoryRouter>);
     expect(await screen.findByText("Reference SO2026/09-0001 is available.")).toBeTruthy();
@@ -526,8 +526,8 @@ describe("Buyer App governed commercial handoff", () => {
       { pi_id: "pi-2", customer_visible_pi_number: "PI2026/09-0002", order_id: "order-2", order_number: "SO2026/09-0002", commercial_version_id: "version-1", commercial_version_number: 1, status: "ISSUED", issued_at: "2026-09-01T00:00:00.000Z", frozen_customer_total: 25000, created_at: "2026-09-01T00:00:00.000Z" },
     ]);
     buyerMock.documents.mockResolvedValue([
-      { document_type: "SALES_ORDER", document_id: "so-doc-1", document_number: "SO2026/09-0001", order_id: "order-1", order_number: "SO2026/09-0001", commercial_version_id: "version-1", status: "ISSUED", issued_at: "2026-09-01T00:00:00.000Z", customer_total: 12500, availability_state: "issued" },
-      { document_type: "SALES_ORDER", document_id: "so-doc-2", document_number: "SO2026/09-0002", order_id: "order-2", order_number: "SO2026/09-0002", commercial_version_id: "version-1", status: "ISSUED", issued_at: "2026-09-01T00:00:00.000Z", customer_total: 25000, availability_state: "issued" },
+      { document_type: "SALES_ORDER", document_id: "so-doc-1", document_number: "SO2026/09-0001", order_id: "order-1", order_number: "SO2026/09-0001", commercial_version_id: "version-1", status: "ISSUED", issued_at: "2026-09-01T00:00:00.000Z", customer_total: 12500, availability_state: "issued", download_grant_url: null },
+      { document_type: "SALES_ORDER", document_id: "so-doc-2", document_number: "SO2026/09-0002", order_id: "order-2", order_number: "SO2026/09-0002", commercial_version_id: "version-1", status: "ISSUED", issued_at: "2026-09-01T00:00:00.000Z", customer_total: 25000, availability_state: "issued", download_grant_url: null },
     ]);
     render(<MemoryRouter initialEntries={["/buyer/documents"]}><BuyerApp /></MemoryRouter>);
 
