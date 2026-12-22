@@ -50,7 +50,10 @@ Central's active source or migrations reintroduce any of the following:
 
 The script only scans `src/` and `supabase/migrations/` (if present) — it
 does not scan `docs/`, since this document necessarily names the forbidden
-terms it is guarding against.
+terms it is guarding against. It also excludes
+`src/integrations/supabase/database.types.ts` from forbidden-pattern matching:
+that file is a **read-only Production type mirror** and may name Core-owned
+tables (including catalogue AI-Studio draft/audit) without Central owning them.
 
 ## If you hit this guardrail
 

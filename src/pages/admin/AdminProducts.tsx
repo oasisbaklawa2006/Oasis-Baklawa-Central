@@ -320,11 +320,8 @@ const AdminProducts = () => {
         .order("created_at");
       const loadedVariants = (varData || []).map((v) => ({
         id: v.id,
-        variant_name: v.variant_name,
-        price: v.price,
-        moq: v.moq,
+        variant_name: v.variant_key,
         sku: v.sku || "",
-        is_active: v.is_active,
       }));
 
       if (!shouldApplyLoadedProduct(generation, loadGenerationRef.current)) return;
@@ -758,17 +755,18 @@ const AdminProducts = () => {
 
       // Save Variants
       if (productId) {
-        await supabase.from("product_variants").delete().eq("product_id", productId);
+        const savedProductId = productId;
+        await supabase.from("product_variants").delete().eq("product_id", savedProductId);
         if (formData.enable_variants && productVariants.length > 0) {
+          const basisSku = (formData.sku || editingProduct?.sku || "UNKNOWN").trim() || "UNKNOWN";
           const variantRows = productVariants
             .filter((v: ProductVariant) => v.variant_name.trim())
             .map((v: ProductVariant) => ({
-              product_id: productId!,
-              variant_name: v.variant_name,
-              price: v.price || 0,
-              moq: v.moq || 1,
-              sku: v.sku || null,
-              is_active: v.is_active ?? true,
+              product_id: savedProductId,
+              basis_product_id: savedProductId,
+              basis_sku: basisSku,
+              variant_key: v.variant_name.trim(),
+              sku: (v.sku || basisSku).trim() || basisSku,
             }));
           if (variantRows.length > 0) {
             await supabase.from("product_variants").insert(variantRows);
@@ -1912,7 +1910,7 @@ const AdminProducts = () => {
                     >
                       <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${formData.enable_variants ? "translate-x-6" : "translate-x-1"}`} />
                     </button>
-                    <span className="text-[9px] text-muted-foreground">Define size/weight variants with individual pricing & MOQ</span>
+                    <span className="text-[9px] text-muted-foreground">Define variant names and SKUs. Pricing and MOQ are managed on the product.</span>
                   </div>
                   {formData.enable_variants && (
                     <VariantManager variants={productVariants} onChange={setProductVariants} />

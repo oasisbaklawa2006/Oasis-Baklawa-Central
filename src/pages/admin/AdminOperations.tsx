@@ -234,7 +234,12 @@ const AdminOperations = () => {
     try {
       const { data: orderData, error: orderError } = await supabase
         .from("orders")
-        .insert({ status: "in_production", sales_order_value: 0 })
+        .insert({
+          status: "in_production",
+          sales_order_value: 0,
+          order_number: `OPS-TASK-${Date.now()}`,
+          order_origin: "central_operations",
+        })
         .select("id")
         .single();
 

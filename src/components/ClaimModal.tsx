@@ -49,7 +49,19 @@ const ClaimModal = ({ open, onClose, orderId, dispatchDate }: Props) => {
     const now = new Date();
     const routed = routeDepartment(issueType);
 
+    const { data: orderRow, error: orderLookupError } = await supabase
+      .from("orders")
+      .select("company_id")
+      .eq("id", orderId)
+      .maybeSingle();
+    if (orderLookupError || !orderRow?.company_id) {
+      setLoading(false);
+      toast.error("Could not resolve company for this order.");
+      return;
+    }
+
     const { error } = await supabase.from("support_tickets").insert({
+      company_id: orderRow.company_id,
       order_id: orderId,
       issue_type: issueType,
       description: description || "No description provided",

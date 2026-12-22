@@ -79,8 +79,8 @@ describe("fetchOpenPacketsPage", () => {
 
     expect(chain.select).toHaveBeenCalledTimes(1);
     const packetSelect = String(chain.select.mock.calls[0]?.[0] ?? "");
-    expect(packetSelect).toContain("whatsapp_messages!fk_whatsapp_messages_packet_id!inner()");
-    expect(packetSelect).not.toContain("whatsapp_messages!fk_whatsapp_messages_packet_id!inner (\n        id");
+    expect(packetSelect).toContain("whatsapp_messages!fk_whatsapp_messages_packet_id!inner(id)");
+    expect(packetSelect).toContain("whatsapp_contacts!whatsapp_message_packets_contact_id_fkey");
   });
 
   it("pages beyond the initial window using the same bounded page size", async () => {
@@ -127,7 +127,7 @@ describe("fetchPacketById", () => {
     expect(fromMock).toHaveBeenCalledWith("whatsapp_message_packets");
     expect(eq).toHaveBeenCalledWith("id", "packet-1");
     expect(String(select.mock.calls[0]?.[0] ?? "")).toContain(
-      "whatsapp_messages!fk_whatsapp_messages_packet_id!inner()",
+      "whatsapp_messages!fk_whatsapp_messages_packet_id!inner(id)",
     );
     expect(result?.id).toBe("packet-1");
   });
