@@ -349,6 +349,8 @@ export type BuyerDocument = {
   issued_at: string | null;
   customer_total: number | null;
   availability_state: string | null;
+  /** Relative authenticated Storage route when Core issues a download grant; null when withheld. */
+  download_grant_url: string | null;
 };
 
 export type BuyerStatementEntry = {
