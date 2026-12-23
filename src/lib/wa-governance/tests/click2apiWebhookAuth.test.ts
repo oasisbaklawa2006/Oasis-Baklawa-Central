@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authenticateClick2ApiWebhook } from "@/lib/wa-governance/edge-pure/click2apiWebhookAuth";
+import { authenticateClick2ApiWebhook } from "../../../../supabase/functions/_shared/click2apiWebhookAuth";
 
 const secret = "staging-contract-token";
 

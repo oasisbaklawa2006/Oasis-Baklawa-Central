@@ -1,5 +1,10 @@
-// Pure stitching-window helpers formerly mirrored under supabase/functions/_shared.
-// Central no longer hosts Core edge sources; Vitest imports this copy for regression.
+// supabase/functions/_shared/whatsappStitchingWindow.ts
+// Pure, side-effect-free grouping/window logic for the WhatsApp message stitcher.
+// Deliberately has zero Deno-specific imports (no `Deno.*`, no URL imports) so this
+// same file can be imported both by the Deno edge function
+// (../whatsapp-message-stitcher/index.ts) and by the Vitest suite under src/ via a
+// relative path, giving the core packet-grouping algorithm real, CI-run test coverage
+// without duplicating the logic.
 
 export interface StitchableMessage {
   id: string;
@@ -20,6 +25,12 @@ export interface ContactStitchingGroups<T extends StitchableMessage = Stitchable
   groups: StitchingWindowGroup<T>[];
 }
 
+/**
+ * Group inbound raw rows by contact, then split each contact's messages into
+ * time-window groups. A new group starts whenever the gap since the previous
+ * message in the running group exceeds `windowSeconds`. Input must already be
+ * sorted by `created_at` ascending (callers query with that order).
+ */
 export function groupMessagesByStitchingWindow<T extends StitchableMessage>(
   unstitchedMessages: T[],
   windowSeconds: number,
@@ -78,6 +89,14 @@ export function groupMessagesByStitchingWindow<T extends StitchableMessage>(
   return packetsByContact;
 }
 
+/**
+ * Whether a new message batch starting at `newEarliestMessageAt` may extend an
+ * existing open packet whose most recent fragment landed at `existingLastMessageAt`.
+ * A negative gap (new message timestamped before the packet's last fragment — e.g.
+ * an out-of-order/delayed webhook delivery) is treated as NOT appendable so a
+ * late-arriving event cannot silently rewrite an already-closed window; it is
+ * still accounted for by falling back to a new packet, never dropped.
+ */
 export function isWithinAppendWindow(
   existingLastMessageAt: string,
   newEarliestMessageAt: string,
@@ -89,10 +108,23 @@ export function isWithinAppendWindow(
 }
 
 export interface DuplicatePartitionResult<T extends StitchableMessage> {
+  /** First-seen occurrence of each provider_message_id, in original order — these count as real fragments. */
   primary: T[];
+  /**
+   * Later occurrences sharing a provider_message_id already seen (webhook retry /
+   * duplicate delivery). Still explicitly accounted for by the caller (linked to the
+   * same packet as their primary twin) — never silently dropped, never double-counted
+   * as a second fragment or a second packet.
+   */
   duplicates: T[];
 }
 
+/**
+ * Deterministic duplicate/retry suppression: a provider webhook retry (or a
+ * genuinely duplicated delivery) re-inserts a row with the SAME provider_message_id.
+ * Messages without a provider_message_id are never considered duplicates of
+ * anything (nothing to key on) and always pass through as primary.
+ */
 export function partitionDuplicateProviderMessages<T extends StitchableMessage>(
   messages: T[],
 ): DuplicatePartitionResult<T> {
@@ -117,6 +149,7 @@ export function partitionDuplicateProviderMessages<T extends StitchableMessage>(
   return { primary, duplicates };
 }
 
+/** Deterministic stitched-text join used both for new packets and appends. */
 export function stitchedTextFor(messages: Pick<StitchableMessage, "content">[]): string {
   return messages
     .map((m) => String(m.content ?? "").trim())
@@ -129,6 +162,7 @@ export function mergeStitchedText(priorText: string | undefined | null, addition
   return [priorText ?? "", additionalText].filter(Boolean).join("\n");
 }
 
+/** Quarantine rows missing contact authority instead of aborting an entire stitcher batch. */
 export function partitionUnstitchedByContactAuthority<T extends { id: string; contact_id: string | null | undefined }>(
   messages: T[],
 ): { stitchable: T[]; rejectedIds: string[] } {

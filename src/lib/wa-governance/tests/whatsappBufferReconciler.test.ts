@@ -6,7 +6,7 @@ import {
   normalizeSenderPhoneLast10,
   pickIdleSenders,
   to91FromSenderLast10,
-} from "@/lib/wa-governance/edge-pure/whatsappBufferReconcilerPure";
+} from "../../../../supabase/functions/_shared/whatsappBufferReconcilerPure";
 
 describe("whatsappBufferReconciler", () => {
   it("normalizes sender phones for governed contact lookup", () => {
@@ -55,11 +55,18 @@ describe("whatsappBufferReconciler", () => {
     expect(earliestCreatedAtBySender(rows).get("9891162212")).toBe("2026-09-13T12:00:00.000Z");
   });
 
-  it("no longer mirrors the reconciler edge implementation in Central (Core-owned)", async () => {
-    const { existsSync } = await import("node:fs");
+  it("documents governed buffer flush only after a packet in the pending-row window is set (no order writes)", async () => {
+    const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
-    expect(
-      existsSync(join(import.meta.dirname, "../../../../supabase/functions/_shared/whatsappBufferReconciler.ts")),
-    ).toBe(false);
+    const dbSource = readFileSync(
+      join(import.meta.dirname, "../../../../supabase/functions/_shared/whatsappBufferReconciler.ts"),
+      "utf8",
+    );
+    expect(dbSource).toContain("senderHasStitchedPacket");
+    expect(dbSource).toContain("earliestCreatedAtBySender");
+    expect(dbSource).toContain('.gte("created_at", sinceIso)');
+    expect(dbSource).toContain('bundle_status: "flushed"');
+    expect(dbSource).not.toMatch(/\.from\(\s*["']orders["']\s*\)/);
+    expect(dbSource).not.toMatch(/\.from\(\s*["']suggested_orders["']\s*\)/);
   });
 });

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -37,8 +37,39 @@ describe("WhatsApp canonical safety boundary", () => {
     expect(readRepoFile(path)).toContain("Central Pool promotion is retired");
   });
 
-  it("does not host stale Banyan or webhook edge sources in Central", () => {
-    expect(existsSync(join(REPO_ROOT, "supabase/functions/banyan-central-parser"))).toBe(false);
-    expect(existsSync(join(REPO_ROOT, "supabase/functions/whatsapp-webhook"))).toBe(false);
+  it("stops Banyan before its retained legacy lifecycle can execute", () => {
+    const parser = readRepoFile("supabase/functions/banyan-central-parser/index.ts");
+    const marker = parser.indexOf("WA_CANONICAL_RETIREMENT");
+    const unreachableLegacy = parser.indexOf("/* c8 ignore start");
+    const liveHandler = parser.slice(0, unreachableLegacy);
+
+    expect(marker).toBeGreaterThan(-1);
+    expect(unreachableLegacy).toBeGreaterThan(marker);
+    expect(liveHandler).toContain("whatsapp-message-stitcher");
+    expect(liveHandler).toContain("retired_banyan_ai");
+    expect(liveHandler).not.toContain("status: 410");
+    expect(liveHandler).not.toMatch(/\.from\(\s*["']suggested_orders["']\s*\)/);
+    expect(liveHandler).not.toMatch(/\.from\(\s*["']shadow_clients["']\s*\)/);
+    expect(parser.slice(unreachableLegacy)).toMatch(/\.from\(\s*["']suggested_orders["']\s*\)/);
+  });
+
+  it("requires a trusted service-role caller before Banyan forwards recovery to the stitcher", () => {
+    const parser = readRepoFile("supabase/functions/banyan-central-parser/index.ts");
+    const unreachableLegacy = parser.indexOf("/* c8 ignore start");
+    const liveHandler = parser.slice(0, unreachableLegacy);
+    const authCheck = liveHandler.indexOf('(req.headers.get("Authorization") ?? "") !== `Bearer ${serviceKey}`');
+    const stitcherFetch = liveHandler.indexOf("/functions/v1/whatsapp-message-stitcher");
+
+    expect(authCheck).toBeGreaterThan(-1);
+    expect(stitcherFetch).toBeGreaterThan(authCheck);
+    expect(liveHandler).toContain('error: "Trusted parser caller required"');
+    expect(liveHandler).toContain("status: 401");
+  });
+
+  it("keeps webhook ingress incapable of creating shadow companies", () => {
+    const webhook = readRepoFile("supabase/functions/whatsapp-webhook/index.ts");
+    expect(webhook).not.toContain("shadowName");
+    expect(webhook).not.toMatch(/\.from\(["']companies["']\)/);
+    expect(webhook).not.toMatch(/from\(["']companies["']\)[\s\S]*?\.insert\(/);
   });
 });

@@ -12,7 +12,7 @@ import {
   partitionUnstitchedByContactAuthority,
   stitchedTextFor,
   type StitchableMessage,
-} from "@/lib/wa-governance/edge-pure/whatsappStitchingWindow";
+} from "../../../../supabase/functions/_shared/whatsappStitchingWindow";
 
 function msg(
   id: string,

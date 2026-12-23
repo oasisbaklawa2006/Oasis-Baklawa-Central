@@ -38,29 +38,6 @@ is_core_owned_path() {
   esac
 }
 
-# F-01 / K04: allow deleting stale Central copies of Core-owned edge functions only.
-is_retired_stale_central_edge_copy_path() {
-  case "$1" in
-    supabase/functions/banyan-central-parser/*|supabase/functions/oasis-ai-chat/*|\
-    supabase/functions/generate-product-attributes/*|supabase/functions/notify-event/*|\
-    supabase/functions/whatsapp-*/*|supabase/functions/send-whatsapp/*|\
-    supabase/functions/send-whatsapp-automation/*|\
-    supabase/functions/_shared/whatsapp*|supabase/functions/_shared/wa-governance/*|\
-    supabase/functions/_shared/click2apiWebhookAuth.ts)
-      return 0
-      ;;
-    *)
-      return 1
-      ;;
-  esac
-}
-
-allows_retired_edge_copy_change() {
-  local status="$1"
-  local path="$2"
-  [[ "$status" == D ]] && is_retired_stale_central_edge_copy_path "$path"
-}
-
 is_guard_artifact_path() {
   case "$1" in
     .github/workflows/core-backend-authority.yml|\
@@ -129,9 +106,6 @@ process_diff_records() {
         ;;
       *)
         if is_core_owned_path "$path1"; then
-          if allows_retired_edge_copy_change "$status" "$path1"; then
-            continue
-          fi
           violations+=("$status $path1")
         fi
         ;;
