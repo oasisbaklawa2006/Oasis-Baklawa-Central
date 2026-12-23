@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { assertMutationPersisted } from "@/lib/supabaseMutationGuard";
 import { Loader2, Save, Plus, AlertTriangle, ShieldAlert } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -50,13 +51,17 @@ const AdminMOQ = () => {
 
   const handleToggleActive = async (rule: MOQRule) => {
     setSaving(rule.id);
-    const { error } = await supabase.from("moq_rules").update({ is_active: !rule.is_active }).eq("id", rule.id);
-
-    if (error) {
-      toast.error("Failed to update rule status.");
-    } else {
+    try {
+      const updateResult = await supabase
+        .from("moq_rules")
+        .update({ is_active: !rule.is_active })
+        .eq("id", rule.id)
+        .select("id");
+      assertMutationPersisted("update", updateResult, "MOQ rule status");
       toast.success("MOQ Rule status updated.");
       fetchRules();
+    } catch {
+      toast.error("Failed to update rule status.");
     }
     setSaving(null);
   };
@@ -65,22 +70,25 @@ const AdminMOQ = () => {
     if (newRule.min_quantity <= 0) return toast.error("Minimum quantity must be at least 1.");
     setIsAdding(true);
 
-    const { error } = await supabase.from("moq_rules").insert({
-      rule_scope: newRule.rule_scope,
-      customer_type: newRule.customer_type === "All" ? null : newRule.customer_type,
-      pack_size: newRule.pack_size || null,
-      carton_type: newRule.carton_type || null,
-      min_quantity: newRule.min_quantity,
-      validation_mode: newRule.validation_mode,
-      is_active: true,
-    });
-
-    if (error) {
-      toast.error("Failed to create MOQ rule.");
-    } else {
+    try {
+      const insertResult = await supabase
+        .from("moq_rules")
+        .insert({
+          rule_scope: newRule.rule_scope,
+          customer_type: newRule.customer_type === "All" ? null : newRule.customer_type,
+          pack_size: newRule.pack_size || null,
+          carton_type: newRule.carton_type || null,
+          min_quantity: newRule.min_quantity,
+          validation_mode: newRule.validation_mode,
+          is_active: true,
+        })
+        .select("id");
+      assertMutationPersisted("insert", insertResult, "MOQ rule create");
       toast.success("New MOQ Rule created successfully!");
       setShowModal(false);
       fetchRules();
+    } catch {
+      toast.error("Failed to create MOQ rule.");
     }
     setIsAdding(false);
   };
