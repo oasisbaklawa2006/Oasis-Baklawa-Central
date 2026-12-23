@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AdminProducts from "../AdminProducts";
@@ -26,11 +26,11 @@ const h = vi.hoisted(() => {
       state.calls.push(call);
       const forced = state.fail(call);
       if (forced) return forced;
-      const rows = (state.tables[table] ??= []);
+      const rows = (Reflect.get(state.tables, table) ?? []) as Array<Record<string, unknown>>;
       const matches = (row: Record<string, unknown>) => tests.every((test) => test(row));
       let data = rows.filter(matches);
       if (call.op === "update") data.forEach((row) => Object.assign(row, call.payload));
-      if (call.op === "delete") state.tables[table] = rows.filter((row) => !matches(row));
+      if (call.op === "delete") Reflect.set(state.tables, table, rows.filter((row) => !matches(row)));
       if (call.op === "insert" || call.op === "upsert") {
         data = (call.payload as Array<Record<string, unknown>>).map((payload) => {
           const existing = rows.find((row) => row.id === payload.id && payload.id);
@@ -49,22 +49,23 @@ const h = vi.hoisted(() => {
       select: () => builder,
       order: () => builder,
       limit: () => builder,
-      eq: (column: string, value: unknown) => (tests.push((row) => row[column] === value), builder),
-      in: (column: string, values: unknown[]) => (tests.push((row) => values.includes(row[column])), builder),
+      eq: (column: string, value: unknown) => (tests.push((row) => Reflect.get(row, column) === value), builder),
+      in: (column: string, values: unknown[]) => (tests.push((row) => values.includes(Reflect.get(row, column))), builder),
       or: (expression: string) => {
         const parts = expression.split(",").map((part) => part.split(".eq."));
-        tests.push((row) => parts.some(([column, value]) => row[column] === value));
+        tests.push((row) => parts.some(([column, value]) => Reflect.get(row, column) === value));
         return builder;
       },
       single: () => ((single = true), builder),
     };
-    for (const op of ["insert", "update", "upsert", "delete"]) {
-      builder[op] = (payload?: unknown) => {
-        call.op = op;
-        call.payload = payload;
-        return builder;
-      };
-    }
+    const write = (op: string) => (payload?: unknown) => {
+      call.op = op;
+      call.payload = payload;
+      return builder;
+    };
+    Object.assign(builder, {
+      insert: write("insert"), update: write("update"), upsert: write("upsert"), delete: write("delete"),
+    });
     return builder;
   };
   return { state, from, toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), message: vi.fn() } };
@@ -120,18 +121,26 @@ const openProduct = async () => {
   fireEvent.click(screen.getByRole("button", { name: "Edit" }));
   await screen.findByDisplayValue("Baklawa");
 };
-const field = (name: string) => document.querySelector(`[name="${name}"]`) as HTMLInputElement;
+const setField = (name: string, value: string) => {
+  fireEvent.change(document.querySelector(`[name="${name}"]`) as Element, { target: { value } });
+};
 const save = () => fireEvent.click(screen.getByRole("button", { name: /Save Changes|Publish Product/ }));
-const quantityOf = (name: string) =>
-  within(screen.getByDisplayValue(name).closest(".grid") as HTMLElement).getByRole("spinbutton");
+const setQuantity = (name: string, value: string) => {
+  const input = screen.getByDisplayValue(name).closest(".grid")?.querySelector('[type="number"]');
+  fireEvent.change(input as Element, { target: { value } });
+};
+const toggleRecipe = () => {
+  fireEvent.click(screen.getByText("Enable BOM Blast").parentElement?.querySelector("button") as Element);
+};
 const addComponent = (name: string) => {
   fireEvent.click(screen.getByRole("button", { name: "Add Component" }));
   const inputs = screen.getAllByPlaceholderText("e.g. Pistachio Baklawa");
   fireEvent.focus(inputs[inputs.length - 1]);
   fireEvent.change(inputs[inputs.length - 1], { target: { value: name } });
 };
-const removeComponent = (name: string) =>
-  fireEvent.click(within(screen.getByDisplayValue(name).closest(".grid") as HTMLElement).getByRole("button"));
+const removeComponent = (name: string) => {
+  fireEvent.click(screen.getByDisplayValue(name).closest(".grid")?.querySelector("button") as Element);
+};
 
 describe("AdminProducts recipe saves", () => {
   it.each(["product_bom", "product_variants"])("blocks editing when %s cannot be read, then recovers", async (table) => {
@@ -153,7 +162,7 @@ describe("AdminProducts recipe saves", () => {
   it("leaves the recipe and variants alone on a price-only edit", async () => {
     const before = structuredClone(recipe());
     await openProduct();
-    fireEvent.change(field("wholesale_price"), { target: { value: "125" } });
+    setField("wholesale_price", "125");
     save();
     await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith("Product saved successfully"));
     expect(writes().map((call) => call.table)).toEqual(["products"]);
@@ -163,7 +172,7 @@ describe("AdminProducts recipe saves", () => {
 
   it("updates only the changed column of the changed component", async () => {
     await openProduct();
-    fireEvent.change(quantityOf("Baklawa"), { target: { value: "5" } });
+    setQuantity("Baklawa", "5");
     save();
     await waitFor(() => expect(h.toast.success).toHaveBeenCalled());
     expect(writes("product_bom")).toEqual([{ table: "product_bom", op: "update", payload: { quantity_per_unit: 5 } }]);
@@ -205,7 +214,7 @@ describe("AdminProducts recipe saves", () => {
 
   it("says the recipe is partly saved when only a later step fails", async () => {
     await openProduct();
-    fireEvent.change(quantityOf("Baklawa"), { target: { value: "5" } });
+    setQuantity("Baklawa", "5");
     addComponent("Gift box");
     failOn("product_bom", "upsert");
     save();
@@ -215,7 +224,7 @@ describe("AdminProducts recipe saves", () => {
   it("asks before switching the recipe off, and writes nothing when declined", async () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     await openProduct();
-    fireEvent.click(screen.getByText("Enable BOM Blast").parentElement!.querySelector("button")!);
+    toggleRecipe();
     save();
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining("2 component(s)"));
     expect(writes()).toEqual([]);
@@ -229,13 +238,12 @@ describe("AdminProducts recipe saves", () => {
   it("creates one product when the first recipe save fails and is retried", async () => {
     await mount();
     fireEvent.click(screen.getByRole("button", { name: /Add New Product/ }));
-    const set = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
-    set("name", "Panache 25-10");
-    set("category", "Gifts & Hampers");
-    set("wholesale_price", "50");
-    set("production_department", "arabic_sweets");
-    set("settlement_unit", "PCS");
-    fireEvent.click(screen.getByText("Enable BOM Blast").parentElement!.querySelector("button")!);
+    setField("name", "Panache 25-10");
+    setField("category", "Gifts & Hampers");
+    setField("wholesale_price", "50");
+    setField("production_department", "arabic_sweets");
+    setField("settlement_unit", "PCS");
+    toggleRecipe();
     addComponent("Gift box");
     failOn("product_bom", "upsert");
     save();
