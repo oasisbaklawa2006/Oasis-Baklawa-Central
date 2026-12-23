@@ -23,9 +23,9 @@ Live UAT closure is **blocked**. The agent run could not authenticate past Verce
 
 | # | Requirement | Result | Evidence |
 | --- | --- | --- | --- |
-| G1 | QA preview build SHA ≥ `eaf43b9` | **Partial — not browser-verified** | GitHub deployment `8765983232` (Preview, ref `eaf43b9`, Ready 2026-12-22 17:19 UTC). URLs: `https://oasis-ai-studio-qfko7a3or-oasisbaklawa2006-6222s-projects.vercel.app`, branch alias `https://oasis-ai-studio-git-curs-acce22-oasisbaklawa2006-6222s-projects.vercel.app`. Both redirect to Vercel SSO. |
-| G2 | `loose_countable` carton mapping 111→10, 666→6, 888→4 | **Pass (source + unit tests only)** | `archetypes.ts` at `eaf43b9`; Vitest 29/29 on branch `cursor/carton-mapping-111-ten-0f7b`. |
-| G3 | `piecesForPackType("111")` = 4, `piecesForPackType("888")` = 10 (unchanged) | **Pass (source only)** | `archetypeCascade.ts` unchanged on PR branch; `productTypeCascadeSweep.test.ts` green. |
+| G1 | QA preview build contains `eaf43b9`; record exact deployed SHA | **Partial — not browser-verified** | GitHub deployment `8765983232` (Preview, ref `eaf43b9`, Ready 2026-12-22 17:19 UTC). URLs: `https://oasis-ai-studio-qfko7a3or-oasisbaklawa2006-6222s-projects.vercel.app`, branch alias `https://oasis-ai-studio-git-curs-acce22-oasisbaklawa2006-6222s-projects.vercel.app`. Both redirect to Vercel SSO. |
+| G2 | `loose_countable` carton mapping 111→10, 666→6, 888→4 | **Historical pass — rerun at G1 SHA required** | `archetypes.ts` at `eaf43b9`; Vitest 29/29 on branch `cursor/carton-mapping-111-ten-0f7b`. |
+| G3 | `piecesForPackType("111")` = 4, `piecesForPackType("888")` = 10 (unchanged) | **Historical pass — rerun at G1 SHA required** | `archetypeCascade.ts` unchanged on PR branch; `productTypeCascadeSweep.test.ts` green. |
 | G4 | Fresh governed `catalogue_product_drafts` for 111→10 and 666→6 | **Fail — not executed** | No UAT UI / RPC session. |
 | G5 | Retain 888→4 PASS draft `61cb0da5-9862-403d-b353-26a11f452a8f` | **Not re-verified** | Inbox/DB unreachable from this run. |
 | G6 | Approval Inbox hard-reload `?draftId=` DB + UI parity | **Fail — not executed** | SSO blocker. |
@@ -82,7 +82,7 @@ Result: 2 files, 29 tests passed (2026-12-22 17:34 UTC).
 2. Provide **Vercel Deployment Protection bypass** (automation secret or share link) for the QA preview deployment on `eaf43b9+`.
 3. Confirm AI Studio preview env vars point at **`txtvhhteyifqcgqxdtsi`** (not Production).
 4. Provide catalogue **contributor + reviewer** test identities for UAT (or run manual inbox steps; paste new draft UUIDs back).
-5. Create fresh governed 111→10 and 666→6 drafts (G4), re-verify the retained 888→4 draft (G5), and hard-reload the Approval Inbox with each `?draftId=` to confirm persisted DB/UI parity (G6). Capture a sanitized save/upload HAR and verify the G7 criteria. Record dated evidence and draft IDs for every gate; record **GO** only after all G1–G8 pass, including the merged PR verification. Until then the verdict remains **NO-GO**.
+5. Record the exact SHA of the loaded QA preview (G1), then re-run the G2 carton mapping and G3 piece-cascade tests against that exact commit; record the results and SHA. Historical source checks alone cannot satisfy G2 or G3 for a different deployed build. Create fresh governed 111→10 and 666→6 drafts (G4), re-verify the retained 888→4 draft (G5), and hard-reload the Approval Inbox with each `?draftId=` to confirm persisted DB/UI parity (G6). Capture a sanitized save/upload HAR and verify the G7 criteria. Record dated evidence and draft IDs for every gate; record **GO** only after all G1–G8 pass, including the merged PR verification. Until then the verdict remains **NO-GO**.
 
 ---
 
