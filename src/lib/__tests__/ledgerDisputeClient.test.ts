@@ -42,4 +42,13 @@ describe("ledgerDisputeClient", () => {
     expect(from).toHaveBeenCalledWith("ledger_dispute_authority_v1");
     expect(from).toHaveBeenCalledTimes(1);
   });
+
+  it("returns the dispute rows for the open ids", async () => {
+    const statusFilter = vi.fn(() => Promise.resolve({ data: [{ dispute_id: "d-1" }], error: null, count: 1 }));
+    const idFilter = vi.fn(() => ({ order: () => Promise.resolve({ data: [{ id: "d-1" }], error: null }) }));
+    from.mockReturnValueOnce({ select: () => ({ in: statusFilter }) }).mockReturnValueOnce({ select: () => ({ in: idFilter }) });
+    await expect(fetchOpenDisputes()).resolves.toEqual({ data: [{ id: "d-1" }], error: null, count: 1 });
+    expect(statusFilter).toHaveBeenCalledWith("current_status", ["OPEN", "INVESTIGATING"]);
+    expect(idFilter).toHaveBeenCalledWith("id", ["d-1"]);
+  });
 });
