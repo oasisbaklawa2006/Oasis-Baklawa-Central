@@ -76,11 +76,11 @@ Result: 2 files, 29 tests passed (2026-12-22 17:34 UTC).
 
 ## Unblock checklist (owner → re-run v10 → GO)
 
-1. Merge PR #347 to `main` when approved, **or** document that QA preview alias (not `main`) is the authoritative UAT frontend.
+1. Verify PR #347 is merged to `main` and record the merge SHA (G8). A QA preview alias may be used for isolated UAT, but does not satisfy G8.
 2. Provide **Vercel Deployment Protection bypass** (automation secret or share link) for the QA preview deployment on `eaf43b9+`.
 3. Confirm AI Studio preview env vars point at **`txtvhhteyifqcgqxdtsi`** (not Production).
 4. Provide catalogue **contributor + reviewer** test identities for UAT (or run manual inbox steps; paste new draft UUIDs back).
-5. Re-execute steps 2–3 of the v9→v10 task (fresh 111/666 drafts, HAR capture) and update this file to **GO** with draft IDs filled.
+5. Create fresh governed 111→10 and 666→6 drafts (G4), re-verify the retained 888→4 draft (G5), and hard-reload the Approval Inbox with each `?draftId=` to confirm persisted DB/UI parity (G6). Capture a sanitized save/upload HAR and verify the G7 criteria. Record dated evidence and draft IDs for every gate; record **GO** only after all G1–G8 pass, including the merged PR verification. Until then the verdict remains **NO-GO**.
 
 ---
 
