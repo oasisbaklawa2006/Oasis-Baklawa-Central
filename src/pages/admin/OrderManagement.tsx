@@ -278,11 +278,9 @@ const OrderManagement = () => {
     if (creditFastTracked && effectiveNext === "in_production") {
       try {
         await releaseOrderToInProduction(orderId, "on_credit");
-        // Do not infer a WhatsApp recipient from companies.phone.
-        // This governed transition must not create a retryable provider call
-        // until recipient consent and Core command idempotency are certified.
-        toast.warning(
-          "WhatsApp not sent: recipient authorization and protected sending are pending.",
+        // Core decides on the customer's notice; companies.phone is never used.
+        toast.info(
+          "The customer gets a WhatsApp update only if order notices are on and their permission is recorded.",
         );
         toast.success("Credit customer fast-tracked to production");
         setActionLoading(null);

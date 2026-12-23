@@ -23,10 +23,13 @@ describe("WA-100: Central order confirmation fail-closed WhatsApp gate", () => {
     );
   });
 
-  it("clearly warns staff that no message was sent or queued", () => {
+  it("never tells staff that a message was sent or queued", () => {
     expect(
       orderPageSource.match(/WhatsApp not sent: recipient authorization/g),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
+    expect(orderPageSource).toContain(
+      "only if order notices are on and their permission is recorded",
+    );
     expect(orderPageSource).not.toContain(
       'toast.success("WhatsApp notification queued"',
     );
