@@ -529,7 +529,7 @@ const AdminOperations = () => {
                     </p>
                   </div>
                   <button
-                    onClick={() => openAdjustment(item)}
+                    onClick={() => { openAdjustment(item); }}
                     className="px-4 py-2 bg-muted hover:bg-muted/80 text-foreground rounded-lg text-sm font-semibold transition-colors"
                   >
                     {unconfirmedStock[item.id] ? "Finish last change" : "Adjust"}

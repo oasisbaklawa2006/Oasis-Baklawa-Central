@@ -29,8 +29,8 @@ beforeEach(() => {
 });
 
 const save = () => {
-  const buttons = screen.getAllByRole("button");
-  fireEvent.click(buttons[buttons.indexOf(screen.getByRole("button", { name: "Cancel" })) + 1]);
+  // The save button sits right after Cancel and has no text while it is busy.
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }).nextElementSibling as HTMLElement);
 };
 async function addFive() {
   render(<MemoryRouter><AdminOperations /></MemoryRouter>);
@@ -39,7 +39,7 @@ async function addFive() {
   fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "5" } });
   save();
 }
-const sent = (call: number) => h.db.client.rpc.mock.calls[call][1];
+const sent = (call: number) => h.db.client.rpc.mock.calls.at(call)?.[1];
 
 describe("AdminOperations stock adjustment", () => {
   it("saves through Core in one call and writes no table itself", async () => {
