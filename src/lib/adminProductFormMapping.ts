@@ -130,7 +130,6 @@ export function buildAdminProductFormFromRow(
     allergen_warnings: (product.allergen_warnings as string) || "",
     ingredients: (product.ingredients as string) || "",
     has_bom: false,
-    enable_variants: false,
     product_family: (product.product_family as string) || "bulk_sweets",
     dimensions: (product.dimensions as string) || "",
     material: (product.material as string) || "",

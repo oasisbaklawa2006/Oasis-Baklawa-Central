@@ -20,6 +20,11 @@ jobs:
           command: npm ci
 
       - run:
+          name: Ensure TOML parser for boundary checker
+          command: |
+            python3 -c 'import tomllib' || python3 -m pip install --user tomli==2.2.1
+
+      - run:
           name: Enforce repository ownership boundaries
           command: bash scripts/check-repo-boundaries.sh
 

@@ -11,6 +11,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { buildWarRoomClarificationReplyIdempotencyKey } from "@/lib/wa-governance/warRoomClarificationIdempotency";
 
 /* ─── types ─── */
 
@@ -110,6 +111,7 @@ function buildClarificationTemplate(row: SuggestedOrder, items: ExtractedItem[])
 // (e.g. navigating to /admin/operator-inbox and back). Cleared on full page reload.
 // Volatile UI-session protection only; cross-session safety requires Core event keys.
 const sessionBlockedClarifications = new Set<string>();
+const sessionBlockedClarificationReasons = new Map<string, string>();
 // Confirmed provider acceptance permits status-only recovery, never a resend.
 const sessionAcceptedClarifications = new Map<string, string>();
 // Shared across tab remounts while a provider request is pending.
@@ -206,7 +208,7 @@ export default function SuggestedOrdersTab({ activeCompanies }: Props) {
       return;
     }
     if (sessionBlockedClarifications.has(row.id) && !sessionAcceptedClarifications.has(row.id)) {
-      toast.warning("WhatsApp acceptance is unconfirmed. Reconcile the provider timeline before any resend.");
+      toast.warning(sessionBlockedClarificationReasons.get(row.id) ?? "WhatsApp acceptance is unconfirmed. Reconcile the provider timeline before any resend.");
       return;
     }
     const items = parseItems(row.extracted_items);
@@ -309,6 +311,7 @@ export default function SuggestedOrdersTab({ activeCompanies }: Props) {
         toast.error("The matching conversation has no verified phone number.");
         return;
       }
+      const idempotencyKey = await buildWarRoomClarificationReplyIdempotencyKey(clarifyTarget.id, submittedMessage);
       replyInvocationStarted = true;
       const { data, error } = await supabase.functions.invoke("whatsapp-operator-reply", {
         body: {
@@ -316,7 +319,7 @@ export default function SuggestedOrdersTab({ activeCompanies }: Props) {
           contact_id: packet.contact_id,
           phone_number: phoneNumber,
           message: submittedMessage,
-          idempotency_key: crypto.randomUUID(),
+          idempotency_key: idempotencyKey,
           potential_order_id: null,
         },
       });
@@ -329,8 +332,23 @@ export default function SuggestedOrdersTab({ activeCompanies }: Props) {
         } catch {
           errorBody = null;
         }
-        if (response?.status === 403 || response?.status === 502) {
+        if (response?.status === 403) {
           toast.error("Governed WhatsApp reply was rejected: " + (errorBody?.error ?? error.message));
+          return;
+        }
+        if (response?.status === 502) {
+          // Core persists FAILED_RETRYABLE with backoff or FAILED_FINAL.
+          // An immediate replay cannot reclaim either before eligibility, and
+          // a new idempotency key would bypass Core's durable retry policy.
+          const reason = errorBody?.status === "FAILED_RETRYABLE"
+            ? "Provider rejected reply. Core will manage any eligible retry; reconcile in Operator Inbox before sending again."
+            : errorBody?.status === "FAILED_FINAL"
+              ? "Provider rejected reply permanently. Resolve the failure in Operator Inbox before another send."
+              : "Provider rejected reply. Retry eligibility was not confirmed; reconcile in Operator Inbox before sending again.";
+          sessionBlockedClarificationReasons.set(clarifyTarget.id, reason);
+          blockClarificationForSession(clarifyTarget.id);
+          setNonRetryableClarifications(new Set(sessionBlockedClarifications));
+          toast.error(reason);
           return;
         }
         blockClarificationForSession(clarifyTarget.id);
@@ -655,7 +673,7 @@ export default function SuggestedOrdersTab({ activeCompanies }: Props) {
                   rows={10}
                   value={clarifyMessage}
                   onChange={(e) => setClarifyMessage(e.target.value)}
-                  disabled={clarifying || (!!clarifyTarget && sessionAcceptedClarifications.has(clarifyTarget.id))}
+                  disabled={clarifying || nonRetryableClarifications.has(clarifyTarget.id) || sessionAcceptedClarifications.has(clarifyTarget.id)}
                   aria-label="Clarification message" className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground leading-relaxed resize-none focus:outline-none focus:ring-1 focus:ring-ring"
                 />
               </div>
@@ -663,7 +681,9 @@ export default function SuggestedOrdersTab({ activeCompanies }: Props) {
               <p className="text-[10px] text-muted-foreground">
                 {clarifyTarget && sessionAcceptedClarifications.has(clarifyTarget.id)
                   ? "Provider acceptance is already confirmed. This action retries only the suggestion status update; it never sends another WhatsApp message."
-                  : <>This message will be sent via WhatsApp and logged to the client interaction timeline.
+                  : sessionBlockedClarificationReasons.has(clarifyTarget.id)
+                    ? sessionBlockedClarificationReasons.get(clarifyTarget.id)
+                    : <>This message will be sent via WhatsApp and logged to the client interaction timeline.
                       The suggestion will be marked <span className="font-semibold">Needs Clarification</span> and removed from this queue.</>}
               </p>
             </div>

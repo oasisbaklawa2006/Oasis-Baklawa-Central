@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchWhatsAppOwnershipSupervisor, fetchWhatsAppStaffDirectory } from "@/lib/wa-governance/caseDecisionDesk";
+import { utcIso } from "@/lib/wa-governance/utcTimestamp";
 import type { Message } from "../operatorInboxTypes";
 import { isHardFailedOperatorReply } from "../operatorInboxUtils";
 import { buildQueueItems, countByView } from "./workQueueModel";
@@ -124,6 +125,7 @@ const REPLY_PACKET_CHUNK = 55;
 const REPLY_PAGE_SIZE = 900;
 const REPLY_MAX_PAGES = 3;
 const REPLY_PARALLEL_CHUNKS = 3;
+const REPLY_SENT_STATUSES = ["QUEUED", "SENDING", "FAILED_RETRYABLE", "ACCEPTANCE_UNKNOWN", "ACCEPTED", "DELIVERED", "READ"];
 
 /**
  * Newest-first read of messages to decide, per packet, whether the customer is waiting for a reply.
@@ -184,16 +186,48 @@ async function readReplyStatesForChunk(
           // Newest delivered message: inbound means nobody has replied since the customer wrote.
           states.set(packetId, {
             unanswered: direction === "inbound",
-            lastInboundAt: direction === "inbound" ? str(row.created_at) : null,
+            lastInboundAt: direction === "inbound" ? utcIso(str(row.created_at)) : null,
             lastInboundSnippet: direction === "inbound" ? str(row.content) : null,
           });
         }
         if (direction === "inbound" && !lastInbound.has(packetId)) {
-          lastInbound.set(packetId, { at: str(row.created_at), content: str(row.content) });
+          lastInbound.set(packetId, { at: utcIso(str(row.created_at)), content: str(row.content) });
         }
       }
       if (rows.length < REPLY_PAGE_SIZE) reachedEnd = true;
       else if (page === REPLY_MAX_PAGES - 1) complete = false; // more history than we are willing to page
+    }
+  } catch {
+    complete = false;
+  }
+  // Replies live in the reply outbox, not in whatsapp_messages: only a person's reply that went out or is
+  // still on its way answers the customer.
+  try {
+    const waiting = [...states].filter(([, state]) => state.unanswered).map(([packetId]) => packetId);
+    for (let page = 0; waiting.length > 0 && page < REPLY_MAX_PAGES; page += 1) {
+      const from = page * REPLY_PAGE_SIZE;
+      const { data, error } = await (db
+        .from("whatsapp_operator_reply_outbox")
+        .select("packet_id,created_at")
+        .in("packet_id", waiting)
+        .in("message_origin", ["STAFF"])
+        .in("status", REPLY_SENT_STATUSES)
+        .order("created_at", { ascending: false })
+        .range(from, from + REPLY_PAGE_SIZE - 1) as unknown as QueryResult);
+      if (error) {
+        complete = false;
+        break;
+      }
+      const rows = (data as Row[] | null) ?? [];
+      for (const row of rows) {
+        const packetId = str(row.packet_id);
+        const state = packetId ? states.get(packetId) : undefined;
+        if (!packetId || !state?.unanswered) continue;
+        const repliedAt = Date.parse(str(row.created_at) ?? "");
+        if (repliedAt > Date.parse(state.lastInboundAt ?? "")) states.set(packetId, { ...state, unanswered: false });
+      }
+      if (rows.length < REPLY_PAGE_SIZE) break;
+      if (page === REPLY_MAX_PAGES - 1) complete = false;
     }
   } catch {
     complete = false;

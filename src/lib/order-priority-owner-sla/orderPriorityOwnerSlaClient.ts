@@ -51,12 +51,16 @@ const ORDER_SELECT =
 
 async function loadCommercialFactsByOrderId(
   orderIds: string[],
+  onUnavailable?: () => void,
 ): Promise<Map<string, CommercialFactRow>> {
   const map = new Map<string, CommercialFactRow>();
   if (orderIds.length === 0) return map;
 
   const { data, error } = await rpc("customer_sales_order_commercial_facts_v1");
-  if (error || !Array.isArray(data)) return map;
+  if (error || !Array.isArray(data)) {
+    onUnavailable?.();
+    return map;
+  }
 
   const wanted = new Set(orderIds);
   for (const row of data as CommercialFactRow[]) {
@@ -107,6 +111,7 @@ export async function fetchOrderPriorityOwnerSlaFacts(
 export async function fetchOrderPriorityOwnerSlaFactsBatch(
   orderIds: string[],
   nowIso = new Date().toISOString(),
+  onCommercialFactsUnavailable?: () => void,
 ): Promise<Map<string, OrderPriorityOwnerSlaFacts>> {
   const uniqueIds = [...new Set(orderIds.filter(Boolean))];
   const out = new Map<string, OrderPriorityOwnerSlaFacts>();
@@ -114,7 +119,7 @@ export async function fetchOrderPriorityOwnerSlaFactsBatch(
 
   const [ordersRes, commercialByOrderId] = await Promise.all([
     supabase.from("orders").select(ORDER_SELECT).in("id", uniqueIds),
-    loadCommercialFactsByOrderId(uniqueIds),
+    loadCommercialFactsByOrderId(uniqueIds, onCommercialFactsUnavailable),
   ]);
 
   if (ordersRes.error) throw new Error(ordersRes.error.message);

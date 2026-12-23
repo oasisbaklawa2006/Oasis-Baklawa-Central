@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { notifyEvent } from "@/utils/notifyEvent";
+import { assertMutationPersisted } from "@/lib/supabaseMutationGuard";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Loader2,
@@ -265,10 +266,18 @@ const AdminClients = () => {
       // Account-manager assignment is intentionally separate from the
       // governance RPC because the current backend contract does not accept it.
       if (accountManager[app.id] && approved.company_id) {
-        const { error: accountManagerError } = await supabase
+        const accountManagerResult = await supabase
           .from("companies")
           .update({ account_manager_id: accountManager[app.id] })
-          .eq("id", approved.company_id);
+          .eq("id", approved.company_id)
+          .select("id");
+
+        let accountManagerError: Error | null = null;
+        try {
+          assertMutationPersisted("update", accountManagerResult, "Account manager assignment");
+        } catch (assignmentError) {
+          accountManagerError = assignmentError instanceof Error ? assignmentError : new Error(String(assignmentError));
+        }
 
         if (accountManagerError) {
           console.error("[AdminClients] Account manager assignment failed:", accountManagerError);
@@ -410,15 +419,22 @@ const AdminClients = () => {
       return;
     }
     setIsUpdatingCompany(true);
-    const { error } = await supabase
-      .from("companies")
-      .update({
-        credit_limit: editCreditLimit,
-        discount_percentage: editDiscount,
-      })
-      .eq("id", selectedCompany.id);
+    let profileUpdateFailed = false;
+    try {
+      const updateResult = await supabase
+        .from("companies")
+        .update({
+          credit_limit: editCreditLimit,
+          discount_percentage: editDiscount,
+        })
+        .eq("id", selectedCompany.id)
+        .select("id");
+      assertMutationPersisted("update", updateResult, "Client profile update");
+    } catch {
+      profileUpdateFailed = true;
+    }
 
-    if (!error) {
+    if (!profileUpdateFailed) {
       toast.success("Client profile updated successfully!");
       setSelectedCompany(null);
       await Promise.all([fetchApps("directory"), refreshStableCounts()]);

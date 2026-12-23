@@ -1,3 +1,4 @@
+import { packetThread } from "./operatorInboxReplies";
 import { formatDistanceToNow } from "date-fns";
 import { ChevronRight, Clock, Pin } from "lucide-react";
 import type { MouseEvent } from "react";
@@ -38,8 +39,9 @@ export function OperatorInboxPacketRow({
 }: OperatorInboxPacketRowProps) {
   const stitchedText = packetStitchedPlainText(packet.stitched_content);
   const intent = inferLocalIntentFromText(stitchedText);
-  const needsReview = packetNeedsReview(packet.messages);
-  const status = packetPlainStatus(packet.messages);
+  const thread = packetThread(packet);
+  const needsReview = packetNeedsReview(thread);
+  const status = packetPlainStatus(thread);
   // Prefer the customer's own latest words; fall back to the packet preview when messages are not loaded.
   const snippet = latestInboundSnippet(packet.messages) || operatorInboxPacketPreviewSummary(packet);
   const displayName = packet.customer_name?.trim() || packet.phone_number || "Unknown sender";

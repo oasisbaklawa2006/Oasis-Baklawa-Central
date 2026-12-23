@@ -7,6 +7,7 @@
 // paginated fetches to a small window so the first paint is fast, while
 // keeping newest-first ordering, RLS, and governed context untouched.
 
+import { utcIso } from "@/lib/wa-governance/utcTimestamp";
 import { supabase } from "@/integrations/supabase/client";
 import type { OperatorInboxPacket } from "./operatorInboxTypes";
 
@@ -163,8 +164,8 @@ function mapPacketRow(row: PacketSelectRow): OperatorInboxPacket {
     contact_id: row.contact_id,
     fragment_count: row.fragment_count,
     status: row.status,
-    first_message_at: row.first_message_at,
-    last_message_at: row.last_message_at,
+    first_message_at: utcIso(row.first_message_at),
+    last_message_at: utcIso(row.last_message_at),
     stitched_content: row.stitched_content,
     whatsapp_contacts: contact,
     customer_name: contact?.customer_name ?? "Unknown",
