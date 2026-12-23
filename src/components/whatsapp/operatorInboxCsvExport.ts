@@ -1,3 +1,4 @@
+import { packetThread } from "./operatorInboxReplies";
 import type { OperatorInboxPacket } from "./operatorInboxTypes";
 import {
   inferLocalIntentFromText,
@@ -33,7 +34,7 @@ export function buildVisiblePacketsCsv(packets: OperatorInboxPacket[]): string {
     const intent = inferLocalIntentFromText(packetStitchedPlainText(p.stitched_content));
     const ageKey = packetAgeBucket(p.last_message_at);
     const sla = packetSlaUiMeta(ageKey);
-    const count = p.messages?.length ?? 0;
+    const count = packetThread(p).length;
     lines.push(
       [
         csvCell(p.id),

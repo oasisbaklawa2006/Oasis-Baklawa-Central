@@ -1,3 +1,4 @@
+import { utcIso } from "@/lib/wa-governance/utcTimestamp";
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -93,7 +94,7 @@ export async function findOperatorInboxSourcePackets(
       id: row.id,
       customer: contact?.customer_name ?? "Unknown customer",
       phone: contact?.phone_number ?? "",
-      lastMessageAt: row.last_message_at,
+      lastMessageAt: utcIso(row.last_message_at),
       status: row.status,
     };
   }).filter((m) => UUID.test(m.id));

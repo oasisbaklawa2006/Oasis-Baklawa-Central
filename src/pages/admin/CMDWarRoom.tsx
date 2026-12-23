@@ -1,3 +1,4 @@
+import { assertMutationPersisted, assertReturnedIdsMatch } from "@/lib/supabaseMutationGuard";
 import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Eye, EyeOff, RefreshCw, Tag } from "lucide-react";
@@ -91,6 +92,7 @@ const CMDWarRoom = () => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [rejectedOrders, setRejectedOrders] = useState<Order[]>([]);
   const [shadowCompanies, setShadowCompanies] = useState<ShadowCompany[]>([]);
+  const [mobileTriageOpen, setMobileTriageOpen] = useState(false);
   const [activeCompanies, setActiveCompanies] = useState<{ id: string; business_name: string }[]>([]);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [showHidden, setShowHidden] = useState(false);
@@ -483,23 +485,30 @@ const CMDWarRoom = () => {
   };
 
   const validateAsUnique = useCallback(async (orderId: string) => {
-    const { error } = await supabase
+    const result = await supabase
       .from("orders")
       .update({ is_duplicate: false, duplicate_of_order_id: null, status: "draft" })
-      .eq("id", orderId);
-    if (error) {
+      .eq("id", orderId)
+      .select("id");
+    try {
+      assertMutationPersisted("update", result, "Validate as unique");
+    } catch (error) {
       console.error("[War Room] validateAsUnique failed:", error);
+      toast.error("Failed to validate order");
       return;
     }
     fetchOrders();
   }, [fetchOrders]);
 
   const assignClientToOrder = useCallback(async (orderId: string, companyId: string) => {
-    const { error } = await supabase
+    const result = await supabase
       .from("orders")
       .update({ company_id: companyId })
-      .eq("id", orderId);
-    if (error) {
+      .eq("id", orderId)
+      .select("id");
+    try {
+      assertMutationPersisted("update", result, "Assign client");
+    } catch {
       toast.error("Failed to assign client");
       return;
     }
@@ -508,11 +517,14 @@ const CMDWarRoom = () => {
   }, [fetchOrders]);
 
   const buildSO = useCallback(async (orderId: string) => {
-    const { error } = await supabase
+    const result = await supabase
       .from("orders")
       .update({ status: "submitted" })
-      .eq("id", orderId);
-    if (error) {
+      .eq("id", orderId)
+      .select("id");
+    try {
+      assertMutationPersisted("update", result, "Build SO");
+    } catch {
       toast.error("Failed to build SO");
       return;
     }
@@ -535,13 +547,18 @@ const CMDWarRoom = () => {
     if (!autoPilotOrders.length || bulkProcessing) return;
     setBulkProcessing(true);
     const ids = autoPilotOrders.map((o) => o.id);
-    const { error } = await supabase
+    const result = await supabase
       .from("orders")
       .update({ status: "submitted" })
-      .in("id", ids);
+      .in("id", ids)
+      .select("id");
     setBulkProcessing(false);
-    if (error) {
-      toast.error("Bulk processing failed");
+    try {
+      assertReturnedIdsMatch(result, ids, "Bulk submit");
+    } catch {
+      const saved = result.data?.length ?? 0;
+      toast.error(`Bulk processing failed: ${saved} of ${ids.length} submitted`);
+      fetchOrders();
       return;
     }
     toast.success(`✓ ${ids.length} SOs submitted`);
@@ -707,19 +724,19 @@ const CMDWarRoom = () => {
       </div>
 
       {/* Shadow Client Verification Section — collapsible on mobile */}
-      {shadowCompanies.length > 0 && (
+      {(shadowCompanies.length > 0 || mobileTriageOpen) && (
         <details className="md:hidden rounded-xl border border-amber-500/30 bg-amber-500/5 overflow-hidden" open={false}>
           <summary className="cursor-pointer px-3 py-2 text-xs font-bold text-amber-700 flex items-center justify-between list-none">
             <span>📩 WhatsApp Lead Verification ({shadowCompanies.length} pending)</span>
             <span className="text-[10px] opacity-70">Tap to expand</span>
           </summary>
           <div className="p-2">
-            <ShadowClientSection companies={shadowCompanies} onRefresh={() => { fetchShadowCompanies(); fetchOrders(); }} />
+            <ShadowClientSection companies={shadowCompanies} onRefresh={() => { void fetchShadowCompanies(); void fetchOrders(); }} onTriageOpenChange={setMobileTriageOpen} />
           </div>
         </details>
       )}
       <div className="hidden md:block">
-        <ShadowClientSection companies={shadowCompanies} onRefresh={() => { fetchShadowCompanies(); fetchOrders(); }} />
+        <ShadowClientSection companies={shadowCompanies} onRefresh={() => { void fetchShadowCompanies(); void fetchOrders(); }} />
       </div>
 
       <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-3 mb-6">

@@ -14,6 +14,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "@/lib/utils";
 import { assertMutationPersisted } from "@/lib/supabaseMutationGuard";
 
+function readErrorMessage(error: unknown, fallback: string): string {
+  if (error && typeof error === "object" && "message" in error && typeof error.message === "string") {
+    return error.message;
+  }
+  return fallback;
+}
+
 interface FactoryHoliday {
   id: string;
   holiday_date: string;
@@ -51,7 +58,7 @@ const AdminLogistics = () => {
       setBufferDays(val);
       setSavedBuffer(val);
     } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : "Failed to load buffer settings");
+      toast.error(readErrorMessage(e, "Failed to load buffer settings"));
     } finally {
       setBufferLoading(false);
     }
@@ -86,7 +93,7 @@ const AdminLogistics = () => {
       if (error) throw error;
       setHolidays(data || []);
     } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : "Failed to load holidays");
+      toast.error(readErrorMessage(e, "Failed to load holidays"));
     } finally {
       setHolidaysLoading(false);
     }

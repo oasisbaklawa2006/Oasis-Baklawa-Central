@@ -1,3 +1,4 @@
+import { assertMutationPersisted } from "@/lib/supabaseMutationGuard";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { runOwnedRead } from "@/lib/realtime/runOwnedRead";
 import { supabase } from "@/integrations/supabase/client";
@@ -239,19 +240,21 @@ export default function RawIntelligenceTab() {
       }
 
       const orderUpdate: OrderCompanyUpdate = { company_id: companyId };
-      const { error: updErr } = await supabase
+      const { data: merged, error: updErr } = await supabase
         .from("orders")
         .update(orderUpdate)
-        .eq("id", orphanOrderId);
-      if (updErr) {
+        .eq("id", orphanOrderId)
+        .select("id");
+      if (updErr || !merged?.length) {
         toast.error("Failed to merge into prior order");
       } else {
         const webhookUpdate: DebugWebhookUpdate = {
           processed: true,
           error_message: `Merged into order ${orphanOrderId.slice(0, 8)}`,
         };
-        await supabase.from("debug_webhooks").update(webhookUpdate).eq("id", msg.id);
-        toast.success(`Merged "${trimmed}" into order #${orphanOrderId.slice(0, 8).toUpperCase()}`);
+        const marked = await supabase.from("debug_webhooks").update(webhookUpdate).eq("id", msg.id).select("id");
+        if (marked.error || !marked.data?.length) toast.error("Order merged, but the message stayed in the queue");
+        else toast.success(`Merged "${trimmed}" into order #${orphanOrderId.slice(0, 8).toUpperCase()}`);
         fetchRaw();
         fetchOrphans();
       }
@@ -308,12 +311,13 @@ export default function RawIntelligenceTab() {
         processed: true,
         error_message: "Non-Order Message",
       };
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("debug_webhooks")
         .update(webhookUpdate)
-        .eq("id", msg.id);
+        .eq("id", msg.id)
+        .select("id");
 
-      if (error) {
+      if (error || !data?.length) {
         toast.error("Failed to mark as waste");
       } else {
         toast.success("Marked as non-order waste");

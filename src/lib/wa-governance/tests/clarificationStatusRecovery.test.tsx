@@ -115,23 +115,22 @@ describe("Suggested Orders governed clarification reply", () => {
     expect(toast.success).toHaveBeenCalledWith(expect.stringContaining("suggestion updated"));
   });
 
-  it("allows retry after a definite HTTP provider rejection", async () => {
-    invoke
-      .mockResolvedValueOnce({
-        data: null,
-        error: Object.assign(new Error("Function returned 502"), {
-          context: new Response(JSON.stringify({ success: false, error: "Provider rejected reply" }), { status: 502 }),
-        }),
-      })
-      .mockResolvedValueOnce({ data: { success: true, status: "ACCEPTED" }, error: null });
+  it.each(["FAILED_RETRYABLE", "FAILED_FINAL", undefined])("prevents re-send when Core reports provider rejection: %s", async (status) => {
+    invoke.mockResolvedValueOnce({
+      data: null,
+      error: Object.assign(new Error("Function returned 502"), {
+        context: new Response(JSON.stringify({ success: false, status, error: "Provider rejected reply" }), { status: 502 }),
+      }),
+    });
     showSuggestions();
     await expandSuggestion();
     fireEvent.click(await screen.findByRole("button", { name: "Request Clarification" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirm & Send" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("Provider rejected reply")));
-    fireEvent.click(screen.getByRole("button", { name: "Confirm & Send" }));
-    await waitFor(() => expect(invoke).toHaveBeenCalledTimes(2));
-    expect(updateResult).toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Confirm & Send" })).toBeDisabled();
+    expect(screen.getByRole("textbox", { name: "Clarification message" })).toBeDisabled();
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(updateResult).not.toHaveBeenCalled();
   });
 
   it("fails closed when multiple packets match and never invokes a send", async () => {

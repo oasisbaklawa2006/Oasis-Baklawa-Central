@@ -1,3 +1,4 @@
+import { packetThread } from "@/components/whatsapp/operatorInboxReplies";
 import { Link } from "react-router-dom";
 import { OperationalTimeline } from "@/components/admin/OperationalTimeline";
 import type { OperatorInboxPacket } from "@/components/whatsapp/operatorInboxTypes";
@@ -18,7 +19,7 @@ interface Props {
  * Read-only operational context beside the conversation (no workflow side effects).
  */
 export function OperatorInboxOperationalContextPanel({ packet, events }: Props) {
-  const messages = packet.messages ?? [];
+  const messages = packetThread(packet);
   const hints = extractDraftOrderHints(messages, 6);
   const health = inferPacketHealth(packet.last_message_at, messages);
   const age = packetAgeBucket(packet.last_message_at);
