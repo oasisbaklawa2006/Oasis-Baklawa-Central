@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { assertMutationPersisted } from "@/lib/supabaseMutationGuard";
 import {
   Loader2,
   Settings2,
@@ -63,6 +64,29 @@ interface ProductWithFactoryInventory {
   factory_inventory: { quantity: number | null }[] | null;
 }
 
+class StockStateUnknownError extends Error {
+  constructor() {
+    super("The stock change could not be confirmed. Check the current quantity before adjusting again.");
+  }
+}
+
+/**
+ * A write can be saved even though its response was lost. Reads the quantity back to tell the cases
+ * apart: true if saved, false if not. Throws when the stored quantity matches neither.
+ */
+async function stockWriteLanded(productId: string, before: number | null | undefined, after: number): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("factory_inventory")
+    .select("quantity")
+    .eq("product_id", productId)
+    .maybeSingle();
+  if (error) throw new StockStateUnknownError();
+  const stored = data ? data.quantity : undefined;
+  if (stored === after) return true;
+  if (stored === before) return false;
+  throw new StockStateUnknownError();
+}
+
 const AdminOperations = () => {
   const [activeTab, setActiveTab] = useState<"routing" | "store">("routing");
 
@@ -75,6 +99,9 @@ const AdminOperations = () => {
 
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [adjustingProduct, setAdjustingProduct] = useState<InventoryItem | null>(null);
+  /** Products whose last stock change could not be confirmed. Blocked until the quantity is read again. */
+  const [unconfirmedStock, setUnconfirmedStock] = useState<ReadonlySet<string>>(new Set());
+  const [checkingStockId, setCheckingStockId] = useState<string | null>(null);
   const [adjustAmount, setAdjustAmount] = useState<number | "">("");
   const [adjustReason, setAdjustReason] = useState<string>("excess_production");
   const [adjustNotes, setAdjustNotes] = useState("");
@@ -154,16 +181,36 @@ const AdminOperations = () => {
   };
 
   const handleAssignDepartment = async (itemId: string, department: string) => {
-    const { error } = await supabase
-      .from("order_items")
-      .update({ department: department, production_status: "pending" })
-      .eq("id", itemId);
-
-    if (error) toast.error("Failed to assign department");
-    else {
+    try {
+      const result = await supabase
+        .from("order_items")
+        .update({ department: department, production_status: "pending" })
+        .eq("id", itemId)
+        .select("id");
+      assertMutationPersisted("update", result, "Department");
       toast.success(`Item routed to ${department}`);
       void fetchOpsData({ silent: true });
+    } catch {
+      toast.error("Failed to assign department");
     }
+  };
+
+  const handleCheckStock = async (item: InventoryItem) => {
+    setCheckingStockId(item.id);
+    const { data, error } = await supabase
+      .from("factory_inventory")
+      .select("quantity")
+      .eq("product_id", item.id)
+      .maybeSingle();
+    setCheckingStockId(null);
+    if (error) {
+      toast.error(`The current quantity of ${item.name} could not be read. Try again.`);
+      return;
+    }
+    const stock = Number(data?.quantity ?? 0);
+    setInventory((prev) => prev.map((p) => (p.id === item.id ? { ...p, stock } : p)));
+    setUnconfirmedStock((prev) => new Set([...prev].filter((id) => id !== item.id)));
+    toast.info(`${item.name}: ${stock} in stock now. Adjust only if your last change is missing.`);
   };
 
   const handleAdjustStock = async () => {
@@ -184,47 +231,83 @@ const AdminOperations = () => {
     const amount = Number(adjustAmount);
     const isDeduction = adjustReason === "wastage" || adjustReason === "damage";
     const changeAmount = isDeduction ? -amount : amount;
-    const newStockLevel = adjustingProduct.stock + changeAmount;
-
-    if (newStockLevel < 0) {
-      toast.error("Stock cannot fall below zero!");
-      setIsSubmitting(false);
-      return;
-    }
 
     try {
-      const { data: existingStock } = await supabase
+      // Read the live quantity: the on-screen figure may be out of date.
+      const { data: existingStock, error: readError } = await supabase
         .from("factory_inventory")
-        .select("id")
+        .select("id, quantity")
         .eq("product_id", adjustingProduct.id)
-        .single();
+        .maybeSingle();
+      if (readError) throw readError;
+
+      const newStockLevel = Number(existingStock?.quantity ?? 0) + changeAmount;
+      if (newStockLevel < 0) throw new Error("Stock cannot fall below zero!");
 
       if (existingStock) {
-        await supabase
+        const update = supabase
           .from("factory_inventory")
           .update({ quantity: newStockLevel, last_updated: new Date().toISOString() })
-          .eq("product_id", adjustingProduct.id);
+          .eq("id", existingStock.id);
+        // Only write over the quantity just read, so a concurrent change is never lost.
+        const updated = await (existingStock.quantity === null
+          ? update.is("quantity", null)
+          : update.eq("quantity", existingStock.quantity)
+        ).select("id");
+        if (!updated.error && updated.data?.length === 0) {
+          throw new Error("Stock changed while you were editing, or you do not have permission. Check the quantity and try again.");
+        }
+        if (updated.error && !(await stockWriteLanded(adjustingProduct.id, existingStock.quantity, newStockLevel))) {
+          throw updated.error;
+        }
       } else {
-        await supabase
+        const inserted = await supabase
           .from("factory_inventory")
-          .insert({ product_id: adjustingProduct.id, quantity: newStockLevel });
+          .insert({ product_id: adjustingProduct.id, quantity: newStockLevel })
+          .select("id");
+        if (inserted.error) {
+          if (!(await stockWriteLanded(adjustingProduct.id, undefined, newStockLevel))) throw inserted.error;
+        } else {
+          assertMutationPersisted("insert", inserted, "Stock");
+        }
       }
 
-      await supabase.from("inventory_adjustments").insert({
-        product_id: adjustingProduct.id,
-        adjustment_type: adjustReason,
-        quantity: amount,
-        notes: adjustNotes || "Manual Ops adjustment",
-      });
-
-      toast.success("Ready Goods Store updated");
+      const logged = await supabase
+        .from("inventory_adjustments")
+        .insert({
+          product_id: adjustingProduct.id,
+          adjustment_type: adjustReason,
+          quantity: amount,
+          notes: adjustNotes || "Manual Ops adjustment",
+        })
+        .select("id");
+      if (logged.error || !logged.data?.length) {
+        toast.warning(`Stock is now ${newStockLevel}, but the adjustment record was not saved.`, {
+          description: "Do not repeat the adjustment. Report this so the record can be added.",
+          duration: Infinity,
+        });
+      } else {
+        toast.success("Ready Goods Store updated");
+      }
       setAdjustingProduct(null);
       setAdjustAmount("");
       setAdjustNotes("");
-      void fetchOpsData({ silent: true });
     } catch (error) {
-      toast.error("Failed to update inventory.");
+      if (error instanceof StockStateUnknownError) {
+        // Close the form and block this product, so the amount cannot be resubmitted before the quantity is read again.
+        setUnconfirmedStock((prev) => new Set(prev).add(adjustingProduct.id));
+        toast.error(error.message, { duration: Infinity });
+        setAdjustingProduct(null);
+        setAdjustAmount("");
+        setAdjustNotes("");
+        void fetchOpsData({ silent: true });
+        setIsSubmitting(false);
+        return;
+      }
+      const detail = (error as { message?: string } | null)?.message;
+      toast.error(`Stock not updated${detail ? `: ${detail}` : "."}`);
     }
+    void fetchOpsData({ silent: true });
     setIsSubmitting(false);
   };
 
@@ -525,14 +608,18 @@ const AdminOperations = () => {
                     <p
                       className={`text-sm mt-1 ${item.stock > 0 ? "text-green-600 font-medium" : "text-muted-foreground"}`}
                     >
-                      {item.stock} in stock
+                      {unconfirmedStock.has(item.id) ? "Quantity not confirmed" : `${item.stock} in stock`}
                     </p>
                   </div>
                   <button
-                    onClick={() => setAdjustingProduct(item)}
+                    onClick={() => {
+                      if (unconfirmedStock.has(item.id)) void handleCheckStock(item);
+                      else setAdjustingProduct(item);
+                    }}
+                    disabled={checkingStockId === item.id}
                     className="px-4 py-2 bg-muted hover:bg-muted/80 text-foreground rounded-lg text-sm font-semibold transition-colors"
                   >
-                    Adjust
+                    {unconfirmedStock.has(item.id) ? "Check quantity" : "Adjust"}
                   </button>
                 </div>
               ))}
