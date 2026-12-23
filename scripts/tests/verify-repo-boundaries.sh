@@ -81,4 +81,28 @@ root="$(new_fixture benign-note)"
 printf '%s\n' 'documentation only' > "$root/supabase/migrations/README.txt"
 expect_pass "$root"
 
+# Exercise equivalent TOML syntax, including quoted and dotted keys.
+root="$(new_fixture quoted-retired)"
+printf '\n%s\n' '[functions."notify-event"]' 'verify_jwt = true' >> "$root/supabase/config.toml"
+expect_fail_with "$root" 'RETIRED EDGE CONFIG'
+root="$(new_fixture quoted-wa)"
+printf '\n%s\n' '["functions"."whatsapp-webhook"]' 'verify_jwt = true' >> "$root/supabase/config.toml"
+expect_fail_with "$root" 'RETIRED EDGE CONFIG'
+root="$(new_fixture dotted-retired)"
+printf '%s\n' 'functions."send-whatsapp".verify_jwt = true' > "$root/supabase/config.toml"
+expect_fail_with "$root" 'RETIRED EDGE CONFIG'
+
+# Create forbidden fixture commands from separate tokens so this test source
+# itself is not mistaken for a deploy hook.
+root="$(new_fixture circleci-deploy)"
+mkdir -p "$root/.circleci"
+printf 'command: %s %s %s notify-event\n' 'supabase' 'functions' 'deploy' > "$root/.circleci/config.yml"
+expect_fail_with "$root" 'EDGE DEPLOY BOUNDARY VIOLATION'
+root="$(new_fixture spaced-deploy)"
+printf '%s  \t%s %s notify-event\n' 'supabase' 'functions' 'deploy' > "$root/scripts/deploy.sh"
+expect_fail_with "$root" 'EDGE DEPLOY BOUNDARY VIOLATION'
+root="$(new_fixture continued-deploy)"
+printf '%s %s \\\n  %s notify-event\n' 'supabase' 'functions' 'deploy' > "$root/scripts/deploy.sh"
+expect_fail_with "$root" 'EDGE DEPLOY BOUNDARY VIOLATION'
+
 echo 'verify-repo-boundaries.sh: all cases passed'

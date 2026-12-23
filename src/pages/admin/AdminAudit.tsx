@@ -20,6 +20,25 @@ interface AuditLog {
   created_at: string;
 }
 
+// Keep ID filters comfortably below typical request-target limits. Each click
+// completes one bounded batch and can safely resume a previously copied batch.
+const ARCHIVE_BATCH_SIZE = 100;
+
+function canonicalAuditValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalAuditValue);
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, entry]) => [key, canonicalAuditValue(entry)]));
+  }
+  return value;
+}
+
+function auditCopyMatches(expected: object, actual: object): boolean {
+  const row = actual as Record<string, unknown>;
+  return Object.entries(expected).every(([key, value]) =>
+    JSON.stringify(canonicalAuditValue(value)) === JSON.stringify(canonicalAuditValue(row[key])));
+}
+
 const HIGH_RISK_ACTIONS = [
   "wallet_credit_executed",
   "return_settlement_executed",
@@ -60,7 +79,9 @@ const AdminAudit = () => {
       const { data: oldLogs, error: fetchErr } = await supabase
         .from("audit_logs")
         .select("*")
-        .lt("created_at", cutoffISO);
+        .lt("created_at", cutoffISO)
+        .order("created_at", { ascending: true })
+        .limit(ARCHIVE_BATCH_SIZE);
 
       if (fetchErr) throw fetchErr;
       if (!oldLogs || oldLogs.length === 0) {
@@ -86,11 +107,42 @@ const AdminAudit = () => {
 
       const sourceIds = archiveRows.map((row) => row.id);
 
-      const insertResult = await supabase.from("archive_logs").insert(archiveRows).select("id");
-      assertMutationPersisted("insert", insertResult, "Archive logs");
-      assertReturnedIdsMatch(insertResult, sourceIds, "Archive logs cardinality");
+      // Read existing copies before inserting. A lost response or failed purge
+      // from a prior attempt must not cause duplicate inserts or overwrite evidence.
+      const previous = await supabase.from("archive_logs").select("*").in("id", sourceIds);
+      if (previous.error) throw previous.error;
+      const previousRows = previous.data ?? [];
+      const previousById = new Map(previousRows.map((row) => [row.id, row]));
+      if (previousRows.length !== previousById.size ||
+          archiveRows.some((row) => {
+            const copy = previousById.get(row.id);
+            return copy !== undefined && !auditCopyMatches(row, copy);
+          })) {
+        throw new Error("Existing archive copies do not match source evidence; no purge attempted.");
+      }
+      const missing = archiveRows.filter((row) => !previousById.has(row.id));
+      if (missing.length > 0) {
+        const insertResult = await supabase.from("archive_logs").insert(missing).select("id");
+        assertMutationPersisted("insert", insertResult, "Archive logs");
+        assertReturnedIdsMatch(insertResult, missing.map((row) => row.id), "Archive logs cardinality");
+      }
 
-      // Delete only the archived source rows once archive IDs match the selected batch.
+      // Verify the complete archive batch, including copies left by an earlier
+      // failed purge, before deleting any source evidence.
+      const stored = await supabase.from("archive_logs").select("*").in("id", sourceIds);
+      if (stored.error) throw stored.error;
+      assertReturnedIdsMatch(stored, sourceIds, "Archive confirmation");
+      const storedRows = stored.data ?? [];
+      const storedById = new Map(storedRows.map((row) => [row.id, row]));
+      if (storedRows.length !== sourceIds.length ||
+          archiveRows.some((row) => {
+            const copy = storedById.get(row.id);
+            return !copy || !auditCopyMatches(row, copy);
+          })) {
+        throw new Error("Archive copy verification failed; no purge attempted.");
+      }
+
+      // Delete only the source rows whose complete archive copies were verified.
       const deleteResult = await supabase
         .from("audit_logs")
         .delete()
@@ -99,10 +151,12 @@ const AdminAudit = () => {
       assertMutationPersisted("delete", deleteResult, "Audit log purge");
       assertReturnedIdsMatch(deleteResult, sourceIds, "Audit log purge cardinality");
 
-      toast.success(`Archived ${oldLogs.length} log(s) older than 90 days.`);
+      toast.success(`Archived ${oldLogs.length} log(s) older than 90 days.${oldLogs.length === ARCHIVE_BATCH_SIZE ? " Run again to archive the next batch if needed." : ""}`);
       fetchLogs();
     } catch (err: unknown) {
-      toast.error("Archive failed: " + (err instanceof Error ? err.message : "Unknown error"));
+      const detail = err && typeof err === "object" && "message" in err && typeof err.message === "string" ? err.message : "Unknown error";
+      toast.error("Archive not fully confirmed: " + detail + ". Existing copies will be checked before another attempt.");
+      void fetchLogs();
     }
     setArchiving(false);
   };
