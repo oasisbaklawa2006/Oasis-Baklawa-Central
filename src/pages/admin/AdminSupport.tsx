@@ -71,6 +71,10 @@ const formatTimeLeft = (due: string | null): string => {
   return hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
 };
 
+/** A write blocked by a row policy returns no error and no rows, so both must be checked. */
+const isPersisted = (result: { data: unknown[] | null; error: unknown }) =>
+  !result.error && (result.data?.length ?? 0) > 0;
+
 const AdminSupport = () => {
   const { user, role } = useAuth();
   const [tickets, setTickets] = useState<Ticket[]>([]);
@@ -96,27 +100,27 @@ const AdminSupport = () => {
   const closeSupportTicket = async (ticket: Ticket) => {
     if (!canLinkComplaintReturn(role)) return;
     setResolving(ticket.id);
-    const { error } = await supabase
+    const resolvedAt = new Date().toISOString();
+    const result = await supabase
       .from("support_tickets")
-      .update((() => {
-        const resolvedAt = new Date().toISOString();
-        return {
-          status: "resolved",
-          sla_resolved_at: resolvedAt,
-          sla_state: computeSupportTicketSlaState({ ...ticket, sla_resolved_at: resolvedAt }, new Date(resolvedAt)),
-        };
-      })())
-      .eq("id", ticket.id);
-    if (error) toast.error("Failed to update");
+      .update({
+        status: "resolved",
+        sla_resolved_at: resolvedAt,
+        sla_state: computeSupportTicketSlaState({ ...ticket, sla_resolved_at: resolvedAt }, new Date(resolvedAt)),
+      })
+      .eq("id", ticket.id)
+      .select("id");
+    if (!isPersisted(result)) toast.error("Failed to update");
     else {
-      await supabase.from("audit_logs").insert({
+      const { error: auditError } = await supabase.from("audit_logs").insert({
         action_type: "resolve_support_ticket",
         module_name: "support",
         entity_name: ticket.issue_type,
         entity_id: ticket.id,
         actor_id: user?.id ?? null,
       });
-      toast.success("Support ticket closed");
+      if (auditError) toast.warning("Support ticket closed, but the audit entry was not saved.");
+      else toast.success("Support ticket closed");
       fetchAll();
     }
     setResolving(null);
@@ -124,24 +128,24 @@ const AdminSupport = () => {
 
   const handleAssign = async (ticketId: string, employeeId: string) => {
     const now = new Date();
-    const { error } = await supabase.from("support_tickets").update({
+    const result = await supabase.from("support_tickets").update({
       assigned_employee_id: employeeId,
       sla_first_response_due: new Date(now.getTime() + 2 * 3600000).toISOString(),
       sla_action_due: new Date(now.getTime() + 24 * 3600000).toISOString(),
       sla_resolution_due: new Date(now.getTime() + 72 * 3600000).toISOString(),
-    }).eq("id", ticketId);
-    if (error) toast.error("Assignment failed");
+    }).eq("id", ticketId).select("id");
+    if (!isPersisted(result)) toast.error("Assignment failed");
     else { toast.success("Assigned & SLA timers started"); fetchAll(); }
   };
 
   const handleAdminRate = async (ticketId: string, speed: number, quality: number, comm: number) => {
-    await supabase.from("support_tickets").update({
+    const result = await supabase.from("support_tickets").update({
       admin_rating_speed: speed,
       admin_rating_quality: quality,
       admin_rating_communication: comm,
-    }).eq("id", ticketId);
-    toast.success("Admin rating saved");
-    fetchAll();
+    }).eq("id", ticketId).select("id");
+    if (!isPersisted(result)) toast.error("Rating not saved");
+    else { toast.success("Admin rating saved"); fetchAll(); }
   };
 
   const fmtDate = (d: string | null) => d ? new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) : "—";

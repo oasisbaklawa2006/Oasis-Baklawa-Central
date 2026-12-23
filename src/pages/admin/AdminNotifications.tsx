@@ -93,11 +93,12 @@ const AdminNotifications = () => {
   const handleToggle = async (id: string, current: boolean) => {
     const newVal = !current;
     setEvents((prev) => prev.map((e) => (e.id === id ? { ...e, is_enabled: newVal } : e)));
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("notification_events")
       .update({ is_enabled: newVal } satisfies NotificationEventUpdate)
-      .eq("id", id);
-    if (error) {
+      .eq("id", id)
+      .select("id");
+    if (error || !data?.length) {
       toast.error("Failed to update toggle");
       setEvents((prev) => prev.map((e) => (e.id === id ? { ...e, is_enabled: current } : e)));
     } else {
@@ -109,11 +110,12 @@ const AdminNotifications = () => {
     const body = editedBodies[id];
     if (body === undefined) return;
     setSavingId(id);
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("notification_events")
       .update({ template_body: body } satisfies NotificationEventUpdate)
-      .eq("id", id);
-    if (error) {
+      .eq("id", id)
+      .select("id");
+    if (error || !data?.length) {
       toast.error("Failed to save template");
     } else {
       toast.success("Template saved");

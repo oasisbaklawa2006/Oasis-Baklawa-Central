@@ -140,11 +140,16 @@ const AdminMerchandising = () => {
   const handleSaveOrder = async () => {
     setSaving(true);
     const updates = items.map((item, idx) => 
-      supabase.from("product_tag_mapping").update({ manual_sort_index: idx + 1 }).eq("id", item.mapping_id)
+      supabase.from("product_tag_mapping").update({ manual_sort_index: idx + 1 }).eq("id", item.mapping_id).select("id")
     );
-    await Promise.all(updates);
-    setItems(prev => prev.map((item, idx) => ({ ...item, manual_sort_index: idx + 1 })));
-    toast.success("Sort order saved!");
+    const results = await Promise.all(updates);
+    const failed = results.filter((result) => result.error || !result.data?.length).length;
+    if (failed > 0) {
+      toast.error(`Sort order not fully saved: ${failed} of ${results.length} products failed.`);
+    } else {
+      setItems(prev => prev.map((item, idx) => ({ ...item, manual_sort_index: idx + 1 })));
+      toast.success("Sort order saved!");
+    }
     setSaving(false);
   };
 

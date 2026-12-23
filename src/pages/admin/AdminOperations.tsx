@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { assertMutationPersisted } from "@/lib/supabaseMutationGuard";
 import {
   Loader2,
   Settings2,
@@ -154,15 +155,17 @@ const AdminOperations = () => {
   };
 
   const handleAssignDepartment = async (itemId: string, department: string) => {
-    const { error } = await supabase
-      .from("order_items")
-      .update({ department: department, production_status: "pending" })
-      .eq("id", itemId);
-
-    if (error) toast.error("Failed to assign department");
-    else {
+    try {
+      const result = await supabase
+        .from("order_items")
+        .update({ department: department, production_status: "pending" })
+        .eq("id", itemId)
+        .select("id");
+      assertMutationPersisted("update", result, "Department");
       toast.success(`Item routed to ${department}`);
       void fetchOpsData({ silent: true });
+    } catch {
+      toast.error("Failed to assign department");
     }
   };
 
@@ -184,47 +187,66 @@ const AdminOperations = () => {
     const amount = Number(adjustAmount);
     const isDeduction = adjustReason === "wastage" || adjustReason === "damage";
     const changeAmount = isDeduction ? -amount : amount;
-    const newStockLevel = adjustingProduct.stock + changeAmount;
-
-    if (newStockLevel < 0) {
-      toast.error("Stock cannot fall below zero!");
-      setIsSubmitting(false);
-      return;
-    }
 
     try {
-      const { data: existingStock } = await supabase
+      // Read the live quantity: the on-screen figure may be out of date.
+      const { data: existingStock, error: readError } = await supabase
         .from("factory_inventory")
-        .select("id")
+        .select("id, quantity")
         .eq("product_id", adjustingProduct.id)
-        .single();
+        .maybeSingle();
+      if (readError) throw readError;
+
+      const newStockLevel = Number(existingStock?.quantity ?? 0) + changeAmount;
+      if (newStockLevel < 0) throw new Error("Stock cannot fall below zero!");
 
       if (existingStock) {
-        await supabase
+        const update = supabase
           .from("factory_inventory")
           .update({ quantity: newStockLevel, last_updated: new Date().toISOString() })
-          .eq("product_id", adjustingProduct.id);
+          .eq("id", existingStock.id);
+        // Only write over the quantity just read, so a concurrent change is never lost.
+        const updated = await (existingStock.quantity === null
+          ? update.is("quantity", null)
+          : update.eq("quantity", existingStock.quantity)
+        ).select("id");
+        if (!updated.error && updated.data?.length === 0) {
+          throw new Error("Stock changed while you were editing, or you do not have permission. Check the quantity and try again.");
+        }
+        assertMutationPersisted("update", updated, "Stock");
       } else {
-        await supabase
+        const inserted = await supabase
           .from("factory_inventory")
-          .insert({ product_id: adjustingProduct.id, quantity: newStockLevel });
+          .insert({ product_id: adjustingProduct.id, quantity: newStockLevel })
+          .select("id");
+        assertMutationPersisted("insert", inserted, "Stock");
       }
 
-      await supabase.from("inventory_adjustments").insert({
-        product_id: adjustingProduct.id,
-        adjustment_type: adjustReason,
-        quantity: amount,
-        notes: adjustNotes || "Manual Ops adjustment",
-      });
-
-      toast.success("Ready Goods Store updated");
+      const logged = await supabase
+        .from("inventory_adjustments")
+        .insert({
+          product_id: adjustingProduct.id,
+          adjustment_type: adjustReason,
+          quantity: amount,
+          notes: adjustNotes || "Manual Ops adjustment",
+        })
+        .select("id");
+      if (logged.error || !logged.data?.length) {
+        toast.warning(`Stock is now ${newStockLevel}, but the adjustment record was not saved.`, {
+          description: "Do not repeat the adjustment. Report this so the record can be added.",
+          duration: Infinity,
+        });
+      } else {
+        toast.success("Ready Goods Store updated");
+      }
       setAdjustingProduct(null);
       setAdjustAmount("");
       setAdjustNotes("");
-      void fetchOpsData({ silent: true });
     } catch (error) {
-      toast.error("Failed to update inventory.");
+      const detail = (error as { message?: string } | null)?.message;
+      toast.error(`Stock not updated${detail ? `: ${detail}` : "."}`);
     }
+    void fetchOpsData({ silent: true });
     setIsSubmitting(false);
   };
 

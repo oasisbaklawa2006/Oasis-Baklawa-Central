@@ -88,27 +88,35 @@ const AdminAnnouncements = () => {
       cta_link: form.cta_link || null,
     };
 
+    let failure: string | null;
     if (form.id) {
-      const { error } = await supabase.from("premium_announcements").update(payload).eq("id", form.id);
-      if (error) toast.error(error.message); else toast.success("Updated");
+      const { data, error } = await supabase.from("premium_announcements").update(payload).eq("id", form.id).select("id");
+      failure = error?.message ?? (data?.length ? null : "Nothing was updated.");
     } else {
-      const { error } = await supabase.from("premium_announcements").insert(payload);
-      if (error) toast.error(error.message); else toast.success("Created");
+      const { data, error } = await supabase.from("premium_announcements").insert(payload).select("id");
+      failure = error?.message ?? (data?.length ? null : "Nothing was created.");
     }
     setSaving(false);
+    if (failure) {
+      toast.error(failure);
+      return;
+    }
+    toast.success(form.id ? "Updated" : "Created");
     setEditOpen(false);
     fetchAll();
   };
 
   const handleDelete = async (id: string) => {
     if (!confirm("Delete this announcement?")) return;
-    await supabase.from("premium_announcements").delete().eq("id", id);
-    toast.success("Deleted");
+    const { data, error } = await supabase.from("premium_announcements").delete().eq("id", id).select("id");
+    if (error || !data?.length) toast.error(error?.message ?? "Announcement was not deleted.");
+    else toast.success("Deleted");
     fetchAll();
   };
 
   const handleToggle = async (id: string, active: boolean) => {
-    await supabase.from("premium_announcements").update({ is_active: active }).eq("id", id);
+    const { data, error } = await supabase.from("premium_announcements").update({ is_active: active }).eq("id", id).select("id");
+    if (error || !data?.length) toast.error(error?.message ?? "Announcement was not updated.");
     fetchAll();
   };
 
