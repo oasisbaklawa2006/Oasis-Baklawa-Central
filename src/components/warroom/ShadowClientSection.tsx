@@ -1,3 +1,4 @@
+import { assertMutationPersisted, assertReturnedIdsMatch } from "@/lib/supabaseMutationGuard";
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -183,12 +184,14 @@ export default function ShadowClientSection({ companies, onRefresh }: Props) {
     try {
       // === SPAM / OTHER ===
       if (entityCategory === "other") {
-        const { error: rejErr } = await supabase
-          .from("companies").update({ status: "rejected" } as CompanyUpdate).eq("id", editingCompany.id);
-        if (rejErr) throw rejErr;
+        const rejected = await supabase
+          .from("companies").update({ status: "rejected" } as CompanyUpdate).eq("id", editingCompany.id).select("id");
+        if (rejected.error) throw rejected.error;
+        assertMutationPersisted("update", rejected, "Lead");
         if (webhookIds.length > 0) {
-          await supabase.from("debug_webhooks")
-            .update({ processed: true, discard_reason: "spam_or_other" } as WebhookUpdate).in("id", webhookIds);
+          const discarded = await supabase.from("debug_webhooks")
+            .update({ processed: true, discard_reason: "spam_or_other" } as WebhookUpdate).in("id", webhookIds).select("id");
+          assertReturnedIdsMatch(discarded, webhookIds, "Messages");
         }
         toast.success(`Lead archived as Spam/Other. ${webhookIds.length} message(s) discarded.`);
         setSaving(false); setEditingCompany(null); onRefresh(); return;
@@ -214,13 +217,19 @@ export default function ShadowClientSection({ companies, onRefresh }: Props) {
             ? phoneList.filter((phone): phone is string => typeof phone === "string")
             : [];
           if (!arr.includes(formattedPhone)) {
-            await supabase.from("users").update({ secondary_phones: [...arr, formattedPhone] } as UserUpdate).eq("id", emp.id);
+            const added = await supabase.from("users").update({ secondary_phones: [...arr, formattedPhone] } as UserUpdate).eq("id", emp.id).select("id");
+            assertMutationPersisted("update", added, "Employee phone");
           }
         } else {
-          await supabase.from("users").update({ phone: formattedPhone } as UserUpdate).eq("id", emp.id);
+          const linked = await supabase.from("users").update({ phone: formattedPhone } as UserUpdate).eq("id", emp.id).select("id");
+          assertMutationPersisted("update", linked, "Employee phone");
         }
-        if (webhookIds.length > 0) await supabase.from("debug_webhooks").update({ processed: true, discard_reason: "employee_sender" } as WebhookUpdate).in("id", webhookIds);
-        await supabase.from("companies").update({ status: "rejected" } as CompanyUpdate).eq("id", editingCompany.id);
+        if (webhookIds.length > 0) {
+          const tagged = await supabase.from("debug_webhooks").update({ processed: true, discard_reason: "employee_sender" } as WebhookUpdate).in("id", webhookIds).select("id");
+          assertReturnedIdsMatch(tagged, webhookIds, "Messages");
+        }
+        const closed = await supabase.from("companies").update({ status: "rejected" } as CompanyUpdate).eq("id", editingCompany.id).select("id");
+        assertMutationPersisted("update", closed, "Lead");
         toast.success(`Phone linked to ${emp.full_name || emp.email}. ${webhookIds.length} message(s) tagged.`);
         setSaving(false); setEditingCompany(null); onRefresh(); return;
       }
@@ -317,8 +326,8 @@ export default function ShadowClientSection({ companies, onRefresh }: Props) {
                   <button
                     onClick={async () => {
                       if (!confirm(`Reject lead "${c.business_name}"? It will be hidden from the queue (record kept in DB).`)) return;
-                      const { error } = await supabase.from("companies").update({ status: "rejected" } as CompanyUpdate).eq("id", c.id);
-                      if (error) { toast.error("Failed to reject lead"); return; }
+                      const { data, error } = await supabase.from("companies").update({ status: "rejected" } as CompanyUpdate).eq("id", c.id).select("id");
+                      if (error || !data?.length) { toast.error("Failed to reject lead"); return; }
                       toast.success("Lead rejected & hidden");
                       onRefresh();
                     }}

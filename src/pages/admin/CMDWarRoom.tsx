@@ -1,3 +1,4 @@
+import { assertMutationPersisted, assertReturnedIdsMatch } from "@/lib/supabaseMutationGuard";
 import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Eye, EyeOff, RefreshCw, Tag } from "lucide-react";
@@ -483,23 +484,30 @@ const CMDWarRoom = () => {
   };
 
   const validateAsUnique = useCallback(async (orderId: string) => {
-    const { error } = await supabase
+    const result = await supabase
       .from("orders")
       .update({ is_duplicate: false, duplicate_of_order_id: null, status: "draft" })
-      .eq("id", orderId);
-    if (error) {
+      .eq("id", orderId)
+      .select("id");
+    try {
+      assertMutationPersisted("update", result, "Validate as unique");
+    } catch (error) {
       console.error("[War Room] validateAsUnique failed:", error);
+      toast.error("Failed to validate order");
       return;
     }
     fetchOrders();
   }, [fetchOrders]);
 
   const assignClientToOrder = useCallback(async (orderId: string, companyId: string) => {
-    const { error } = await supabase
+    const result = await supabase
       .from("orders")
       .update({ company_id: companyId })
-      .eq("id", orderId);
-    if (error) {
+      .eq("id", orderId)
+      .select("id");
+    try {
+      assertMutationPersisted("update", result, "Assign client");
+    } catch {
       toast.error("Failed to assign client");
       return;
     }
@@ -508,11 +516,14 @@ const CMDWarRoom = () => {
   }, [fetchOrders]);
 
   const buildSO = useCallback(async (orderId: string) => {
-    const { error } = await supabase
+    const result = await supabase
       .from("orders")
       .update({ status: "submitted" })
-      .eq("id", orderId);
-    if (error) {
+      .eq("id", orderId)
+      .select("id");
+    try {
+      assertMutationPersisted("update", result, "Build SO");
+    } catch {
       toast.error("Failed to build SO");
       return;
     }
@@ -535,13 +546,18 @@ const CMDWarRoom = () => {
     if (!autoPilotOrders.length || bulkProcessing) return;
     setBulkProcessing(true);
     const ids = autoPilotOrders.map((o) => o.id);
-    const { error } = await supabase
+    const result = await supabase
       .from("orders")
       .update({ status: "submitted" })
-      .in("id", ids);
+      .in("id", ids)
+      .select("id");
     setBulkProcessing(false);
-    if (error) {
-      toast.error("Bulk processing failed");
+    try {
+      assertReturnedIdsMatch(result, ids, "Bulk submit");
+    } catch {
+      const saved = result.data?.length ?? 0;
+      toast.error(`Bulk processing failed: ${saved} of ${ids.length} submitted`);
+      fetchOrders();
       return;
     }
     toast.success(`✓ ${ids.length} SOs submitted`);

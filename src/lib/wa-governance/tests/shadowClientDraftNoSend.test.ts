@@ -26,10 +26,12 @@ const company = {
 };
 const onRefresh = vi.fn();
 let updateError: unknown;
+let updatedRows: { id: string }[];
 
 beforeEach(() => {
   vi.resetAllMocks();
   updateError = null;
+  updatedRows = [{ id: company.id }];
   fromSpy().mockImplementation(() => {
     const result = Promise.resolve({ data: [], error: null });
     const query = {
@@ -40,7 +42,11 @@ beforeEach(() => {
       or: vi.fn().mockReturnThis(),
       order: vi.fn().mockReturnThis(),
       limit: vi.fn().mockReturnThis(),
-      update: vi.fn(() => ({ eq: vi.fn().mockResolvedValue({ error: updateError }) })),
+      update: vi.fn(() => ({
+        eq: vi.fn(() => ({
+          select: vi.fn(() => Promise.resolve({ data: updatedRows, error: updateError })),
+        })),
+      })),
       then: result.then.bind(result),
     };
     return query;
@@ -119,6 +125,17 @@ describe("WA-100 Shadow Client approval and draft handoff", () => {
     fireEvent.click(screen.getByRole("button", { name: /Archive as Spam/ }));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(`Operation failed: ${message}`));
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(onRefresh).not.toHaveBeenCalled();
+  });
+
+  it("does not announce Spam/Other success when no row was saved", async () => {
+    updatedRows = [];
+    await openTriage();
+    fireEvent.click(screen.getByRole("button", { name: "Spam/Other" }));
+    fireEvent.click(screen.getByRole("button", { name: /Archive as Spam/ }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(toast.success).not.toHaveBeenCalled();
     expect(onRefresh).not.toHaveBeenCalled();
   });

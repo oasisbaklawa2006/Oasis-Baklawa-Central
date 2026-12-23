@@ -1,8 +1,8 @@
+import { fetchOpenDisputes, resolveLedgerDispute } from "@/lib/ledgerDisputeClient";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Loader2, FileText, Send, AlertTriangle, CheckCircle2, Download, Lock, ShieldAlert } from "lucide-react";
-import { useAuth } from "@/hooks/useAuth";
 
 interface CreditCompany {
   id: string;
@@ -50,7 +50,6 @@ const fmtDate = (s: string | null) =>
   s ? new Date(s).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—";
 
 export const LedgerDisputesPanel = () => {
-  const { user } = useAuth();
   const [creditCompanies, setCreditCompanies] = useState<CreditCompany[]>([]);
   const [ledgers, setLedgers] = useState<LedgerRow[]>([]);
   const [disputes, setDisputes] = useState<DisputeRow[]>([]);
@@ -73,15 +72,12 @@ export const LedgerDisputesPanel = () => {
         .select("*, company:companies(business_name)")
         .order("generated_at", { ascending: false })
         .limit(50),
-      supabase
-        .from("ledger_disputes")
-        .select("*, company:companies(business_name), ledger:bi_monthly_ledgers(period_start, period_end, total_amount)")
-        .in("status", ["open", "investigating"])
-        .order("created_at", { ascending: false }),
+      fetchOpenDisputes(),
     ]);
     setCreditCompanies((companiesRes.data || []) as any);
     setLedgers((ledgersRes.data || []) as any);
     setDisputes((disputesRes.data || []) as any);
+    if (disputesRes.error) toast.error("Failed to load disputes: " + disputesRes.error.message);
     setLoading(false);
   };
 
@@ -113,30 +109,24 @@ export const LedgerDisputesPanel = () => {
 
   const handleResolveDispute = async () => {
     if (!resolveTarget) return;
-    if (!resolveNotes.trim()) {
-      toast.error("Please add resolution notes.");
+    if (resolveNotes.trim().length < 5) {
+      toast.error("Please add resolution notes (at least 5 characters).");
       return;
     }
     setResolveSaving(true);
-    const { error } = await supabase
-      .from("ledger_disputes")
-      .update({
-        status: "resolved",
-        resolution_notes: resolveNotes.trim(),
-        resolved_by: user?.id || null,
-        resolved_at: new Date().toISOString(),
-      })
-      .eq("id", resolveTarget.id);
+    const { error } = await resolveLedgerDispute(resolveTarget.id, resolveNotes);
 
     if (error) {
       toast.error("Failed to resolve: " + error.message);
     } else {
       // Mark parent ledger as resolved
-      await supabase
+      const ledger = await supabase
         .from("bi_monthly_ledgers")
         .update({ status: "resolved" })
-        .eq("id", resolveTarget.ledger_id);
-      toast.success("Dispute resolved");
+        .eq("id", resolveTarget.ledger_id)
+        .select("id");
+      if (ledger.error || !ledger.data?.length) toast.error("Dispute resolved, but its ledger was not updated");
+      else toast.success("Dispute resolved");
       setResolveTarget(null);
       setResolveNotes("");
       fetchAll();
