@@ -1,3 +1,4 @@
+import { fetchOpenDisputes } from "@/lib/ledgerDisputeClient";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { endOfMonth, format, startOfMonth, subMonths } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
@@ -106,10 +107,7 @@ export function useManagementCommandCenter() {
           )
           .limit(MAX_PRODUCTS),
         loadActiveSupportTicketsPaginated(),
-        supabase
-          .from("ledger_disputes")
-          .select("id, status, ledger:bi_monthly_ledgers(total_amount)", { count: "exact" })
-          .limit(MAX_LEDGER_DISPUTES),
+        fetchOpenDisputes(),
       ]);
 
       if (ordersRes.error) throw new Error(ordersRes.error.message);
@@ -209,14 +207,10 @@ export function useManagementCommandCenter() {
         account_manager_id: string | null;
       }>;
 
-      const disputes = disputesFailed
+      // Open status comes from Core's authority view; `ledger_disputes.status` is frozen.
+      const openDisputes = disputesFailed
         ? []
-        : ((disputesRes.data ?? []) as Array<{
-            id: string;
-            status: string | null;
-            ledger: { total_amount: number | null } | null;
-          }>);
-      const openDisputes = disputes.filter((d) => d.status !== "resolved");
+        : (disputesRes.data as unknown as Array<{ ledger: { total_amount: number | null } | null }>);
       const disputedOrHeldAmount = disputesFailed
         ? 0
         : openDisputes.reduce((s, d) => s + (d.ledger?.total_amount ?? 0), 0);

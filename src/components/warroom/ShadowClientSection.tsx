@@ -188,13 +188,15 @@ export default function ShadowClientSection({ companies, onRefresh }: Props) {
           .from("companies").update({ status: "rejected" } as CompanyUpdate).eq("id", editingCompany.id).select("id");
         if (rejected.error) throw rejected.error;
         assertMutationPersisted("update", rejected, "Lead");
+        // The lead has left the queue even if discarding its messages fails below.
+        onRefresh();
         if (webhookIds.length > 0) {
           const discarded = await supabase.from("debug_webhooks")
             .update({ processed: true, discard_reason: "spam_or_other" } as WebhookUpdate).in("id", webhookIds).select("id");
           assertReturnedIdsMatch(discarded, webhookIds, "Messages");
         }
         toast.success(`Lead archived as Spam/Other. ${webhookIds.length} message(s) discarded.`);
-        setSaving(false); setEditingCompany(null); onRefresh(); return;
+        setSaving(false); setEditingCompany(null); return;
       }
 
       // Existing-client identity/order reconciliation must be transactional and

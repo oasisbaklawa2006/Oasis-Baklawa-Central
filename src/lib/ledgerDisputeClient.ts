@@ -7,28 +7,36 @@ import { supabase } from "@/integrations/supabase/client";
  */
 type QueryError = { message: string } | null;
 type Rows = PromiseLike<{ data: Record<string, unknown>[] | null; error: QueryError }>;
-type Filtered = { order: (column: string, options: { ascending: boolean }) => Rows } & Rows;
+type Counted = PromiseLike<{ data: Record<string, unknown>[] | null; error: QueryError; count?: number | null }>;
+type Filtered = { order: (column: string, options: { ascending: boolean }) => Rows } & Counted;
 type Untyped = {
-  from: (relation: string) => { select: (columns: string) => { in: (column: string, values: string[]) => Filtered } };
+  from: (relation: string) => {
+    select: (columns: string, options?: { count: "exact" }) => { in: (column: string, values: string[]) => Filtered };
+  };
   rpc: (name: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: QueryError }>;
 };
 
 const core = supabase as unknown as Untyped;
 
-export async function fetchOpenDisputes(): Promise<{ data: Record<string, unknown>[]; error: QueryError }> {
+/** `count` is the number of open disputes, which can exceed the rows returned. */
+export async function fetchOpenDisputes(): Promise<{
+  data: Record<string, unknown>[];
+  error: QueryError;
+  count: number | null;
+}> {
   const open = await core
     .from("ledger_dispute_authority_v1")
-    .select("dispute_id")
+    .select("dispute_id", { count: "exact" })
     .in("current_status", ["OPEN", "INVESTIGATING"]);
-  if (open.error) return { data: [], error: open.error };
+  if (open.error) return { data: [], error: open.error, count: null };
   const ids = (open.data ?? []).map((row) => String(row.dispute_id));
-  if (ids.length === 0) return { data: [], error: null };
+  if (ids.length === 0) return { data: [], error: null, count: 0 };
   const rows = await core
     .from("ledger_disputes")
     .select("*, company:companies(business_name), ledger:bi_monthly_ledgers(period_start, period_end, total_amount)")
     .in("id", ids)
     .order("created_at", { ascending: false });
-  return { data: rows.data ?? [], error: rows.error };
+  return { data: rows.data ?? [], error: rows.error, count: open.count ?? ids.length };
 }
 
 export async function resolveLedgerDispute(

@@ -38,7 +38,7 @@ describe("ledgerDisputeClient", () => {
 
   it("reads open disputes from the authority view, not the frozen status column", async () => {
     from.mockReturnValue({ select: () => ({ in: () => Promise.resolve({ data: [], error: null }) }) });
-    await expect(fetchOpenDisputes()).resolves.toEqual({ data: [], error: null });
+    await expect(fetchOpenDisputes()).resolves.toEqual({ data: [], error: null, count: 0 });
     expect(from).toHaveBeenCalledWith("ledger_dispute_authority_v1");
     expect(from).toHaveBeenCalledTimes(1);
   });
