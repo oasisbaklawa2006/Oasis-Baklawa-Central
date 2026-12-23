@@ -1,14 +1,313 @@
 {
   "authority": "OBJECTIVE_GITHUB_EVIDENCE_ONLY",
   "clearance_warning": "This file MUST NOT autonomously mark ASM stages CLEARED.",
-  "generated_at": "2026-12-23T08:52:19Z",
+  "generated_at": "2026-12-23T16:36:24Z",
   "repositories": {
     "oasisbaklawa2006/Oasis-Baklawa-Central": {
       "access_status": "readable",
       "archived": false,
       "default_branch": "main",
-      "open_pr_count": 2,
+      "open_pr_count": 5,
       "open_prs": [
+        {
+          "base": "main",
+          "combined_status": "SUCCESS",
+          "draft": true,
+          "head": "0d4bbeffb105b0a9f9bf1c1a8deb5249cd29cd46",
+          "mergeable": "MERGEABLE",
+          "number": 757,
+          "status_checks": [
+            {
+              "conclusion": "SUCCESS",
+              "context": "Analyze (actions)",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/51380168493/job/158747552325",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Enforce oasis-supabase-core backend authority (advisory)",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/51380186006/job/158747599886",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Typecheck, unit test, production build, and Playwright smoke",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/51380186107/job/158747799232",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Enforce Catalogue AI-Studio repo ownership boundaries",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/51380186024/job/158747600255",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Scan tracked files for secret values (advisory)",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/51380186206/job/158747600582",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Analyze (javascript-typescript)",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/51380168493/job/158747552975",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Analyze (python)",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/51380168493/job/158747552675",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Codacy Static Code Analysis",
+              "status": "COMPLETED",
+              "target_url": "https://app.codacy.com/gh/oasisbaklawa2006/Oasis-Baklawa-Central/pull-requests/757",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "CodeQL",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/runs/158747997306",
+              "type": "check_run"
+            },
+            {
+              "context": "Vercel",
+              "state": "SUCCESS",
+              "target_url": "https://vercel.com/oasisbaklawa2006-6222s-projects/oasis-baklawa-central/4W2gpDBo6vSenTWsHt5WdZWZYBHw",
+              "type": "status_context"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Vercel Preview Comments",
+              "status": "COMPLETED",
+              "target_url": "https://vercel.com/github",
+              "type": "check_run"
+            },
+            {
+              "context": "security/snyk (oasisbaklawa2006)",
+              "state": "SUCCESS",
+              "target_url": "https://app.snyk.io/org/oasisbaklawa2006/pr-checks/b466c572-8e03-4e12-9359-90b67be2d1c6",
+              "type": "status_context"
+            }
+          ],
+          "title": "fix(products): stop product saves from losing recipes and hiding failures",
+          "updated_at": "2026-12-23T16:22:18Z",
+          "url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/pull/757"
+        },
+        {
+          "base": "main",
+          "combined_status": "SUCCESS",
+          "draft": false,
+          "head": "1702eb8863650afd7d5f9c4317015d6ebc8098a9",
+          "mergeable": "MERGEABLE",
+          "number": 755,
+          "status_checks": [
+            {
+              "conclusion": "SUCCESS",
+              "context": "Analyze (actions)",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/51339994620/job/158608529830",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Enforce oasis-supabase-core backend authority (advisory)",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/51340004991/job/158608555475",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Typecheck, unit test, production build, and Playwright smoke",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/51340005044/job/158608556428",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Enforce Catalogue AI-Studio repo ownership boundaries",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/51340005050/job/158608554850",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Scan tracked files for secret values (advisory)",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/51340005002/job/158608554864",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Analyze (javascript-typescript)",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/51339994620/job/158608529237",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Analyze (python)",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/51339994620/job/158608529782",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "NEUTRAL",
+              "context": "CodeRabbit",
+              "status": "COMPLETED",
+              "target_url": "https://coderabbit.ai?utm_source=cr_app&utm_medium=github",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Codacy Static Code Analysis",
+              "status": "COMPLETED",
+              "target_url": "https://app.codacy.com/gh/oasisbaklawa2006/Oasis-Baklawa-Central/pull-requests/755",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "CodeQL",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/runs/158608890214",
+              "type": "check_run"
+            },
+            {
+              "context": "Vercel",
+              "state": "SUCCESS",
+              "target_url": "https://vercel.com/oasisbaklawa2006-6222s-projects/oasis-baklawa-central/5zbCtJEuMvrKwKnzA8AxmdosHFGu",
+              "type": "status_context"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Vercel Preview Comments",
+              "status": "COMPLETED",
+              "target_url": "https://vercel.com/github",
+              "type": "check_run"
+            },
+            {
+              "context": "security/snyk (oasisbaklawa2006)",
+              "state": "SUCCESS",
+              "target_url": "https://app.snyk.io/org/oasisbaklawa2006/pr-checks/1bc2e12d-4402-44c0-9dc9-c50b6a35432b",
+              "type": "status_context"
+            }
+          ],
+          "title": "fix(admin): show failure when an admin save is rejected, empty or partial",
+          "updated_at": "2026-12-23T13:19:51Z",
+          "url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/pull/755"
+        },
+        {
+          "base": "main",
+          "combined_status": "FAILURE",
+          "draft": false,
+          "head": "959d62e5fb63c9b15d021a093d1694aa1df7387f",
+          "mergeable": "MERGEABLE",
+          "number": 756,
+          "status_checks": [
+            {
+              "conclusion": "SUCCESS",
+              "context": "Analyze (actions)",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/51326130065/job/158561361186",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Enforce oasis-supabase-core backend authority (advisory)",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/51326141888/job/158561391355",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Typecheck, unit test, production build, and Playwright smoke",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/51326141672/job/158561565327",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Enforce Catalogue AI-Studio repo ownership boundaries",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/51326141772/job/158561391288",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Scan tracked files for secret values (advisory)",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/51326141734/job/158561390659",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Analyze (javascript-typescript)",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/51326130065/job/158561360606",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Analyze (python)",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/actions/runs/51326130065/job/158561361046",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "ACTION_REQUIRED",
+              "context": "Codacy Static Code Analysis",
+              "status": "COMPLETED",
+              "target_url": "https://app.codacy.com/gh/oasisbaklawa2006/Oasis-Baklawa-Central/pull-requests/756",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "NEUTRAL",
+              "context": "CodeRabbit",
+              "status": "COMPLETED",
+              "target_url": "https://coderabbit.ai?utm_source=cr_app&utm_medium=github",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "CodeQL",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/runs/158561772549",
+              "type": "check_run"
+            },
+            {
+              "context": "Vercel",
+              "state": "SUCCESS",
+              "target_url": "https://vercel.com/oasisbaklawa2006-6222s-projects/oasis-baklawa-central/5GWUmxiTAbnTTjDi3G6rhtboMKio",
+              "type": "status_context"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Vercel Preview Comments",
+              "status": "COMPLETED",
+              "target_url": "https://vercel.com/github",
+              "type": "check_run"
+            },
+            {
+              "context": "security/snyk (oasisbaklawa2006)",
+              "state": "SUCCESS",
+              "target_url": "https://app.snyk.io/org/oasisbaklawa2006/pr-checks/6f230b69-533c-48ed-86b8-db25958a5c60",
+              "type": "status_context"
+            }
+          ],
+          "title": "Show WhatsApp replies, delivery state and reply rules in the inbox",
+          "updated_at": "2026-12-23T12:36:19Z",
+          "url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/pull/756"
+        },
         {
           "base": "main",
           "combined_status": "SUCCESS",
@@ -545,328 +844,272 @@
       "access_status": "readable",
       "archived": false,
       "default_branch": "main",
-      "open_pr_count": 3,
+      "open_pr_count": 5,
       "open_prs": [
         {
           "base": "main",
-          "combined_status": "FAILURE",
-          "draft": false,
-          "head": "4b2d7ffa824f05610b44e5f9b29378f4b83c7d49",
+          "combined_status": "SUCCESS",
+          "draft": true,
+          "head": "935ed8e5deeed9028865ab14420c71b40eb0c1bf",
           "mergeable": "MERGEABLE",
-          "number": 749,
+          "number": 754,
           "status_checks": [
             {
-              "conclusion": "FAILURE",
+              "conclusion": "SUCCESS",
               "context": "Core merge governance validation",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51290686182/job/158440858498",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SUCCESS",
-              "context": "deno-contract",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51290686289/job/158440857723",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SUCCESS",
-              "context": "deno-contract",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51290686231/job/158440858120",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51377884374/job/158744175342",
               "type": "check_run"
             },
             {
               "conclusion": "SUCCESS",
               "context": "path-scope",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51290686226/job/158440858161",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SUCCESS",
-              "context": "deno-contract",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51290686221/job/158440858292",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SUCCESS",
-              "context": "offline",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51290686300/job/158440858214",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51377884257/job/158739604730",
               "type": "check_run"
             },
             {
               "conclusion": "SUCCESS",
               "context": "Migration naming, safety and contract tests",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51290686227/job/158441024092",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SUCCESS",
-              "context": "deno-contract",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51290686297/job/158440858757",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51377884339/job/158739606157",
               "type": "check_run"
             },
             {
               "conclusion": "SUCCESS",
               "context": "Enforce oasis-supabase-core repo ownership boundaries",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51290686254/job/158440857710",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SUCCESS",
-              "context": "Legacy sender fail-closed contract",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51290686306/job/158440859481",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SUCCESS",
-              "context": "deno-contract",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51290686285/job/158440858461",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SUCCESS",
-              "context": "deno-contract",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51290686183/job/158440857836",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51377884332/job/158739606205",
               "type": "check_run"
             },
             {
               "conclusion": "SUCCESS",
               "context": "path-scope",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51290686188/job/158440857811",
-              "type": "check_run"
-            },
-            {
-              "conclusion": null,
-              "context": "Clean database replay and pgTAP contracts",
-              "status": "IN_PROGRESS",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51290686227/job/158441994634",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51377884365/job/158739605414",
               "type": "check_run"
             },
             {
               "conclusion": "SKIPPED",
               "context": "Re-run Core Merge Governance after a slow dependency concludes",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51290686182/job/158440861149",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51377884374/job/158744178479",
               "type": "check_run"
             },
             {
               "conclusion": "SUCCESS",
               "context": "Static Edge Function governance",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51290686226/job/158440929680",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51377884257/job/158739749675",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Clean database replay and pgTAP contracts",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51377884339/job/158740874311",
               "type": "check_run"
             },
             {
               "conclusion": "SUCCESS",
               "context": "verification-primitives",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51290686188/job/158441128226",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51377884365/job/158739737170",
               "type": "check_run"
             },
             {
-              "conclusion": null,
+              "conclusion": "SKIPPED",
               "context": "Provision encrypted preview Edge Runtime env",
-              "status": "QUEUED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51290686226/job/158442486890",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51377884257/job/158739866945",
               "type": "check_run"
             },
             {
               "conclusion": "SUCCESS",
               "context": "handler-contracts",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51290686188/job/158441128174",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "ACTION_REQUIRED",
-              "context": "Codacy Static Code Analysis",
-              "status": "COMPLETED",
-              "target_url": "https://app.codacy.com/gh/oasisbaklawa2006/oasis-supabase-core/pull-requests/749",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "NEUTRAL",
-              "context": "CodeRabbit",
-              "status": "COMPLETED",
-              "target_url": "https://coderabbit.ai?utm_source=cr_app&utm_medium=github",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51377884365/job/158739736987",
               "type": "check_run"
             },
             {
               "conclusion": "SUCCESS",
+              "context": "Preview Edge Runtime readiness",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51377884257/job/158739864834",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SKIPPED",
               "context": "Supabase Preview",
               "status": "COMPLETED",
-              "target_url": "https://supabase.com/dashboard/project/faazxfsihkzdachjfoxm",
+              "target_url": "https://supabase.com/dashboard/project/tcxvcatsqqertcnycuop/settings/integrations",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Codacy Static Code Analysis",
+              "status": "COMPLETED",
+              "target_url": "https://app.codacy.com/gh/oasisbaklawa2006/oasis-supabase-core/pull-requests/754",
               "type": "check_run"
             }
           ],
-          "title": "fix(security): import 15 ghost functions and gate 5 unauthenticated endpoints (C-01)",
-          "updated_at": "2026-12-23T08:50:16Z",
-          "url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/pull/749"
+          "title": "fix(db): let upper-case admin roles save product tags",
+          "updated_at": "2026-12-23T16:13:29Z",
+          "url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/pull/754"
         },
         {
           "base": "main",
           "combined_status": "FAILURE",
           "draft": false,
-          "head": "dfb114bf8edcdade34ef556e4027d0aa1187246b",
-          "mergeable": "UNKNOWN",
+          "head": "1d1eacae7b0f3cdd406ef4faa3d093f5cad5fb80",
+          "mergeable": "MERGEABLE",
           "number": 750,
           "status_checks": [
             {
               "conclusion": "FAILURE",
               "context": "Core merge governance validation",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51247383960/job/158301500059",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51333142519/job/158589114233",
               "type": "check_run"
             },
             {
               "conclusion": "SUCCESS",
               "context": "deno-contract",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51247383949/job/158298186561",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51333142568/job/158585225902",
               "type": "check_run"
             },
             {
               "conclusion": "SUCCESS",
               "context": "path-scope",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51247383951/job/158298185708",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51333142537/job/158585226245",
               "type": "check_run"
             },
             {
               "conclusion": "SUCCESS",
               "context": "candidate",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51247383909/job/158298185501",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51333144830/job/158585232323",
               "type": "check_run"
             },
             {
               "conclusion": "SUCCESS",
               "context": "offline",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51247384031/job/158298186264",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51333142521/job/158585225949",
               "type": "check_run"
             },
             {
               "conclusion": "SUCCESS",
               "context": "offline-denial-contract",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51247383962/job/158298185704",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51333142850/job/158585227050",
               "type": "check_run"
             },
             {
               "conclusion": "SUCCESS",
               "context": "Migration naming, safety and contract tests",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51247383917/job/158298186315",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51333142502/job/158585234182",
               "type": "check_run"
             },
             {
               "conclusion": "SUCCESS",
               "context": "Enforce oasis-supabase-core repo ownership boundaries",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51247384072/job/158298187468",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51333142812/job/158585227026",
               "type": "check_run"
             },
             {
               "conclusion": "SUCCESS",
               "context": "Credential-free admin draft no-send contract",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51247384042/job/158298187037",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51333142902/job/158585228531",
               "type": "check_run"
             },
             {
               "conclusion": "SUCCESS",
               "context": "Credential-free admin draft no-send contract",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51247383952/job/158298185818",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51333142620/job/158585226350",
               "type": "check_run"
             },
             {
               "conclusion": "SUCCESS",
               "context": "draft-no-send",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51247383957/job/158298185826",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51333142734/job/158585227439",
               "type": "check_run"
             },
             {
               "conclusion": "SUCCESS",
               "context": "deno-contract",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51247383926/job/158298185428",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51333142543/job/158585225866",
               "type": "check_run"
             },
             {
               "conclusion": "SUCCESS",
               "context": "path-scope",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51247384037/job/158298186416",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51333142589/job/158585225934",
               "type": "check_run"
             },
             {
               "conclusion": "SKIPPED",
               "context": "Re-run Core Merge Governance after a slow dependency concludes",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51247383960/job/158301502087",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51333142519/job/158589116558",
               "type": "check_run"
             },
             {
               "conclusion": "SUCCESS",
               "context": "Static Edge Function governance",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51247383951/job/158298240722",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51333142537/job/158585311759",
               "type": "check_run"
             },
             {
               "conclusion": "SUCCESS",
               "context": "merge-result-handler-contracts",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51247383962/job/158298186125",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51333142850/job/158585227796",
               "type": "check_run"
             },
             {
               "conclusion": "SUCCESS",
               "context": "Clean database replay and pgTAP contracts",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51247383917/job/158299146607",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51333142502/job/158586225350",
               "type": "check_run"
             },
             {
               "conclusion": "SUCCESS",
               "context": "verification-primitives",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51247384037/job/158298395676",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51333142589/job/158585351811",
               "type": "check_run"
             },
             {
               "conclusion": "SUCCESS",
               "context": "Provision encrypted preview Edge Runtime env",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51247383951/job/158299112517",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51333142537/job/158586436044",
               "type": "check_run"
             },
             {
               "conclusion": "SUCCESS",
               "context": "handler-contracts",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51247384037/job/158298395705",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51333142589/job/158585351795",
               "type": "check_run"
             },
             {
               "conclusion": "FAILURE",
               "context": "Preview Edge Runtime readiness",
               "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51247383951/job/158299175543",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51333142537/job/158586540500",
               "type": "check_run"
             },
             {
@@ -892,8 +1135,293 @@
             }
           ],
           "title": "fix(core): resolve credit/favourites 42702 crashes, worker 401, and Deno typechecks (C-03)",
-          "updated_at": "2026-12-23T04:43:03Z",
+          "updated_at": "2026-12-23T12:35:04Z",
           "url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/pull/750"
+        },
+        {
+          "base": "main",
+          "combined_status": "FAILURE",
+          "draft": true,
+          "head": "4c6878594673a17fc8365bdc17560783cb5127af",
+          "mergeable": "MERGEABLE",
+          "number": 753,
+          "status_checks": [
+            {
+              "conclusion": "FAILURE",
+              "context": "Core merge governance validation",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51325784429/job/158563613408",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "path-scope",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51325784419/job/158560172685",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "deno-contract",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51325784372/job/158560173181",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "offline",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51325784368/job/158560172829",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Migration naming, safety and contract tests",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51325784461/job/158560216048",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "deno-contract",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51325784589/job/158560173808",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Enforce oasis-supabase-core repo ownership boundaries",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51325784343/job/158560172416",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Legacy sender fail-closed contract",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51325784323/job/158560172343",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "deno-contract",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51325784377/job/158560172660",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "path-scope",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51325784525/job/158560173295",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SKIPPED",
+              "context": "Re-run Core Merge Governance after a slow dependency concludes",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51325784429/job/158563616094",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Static Edge Function governance",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51325784419/job/158560240429",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Clean database replay and pgTAP contracts",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51325784461/job/158561196092",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "verification-primitives",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51325784525/job/158560302708",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Provision encrypted preview Edge Runtime env",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51325784419/job/158561316769",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "handler-contracts",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51325784525/job/158560302687",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "FAILURE",
+              "context": "Preview Edge Runtime readiness",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51325784419/job/158561407351",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "ACTION_REQUIRED",
+              "context": "Codacy Static Code Analysis",
+              "status": "COMPLETED",
+              "target_url": "https://app.codacy.com/gh/oasisbaklawa2006/oasis-supabase-core/pull-requests/753",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SKIPPED",
+              "context": "Supabase Preview",
+              "status": "COMPLETED",
+              "target_url": "https://supabase.com/dashboard/project/tcxvcatsqqertcnycuop/branches",
+              "type": "check_run"
+            }
+          ],
+          "title": "Enforce WhatsApp reply window and opt-outs on every send path",
+          "updated_at": "2026-12-23T11:58:29Z",
+          "url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/pull/753"
+        },
+        {
+          "base": "main",
+          "combined_status": "SUCCESS",
+          "draft": true,
+          "head": "be5356598910de72295f7e30a106ca1b81c05bbf",
+          "mergeable": "MERGEABLE",
+          "number": 752,
+          "status_checks": [
+            {
+              "conclusion": "SUCCESS",
+              "context": "Core merge governance validation",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51321434119/job/158549210960",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "path-scope",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51321434135/job/158545386249",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "offline",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51321434067/job/158545386157",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "offline",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51321434093/job/158545385427",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "candidate",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51321434115/job/158545386084",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "offline",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51321434293/job/158545386090",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Migration naming, safety and contract tests",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51321434072/job/158545386110",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Enforce oasis-supabase-core repo ownership boundaries",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51321434103/job/158545386603",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "path-scope",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51321434063/job/158545385764",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SKIPPED",
+              "context": "Re-run Core Merge Governance after a slow dependency concludes",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51321434119/job/158549213562",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Static Edge Function governance",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51321434135/job/158545514178",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Clean database replay and pgTAP contracts",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51321434072/job/158546282181",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "verification-primitives",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51321434063/job/158545494641",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SKIPPED",
+              "context": "Provision encrypted preview Edge Runtime env",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51321434135/job/158545609467",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "handler-contracts",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51321434063/job/158545494586",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Preview Edge Runtime readiness",
+              "status": "COMPLETED",
+              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51321434135/job/158545607288",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SKIPPED",
+              "context": "Supabase Preview",
+              "status": "COMPLETED",
+              "target_url": "https://supabase.com/dashboard/project/tcxvcatsqqertcnycuop/branches",
+              "type": "check_run"
+            },
+            {
+              "conclusion": "SUCCESS",
+              "context": "Codacy Static Code Analysis",
+              "status": "COMPLETED",
+              "target_url": "https://app.codacy.com/gh/oasisbaklawa2006/oasis-supabase-core/pull-requests/752",
+              "type": "check_run"
+            }
+          ],
+          "title": "feat(db): restore WhatsApp schedulers, switched off",
+          "updated_at": "2026-12-23T11:33:07Z",
+          "url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/pull/752"
         },
         {
           "base": "main",
