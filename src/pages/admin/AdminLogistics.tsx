@@ -12,6 +12,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import { assertMutationPersisted } from "@/lib/supabaseMutationGuard";
 
 interface FactoryHoliday {
   id: string;
@@ -59,11 +60,12 @@ const AdminLogistics = () => {
   const saveBuffer = async () => {
     setBufferSaving(true);
     try {
-      const { error } = await supabase
+      const updateResult = await supabase
         .from("system_settings")
         .update({ global_buffer_days: bufferDays, updated_at: new Date().toISOString() })
-        .eq("id", 1);
-      if (error) throw error;
+        .eq("id", 1)
+        .select("id");
+      assertMutationPersisted("update", updateResult, "Global buffer days");
       setSavedBuffer(bufferDays);
       toast.success(`Buffer updated to +${bufferDays} days`);
     } catch (e: any) {
@@ -99,11 +101,11 @@ const AdminLogistics = () => {
       const exists = holidays.some(h => h.holiday_date === dateStr);
       if (exists) { toast.error("This date is already blocked"); setAdding(false); return; }
 
-      const { error } = await supabase.from("factory_holidays").insert({
+      const insertResult = await supabase.from("factory_holidays").insert({
         holiday_date: dateStr,
         description: newReason.trim(),
       });
-      if (error) throw error;
+      assertMutationPersisted("insert", insertResult, "Factory holiday");
       toast.success(`${format(newDate, "dd MMM yyyy")} blocked`);
       setNewDate(undefined);
       setNewReason("");

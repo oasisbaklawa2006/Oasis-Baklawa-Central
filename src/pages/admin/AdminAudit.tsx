@@ -4,6 +4,7 @@ import { Loader2, Search, ShieldAlert, Archive, RefreshCw } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { toast } from "sonner";
+import { assertMutationPersisted } from "@/lib/supabaseMutationGuard";
 
 interface AuditLog {
   id: string;
@@ -83,15 +84,16 @@ const AdminAudit = () => {
         created_at: l.created_at,
       }));
 
-      const { error: insertErr } = await supabase.from("archive_logs").insert(archiveRows);
-      if (insertErr) throw insertErr;
+      const insertResult = await supabase.from("archive_logs").insert(archiveRows);
+      assertMutationPersisted("insert", insertResult, "Archive logs");
 
       // Delete archived logs from main table
-      const { error: deleteErr } = await supabase
+      const deleteResult = await supabase
         .from("audit_logs")
         .delete()
-        .lt("created_at", cutoffISO);
-      if (deleteErr) throw deleteErr;
+        .lt("created_at", cutoffISO)
+        .select("id");
+      assertMutationPersisted("delete", deleteResult, "Audit log purge");
 
       toast.success(`Archived ${oldLogs.length} log(s) older than 90 days.`);
       fetchLogs();

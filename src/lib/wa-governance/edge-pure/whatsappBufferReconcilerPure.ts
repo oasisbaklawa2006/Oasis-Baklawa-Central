@@ -1,6 +1,3 @@
-// Pure helpers for whatsapp_buffer housekeeping. Zero Deno/Supabase imports so
-// Vitest can import this file directly (same pattern as whatsappStitchingWindow.ts).
-
 export const BUFFER_IDLE_SECONDS = 60;
 export const BUFFER_FLUSHING_STALE_SECONDS = 5 * 60;
 

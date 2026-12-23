@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { assertMutationPersisted } from "@/lib/supabaseMutationGuard";
 import { Loader2, Save, Plus, ArrowRightLeft } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -42,20 +43,21 @@ const AdminCurrency = () => {
     if (newRate === undefined || newRate === rateObj.exchange_rate) return;
 
     setSaving(rateObj.id);
-    const { error } = await supabase
-      .from("exchange_rates")
-      .update({
-        exchange_rate: newRate,
-        updated_at: new Date().toISOString(),
-        source_type: "manual_admin",
-      })
-      .eq("id", rateObj.id);
-
-    if (error) {
-      toast.error("Failed to update exchange rate.");
-    } else {
+    try {
+      const updateResult = await supabase
+        .from("exchange_rates")
+        .update({
+          exchange_rate: newRate,
+          updated_at: new Date().toISOString(),
+          source_type: "manual_admin",
+        })
+        .eq("id", rateObj.id)
+        .select("id");
+      assertMutationPersisted("update", updateResult, "Exchange rate");
       toast.success(`${rateObj.base_currency} to ${rateObj.target_currency} updated to ${newRate}`);
       fetchRates();
+    } catch {
+      toast.error("Failed to update exchange rate.");
     }
     setSaving(null);
   };
@@ -64,19 +66,19 @@ const AdminCurrency = () => {
     if (newPair.rate <= 0) return toast.error("Rate must be greater than 0");
     setIsAdding(true);
 
-    const { error } = await supabase.from("exchange_rates").insert({
-      base_currency: newPair.base.toUpperCase(),
-      target_currency: newPair.target.toUpperCase(),
-      exchange_rate: newPair.rate,
-      source_type: "manual_admin",
-    });
-
-    if (error) {
-      toast.error("Failed to add currency pair. It might already exist.");
-    } else {
+    try {
+      const insertResult = await supabase.from("exchange_rates").insert({
+        base_currency: newPair.base.toUpperCase(),
+        target_currency: newPair.target.toUpperCase(),
+        exchange_rate: newPair.rate,
+        source_type: "manual_admin",
+      });
+      assertMutationPersisted("insert", insertResult, "Exchange rate pair");
       toast.success(`${newPair.base} to ${newPair.target} pair created!`);
       setShowModal(false);
       fetchRates();
+    } catch {
+      toast.error("Failed to add currency pair. It might already exist.");
     }
     setIsAdding(false);
   };

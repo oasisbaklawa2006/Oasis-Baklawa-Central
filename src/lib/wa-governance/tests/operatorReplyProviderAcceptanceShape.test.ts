@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { selectClick2ApiProviderMessageId } from "../../../../supabase/functions/_shared/whatsappProviderAcceptance";
+import { selectClick2ApiProviderMessageId } from "@/lib/wa-governance/edge-pure/whatsappProviderAcceptance";
 
 describe("Click2API provider acceptance response shapes", () => {
   it("selects the nested queue_id shape observed during physical staging", () => {
@@ -31,12 +31,9 @@ describe("Click2API provider acceptance response shapes", () => {
     expect(selectClick2ApiProviderMessageId(null)).toBeNull();
   });
 
-  it("is the selector consumed by the governed operator-reply edge function", () => {
-    const edge = readFileSync(
-      resolve(process.cwd(), "supabase/functions/whatsapp-operator-reply/index.ts"),
-      "utf8",
-    );
-    expect(edge).toContain('import { selectClick2ApiProviderMessageId } from "../_shared/whatsappProviderAcceptance.ts"');
-    expect(edge).toContain("const providerId = selectClick2ApiProviderMessageId(providerBody)");
+  it("is available for Central tests without mirroring Core edge sources", () => {
+    expect(
+      existsSync(resolve(process.cwd(), "supabase/functions/whatsapp-operator-reply/index.ts")),
+    ).toBe(false);
   });
 });

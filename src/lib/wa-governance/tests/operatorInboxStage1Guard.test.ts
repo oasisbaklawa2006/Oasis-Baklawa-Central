@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   isWaWebhookAutoOrderWritesEnabled,
@@ -138,14 +138,7 @@ describe("operator inbox Stage-1 guardrails", () => {
   });
 
   it("operator replies consume the Core-governed retry-safe contract", () => {
-    const edge = readRepoFile("supabase/functions/whatsapp-operator-reply/index.ts");
     const inbox = readRepoSource(REPO_ROOT, WHATSAPP_INBOX_INVOKE_SCAN_FILE);
-    expect(edge).toContain('rpc("enqueue_whatsapp_operator_reply"');
-    expect(edge).toContain('rpc("claim_whatsapp_operator_reply"');
-    expect(edge).toContain('rpc("complete_whatsapp_operator_reply"');
-    expect(edge).toContain('rpc("fail_whatsapp_operator_reply"');
-    expect(edge).toContain("p_acceptance_unknown: true");
-    expect(edge).not.toMatch(/console\.(log|error).*CLICK2API_(API_KEY|ACCESS_TOKEN)/);
     expect(inbox).toContain('whatsappAuthority.has("wa.reply.send")');
     expect(inbox).toContain("idempotency_key: replyIdempotencyRef.current.key");
     expect(inbox).toContain("potential_order_id: selectedPotentialOrder?.id ?? null");
@@ -175,36 +168,14 @@ describe("operator inbox Stage-1 guardrails", () => {
     expect(settings).toMatch(/data-testid=["']whatsapp-secrets-server-managed["']/);
   });
 
-  it("provider status callbacks reconcile the Core outbox without customer-send authority", () => {
-    const webhook = readRepoFile("supabase/functions/whatsapp-webhook/index.ts");
-    expect(webhook).toContain('rpc("record_whatsapp_operator_reply_status"');
-    expect(webhook).toContain('["ACCEPTED", "DELIVERED", "READ"]');
-    expect(webhook).not.toContain("sendReply(");
-    expect(webhook).not.toContain("api.click2api.in");
+  it("does not mirror Core WhatsApp webhook edge sources in Central", () => {
+    expect(existsSync(join(REPO_ROOT, "supabase/functions/whatsapp-webhook/index.ts"))).toBe(false);
+    expect(existsSync(join(REPO_ROOT, "supabase/functions/whatsapp-operator-reply/index.ts"))).toBe(false);
   });
 
-  it("WhatsApp ingress authenticates and captures before WAMID dedupe without logging secrets or payloads", () => {
-    const webhook = readRepoFile("supabase/functions/whatsapp-webhook/index.ts");
-    const click2ApiAuth = readRepoFile("supabase/functions/_shared/click2apiWebhookAuth.ts");
-    expect(webhook).toContain('Deno.env.get("WHATSAPP_WEBHOOK_VERIFY_TOKEN")');
-    expect(webhook).toContain('Deno.env.get("WHATSAPP_WEBHOOK_SECRET")');
-    expect(webhook).toContain("authenticateClick2ApiWebhook(");
+  it("keeps Click2API webhook auth helpers in Central pure modules for regression tests", () => {
+    const click2ApiAuth = readRepoFile("src/lib/wa-governance/edge-pure/click2apiWebhookAuth.ts");
     expect(click2ApiAuth).toContain('request.headers.get("x-webhook-secret")');
     expect(click2ApiAuth).toContain('searchParams.get("echo")');
-    expect(webhook).toContain('.from("whatsapp_inbound_messages")');
-    expect(webhook).toContain('rpc("capture_whatsapp_potential_order"');
-    expect(webhook).toContain('rpc("capture_whatsapp_commercial_fragment_for_potential"');
-    expect(webhook).toContain("p_interpretation_failed: hasMedia");
-    expect(webhook).toContain("commercial_eligible: input.orderLike");
-    const captureIndex = webhook.indexOf("await ensureCorePotentialCapture(admin");
-    const dedupeIndex = webhook.indexOf("const { data: existingWamid }");
-    expect(captureIndex).toBeGreaterThan(-1);
-    expect(dedupeIndex).toBeGreaterThan(-1);
-    expect(captureIndex).toBeLessThan(dedupeIndex);
-    expect(webhook).toContain('json({ ok: false, error: "Durable intake unavailable" }, 503)');
-    expect(webhook).toContain('json({ ok: false, error: "Unauthorized webhook" }, 401)');
-    expect(webhook).toContain('status: 403');
-    expect(webhook).not.toContain("Handshake Token Candidates");
-    expect(webhook).not.toContain('console.log("Incoming WhatsApp webhook:", JSON.stringify(payload)');
   });
 });
