@@ -30,7 +30,9 @@ Live UAT closure is **blocked**. The agent run could not authenticate past Verce
 | G5 | Retain 888→4 PASS draft `61cb0da5-9862-403d-b353-26a11f452a8f` | **Not re-verified** | Inbox/DB unreachable from this run. |
 | G6 | Approval Inbox hard-reload `?draftId=` DB + UI parity | **Fail — not executed** | SSO blocker. |
 | G7 | Sanitized Network HAR (save/upload); zero 403/500/CORS | **Fail — not captured** | See `/opt/cursor/artifacts/uat-product-builder-har-summary-v10.md`. |
-| G8 | PR #347 merged to `main` (owner claim) | **Fail at record time** | `gh pr view 347` → `state: OPEN`, `mergeCommit: null`; `origin/main` tip `31928bc` (#346). Preview deploy ≠ `main` merge. |
+| G8 | PR #347 merged to `main` | **Pass (2026-12-22 23:09 IST)** | `gh pr view 347` → `state: MERGED`, `mergeCommit.oid`: `8a501ec030613cf6b28bbdf51945e2c2d7fd4030` (contains `eaf43b9`). *Fail at initial record time (22 Dec) was superseded by merge before reopen.* |
+
+**Update (2026-12-24 02:08 IST):** G8 cleared on GitHub; **G1, G4–G7 remain open.** Verdict unchanged **NO-GO** until live UAT gates pass.
 
 ---
 
@@ -76,7 +78,7 @@ Result: 2 files, 29 tests passed (2026-12-22 17:34 UTC).
 
 ## Unblock checklist (owner → re-run v10 → GO)
 
-1. Verify PR #347 is merged to `main` and record the merge SHA (G8). A QA preview alias may be used for isolated UAT, but does not satisfy G8.
+1. ~~Verify PR #347 is merged to `main` and record the merge SHA (G8).~~ **Done** — merge `8a501ec` (2026-12-22 23:09 IST).
 2. Provide **Vercel Deployment Protection bypass** (automation secret or share link) for the QA preview deployment on `eaf43b9+`.
 3. Confirm AI Studio preview env vars point at **`txtvhhteyifqcgqxdtsi`** (not Production).
 4. Provide catalogue **contributor + reviewer** test identities for UAT (or run manual inbox steps; paste new draft UUIDs back).
