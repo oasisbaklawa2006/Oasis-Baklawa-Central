@@ -1,7 +1,7 @@
 {
   "authority": "OBJECTIVE_GITHUB_EVIDENCE_ONLY",
   "clearance_warning": "This file MUST NOT autonomously mark ASM stages CLEARED.",
-  "generated_at": "2026-12-22T21:26:54Z",
+  "generated_at": "2026-12-23T02:17:05Z",
   "repositories": {
     "oasisbaklawa2006/Oasis-Baklawa-Central": {
       "access_status": "readable",
@@ -555,7 +555,7 @@
           "combined_status": "SUCCESS",
           "draft": false,
           "head": "8af741eed6865f7fe90167794005d0f45cb846cd",
-          "mergeable": "UNKNOWN",
+          "mergeable": "MERGEABLE",
           "number": 343,
           "status_checks": [
             {
