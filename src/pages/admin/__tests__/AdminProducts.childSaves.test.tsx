@@ -26,7 +26,7 @@ const h = vi.hoisted(() => {
       state.calls.push(call);
       const forced = state.fail(call);
       if (forced) return forced;
-      const rows = (Reflect.get(state.tables, table) ?? []) as Array<Record<string, unknown>>;
+      const rows: Array<Record<string, unknown>> = Reflect.get(state.tables, table);
       const matches = (row: Record<string, unknown>) => tests.every((test) => test(row));
       let data = rows.filter(matches);
       if (call.op === "update") data.forEach((row) => Object.assign(row, call.payload));
