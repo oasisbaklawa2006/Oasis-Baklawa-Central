@@ -58,7 +58,7 @@ describe("AdminFinance return credit", () => {
   it("moves no money when the return record cannot be updated", async () => {
     returnWrites = [{ data: [] }];
     await executeCredit();
-    await waitFor(() => expect(h.toast.error).toHaveBeenCalledWith("This return could not be updated, so no money was credited."));
+    await waitFor(() => expect(h.toast.error).toHaveBeenCalledWith("This return could not be updated, so no further wallet credit was attempted."));
     expect(h.wallet).not.toHaveBeenCalled();
     expect(h.toast.success).not.toHaveBeenCalled();
   });

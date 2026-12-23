@@ -82,6 +82,25 @@ describe("AdminUsers reports only confirmed changes", () => {
     expect(h.toast.success).not.toHaveBeenCalled();
   });
 
+  it("blocks another change while saving, and sends the stored role with a sales flag change", async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    h.db.client.rpc.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    await mount();
+    h.db.respondWith((call) =>
+      call.table === "users" && call.filters.some(([method]) => method === "maybeSingle")
+        ? { data: { role: "packer" } }
+        : { data: reads[call.table] ?? [] });
+    fireEvent.click(screen.getByRole("switch"));
+    await waitFor(() => expect(h.db.client.rpc).toHaveBeenCalledWith("set_staff_role_v1", expect.objectContaining({ p_role: "packer" })));
+    expect(screen.getByRole("switch")).toBeDisabled();
+    expect(screen.getAllByDisplayValue("Store")[0]).toBeDisabled();
+
+    finish({ data: { user_id: "u1", role: "packer", is_sales_executive: true, commission_rate: null }, error: null });
+    await waitFor(() => expect(screen.getByRole("switch")).toBeEnabled());
+    expect(screen.getByRole("switch")).toBeChecked();
+    expect(screen.getByDisplayValue("Packer")).toBeInTheDocument();
+  });
+
   const editPermissions = async () => {
     await mount();
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Roles & Permissions" }), { button: 0 });

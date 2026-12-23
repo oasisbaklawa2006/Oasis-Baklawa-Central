@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -85,7 +85,7 @@ const ROLES_REQUIRING_DEPARTMENT = new Set([
   "store_ready_goods", "rgs_admin",
 ]);
 
-const errorMessage = (error: unknown) => (error instanceof Error ? error.message : "Unknown error");
+const errorMessage = (error: unknown) => (error as { message?: string } | null)?.message || "Unknown error";
 
 const AdminUsers = () => {
   const { user } = useAuth();
@@ -117,6 +117,9 @@ const AdminUsers = () => {
   const [accessAction, setAccessAction] = useState<{ kind: "archive" | "revoke"; target: UserRow } | null>(null);
   const [accessReason, setAccessReason] = useState("");
   const [savingAccess, setSavingAccess] = useState(false);
+  // One save at a time per employee, so an older response cannot replace a newer one.
+  const [savingStaffIds, setSavingStaffIds] = useState<ReadonlySet<string>>(new Set());
+  const savingStaffRef = useRef(new Set<string>());
 
   const [nf, setNf] = useState({
     name: "",
@@ -253,18 +256,28 @@ const AdminUsers = () => {
     }
   };
 
-  /** Role, sales flag and commission share one governed Core write. Returns false if it was not saved. */
+  /**
+   * Role, sales flag and commission share one governed Core write. Pass a null role to keep the
+   * stored one. Returns false if it was not saved.
+   */
   const saveStaffRole = async (
     target: UserRow,
-    role: string | null,
+    newRole: string | null,
     options: { isSalesExecutive?: boolean; commissionRate?: number },
     successMessage: string,
   ): Promise<boolean> => {
-    if (!role) {
-      toast.error("Assign a role first.");
-      return false;
-    }
+    if (savingStaffRef.current.has(target.id)) return false;
+    savingStaffRef.current.add(target.id);
+    setSavingStaffIds(new Set(savingStaffRef.current));
     try {
+      let role = newRole;
+      if (role === null) {
+        // Core needs the role with every save. Read it now so a stale screen cannot restore an old one.
+        const { data, error } = await supabase.from("users").select("role").eq("id", target.id).maybeSingle();
+        if (error) throw error;
+        role = data?.role ?? null;
+      }
+      if (!role) throw new Error("Assign a role first.");
       const saved = await setStaffRole(target.id, role, options);
       setUsers((prev) =>
         prev.map((x) =>
@@ -283,6 +296,9 @@ const AdminUsers = () => {
     } catch (error) {
       toast.error(`Not saved: ${errorMessage(error)}`);
       return false;
+    } finally {
+      savingStaffRef.current.delete(target.id);
+      setSavingStaffIds(new Set(savingStaffRef.current));
     }
   };
 
@@ -459,6 +475,7 @@ const AdminUsers = () => {
                             {/* Native Select for maximum performance in lists */}
                             <select
                               value={u.role || ""}
+                              disabled={savingStaffIds.has(u.id)}
                               onChange={(e) => {
                                 const newRole = e.target.value;
                                 void saveStaffRole(
@@ -493,10 +510,11 @@ const AdminUsers = () => {
                           <td className="px-5 py-4 text-center">
                             <Switch
                               checked={!!u.is_sales_executive}
+                              disabled={savingStaffIds.has(u.id)}
                               onCheckedChange={(checked) => {
                                 void saveStaffRole(
                                   u,
-                                  u.role,
+                                  null,
                                   { isSalesExecutive: checked },
                                   `${u.full_name || u.email} ${checked ? "enabled" : "disabled"} as Sales Exec`,
                                 );
@@ -513,6 +531,7 @@ const AdminUsers = () => {
                                   step="0.5"
                                   className="w-20 h-8 text-xs font-bold text-right ml-auto"
                                   defaultValue={u.commission_rate_percentage ?? 0}
+                                  disabled={savingStaffIds.has(u.id)}
                                   onBlur={async (e) => {
                                     const input = e.currentTarget;
                                     const savedRate = u.commission_rate_percentage ?? 0;
@@ -520,7 +539,7 @@ const AdminUsers = () => {
                                     if (newRate === savedRate) return;
                                     const ok = await saveStaffRole(
                                       u,
-                                      u.role,
+                                      null,
                                       { commissionRate: newRate },
                                       "Commission updated",
                                     );

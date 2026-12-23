@@ -16,6 +16,7 @@ vi.mock("@/components/TopNavBar", () => ({ default: () => null }));
 vi.mock("sonner", () => ({ toast: h.toast }));
 
 let stockRead: FakeResult;
+let readBack: FakeResult | undefined;
 let stockWrite: FakeResult;
 let logWrite: FakeResult;
 
@@ -23,11 +24,12 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.db.reset();
   stockRead = { data: { id: "s1", quantity: 12 } };
+  readBack = undefined;
   stockWrite = { data: [{ id: "s1" }] };
   logWrite = { data: [{ id: "a1" }] };
   h.db.respondWith((call) => {
     if (call.table === "products") return { data: [{ id: "p1", name: "Pista Baklawa", factory_inventory: [{ quantity: 10 }] }] };
-    if (call.table === "factory_inventory") return call.op === "select" ? stockRead : stockWrite;
+    if (call.table === "factory_inventory") return call.op !== "select" ? stockWrite : (h.db.writes("factory_inventory").length > 0 && readBack) || stockRead;
     if (call.table === "inventory_adjustments") return logWrite;
     return { data: [], count: 0 };
   });
@@ -71,5 +73,25 @@ describe("AdminOperations stock adjustment", () => {
       expect.stringContaining("adjustment record was not saved"), expect.anything(),
     ));
     expect(h.toast.success).not.toHaveBeenCalled();
+  });
+
+  it("treats a saved write with a lost response as saved, so it is not repeated", async () => {
+    stockWrite = { data: null, error: { message: "Failed to fetch" } };
+    readBack = { data: { quantity: 17 } };
+    await addFive();
+    await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith("Ready Goods Store updated"));
+    expect(h.db.writes("inventory_adjustments")).toHaveLength(1);
+  });
+
+  it.each([
+    ["the quantity is neither the old nor the new one", { data: { quantity: 20 } }],
+    ["the quantity cannot be read back", { data: null, error: { message: "offline" } }],
+  ])("closes the form without claiming a result when %s", async (_name, result) => {
+    stockWrite = { data: null, error: { message: "Failed to fetch" } };
+    readBack = result;
+    await addFive();
+    await waitFor(() => expect(h.toast.error).toHaveBeenCalledWith(expect.stringContaining("could not be confirmed"), expect.anything()));
+    expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
+    expect(h.db.writes("inventory_adjustments")).toEqual([]);
   });
 });

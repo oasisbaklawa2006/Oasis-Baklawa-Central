@@ -64,6 +64,29 @@ interface ProductWithFactoryInventory {
   factory_inventory: { quantity: number | null }[] | null;
 }
 
+class StockStateUnknownError extends Error {
+  constructor() {
+    super("The stock change could not be confirmed. Check the current quantity before adjusting again.");
+  }
+}
+
+/**
+ * A write can be saved even though its response was lost. Reads the quantity back to tell the cases
+ * apart: true if saved, false if not. Throws when the stored quantity matches neither.
+ */
+async function stockWriteLanded(productId: string, before: number | null | undefined, after: number): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("factory_inventory")
+    .select("quantity")
+    .eq("product_id", productId)
+    .maybeSingle();
+  if (error) throw new StockStateUnknownError();
+  const stored = data ? data.quantity : undefined;
+  if (stored === after) return true;
+  if (stored === before) return false;
+  throw new StockStateUnknownError();
+}
+
 const AdminOperations = () => {
   const [activeTab, setActiveTab] = useState<"routing" | "store">("routing");
 
@@ -213,13 +236,19 @@ const AdminOperations = () => {
         if (!updated.error && updated.data?.length === 0) {
           throw new Error("Stock changed while you were editing, or you do not have permission. Check the quantity and try again.");
         }
-        assertMutationPersisted("update", updated, "Stock");
+        if (updated.error && !(await stockWriteLanded(adjustingProduct.id, existingStock.quantity, newStockLevel))) {
+          throw updated.error;
+        }
       } else {
         const inserted = await supabase
           .from("factory_inventory")
           .insert({ product_id: adjustingProduct.id, quantity: newStockLevel })
           .select("id");
-        assertMutationPersisted("insert", inserted, "Stock");
+        if (inserted.error) {
+          if (!(await stockWriteLanded(adjustingProduct.id, undefined, newStockLevel))) throw inserted.error;
+        } else {
+          assertMutationPersisted("insert", inserted, "Stock");
+        }
       }
 
       const logged = await supabase
@@ -243,6 +272,16 @@ const AdminOperations = () => {
       setAdjustAmount("");
       setAdjustNotes("");
     } catch (error) {
+      if (error instanceof StockStateUnknownError) {
+        // Close the form so the amount cannot be resubmitted without checking the quantity.
+        toast.error(error.message, { duration: Infinity });
+        setAdjustingProduct(null);
+        setAdjustAmount("");
+        setAdjustNotes("");
+        void fetchOpsData({ silent: true });
+        setIsSubmitting(false);
+        return;
+      }
       const detail = (error as { message?: string } | null)?.message;
       toast.error(`Stock not updated${detail ? `: ${detail}` : "."}`);
     }

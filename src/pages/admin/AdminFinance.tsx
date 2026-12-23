@@ -375,7 +375,7 @@ const AdminFinance = () => {
         .eq("status", "at_gate")
         .select("id");
       if (prepared.error || !prepared.data?.length) {
-        throw new Error("This return could not be updated, so no money was credited.");
+        throw new Error("This return could not be updated, so no further wallet credit was attempted.");
       }
 
       let resultingWalletBalance: number | null = null;
@@ -913,7 +913,7 @@ const AdminFinance = () => {
         .eq("status", ret.status)
         .select("id");
       if (prepared.error || !prepared.data?.length) {
-        throw new Error("This return could not be updated, so no money was credited.");
+        throw new Error("This return could not be updated, so no further wallet credit was attempted.");
       }
       const identity = buildWalletIdentity({
         companyId,
