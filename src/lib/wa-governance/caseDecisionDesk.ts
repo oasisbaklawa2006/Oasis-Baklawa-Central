@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { utcIso } from "@/lib/wa-governance/utcTimestamp";
 import { PACKET_AI_DEPARTMENTS, type PacketAiDepartment } from "@/lib/wa-governance/packetContentInterpretation";
 
 export const WHATSAPP_CASE_TYPES = [
@@ -316,7 +317,7 @@ export async function closeWhatsAppCase(supabase:SupabaseClient,input:{caseId:st
 export async function fetchWhatsAppCaseInboundMessages(supabase:SupabaseClient,packetId:string):Promise<CaseInboundMessage[]> {
   const {data,error}=await supabase.from("whatsapp_messages").select("id,content,message_type,provider_message_id,packet_sequence,created_at,status").eq("packet_id",packetId).eq("direction","inbound").order("packet_sequence",{ascending:true}).order("created_at",{ascending:true});
   if(error) throw new Error(error.message||"CASE_INBOUND_MESSAGES_FAILED");
-  return (data??[]).map((item)=>({id:String(item.id),content:typeof item.content==="string"?item.content:null,message_type:typeof item.message_type==="string"?item.message_type:null,provider_message_id:typeof item.provider_message_id==="string"?item.provider_message_id:null,packet_sequence:typeof item.packet_sequence==="number"?item.packet_sequence:null,created_at:typeof item.created_at==="string"?item.created_at:null,status:typeof item.status==="string"?item.status:null}));
+  return (data??[]).map((item)=>({id:String(item.id),content:typeof item.content==="string"?item.content:null,message_type:typeof item.message_type==="string"?item.message_type:null,provider_message_id:typeof item.provider_message_id==="string"?item.provider_message_id:null,packet_sequence:typeof item.packet_sequence==="number"?item.packet_sequence:null,created_at:typeof item.created_at==="string"?utcIso(item.created_at):null,status:typeof item.status==="string"?item.status:null}));
 }
 
 export async function confirmWhatsAppClarificationAnswer(supabase:SupabaseClient,input:{clarificationId:string;answerSourceMessageId:string;answerText:string;answerPayload:Record<string,unknown>;idempotencyKey:string;}):Promise<Record<string, unknown>> {

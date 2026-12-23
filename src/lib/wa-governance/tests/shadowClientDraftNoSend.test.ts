@@ -26,10 +26,12 @@ const company = {
 };
 const onRefresh = vi.fn();
 let updateError: unknown;
+let updatedRows: { id: string }[];
 
 beforeEach(() => {
   vi.resetAllMocks();
   updateError = null;
+  updatedRows = [{ id: company.id }];
   fromSpy().mockImplementation(() => {
     const result = Promise.resolve({ data: [], error: null });
     const query = {
@@ -40,7 +42,11 @@ beforeEach(() => {
       or: vi.fn().mockReturnThis(),
       order: vi.fn().mockReturnThis(),
       limit: vi.fn().mockReturnThis(),
-      update: vi.fn(() => ({ eq: vi.fn().mockResolvedValue({ error: updateError }) })),
+      update: vi.fn(() => ({
+        eq: vi.fn(() => ({
+          select: vi.fn(() => Promise.resolve({ data: updatedRows, error: updateError })),
+        })),
+      })),
       then: result.then.bind(result),
     };
     return query;
@@ -123,6 +129,17 @@ describe("WA-100 Shadow Client approval and draft handoff", () => {
     expect(onRefresh).not.toHaveBeenCalled();
   });
 
+  it("does not announce Spam/Other success when no row was saved", async () => {
+    updatedRows = [];
+    await openTriage();
+    fireEvent.click(screen.getByRole("button", { name: "Spam/Other" }));
+    fireEvent.click(screen.getByRole("button", { name: /Archive as Spam/ }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(onRefresh).not.toHaveBeenCalled();
+  });
+
   it("blocks existing-client linking and preserves orders and source receipts", async () => {
     await openTriage();
     const linkButton = screen.getByRole("button", { name: /Link to Existing/ });
@@ -146,4 +163,16 @@ describe("WA-100 Shadow Client approval and draft handoff", () => {
     expect(screen.getByRole("button", { name: "Queue Client for Approval" })).toBeEnabled();
   });
 
+
+  it("keeps an open triage visible after its lead leaves the queue", async () => {
+    const section = (companies: (typeof company)[]) =>
+      createElement(MemoryRouter, null, createElement(ShadowClientSection, { companies, onRefresh }));
+    const view = render(section([company]));
+    fireEvent.click(screen.getByRole("button", { name: "Triage" }));
+    await screen.findByText("New Lead — No WhatsApp history detected for this number.");
+
+    view.rerender(section([]));
+
+    expect(screen.getByRole("button", { name: "Queue Client for Approval" })).toBeInTheDocument();
+  });
 });

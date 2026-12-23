@@ -1,3 +1,4 @@
+import { packetThread, replyStateLabel } from "@/components/whatsapp/operatorInboxReplies";
 import type { Message, OperatorInboxPacket } from "@/components/whatsapp/operatorInboxTypes";
 import {
   inferPacketHealth,
@@ -47,7 +48,7 @@ export function buildWhatsAppOperationalFeed(input: {
   const now = input.now ?? Date.now();
   const packet = input.packet;
   const pid = packet.id;
-  const messages = sortMessagesChronological(packet.messages ?? []);
+  const messages = packetThread(packet);
   const tail = messages.length > MESSAGE_PROJECTION_CAP ? messages.slice(-MESSAGE_PROJECTION_CAP) : messages;
   const out: OperationalEventRecord[] = [];
 
@@ -64,14 +65,15 @@ export function buildWhatsAppOperationalFeed(input: {
     const inbound = msg.direction === "inbound";
     const kind = inbound ? WhatsAppOperationalEventKind.MESSAGE_RECEIVED : WhatsAppOperationalEventKind.MESSAGE_SENT;
     const hasAtt = messageHasAttachmentHint(msg);
-    const preview = truncate(msg.content ?? (hasAtt ? "[attachment]" : "(no text)"));
+    const body = truncate(msg.content ?? (hasAtt ? "[attachment]" : "(no text)"));
+    const preview = msg.reply ? `${replyStateLabel(msg.reply.state)} · ${body}` : body;
     sortCursor += 1;
     out.push({
       id: `oe:wa:${pid}:msg:${msg.id}`,
       kind,
       category: "communication",
       severity: "info",
-      title: inbound ? "Inbound WhatsApp" : "Outbound WhatsApp",
+      title: inbound ? "Inbound WhatsApp" : msg.reply?.automatic ? "Automatic WhatsApp" : "Outbound WhatsApp",
       detail: preview,
       occurredAt: iso,
       sortKey: sortCursor,
@@ -200,7 +202,7 @@ export function buildWhatsAppOperationalFeed(input: {
     });
   }
 
-  const opReply = messages.find((m) => m.direction === "outbound" && (m.provider || "").trim() === "operator_reply");
+  const opReply = messages.find((m) => m.direction === "outbound" && (m.provider || "").trim() === "operator_reply" && !m.reply?.automatic);
   if (opReply?.created_at) {
     sortCursor += 1;
     out.push({

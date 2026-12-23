@@ -39,6 +39,6 @@ describe("WhatsAppInbox order-tools placeholder layout", () => {
     // No clearing of the warnings before the first await (i.e. before the refresh has succeeded).
     expect(source.slice(start, firstAwait)).not.toContain("setMessagesBatchWarnings([])");
     // On success the warnings are replaced unconditionally (an empty list clears them).
-    expect(source).toContain("setMessagesBatchWarnings([...batchMessageErrors, ...governanceWarnings]);");
+    expect(source).toContain("setMessagesBatchWarnings([...batchMessageErrors, ...governanceWarnings, ...replyBatch.errors]);");
   });
 });
