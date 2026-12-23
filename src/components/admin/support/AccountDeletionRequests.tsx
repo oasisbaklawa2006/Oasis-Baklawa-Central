@@ -9,7 +9,7 @@ import {
   type AccountDeletionRequest,
 } from "@/lib/support/accountDeletionRequests";
 
-const STATUS_LABELS: Record<string, string> = {
+const STATUS_LABELS: Partial<Record<string, string>> = {
   requested: "Requested",
   in_review: "In review",
   completed: "Recorded as deleted",
@@ -88,7 +88,7 @@ function DeletionRequestCard({ request, refresh }: { request: AccountDeletionReq
         <div className="space-y-2 border-t pt-3">
           <label htmlFor={noteId} className="font-medium">Outcome note</label>
           <Textarea id={noteId} maxLength={1000} value={note} disabled={busy}
-            onChange={(event) => setNote(event.target.value)} />
+            onChange={(event) => { setNote(event.target.value); }} />
           <div className="flex flex-wrap gap-2">
             {request.status === "requested" && (
               <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void decide("in_review")}>Start review</Button>
