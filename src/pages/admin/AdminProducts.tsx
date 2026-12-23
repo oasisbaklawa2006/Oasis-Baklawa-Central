@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import VariantManager, { type ProductVariant } from "@/components/admin/VariantManager";
 import { supabase } from "@/integrations/supabase/client";
 import { executeGovernedUpload, resolveGovernedReferenceAccessUrl } from "@/lib/document-storage";
 import { motion, AnimatePresence } from "framer-motion";
@@ -47,6 +46,22 @@ import {
   shouldSkipUrlProductRestore,
 } from "@/lib/adminProductFormState";
 import {
+  describeSaveError,
+  hasBomChanges,
+  hasUnnamedComponent,
+  loadBomComponents,
+  loadLinkedVariants,
+  loadTagMappings,
+  PartialSaveError,
+  planBomChanges,
+  saveBomChanges,
+  saveTagChanges,
+  type BomComponent,
+  type LinkedVariant,
+  type TagMapping,
+} from "@/lib/adminProductChildSaves";
+import { assertMutationPersisted } from "@/lib/supabaseMutationGuard";
+import {
   NUTRITION_QA_WARNING,
   PLACEHOLDER_NUTRITION_TEMPLATE,
   type NutritionReviewStatus,
@@ -57,16 +72,6 @@ interface ProductTagItem {
   tag_key: string;
   tag_label: string;
   is_active: boolean;
-}
-
-interface BomComponent {
-  id?: string;
-  component_product_id?: string | null;
-  component_name: string;
-  quantity_per_unit: number;
-  uom: string;
-  source_department: string;
-  unit_cost?: number;
 }
 
 interface Product {
@@ -155,7 +160,6 @@ export const EMPTY_FORM = {
   allergen_warnings: "",
   ingredients: "",
   has_bom: false,
-  enable_variants: false,
   // Category-aware additive fields
   product_family: "bulk_sweets",
   dimensions: "",
@@ -194,18 +198,26 @@ const AdminProducts = () => {
   const [isAiLoading, setIsAiLoading] = useState<string | null>(null);
   const [formData, setFormData] = useState<typeof EMPTY_FORM>({ ...EMPTY_FORM });
 
-  // BOM state
+  // Set when a product, its recipe or its variants could not be read. The form must not be
+  // editable then, because saving it would overwrite data that was never shown.
+  const [loadFailure, setLoadFailure] = useState<{ productId: string; message: string } | null>(null);
+
+  // BOM state. loadedBom is what the database holds; saves write only the differences.
+  const [loadedBom, setLoadedBom] = useState<BomComponent[]>([]);
   const [bomComponents, setBomComponents] = useState<BomComponent[]>([]);
   const [bomSearchQuery, setBomSearchQuery] = useState("");
   const [bomSearchResults, setBomSearchResults] = useState<Product[]>([]);
   const [bomSearchingIdx, setBomSearchingIdx] = useState<number | null>(null);
-  // Variant state
-  const [productVariants, setProductVariants] = useState<ProductVariant[]>([]);
+  // Variants are separate products, so this page only shows the links.
+  const [linkedVariants, setLinkedVariants] = useState<LinkedVariant[]>([]);
+  const [variantBaseSku, setVariantBaseSku] = useState<string | null>(null);
 
   // Tag management state
   const [allTags, setAllTags] = useState<ProductTagItem[]>([]);
   const [tagModalProduct, setTagModalProduct] = useState<Product | null>(null);
+  const [loadedTagMappings, setLoadedTagMappings] = useState<TagMapping[]>([]);
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
+  const [tagSaveError, setTagSaveError] = useState<string | null>(null);
   const [savingTags, setSavingTags] = useState(false);
   const [filterTag, setFilterTag] = useState<string>("");
   const [catalogueSearch, setCatalogueSearch] = useState<string>("");
@@ -281,29 +293,11 @@ const AdminProducts = () => {
     });
   }, []);
 
-  const loadBom = async (productId: string, applyState = true) => {
-    const { data } = await supabase
-      .from("product_bom")
-      .select("*")
-      .eq("product_id", productId)
-      .order("created_at");
-    const components = (data || []).map((d: Record<string, unknown>) => ({
-      id: d.id as string,
-      component_product_id: d.component_product_id as string | null,
-      component_name: (d.component_name as string) || "",
-      quantity_per_unit: (d.quantity_per_unit as number) || 1,
-      uom: d.source_department ? "Gms" : "Pcs",
-      source_department: (d.source_department as string) || "",
-      unit_cost: 0,
-    }));
-    if (applyState) setBomComponents(components);
-    return components;
-  };
-
   const loadProductIntoForm = useCallback(async (productId: string) => {
     const generation = ++loadGenerationRef.current;
     loadingProductIdRef.current = productId;
     setPanelLoading(true);
+    setLoadFailure(null);
     try {
       const { data, error } = await supabase.from("products").select("*").eq("id", productId).single();
       if (error) throw error;
@@ -312,23 +306,16 @@ const AdminProducts = () => {
       const baseForm = buildAdminProductFormFromRow(product as unknown as Record<string, unknown>, {
         defaultCategory: CATEGORIES[0],
       });
-      const components = await loadBom(productId, false);
-      const { data: varData } = await supabase
-        .from("product_variants")
-        .select("*")
-        .eq("product_id", productId)
-        .order("created_at");
-      const loadedVariants = (varData || []).map((v) => ({
-        id: v.id,
-        variant_name: v.variant_key,
-        sku: v.sku || "",
-      }));
+      const components = await loadBomComponents(productId);
+      const { variants, baseSku } = await loadLinkedVariants(productId);
 
       if (!shouldApplyLoadedProduct(generation, loadGenerationRef.current)) return;
 
       setEditingProduct(product);
+      setLoadedBom(components);
       setBomComponents(components);
-      setProductVariants(loadedVariants);
+      setLinkedVariants(variants);
+      setVariantBaseSku(baseSku);
 
       const cartonFields = applyCartonTypeFromPacks({
         packs_per_master_carton: String(baseForm.packs_per_master_carton ?? ""),
@@ -338,7 +325,6 @@ const AdminProducts = () => {
         ...baseForm,
         ...cartonFields,
         has_bom: components.length > 0,
-        enable_variants: loadedVariants.length > 0,
       } as typeof EMPTY_FORM;
       setFormData(nextForm);
       markFormBaseline(nextForm);
@@ -348,7 +334,9 @@ const AdminProducts = () => {
       setSaveError(null);
     } catch (err) {
       if (shouldApplyLoadedProduct(generation, loadGenerationRef.current)) {
-        toast.error(err instanceof Error ? err.message : "Failed to load product");
+        const message = describeSaveError(err);
+        setLoadFailure({ productId, message });
+        toast.error(`Product could not be opened: ${message}`);
       }
     } finally {
       if (
@@ -386,16 +374,20 @@ const AdminProducts = () => {
     void loadProductIntoForm(productId!);
   }, [searchParams, products, loading, editingProduct?.id, loadProductIntoForm]);
 
+  const editedBom = formData.has_bom ? bomComponents : [];
+  const hasUnsavedChanges =
+    isDirty || hasBomChanges(planBomChanges(editingProduct?.id ?? "", loadedBom, editedBom));
+
   useEffect(() => {
     if (!isPanelOpen) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (!isDirty) return;
+      if (!hasUnsavedChanges) return;
       event.preventDefault();
       event.returnValue = "";
     };
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [isPanelOpen, isDirty]);
+  }, [isPanelOpen, hasUnsavedChanges]);
 
   // When filter tag changes, fetch product IDs for that tag
   useEffect(() => {
@@ -411,12 +403,19 @@ const AdminProducts = () => {
   }, [filterTag]);
 
   const openTagModal = async (product: Product) => {
-    setTagModalProduct(product);
-    const { data } = await supabase
-      .from("product_tag_mapping")
-      .select("tag_id")
-      .eq("product_id", product.id);
-    setSelectedTagIds((data || []).map(d => d.tag_id).filter(Boolean) as string[]);
+    try {
+      const mappings = await loadTagMappings(product.id);
+      setLoadedTagMappings(mappings);
+      setSelectedTagIds(mappings.map((m) => m.tag_id).filter(Boolean) as string[]);
+      setTagSaveError(null);
+      setTagModalProduct(product);
+    } catch (err) {
+      toast.error(`Tags for ${product.name} could not be loaded: ${describeSaveError(err)}`);
+    }
+  };
+
+  const closeTagModal = () => {
+    if (!savingTags) setTagModalProduct(null);
   };
 
   const toggleTagSelection = (tagId: string) => {
@@ -428,17 +427,18 @@ const AdminProducts = () => {
   const saveTagMappings = async () => {
     if (!tagModalProduct) return;
     setSavingTags(true);
-    await supabase.from("product_tag_mapping").delete().eq("product_id", tagModalProduct.id);
-    if (selectedTagIds.length > 0) {
-      const rows = selectedTagIds.map(tag_id => ({
-        product_id: tagModalProduct.id,
-        tag_id,
-      }));
-      await supabase.from("product_tag_mapping").insert(rows);
+    setTagSaveError(null);
+    try {
+      await saveTagChanges(tagModalProduct.id, loadedTagMappings, selectedTagIds);
+      toast.success(`Tags updated for ${tagModalProduct.name}`);
+      setTagModalProduct(null);
+    } catch (err) {
+      const message = `${err instanceof PartialSaveError ? "Tags only partly saved" : "Tags not saved"}: ${describeSaveError(err)}`;
+      setTagSaveError(message);
+      toast.error(message);
+    } finally {
+      setSavingTags(false);
     }
-    toast.success(`Tags updated for ${tagModalProduct.name}`);
-    setSavingTags(false);
-    setTagModalProduct(null);
   };
 
   // AUTO-GENERATE SKU
@@ -547,8 +547,15 @@ const AdminProducts = () => {
     const blank = { ...EMPTY_FORM };
     setFormData(blank);
     markFormBaseline(blank);
+    loadGenerationRef.current += 1; // a product still loading must not replace the blank form
+    setPanelLoading(false);
+    setLoadFailure(null);
+    setLoadedBom([]);
     setBomComponents([]);
-    setProductVariants([]);
+    setLinkedVariants([]);
+    setVariantBaseSku(null);
+    setSaveStatus("idle");
+    setSaveError(null);
     setNutritionReviewStatus("manual");
     setAiComplianceUnreviewed(false);
     setProductIdInUrl(null);
@@ -556,7 +563,7 @@ const AdminProducts = () => {
   };
 
   const closePanel = () => {
-    if (isDirty && !window.confirm("You have unsaved product changes. Close without saving?")) {
+    if (!loadFailure && hasUnsavedChanges && !window.confirm("You have unsaved product changes. Close without saving?")) {
       return;
     }
     setIsPanelOpen(false);
@@ -566,6 +573,8 @@ const AdminProducts = () => {
     setIsDirty(false);
     setTimeout(() => {
       setEditingProduct(null);
+      setLoadFailure(null);
+      setLoadedBom([]);
       setBomComponents([]);
       setPanelLoading(false);
     }, 300);
@@ -575,7 +584,7 @@ const AdminProducts = () => {
   const addBomComponent = () => {
     setBomComponents((prev) => [
       ...prev,
-      { component_name: "", quantity_per_unit: 1, uom: "Gms", source_department: "", unit_cost: 0 },
+      { id: crypto.randomUUID(), component_product_id: null, component_name: "", quantity_per_unit: 1, uom: "Gms", source_department: "", unit_cost: 0 },
     ]);
   };
 
@@ -673,6 +682,18 @@ const AdminProducts = () => {
       }
     }
 
+    const pendingBom = planBomChanges(editingProduct?.id ?? "", loadedBom, editedBom);
+    if (hasUnnamedComponent(pendingBom)) {
+      return toast.error("Every recipe component needs a name. Name it or remove it before saving.");
+    }
+    if (
+      !formData.has_bom &&
+      loadedBom.length > 0 &&
+      !window.confirm(`The recipe is switched off. Saving will remove its ${loadedBom.length} component(s). Continue?`)
+    ) {
+      return;
+    }
+
     setSaving(true);
     setSaveStatus("saving");
     setSaveError(null);
@@ -717,61 +738,34 @@ const AdminProducts = () => {
         // shape (e.g. nullable sku/category vs. required string) — a form-model refactor to make this
         // safely strict is out of scope here.
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const { error } = await (supabase as any).from("products").update(payload).eq("id", editingProduct.id);
-        if (error) throw error;
+        const result = await (supabase as any).from("products").update(payload).eq("id", editingProduct.id).select("id");
+        assertMutationPersisted("update", result);
       } else {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const { data: newProd, error } = await (supabase as any).from("products").insert([payload]).select("id").single();
+        const { data: newProd, error } = await (supabase as any).from("products").insert([payload]).select("*").single();
         if (error) throw error;
-        productId = newProd.id;
+        if (!newProd?.id) throw new Error("the database did not confirm the new product");
+        productId = newProd.id as string;
+        // From here on a retry must update this product, not create a second one.
+        setEditingProduct(newProd as Product);
         setProductIdInUrl(productId);
       }
+      markFormBaseline(formData);
 
       if (!productId) throw new Error("Save succeeded but product id is missing.");
 
-      // Save BOM if applicable
-      if (productId && formData.has_bom) {
-        // Delete existing BOM
-        await supabase.from("product_bom").delete().eq("product_id", productId);
-        // Insert new components
-        if (bomComponents.length > 0) {
-          const bomRows = bomComponents
-            .filter((c) => c.component_name.trim())
-            .map((c) => ({
-              product_id: productId!,
-              component_product_id: c.component_product_id || null,
-              component_name: c.component_name,
-              quantity_per_unit: c.quantity_per_unit,
-              source_department: c.source_department || null,
-            }));
-          if (bomRows.length > 0) {
-            await supabase.from("product_bom").insert(bomRows);
-          }
-        }
-      } else if (productId && !formData.has_bom) {
-        // Clear BOM if toggled off
-        await supabase.from("product_bom").delete().eq("product_id", productId);
-      }
-
-      // Save Variants
-      if (productId) {
-        const savedProductId = productId;
-        await supabase.from("product_variants").delete().eq("product_id", savedProductId);
-        if (formData.enable_variants && productVariants.length > 0) {
-          const basisSku = (formData.sku || editingProduct?.sku || "UNKNOWN").trim() || "UNKNOWN";
-          const variantRows = productVariants
-            .filter((v: ProductVariant) => v.variant_name.trim())
-            .map((v: ProductVariant) => ({
-              product_id: savedProductId,
-              basis_product_id: savedProductId,
-              basis_sku: basisSku,
-              variant_key: v.variant_name.trim(),
-              sku: (v.sku || basisSku).trim() || basisSku,
-            }));
-          if (variantRows.length > 0) {
-            await supabase.from("product_variants").insert(variantRows);
-          }
-        }
+      try {
+        await saveBomChanges(planBomChanges(productId, loadedBom, editedBom));
+      } catch (err) {
+        const message = `Product details saved. ${
+          err instanceof PartialSaveError ? "Recipe only partly saved" : "Recipe not saved"
+        }: ${describeSaveError(err)}`;
+        setSaveStatus("error");
+        setSaveError(message);
+        toast.error(message);
+        // Refresh the list only: reloading the form would discard the unsaved recipe edits.
+        await fetchProducts();
+        return;
       }
 
       await fetchProducts();
@@ -779,13 +773,10 @@ const AdminProducts = () => {
       setSaveStatus("saved");
       toast.success(editingProduct ? "Product saved successfully" : "New product added to catalog!");
     } catch (err) {
-      const message =
-        (err as { message?: string; details?: string } | null)?.message ||
-        (err as { message?: string; details?: string } | null)?.details ||
-        "Failed to save product";
+      const message = `Save failed: ${describeSaveError(err)}`;
       setSaveStatus("error");
       setSaveError(message);
-      toast.error(`Save failed: ${message}`);
+      toast.error(message);
     } finally {
       setSaving(false);
     }
@@ -793,10 +784,13 @@ const AdminProducts = () => {
 
   const toggleActiveStatus = async (product: Product) => {
     const newStatus = !product.is_active;
-    const { error } = await supabase.from("products").update({ is_active: newStatus }).eq("id", product.id);
-    if (!error) {
+    try {
+      const result = await supabase.from("products").update({ is_active: newStatus }).eq("id", product.id).select("id");
+      assertMutationPersisted("update", result);
       toast.success(`${product.name} is now ${newStatus ? "Active" : "Hidden"}`);
       fetchProducts();
+    } catch (err) {
+      toast.error(`${product.name} was not changed: ${describeSaveError(err)}`);
     }
   };
 
@@ -1049,6 +1043,20 @@ const AdminProducts = () => {
                     <Loader2 size={28} className="animate-spin text-[#C5A059]" />
                   </div>
                 )}
+                {loadFailure && (
+                  <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 space-y-3">
+                    <p className="text-sm font-semibold text-destructive">This product could not be opened for editing.</p>
+                    <p className="text-xs text-muted-foreground">{loadFailure.message}</p>
+                    <button
+                      type="button"
+                      onClick={() => void loadProductIntoForm(loadFailure.productId)}
+                      className="px-4 py-2 rounded-lg text-xs font-bold bg-muted hover:bg-muted/80 text-foreground"
+                    >
+                      Try again
+                    </button>
+                  </div>
+                )}
+                <div className={loadFailure ? "hidden" : "space-y-8"}>
                 {/* 1. IDENTITY & VISUALS + DEPARTMENTAL LOCK */}
                 <section className="space-y-4">
                   <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-widest border-b border-border pb-2 flex items-center gap-2">
@@ -1270,7 +1278,7 @@ const AdminProducts = () => {
                     {formData.has_bom && (
                       <div className="space-y-3">
                         {bomComponents.map((comp, idx) => (
-                          <div key={idx} className="bg-muted/20 p-3 rounded-lg border border-border space-y-2">
+                          <div key={comp.id} className="bg-muted/20 p-3 rounded-lg border border-border space-y-2">
                             <div className="grid grid-cols-12 gap-2 items-end">
                               <div className="col-span-4 relative">
                                 <label className="block text-[9px] font-semibold text-muted-foreground uppercase mb-1">
@@ -1901,19 +1909,23 @@ const AdminProducts = () => {
                   <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-widest border-b border-border pb-2 flex items-center gap-2">
                     <Layers size={14} className="text-blue-500" /> 4. Product Variants
                   </h3>
-                  <div className="flex items-center gap-3 mb-2">
-                    <label className="text-xs font-semibold text-foreground">Enable Variants</label>
-                    <button
-                      type="button"
-                      onClick={() => updateFormData((prev) => ({ ...prev, enable_variants: !prev.enable_variants }))}
-                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${formData.enable_variants ? "bg-blue-500" : "bg-muted"}`}
-                    >
-                      <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${formData.enable_variants ? "translate-x-6" : "translate-x-1"}`} />
-                    </button>
-                    <span className="text-[9px] text-muted-foreground">Define variant names and SKUs. Pricing and MOQ are managed on the product.</span>
-                  </div>
-                  {formData.enable_variants && (
-                    <VariantManager variants={productVariants} onChange={setProductVariants} />
+                  <p className="text-xs text-muted-foreground">
+                    Variants are separate products, so they can't be added or changed here.
+                  </p>
+                  {variantBaseSku && (
+                    <p className="text-xs text-foreground">
+                      This product is a variant of <span className="font-mono">{variantBaseSku}</span>.
+                    </p>
+                  )}
+                  {linkedVariants.length > 0 && (
+                    <ul className="space-y-1">
+                      {linkedVariants.map((variant) => (
+                        <li key={variant.id} className="flex justify-between gap-3 bg-muted/20 border border-border rounded-md px-3 py-2 text-xs">
+                          <span className="text-foreground">{variant.variant_name}</span>
+                          <span className="font-mono text-muted-foreground">{variant.sku}</span>
+                        </li>
+                      ))}
+                    </ul>
                   )}
                 </section>
 
@@ -2028,6 +2040,7 @@ const AdminProducts = () => {
                     "Internal BOM Use Only" toggle in section 1, which only hides a still-active SKU from the storefront.
                   </p>
                 </div>
+                </div>
               </div>
 
               {/* Panel Footer */}
@@ -2037,9 +2050,9 @@ const AdminProducts = () => {
                     {saveStatus === "saving" && <span className="text-muted-foreground">Saving…</span>}
                     {saveStatus === "saved" && <span className="text-emerald-600 font-semibold">Saved successfully</span>}
                     {saveStatus === "error" && (
-                      <span className="text-destructive font-semibold">Save failed: {saveError}</span>
+                      <span className="text-destructive font-semibold">{saveError}</span>
                     )}
-                    {isDirty && saveStatus === "idle" && (
+                    {!loadFailure && hasUnsavedChanges && saveStatus === "idle" && (
                       <span className="text-amber-600">Unsaved changes</span>
                     )}
                   </div>
@@ -2054,7 +2067,7 @@ const AdminProducts = () => {
                 <button
                   type="button"
                   onClick={handleSaveProduct}
-                  disabled={saving || uploadingImage || panelLoading}
+                  disabled={saving || uploadingImage || panelLoading || Boolean(loadFailure)}
                   className="px-6 py-2.5 rounded-lg font-bold text-sm bg-[#C5A059] text-white hover:bg-[#B38F48] transition-colors shadow-sm flex items-center gap-2 active:scale-[0.97] disabled:opacity-50"
                 >
                   {saving && <Loader2 size={14} className="animate-spin" />}
@@ -2077,7 +2090,7 @@ const AdminProducts = () => {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               className="fixed inset-0 z-[180] bg-black/50 backdrop-blur-sm"
-              onClick={() => setTagModalProduct(null)}
+              onClick={closeTagModal}
             />
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
@@ -2089,7 +2102,7 @@ const AdminProducts = () => {
                 <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
                   <Tag size={18} className="text-[#C5A059]" /> Manage Tags
                 </h3>
-                <button onClick={() => setTagModalProduct(null)} className="p-1 hover:bg-muted rounded-md">
+                <button onClick={closeTagModal} className="p-1 hover:bg-muted rounded-md">
                   <X size={16} className="text-muted-foreground" />
                 </button>
               </div>
@@ -2114,8 +2127,9 @@ const AdminProducts = () => {
                   <p className="text-xs text-muted-foreground">No tags found. Create tags in Product Tags settings.</p>
                 )}
               </div>
+              {tagSaveError && <p role="alert" className="text-xs font-semibold text-destructive">{tagSaveError}</p>}
               <div className="flex justify-end gap-3 pt-2">
-                <button onClick={() => setTagModalProduct(null)} className="px-4 py-2 text-sm font-medium text-muted-foreground hover:bg-muted rounded-lg">
+                <button onClick={closeTagModal} className="px-4 py-2 text-sm font-medium text-muted-foreground hover:bg-muted rounded-lg">
                   Cancel
                 </button>
                 <button
