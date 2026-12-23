@@ -123,8 +123,8 @@ const AdminLogistics = () => {
   const deleteHoliday = async (id: string) => {
     setDeletingId(id);
     try {
-      const { error } = await supabase.from("factory_holidays").delete().eq("id", id);
-      if (error) throw error;
+      const deleteResult = await supabase.from("factory_holidays").delete().eq("id", id).select("id");
+      assertMutationPersisted("delete", deleteResult, "Factory holiday delete");
       setHolidays(prev => prev.filter(h => h.id !== id));
       toast.success("Date unblocked");
     } catch (e: unknown) {

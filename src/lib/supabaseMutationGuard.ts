@@ -46,3 +46,33 @@ export function assertMutationPersisted(
     throw new MutationNotPersistedError(`${label}expected ${kind} to persist at least one row (0 returned)`);
   }
 }
+
+function returnedIdRows(result: MutationPersistResult): RowWithId[] {
+  return Array.isArray(result.data) ? result.data : result.data ? [result.data] : [];
+}
+
+/** Fail closed when returned row IDs do not exactly match the expected persisted set. */
+export function assertReturnedIdsMatch(
+  result: MutationPersistResult,
+  expectedIds: readonly string[],
+  context?: string,
+): void {
+  const label = context ? `${context}: ` : "";
+  const returned = new Set(
+    returnedIdRows(result)
+      .map((row) => (row.id == null ? "" : String(row.id)))
+      .filter(Boolean),
+  );
+  const expected = new Set(expectedIds.filter(Boolean));
+
+  if (returned.size !== expected.size) {
+    throw new MutationNotPersistedError(
+      `${label}expected ${expected.size} persisted id(s), got ${returned.size}`,
+    );
+  }
+  for (const id of expected) {
+    if (!returned.has(id)) {
+      throw new MutationNotPersistedError(`${label}missing persisted id: ${id}`);
+    }
+  }
+}

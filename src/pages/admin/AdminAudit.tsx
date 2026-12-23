@@ -4,7 +4,7 @@ import { Loader2, Search, ShieldAlert, Archive, RefreshCw } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { assertMutationPersisted } from "@/lib/supabaseMutationGuard";
+import { assertMutationPersisted, assertReturnedIdsMatch } from "@/lib/supabaseMutationGuard";
 
 interface AuditLog {
   id: string;
@@ -84,16 +84,20 @@ const AdminAudit = () => {
         created_at: l.created_at,
       }));
 
+      const sourceIds = archiveRows.map((row) => row.id);
+
       const insertResult = await supabase.from("archive_logs").insert(archiveRows).select("id");
       assertMutationPersisted("insert", insertResult, "Archive logs");
+      assertReturnedIdsMatch(insertResult, sourceIds, "Archive logs cardinality");
 
-      // Delete archived logs from main table
+      // Delete only the archived source rows once archive IDs match the selected batch.
       const deleteResult = await supabase
         .from("audit_logs")
         .delete()
-        .lt("created_at", cutoffISO)
+        .in("id", sourceIds)
         .select("id");
       assertMutationPersisted("delete", deleteResult, "Audit log purge");
+      assertReturnedIdsMatch(deleteResult, sourceIds, "Audit log purge cardinality");
 
       toast.success(`Archived ${oldLogs.length} log(s) older than 90 days.`);
       fetchLogs();

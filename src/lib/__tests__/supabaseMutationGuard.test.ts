@@ -1,6 +1,10 @@
 import type { PostgrestError } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
-import { assertMutationPersisted, MutationNotPersistedError } from "@/lib/supabaseMutationGuard";
+import {
+  assertMutationPersisted,
+  assertReturnedIdsMatch,
+  MutationNotPersistedError,
+} from "@/lib/supabaseMutationGuard";
 
 describe("assertMutationPersisted", () => {
   it("throws on PostgREST error", () => {
@@ -30,5 +34,18 @@ describe("assertMutationPersisted", () => {
 
   it("passes UPDATE when an id row is returned", () => {
     expect(() => assertMutationPersisted("update", { data: [{ id: "x" }], error: null })).not.toThrow();
+  });
+
+  it("throws when DELETE returns zero rows", () => {
+    expect(() => assertMutationPersisted("delete", { data: [], error: null })).toThrow(/0 returned/);
+  });
+});
+
+describe("assertReturnedIdsMatch", () => {
+  it("requires an exact id set match", () => {
+    const result = { data: [{ id: "a" }, { id: "b" }], error: null };
+    expect(() => assertReturnedIdsMatch(result, ["a", "b"])).not.toThrow();
+    expect(() => assertReturnedIdsMatch(result, ["a"])).toThrow(/expected 1 persisted/);
+    expect(() => assertReturnedIdsMatch({ data: [{ id: "a" }], error: null }, ["a", "b"])).toThrow(/got 1/);
   });
 });
