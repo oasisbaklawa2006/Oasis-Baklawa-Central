@@ -101,7 +101,7 @@ export const LedgerDisputesPanel = () => {
       );
       fetchAll();
     } catch (e: unknown) {
-      toast.error("Generation failed: " + ((e as { message?: string })?.message || "unknown"));
+      toast.error("Generation failed: " + ((e as { message?: string } | null)?.message || "unknown"));
     } finally {
       setGenerating(null);
     }

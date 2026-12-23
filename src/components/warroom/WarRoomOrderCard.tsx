@@ -211,7 +211,7 @@ export default function WarRoomOrderCard({
       setEditQty((p) => { const x = { ...p }; delete x[itemId]; return x; });
       onRefresh?.();
     } catch (e: unknown) {
-      toast.error((e as { message?: string })?.message || "Failed to update quantity");
+      toast.error((e as { message?: string } | null)?.message || "Failed to update quantity");
     } finally {
       setSavingQtyId(null);
     }
@@ -257,7 +257,7 @@ export default function WarRoomOrderCard({
       setProfileOpen(false);
       onRefresh?.();
     } catch (e: unknown) {
-      toast.error((e as { message?: string })?.message || "Failed to save profile");
+      toast.error((e as { message?: string } | null)?.message || "Failed to save profile");
     } finally {
       setSavingProfile(false);
     }
@@ -296,7 +296,7 @@ export default function WarRoomOrderCard({
       toast.success("Client queued for governance approval. Complete activation in Client Governance.");
       onRefresh?.();
     } catch (e: unknown) {
-      toast.error((e as { message?: string })?.message || "Failed to queue client for approval");
+      toast.error((e as { message?: string } | null)?.message || "Failed to queue client for approval");
     } finally {
       setSavingProfile(false);
     }
@@ -318,7 +318,7 @@ export default function WarRoomOrderCard({
       toast.success("Moved to Rejected");
       onRefresh?.();
     } catch (e: unknown) {
-      toast.error((e as { message?: string })?.message || "Failed to reject");
+      toast.error((e as { message?: string } | null)?.message || "Failed to reject");
     } finally {
       setRejecting(false);
     }
@@ -338,7 +338,7 @@ export default function WarRoomOrderCard({
       toast.success("Order restored to queue");
       onRefresh?.();
     } catch (e: unknown) {
-      toast.error((e as { message?: string })?.message || "Failed to restore");
+      toast.error((e as { message?: string } | null)?.message || "Failed to restore");
     } finally {
       setRejecting(false);
     }
