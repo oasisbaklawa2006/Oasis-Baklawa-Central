@@ -52,13 +52,14 @@ const PriceCell = ({
     const updatePayload: Partial<Record<keyof Pick<ProductPriceRow, "mrp" | "price_b2b" | "price_horeca" | "price_special">, number | null>> = {
       [field]: numVal,
     };
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("products")
       .update(updatePayload)
-      .eq("id", productId);
+      .eq("id", productId)
+      .select("id");
 
-    if (error) {
-      toast.error(`Save failed: ${error.message}`);
+    if (error || !data?.length) {
+      toast.error(`Save failed: ${error?.message ?? "nothing was updated"}`);
       setLocal(toEditableValue(originalRef.current));
     } else {
       originalRef.current = numVal;
