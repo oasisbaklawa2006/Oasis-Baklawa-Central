@@ -22,6 +22,7 @@
     "test:provider-preview-uat:report": "node scripts/merge-provider-preview-uat-report.mjs",
     "test:dispatch-uat-005": "playwright test tests/dispatch-rbac-forbidden-route.spec.ts --project=desktop-chrome-size",
     "check:boundaries": "bash scripts/check-repo-boundaries.sh",
+    "check:no-edge-deploy": "bash scripts/check-no-central-edge-function-deploy.sh",
     "test:release-controller": "bash .github/scripts/tests/appverse-release-controller.test.sh",
     "test:point100": "playwright test -c playwright.point100.config.ts",
     "test:point100:matrix": "playwright test -c playwright.point100.config.ts tests/point100/capability-matrix.cert.spec.ts",

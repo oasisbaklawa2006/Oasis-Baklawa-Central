@@ -38,9 +38,9 @@ export async function fetchOrderDispatchAttentionItems(
   client: SupabaseClient<Database>,
 ): Promise<OrderDispatchAttentionItemsResult> {
   try {
-    const { data: candidates, error: candidatesError } = await client
+    const { data: candidates, error: candidatesError, count } = await client
       .from("orders")
-      .select("id, order_number, created_at")
+      .select("id, order_number, created_at", { count: "exact" })
       .not("status", "in", `(${NON_ACTIONABLE_ORDER_STATUSES.join(",")})`)
       .order("created_at", { ascending: false })
       .limit(MAX_CANDIDATE_ORDERS);
@@ -54,10 +54,24 @@ export async function fetchOrderDispatchAttentionItems(
       order_number: string | null;
       created_at: string | null;
     }>;
-    if (rows.length === 0) return { items: [], error: TRIAGE_PRODUCER_UNAVAILABLE };
+    const warnings: string[] = [];
+    if ((typeof count === "number" && count > rows.length) ||
+        (typeof count !== "number" && rows.length >= MAX_CANDIDATE_ORDERS)) {
+      warnings.push("Dispatch order read is incomplete; older orders may still require attention.");
+    }
+    if (rows.length === 0) return { items: [], error: warnings.join(" ") || null };
 
     const metaByOrderId = new Map(rows.map((row) => [row.id, row]));
-    const factsByOrderId = await fetchOrderPriorityOwnerSlaFactsBatch(rows.map((row) => row.id));
+    const factsByOrderId = await fetchOrderPriorityOwnerSlaFactsBatch(
+      rows.map((row) => row.id),
+      undefined,
+      () => {
+        warnings.push("Commercial dispatch dates could not be read; SLA warnings may be incomplete.");
+      },
+    );
+    if (rows.some((row) => !factsByOrderId.has(row.id))) {
+      warnings.push("Some orders could not be projected; dispatch warnings may be incomplete.");
+    }
 
     const items = mapOrderDispatchDisplayItems(
       [...factsByOrderId.values()].map((facts) => ({
@@ -67,7 +81,7 @@ export async function fetchOrderDispatchAttentionItems(
       })),
     );
 
-    return { items, error: TRIAGE_PRODUCER_UNAVAILABLE };
+    return { items, error: warnings.join(" ") || null };
   } catch {
     return { items: [], error: "Order dispatch warnings could not be read. The authorized Core triage producer read contract is also unavailable." };
   }
