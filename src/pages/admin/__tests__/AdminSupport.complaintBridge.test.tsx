@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
+import { toast } from "sonner";
 import { isAuthorizedForAdminPath } from "@/lib/appverse/routeAccess";
 import { COMPLAINT_FINANCE_ROUTE, type ComplaintHandoff } from "@/lib/support/complaintBridge";
 import AdminSupport, { FinanceComplaintLookup } from "../AdminSupport";
@@ -69,10 +70,12 @@ beforeEach(() => {
   handoffError = null;
   mock.mfa.mockResolvedValue({ currentLevel: "aal2", verified: [] });
   mock.update.mockImplementation((patch: Partial<typeof ticket>) => ({
-    eq: async () => {
-      ticketRow = { ...ticketRow, ...patch };
-      return { error: null };
-    },
+    eq: () => ({
+      select: async () => {
+        ticketRow = { ...ticketRow, ...patch };
+        return { data: [{ id: ticketRow.id }], error: null };
+      },
+    }),
   }));
   mock.audit.mockResolvedValue({ error: null });
   mock.from.mockImplementation((relation: string) => {
@@ -300,5 +303,16 @@ describe("Central complaint bridge", () => {
       p_idempotency_key: expect.any(String),
     });
     expect(mock.from).not.toHaveBeenCalled();
+  });
+
+  it("shows failure and writes no audit entry when closing the ticket changes no rows", async () => {
+    handoffRow = null;
+    mock.update.mockImplementation(() => ({ eq: () => ({ select: async () => ({ data: [], error: null }) }) }));
+    mount(<AdminSupport />);
+    await expandTicket();
+    fireEvent.click(await screen.findByRole("button", { name: /^close support ticket/i }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Failed to update"));
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(mock.audit).not.toHaveBeenCalled();
   });
 });

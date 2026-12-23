@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -11,6 +11,8 @@ import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/hooks/useAuth";
 import type { Database } from "@/integrations/supabase/types";
 import { assertStaffInviteResponse } from "@/lib/staff-invite-response";
+import { deactivateStaff, revokeStaffAccess, setStaffRole } from "@/lib/staffLifecycleClient";
+import { assertMutationPersisted } from "@/lib/supabaseMutationGuard";
 
 /* ─── types ─── */
 type UserRow = Database["public"]["Tables"]["users"]["Row"] & {
@@ -72,6 +74,7 @@ const INVITE_STATUS_LABELS: Record<string, { label: string; color: string }> = {
   active: { label: "Active", color: "bg-green-100 text-green-700" },
   inactive: { label: "Inactive", color: "bg-muted text-muted-foreground" },
   blocked: { label: "Blocked", color: "bg-red-100 text-red-700" },
+  revoked: { label: "Revoked", color: "bg-red-100 text-red-700" },
 };
 
 const ROLES_REQUIRING_DEPARTMENT = new Set([
@@ -81,6 +84,8 @@ const ROLES_REQUIRING_DEPARTMENT = new Set([
   "dispatch_manager", "dispatch_incharge", "packing_supervisor",
   "store_ready_goods", "rgs_admin",
 ]);
+
+const errorMessage = (error: unknown) => (error as { message?: string } | null)?.message || "Unknown error";
 
 const AdminUsers = () => {
   const { user } = useAuth();
@@ -109,8 +114,12 @@ const AdminUsers = () => {
     role: string;
   } | null>(null);
 
-  const [archiveTarget, setArchiveTarget] = useState<UserRow | null>(null);
-  const [archiving, setArchiving] = useState(false);
+  const [accessAction, setAccessAction] = useState<{ kind: "archive" | "revoke"; target: UserRow } | null>(null);
+  const [accessReason, setAccessReason] = useState("");
+  const [savingAccess, setSavingAccess] = useState(false);
+  // One save at a time per employee, so an older response cannot replace a newer one.
+  const [savingStaffIds, setSavingStaffIds] = useState<ReadonlySet<string>>(new Set());
+  const savingStaffRef = useRef(new Set<string>());
 
   const [nf, setNf] = useState({
     name: "",
@@ -218,32 +227,78 @@ const AdminUsers = () => {
     }
   };
 
+  const closeAccessAction = () => {
+    setAccessAction(null);
+    setAccessReason("");
+  };
+
   const handleArchiveEmployee = async () => {
-    if (!archiveTarget) return;
-    setArchiving(true);
-    const now = new Date().toISOString();
+    if (!accessAction) return;
+    const { target, kind } = accessAction;
+    const reason = accessReason.trim();
+    if (!reason) return toast.error("Enter a reason.");
+    const label = target.full_name || target.email;
+    setSavingAccess(true);
     try {
-      const { error: profErr } = await supabase
-        .from("profiles")
-        .update({ status: "rejected", is_approved: false })
-        .eq("id", archiveTarget.id);
-      const { error: userErr } = await supabase
-        .from("users")
-        .update({ is_active: false, invite_status: "blocked", deleted_at: now } as Parameters<ReturnType<typeof supabase.from>["update"]>[0])
-        .eq("id", archiveTarget.id);
-      if (profErr && userErr) {
-        toast.error("Failed to archive employee");
+      if (kind === "archive") {
+        await deactivateStaff(target.id, reason);
+        toast.success(`${label} archived`);
       } else {
-        toast.success(`${archiveTarget.full_name || archiveTarget.email} archived`);
-        setUsers((prev) =>
-          prev.map((x) =>
-            x.id === archiveTarget.id ? { ...x, is_active: false, invite_status: "blocked", deleted_at: now } : x,
-          ),
-        );
-        setArchiveTarget(null);
+        await revokeStaffAccess(target.id, reason);
+        toast.success(`Access revoked for ${label}`);
       }
+      closeAccessAction();
+      await fetchData({ silent: true });
+    } catch (error) {
+      toast.error(`${kind === "archive" ? "Archive" : "Revoke"} failed: ${errorMessage(error)}`);
     } finally {
-      setArchiving(false);
+      setSavingAccess(false);
+    }
+  };
+
+  /**
+   * Role, sales flag and commission share one governed Core write. Pass a null role to keep the
+   * stored one. Returns false if it was not saved.
+   */
+  const saveStaffRole = async (
+    target: UserRow,
+    newRole: string | null,
+    options: { isSalesExecutive?: boolean; commissionRate?: number },
+    successMessage: string,
+  ): Promise<boolean> => {
+    if (savingStaffRef.current.has(target.id)) return false;
+    savingStaffRef.current.add(target.id);
+    setSavingStaffIds(new Set(savingStaffRef.current));
+    try {
+      let role = newRole;
+      if (role === null) {
+        // Core needs the role with every save. Read it now so a stale screen cannot restore an old one.
+        const { data, error } = await supabase.from("users").select("role").eq("id", target.id).maybeSingle();
+        if (error) throw error;
+        role = data?.role ?? null;
+      }
+      if (!role) throw new Error("Assign a role first.");
+      const saved = await setStaffRole(target.id, role, options);
+      setUsers((prev) =>
+        prev.map((x) =>
+          x.id === target.id
+            ? {
+                ...x,
+                role: saved.role,
+                is_sales_executive: saved.isSalesExecutive,
+                commission_rate_percentage: saved.commissionRate,
+              }
+            : x,
+        ),
+      );
+      toast.success(successMessage);
+      return true;
+    } catch (error) {
+      toast.error(`Not saved: ${errorMessage(error)}`);
+      return false;
+    } finally {
+      savingStaffRef.current.delete(target.id);
+      setSavingStaffIds(new Set(savingStaffRef.current));
     }
   };
 
@@ -258,16 +313,39 @@ const AdminUsers = () => {
   const saveRolePerms = async () => {
     if (!selectedRoleId) return;
     setSavingRole(true);
-    await supabase.from("role_permission_map").delete().eq("role_id", selectedRoleId);
-    if (rolePermsEditing.length > 0) {
-      await supabase
-        .from("role_permission_map")
-        .insert(rolePermsEditing.map((pid) => ({ role_id: selectedRoleId, permission_id: pid })));
+    try {
+      const current = getRolePermIds(selectedRoleId);
+      const added = rolePermsEditing.filter((id) => !current.includes(id));
+      const removed = current.filter((id) => !rolePermsEditing.includes(id));
+      // Add before removing, so a failed write never leaves the role with no permissions.
+      if (added.length > 0) {
+        const inserted = await supabase
+          .from("role_permission_map")
+          .insert(added.map((pid) => ({ role_id: selectedRoleId, permission_id: pid })))
+          .select("id");
+        assertMutationPersisted("insert", inserted, "Add permissions");
+      }
+      if (removed.length > 0) {
+        const deleted = await supabase
+          .from("role_permission_map")
+          .delete()
+          .eq("role_id", selectedRoleId)
+          .in("permission_id", removed)
+          .select("id");
+        assertMutationPersisted("delete", deleted, "Remove permissions");
+        if ((deleted.data ?? []).length !== removed.length) {
+          throw new Error("Only some permissions were removed.");
+        }
+      }
+      toast.success("Permissions saved");
+      setSelectedRoleId(null);
+    } catch (error) {
+      toast.error(`Permissions not fully saved: ${errorMessage(error)}`);
+    } finally {
+      // Reload either way: the first of the two writes may have been saved.
+      await fetchData({ silent: true });
+      setSavingRole(false);
     }
-    toast.success("Permissions saved");
-    setSavingRole(false);
-    setSelectedRoleId(null);
-    fetchData({ silent: true });
   };
 
   if (loading)
@@ -397,19 +475,15 @@ const AdminUsers = () => {
                             {/* Native Select for maximum performance in lists */}
                             <select
                               value={u.role || ""}
-                              onChange={async (e) => {
+                              disabled={savingStaffIds.has(u.id)}
+                              onChange={(e) => {
                                 const newRole = e.target.value;
-                                const roleRecord = roles.find((r) => r.role_key === newRole);
-                                const { error } = await supabase.from("users").update({ role: newRole }).eq("id", u.id);
-                                if (error) return toast.error("Failed to update role");
-
-                                if (roleRecord) {
-                                  await supabase
-                                    .from("user_role_map")
-                                    .upsert({ user_id: u.id, role_id: roleRecord.id }, { onConflict: "user_id" });
-                                }
-                                toast.success(`${u.full_name || u.email} → ${newRole.replace(/_/g, " ")}`);
-                                setUsers((prev) => prev.map((x) => (x.id === u.id ? { ...x, role: newRole } : x)));
+                                void saveStaffRole(
+                                  u,
+                                  newRole,
+                                  {},
+                                  `${u.full_name || u.email} → ${newRole.replace(/_/g, " ")}`,
+                                );
                               }}
                               className="w-full bg-transparent text-xs font-bold uppercase tracking-wider border border-border rounded-lg py-1.5 px-2 focus:ring-1 focus:ring-primary focus:outline-none appearance-none cursor-pointer"
                             >
@@ -436,27 +510,13 @@ const AdminUsers = () => {
                           <td className="px-5 py-4 text-center">
                             <Switch
                               checked={!!u.is_sales_executive}
-                              onCheckedChange={async (checked) => {
-                                const { error } = await supabase
-                                  .from("users")
-                                  .update({ is_sales_executive: checked } as unknown as { is_sales_executive: boolean })
-                                  .eq("id", u.id);
-                                if (error) return toast.error("Failed to update flag");
-                                toast.success(
+                              disabled={savingStaffIds.has(u.id)}
+                              onCheckedChange={(checked) => {
+                                void saveStaffRole(
+                                  u,
+                                  null,
+                                  { isSalesExecutive: checked },
                                   `${u.full_name || u.email} ${checked ? "enabled" : "disabled"} as Sales Exec`,
-                                );
-                                setUsers((prev) =>
-                                  prev.map((x) =>
-                                    x.id === u.id
-                                      ? {
-                                          ...x,
-                                          is_sales_executive: checked,
-                                          commission_rate_percentage: checked
-                                            ? x.commission_rate_percentage || 0
-                                            : null,
-                                        }
-                                      : x,
-                                  ),
                                 );
                               }}
                             />
@@ -471,21 +531,19 @@ const AdminUsers = () => {
                                   step="0.5"
                                   className="w-20 h-8 text-xs font-bold text-right ml-auto"
                                   defaultValue={u.commission_rate_percentage ?? 0}
+                                  disabled={savingStaffIds.has(u.id)}
                                   onBlur={async (e) => {
-                                    const newRate = parseFloat(e.target.value) || 0;
-                                    if (newRate === (u.commission_rate_percentage ?? 0)) return;
-                                    const { error } = await supabase
-                                      .from("users")
-                                      .update({ commission_rate_percentage: newRate })
-                                      .eq("id", u.id);
-                                    if (!error) {
-                                      toast.success(`Commission updated`);
-                                      setUsers((prev) =>
-                                        prev.map((x) =>
-                                          x.id === u.id ? { ...x, commission_rate_percentage: newRate } : x,
-                                        ),
-                                      );
-                                    }
+                                    const input = e.currentTarget;
+                                    const savedRate = u.commission_rate_percentage ?? 0;
+                                    const newRate = parseFloat(input.value) || 0;
+                                    if (newRate === savedRate) return;
+                                    const ok = await saveStaffRole(
+                                      u,
+                                      null,
+                                      { commissionRate: newRate },
+                                      "Commission updated",
+                                    );
+                                    if (!ok) input.value = String(savedRate);
                                   }}
                                 />
                               ) : (
@@ -500,19 +558,8 @@ const AdminUsers = () => {
                                   <button
                                     title="Revoke Access"
                                     className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                                    onClick={async () => {
-                                      const { error } = await supabase
-                                        .from("users")
-                                        .update({ invite_status: "inactive", is_active: false })
-                                        .eq("id", u.id);
-                                      if (!error) {
-                                        toast.success("Access revoked");
-                                        setUsers((prev) =>
-                                          prev.map((x) =>
-                                            x.id === u.id ? { ...x, invite_status: "inactive", is_active: false } : x,
-                                          ),
-                                        );
-                                      }
+                                    onClick={() => {
+                                      setAccessAction({ kind: "revoke", target: u });
                                     }}
                                   >
                                     <LockKeyhole size={14} />
@@ -529,7 +576,8 @@ const AdminUsers = () => {
                                           shouldCreateUser: false,
                                         },
                                       });
-                                      if (!error) toast.success(`Magic link sent to ${u.email}`);
+                                      if (error) return toast.error(`Magic link not sent: ${error.message}`);
+                                      toast.success(`Magic link sent to ${u.email}`);
                                     }}
                                   >
                                     <Mail size={14} />
@@ -539,7 +587,7 @@ const AdminUsers = () => {
                               <button
                                 title="Archive Employee"
                                 className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                                onClick={() => setArchiveTarget(u)}
+                                onClick={() => { setAccessAction({ kind: "archive", target: u }); }}
                               >
                                 <Archive size={14} />
                               </button>
@@ -867,11 +915,11 @@ const AdminUsers = () => {
         </div>
       )}
 
-      {/* 4. ARCHIVE EMPLOYEE — HARD CONFIRM */}
-      {archiveTarget && (
+      {/* 4. ARCHIVE / REVOKE EMPLOYEE — HARD CONFIRM */}
+      {accessAction && (
         <div
           className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 p-4"
-          onClick={() => !archiving && setArchiveTarget(null)}
+          onClick={() => { if (!savingAccess) closeAccessAction(); }}
         >
           <div
             className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-card border border-destructive/40 rounded-3xl p-6 shadow-2xl relative animate-in fade-in zoom-in-95 duration-200"
@@ -882,38 +930,56 @@ const AdminUsers = () => {
                 <AlertTriangle size={20} />
               </div>
               <div>
-                <h2 className="text-xl font-serif font-bold text-foreground">Archive Employee?</h2>
+                <h2 className="text-xl font-serif font-bold text-foreground">
+                  {accessAction.kind === "archive" ? "Archive Employee?" : "Revoke Access?"}
+                </h2>
                 <p className="text-xs text-muted-foreground mt-1 uppercase tracking-wider">
-                  This action is irreversible
+                  {accessAction.kind === "archive" ? "This action is irreversible" : "The employee record is kept"}
                 </p>
               </div>
             </div>
             <div className="bg-muted/40 border border-border rounded-xl p-4 mb-5">
               <p className="text-sm font-bold text-foreground">
-                {archiveTarget.full_name || archiveTarget.email}
+                {accessAction.target.full_name || accessAction.target.email}
               </p>
-              <p className="text-xs text-muted-foreground">{archiveTarget.email}</p>
+              <p className="text-xs text-muted-foreground">{accessAction.target.email}</p>
             </div>
             <p className="text-sm text-muted-foreground mb-5">
-              This will <strong className="text-destructive">permanently remove their access to the portal</strong>.
-              Their profile status will be set to <code className="px-1 rounded bg-muted">rejected</code> and their
-              user record will be deactivated.
+              {accessAction.kind === "archive" ? (
+                <>
+                  This will <strong className="text-destructive">permanently remove their access to the portal</strong>.
+                  Their profile status will be set to <code className="px-1 rounded bg-muted">rejected</code> and their
+                  user record will be deactivated.
+                </>
+              ) : (
+                <>This will <strong className="text-destructive">stop their access to the portal</strong>.</>
+              )}
             </p>
+            <div className="mb-5">
+              <Label htmlFor="staff-access-reason">Reason *</Label>
+              <Input
+                id="staff-access-reason"
+                value={accessReason}
+                onChange={(e) => { setAccessReason(e.target.value); }}
+                disabled={savingAccess}
+                className="mt-1.5"
+              />
+            </div>
             <div className="flex items-center justify-end gap-2">
               <button
-                onClick={() => setArchiveTarget(null)}
-                disabled={archiving}
+                onClick={closeAccessAction}
+                disabled={savingAccess}
                 className="px-4 py-2.5 rounded-xl text-xs font-bold text-muted-foreground hover:bg-muted transition-colors disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 onClick={handleArchiveEmployee}
-                disabled={archiving}
+                disabled={savingAccess || !accessReason.trim()}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-destructive text-destructive-foreground hover:opacity-90 transition-all disabled:opacity-50"
               >
-                {archiving ? <Loader2 size={14} className="animate-spin" /> : <Archive size={14} />}
-                Archive Permanently
+                {savingAccess ? <Loader2 size={14} className="animate-spin" /> : accessAction.kind === "archive" ? <Archive size={14} /> : <LockKeyhole size={14} />}
+                {accessAction.kind === "archive" ? "Archive Permanently" : "Revoke Access"}
               </button>
             </div>
           </div>
