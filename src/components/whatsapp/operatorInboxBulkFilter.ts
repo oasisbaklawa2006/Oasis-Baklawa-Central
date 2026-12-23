@@ -1,3 +1,4 @@
+import { packetThread } from "./operatorInboxReplies";
 import type { OperatorInboxPacket } from "./operatorInboxTypes";
 import {
   inferLocalIntentFromText,
@@ -25,7 +26,7 @@ export const EMPTY_INBOX_BULK_FILTERS: OperatorInboxBulkFilters = {
 
 export function packetMatchesBulkFilters(packet: OperatorInboxPacket, f: OperatorInboxBulkFilters): boolean {
   if (f.healthAnyOf.length > 0) {
-    const h = inferPacketHealth(packet.last_message_at, packet.messages ?? []);
+    const h = inferPacketHealth(packet.last_message_at, packetThread(packet));
     if (!f.healthAnyOf.includes(h)) return false;
   }
   if (f.ageAnyOf.length > 0) {

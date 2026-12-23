@@ -3,7 +3,7 @@
  * UI defaults only: no data authority, no writes. Core RPCs and RLS remain the enforcement.
  */
 import type { Message } from "./operatorInboxTypes";
-import { isHardFailedOperatorReply, sortMessagesChronological } from "./operatorInboxUtils";
+import { latestUnansweredInbound, sortMessagesChronological } from "./operatorInboxUtils";
 
 export const NEW_MESSAGE_LABEL = "New message · Needs review";
 export const NO_REPLY_LABEL = "No reply yet";
@@ -11,11 +11,10 @@ export const NEW_MESSAGE_NEXT_ACTION = "Assign or Reply";
 
 /**
  * The customer wrote last and no outbound reply exists after their latest inbound message.
- * A hard-failed operator reply never reached the customer, so it does not count as a reply.
+ * Failed or unsent replies and automatic receipts do not count as a reply.
  */
 export function packetNeedsReview(messages: readonly Message[] | null | undefined): boolean {
-  const delivered = sortMessagesChronological([...(messages ?? [])]).filter((m) => !isHardFailedOperatorReply(m));
-  return delivered.length > 0 && delivered[delivered.length - 1].direction === "inbound";
+  return latestUnansweredInbound(messages ?? []) !== null;
 }
 
 /**

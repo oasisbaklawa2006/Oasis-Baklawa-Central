@@ -77,6 +77,16 @@ describe("WhatsApp reply send has a bounded client-side watchdog", () => {
   });
 });
 
+describe("WhatsApp template replies", () => {
+  it("bypass only the closed window, never an opt-out, and carry the template name", () => {
+    const inbox = readInboxSource();
+    const handler = sliceHandleSendReply(inbox);
+    expect(handler).toContain('if (replyBlock && !(template && replyBlock === "WA_SERVICE_WINDOW_CLOSED")) {');
+    expect(handler).toContain("template_name: template.name, template_language: template.language");
+    expect(inbox).toContain('{replyBlock === "WA_SERVICE_WINDOW_CLOSED" && !governedContextError');
+  });
+});
+
 describe("WhatsApp mobile composer reserves its real height in the message scroll area", () => {
   it("measures the composer with a ResizeObserver instead of assuming a fixed height", () => {
     const inbox = readInboxSource();
