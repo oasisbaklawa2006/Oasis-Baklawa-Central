@@ -731,12 +731,12 @@ const CMDWarRoom = () => {
             <span className="text-[10px] opacity-70">Tap to expand</span>
           </summary>
           <div className="p-2">
-            <ShadowClientSection companies={shadowCompanies} onRefresh={() => { fetchShadowCompanies(); fetchOrders(); }} onTriageOpenChange={setMobileTriageOpen} />
+            <ShadowClientSection companies={shadowCompanies} onRefresh={() => { void fetchShadowCompanies(); void fetchOrders(); }} onTriageOpenChange={setMobileTriageOpen} />
           </div>
         </details>
       )}
       <div className="hidden md:block">
-        <ShadowClientSection companies={shadowCompanies} onRefresh={() => { fetchShadowCompanies(); fetchOrders(); }} />
+        <ShadowClientSection companies={shadowCompanies} onRefresh={() => { void fetchShadowCompanies(); void fetchOrders(); }} />
       </div>
 
       <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-3 mb-6">
