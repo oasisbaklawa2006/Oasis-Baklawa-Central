@@ -612,7 +612,10 @@ const AdminOperations = () => {
                     </p>
                   </div>
                   <button
-                    onClick={() => (unconfirmedStock.has(item.id) ? void handleCheckStock(item) : setAdjustingProduct(item))}
+                    onClick={() => {
+                      if (unconfirmedStock.has(item.id)) void handleCheckStock(item);
+                      else setAdjustingProduct(item);
+                    }}
                     disabled={checkingStockId === item.id}
                     className="px-4 py-2 bg-muted hover:bg-muted/80 text-foreground rounded-lg text-sm font-semibold transition-colors"
                   >

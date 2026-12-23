@@ -558,7 +558,9 @@ const AdminUsers = () => {
                                   <button
                                     title="Revoke Access"
                                     className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                                    onClick={() => setAccessAction({ kind: "revoke", target: u })}
+                                    onClick={() => {
+                                      setAccessAction({ kind: "revoke", target: u });
+                                    }}
                                   >
                                     <LockKeyhole size={14} />
                                   </button>
