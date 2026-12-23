@@ -33,9 +33,28 @@ function canonicalAuditValue(value: unknown): unknown {
   return value;
 }
 
-function auditCopyMatches(expected: object, actual: object): boolean {
+// Compare only the immutable source payload, not archive-table metadata
+// such as archived_at, which is assigned by the database.
+function auditEvidence(log: AuditLog): AuditLog {
+  return {
+    id: log.id,
+    action_type: log.action_type,
+    actor_id: log.actor_id,
+    module_name: log.module_name,
+    entity_name: log.entity_name,
+    entity_id: log.entity_id,
+    old_value: log.old_value,
+    new_value: log.new_value,
+    reason: log.reason,
+    risk_level: log.risk_level,
+    created_at: log.created_at,
+  };
+}
+
+function auditCopyMatches(expected: AuditLog, actual: AuditLog): boolean {
   return (
-    JSON.stringify(canonicalAuditValue(expected)) === JSON.stringify(canonicalAuditValue(actual))
+    JSON.stringify(canonicalAuditValue(expected)) ===
+    JSON.stringify(canonicalAuditValue(auditEvidence(actual)))
   );
 }
 
@@ -91,19 +110,7 @@ const AdminAudit = () => {
       }
 
       // Insert into archive_logs
-      const archiveRows = (oldLogs as AuditLog[]).map((l) => ({
-        id: l.id,
-        action_type: l.action_type,
-        actor_id: l.actor_id,
-        module_name: l.module_name,
-        entity_name: l.entity_name,
-        entity_id: l.entity_id,
-        old_value: l.old_value,
-        new_value: l.new_value,
-        reason: l.reason,
-        risk_level: l.risk_level,
-        created_at: l.created_at,
-      }));
+      const archiveRows = (oldLogs as AuditLog[]).map(auditEvidence);
 
       const sourceIds = archiveRows.map((row) => row.id);
 

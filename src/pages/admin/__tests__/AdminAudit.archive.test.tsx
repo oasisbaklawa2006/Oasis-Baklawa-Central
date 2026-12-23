@@ -41,7 +41,7 @@ async function archive() {
 describe("AdminAudit bounded recovery", () => {
   it("copies missing evidence and confirms it before purging", async () => {
     h.readArchive.mockResolvedValueOnce({ data: [], error: null });
-    h.readArchive.mockResolvedValueOnce({ data: [source], error: null });
+    h.readArchive.mockResolvedValueOnce({ data: [{ ...source, archived_at: "2026-12-24T00:00:00Z" }], error: null });
     await archive();
     await waitFor(() => expect(h.toast.success).toHaveBeenCalled());
     expect(h.insert).toHaveBeenCalledWith([source]);
@@ -49,7 +49,7 @@ describe("AdminAudit bounded recovery", () => {
   });
 
   it("resumes a previously copied batch without inserting duplicate evidence", async () => {
-    h.readArchive.mockResolvedValue({ data: [{ ...source, old_value: { b: 2, a: 1 } }], error: null });
+    h.readArchive.mockResolvedValue({ data: [{ ...source, archived_at: "2026-12-24T00:00:00Z", old_value: { b: 2, a: 1 } }], error: null });
     await archive();
     await waitFor(() => expect(h.toast.success).toHaveBeenCalled());
     expect(h.insert).not.toHaveBeenCalled();
