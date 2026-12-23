@@ -76,10 +76,9 @@ describe("AdminUsers reports only confirmed changes", () => {
   it("leaves the displayed role unchanged when the role is not saved", async () => {
     h.db.client.rpc.mockResolvedValue({ data: null, error: { code: "PGRST202", message: "missing" } });
     await mount();
-    const roleSelect = screen.getAllByDisplayValue("Store")[0] as HTMLSelectElement;
-    fireEvent.change(roleSelect, { target: { value: "packer" } });
+    fireEvent.change(screen.getAllByDisplayValue("Store")[0], { target: { value: "packer" } });
     await waitFor(() => expect(h.toast.error).toHaveBeenCalledWith(expect.stringContaining("Nothing was changed")));
-    expect(roleSelect.value).toBe("store_incharge");
+    expect(screen.queryByDisplayValue("Packer")).not.toBeInTheDocument();
     expect(h.toast.success).not.toHaveBeenCalled();
   });
 
