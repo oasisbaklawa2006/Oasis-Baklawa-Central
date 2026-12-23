@@ -34,9 +34,9 @@ function canonicalAuditValue(value: unknown): unknown {
 }
 
 function auditCopyMatches(expected: object, actual: object): boolean {
-  const row = actual as Record<string, unknown>;
-  return Object.entries(expected).every(([key, value]) =>
-    JSON.stringify(canonicalAuditValue(value)) === JSON.stringify(canonicalAuditValue(row[key])));
+  return (
+    JSON.stringify(canonicalAuditValue(expected)) === JSON.stringify(canonicalAuditValue(actual))
+  );
 }
 
 const HIGH_RISK_ACTIONS = [
