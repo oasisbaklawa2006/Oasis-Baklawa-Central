@@ -50,8 +50,8 @@ const AdminLogistics = () => {
       const val = data?.global_buffer_days ?? 0;
       setBufferDays(val);
       setSavedBuffer(val);
-    } catch (e: any) {
-      toast.error(e.message || "Failed to load buffer settings");
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : "Failed to load buffer settings");
     } finally {
       setBufferLoading(false);
     }
@@ -68,8 +68,8 @@ const AdminLogistics = () => {
       assertMutationPersisted("update", updateResult, "Global buffer days");
       setSavedBuffer(bufferDays);
       toast.success(`Buffer updated to +${bufferDays} days`);
-    } catch (e: any) {
-      toast.error(e.message || "Failed to save buffer");
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : "Failed to save buffer");
     } finally {
       setBufferSaving(false);
     }
@@ -85,8 +85,8 @@ const AdminLogistics = () => {
         .order("holiday_date", { ascending: true });
       if (error) throw error;
       setHolidays(data || []);
-    } catch (e: any) {
-      toast.error(e.message || "Failed to load holidays");
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : "Failed to load holidays");
     } finally {
       setHolidaysLoading(false);
     }
@@ -113,8 +113,8 @@ const AdminLogistics = () => {
       setNewDate(undefined);
       setNewReason("");
       fetchHolidays();
-    } catch (e: any) {
-      toast.error(e.message || "Failed to block date");
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : "Failed to block date");
     } finally {
       setAdding(false);
     }
@@ -127,8 +127,8 @@ const AdminLogistics = () => {
       if (error) throw error;
       setHolidays(prev => prev.filter(h => h.id !== id));
       toast.success("Date unblocked");
-    } catch (e: any) {
-      toast.error(e.message || "Failed to delete");
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : "Failed to delete");
     } finally {
       setDeletingId(null);
     }

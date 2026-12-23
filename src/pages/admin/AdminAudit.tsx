@@ -70,7 +70,7 @@ const AdminAudit = () => {
       }
 
       // Insert into archive_logs
-      const archiveRows = oldLogs.map((l: any) => ({
+      const archiveRows = (oldLogs as AuditLog[]).map((l) => ({
         id: l.id,
         action_type: l.action_type,
         actor_id: l.actor_id,
@@ -97,8 +97,8 @@ const AdminAudit = () => {
 
       toast.success(`Archived ${oldLogs.length} log(s) older than 90 days.`);
       fetchLogs();
-    } catch (err: any) {
-      toast.error("Archive failed: " + (err?.message || "Unknown error"));
+    } catch (err: unknown) {
+      toast.error("Archive failed: " + (err instanceof Error ? err.message : "Unknown error"));
     }
     setArchiving(false);
   };
