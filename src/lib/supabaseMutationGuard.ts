@@ -21,8 +21,8 @@ export type MutationPersistResult = {
 };
 
 /**
- * Fail closed when PostgREST reports an error or when an UPDATE/DELETE
- * silently affects zero rows (requires `.select('id')` and/or `count: 'exact'`).
+ * Fail closed when PostgREST reports an error or when a mutation silently
+ * persists zero rows (callers should use `.select('id')` and/or `count: 'exact'`).
  */
 export function assertMutationPersisted(
   kind: MutationPersistKind,
@@ -32,9 +32,6 @@ export function assertMutationPersisted(
   const label = context ? `${context}: ` : "";
   if (result.error) {
     throw new MutationNotPersistedError(`${label}${result.error.message}`, result.error);
-  }
-  if (kind === "insert") {
-    return;
   }
 
   if (typeof result.count === "number") {

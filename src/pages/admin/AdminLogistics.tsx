@@ -101,10 +101,13 @@ const AdminLogistics = () => {
       const exists = holidays.some(h => h.holiday_date === dateStr);
       if (exists) { toast.error("This date is already blocked"); setAdding(false); return; }
 
-      const insertResult = await supabase.from("factory_holidays").insert({
-        holiday_date: dateStr,
-        description: newReason.trim(),
-      });
+      const insertResult = await supabase
+        .from("factory_holidays")
+        .insert({
+          holiday_date: dateStr,
+          description: newReason.trim(),
+        })
+        .select("id");
       assertMutationPersisted("insert", insertResult, "Factory holiday");
       toast.success(`${format(newDate, "dd MMM yyyy")} blocked`);
       setNewDate(undefined);

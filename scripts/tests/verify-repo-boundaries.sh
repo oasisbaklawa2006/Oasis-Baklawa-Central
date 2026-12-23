@@ -12,6 +12,16 @@ new_fixture() {
   mkdir -p "$root/scripts" "$root/src" "$root/supabase/migrations"
   cp "$checker" "$root/scripts/check-repo-boundaries.sh"
   chmod +x "$root/scripts/check-repo-boundaries.sh"
+  for helper in check-no-central-edge-function-deploy.sh check-central-edge-retirement-boundary.sh; do
+    cp "$repo_root/scripts/$helper" "$root/scripts/$helper"
+    chmod +x "$root/scripts/$helper"
+  done
+  mkdir -p "$root/supabase"
+  if [[ -f "$repo_root/supabase/config.toml" ]]; then
+    cp "$repo_root/supabase/config.toml" "$root/supabase/config.toml"
+  else
+    printf '%s\n' 'project_id = "fixture"' > "$root/supabase/config.toml"
+  fi
   git -C "$root" init -q
   printf '%s\n' "$root"
 }

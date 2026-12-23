@@ -84,7 +84,7 @@ const AdminAudit = () => {
         created_at: l.created_at,
       }));
 
-      const insertResult = await supabase.from("archive_logs").insert(archiveRows);
+      const insertResult = await supabase.from("archive_logs").insert(archiveRows).select("id");
       assertMutationPersisted("insert", insertResult, "Archive logs");
 
       // Delete archived logs from main table

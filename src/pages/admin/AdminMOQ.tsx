@@ -71,15 +71,18 @@ const AdminMOQ = () => {
     setIsAdding(true);
 
     try {
-      const insertResult = await supabase.from("moq_rules").insert({
-        rule_scope: newRule.rule_scope,
-        customer_type: newRule.customer_type === "All" ? null : newRule.customer_type,
-        pack_size: newRule.pack_size || null,
-        carton_type: newRule.carton_type || null,
-        min_quantity: newRule.min_quantity,
-        validation_mode: newRule.validation_mode,
-        is_active: true,
-      });
+      const insertResult = await supabase
+        .from("moq_rules")
+        .insert({
+          rule_scope: newRule.rule_scope,
+          customer_type: newRule.customer_type === "All" ? null : newRule.customer_type,
+          pack_size: newRule.pack_size || null,
+          carton_type: newRule.carton_type || null,
+          min_quantity: newRule.min_quantity,
+          validation_mode: newRule.validation_mode,
+          is_active: true,
+        })
+        .select("id");
       assertMutationPersisted("insert", insertResult, "MOQ rule create");
       toast.success("New MOQ Rule created successfully!");
       setShowModal(false);

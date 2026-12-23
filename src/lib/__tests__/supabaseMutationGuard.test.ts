@@ -20,8 +20,12 @@ describe("assertMutationPersisted", () => {
     expect(() => assertMutationPersisted("delete", { data: null, error: null, count: 0 })).toThrow(/count=0/);
   });
 
-  it("passes INSERT on null error even without rows", () => {
-    expect(() => assertMutationPersisted("insert", { data: null, error: null })).not.toThrow();
+  it("throws when INSERT returns zero rows", () => {
+    expect(() => assertMutationPersisted("insert", { data: [], error: null })).toThrow(/0 returned/);
+  });
+
+  it("passes INSERT when an id row is returned", () => {
+    expect(() => assertMutationPersisted("insert", { data: [{ id: "new" }], error: null })).not.toThrow();
   });
 
   it("passes UPDATE when an id row is returned", () => {

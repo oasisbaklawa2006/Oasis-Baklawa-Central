@@ -67,12 +67,15 @@ const AdminCurrency = () => {
     setIsAdding(true);
 
     try {
-      const insertResult = await supabase.from("exchange_rates").insert({
-        base_currency: newPair.base.toUpperCase(),
-        target_currency: newPair.target.toUpperCase(),
-        exchange_rate: newPair.rate,
-        source_type: "manual_admin",
-      });
+      const insertResult = await supabase
+        .from("exchange_rates")
+        .insert({
+          base_currency: newPair.base.toUpperCase(),
+          target_currency: newPair.target.toUpperCase(),
+          exchange_rate: newPair.rate,
+          source_type: "manual_admin",
+        })
+        .select("id");
       assertMutationPersisted("insert", insertResult, "Exchange rate pair");
       toast.success(`${newPair.base} to ${newPair.target} pair created!`);
       setShowModal(false);
