@@ -12,6 +12,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import { assertMutationPersisted } from "@/lib/supabaseMutationGuard";
 
 interface FactoryHoliday {
   id: string;
@@ -49,8 +50,8 @@ const AdminLogistics = () => {
       const val = data?.global_buffer_days ?? 0;
       setBufferDays(val);
       setSavedBuffer(val);
-    } catch (e: any) {
-      toast.error(e.message || "Failed to load buffer settings");
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : "Failed to load buffer settings");
     } finally {
       setBufferLoading(false);
     }
@@ -59,15 +60,16 @@ const AdminLogistics = () => {
   const saveBuffer = async () => {
     setBufferSaving(true);
     try {
-      const { error } = await supabase
+      const updateResult = await supabase
         .from("system_settings")
         .update({ global_buffer_days: bufferDays, updated_at: new Date().toISOString() })
-        .eq("id", 1);
-      if (error) throw error;
+        .eq("id", 1)
+        .select("id");
+      assertMutationPersisted("update", updateResult, "Global buffer days");
       setSavedBuffer(bufferDays);
       toast.success(`Buffer updated to +${bufferDays} days`);
-    } catch (e: any) {
-      toast.error(e.message || "Failed to save buffer");
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : "Failed to save buffer");
     } finally {
       setBufferSaving(false);
     }
@@ -83,8 +85,8 @@ const AdminLogistics = () => {
         .order("holiday_date", { ascending: true });
       if (error) throw error;
       setHolidays(data || []);
-    } catch (e: any) {
-      toast.error(e.message || "Failed to load holidays");
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : "Failed to load holidays");
     } finally {
       setHolidaysLoading(false);
     }
@@ -99,17 +101,20 @@ const AdminLogistics = () => {
       const exists = holidays.some(h => h.holiday_date === dateStr);
       if (exists) { toast.error("This date is already blocked"); setAdding(false); return; }
 
-      const { error } = await supabase.from("factory_holidays").insert({
-        holiday_date: dateStr,
-        description: newReason.trim(),
-      });
-      if (error) throw error;
+      const insertResult = await supabase
+        .from("factory_holidays")
+        .insert({
+          holiday_date: dateStr,
+          description: newReason.trim(),
+        })
+        .select("id");
+      assertMutationPersisted("insert", insertResult, "Factory holiday");
       toast.success(`${format(newDate, "dd MMM yyyy")} blocked`);
       setNewDate(undefined);
       setNewReason("");
       fetchHolidays();
-    } catch (e: any) {
-      toast.error(e.message || "Failed to block date");
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : "Failed to block date");
     } finally {
       setAdding(false);
     }
@@ -118,12 +123,12 @@ const AdminLogistics = () => {
   const deleteHoliday = async (id: string) => {
     setDeletingId(id);
     try {
-      const { error } = await supabase.from("factory_holidays").delete().eq("id", id);
-      if (error) throw error;
+      const deleteResult = await supabase.from("factory_holidays").delete().eq("id", id).select("id");
+      assertMutationPersisted("delete", deleteResult, "Factory holiday delete");
       setHolidays(prev => prev.filter(h => h.id !== id));
       toast.success("Date unblocked");
-    } catch (e: any) {
-      toast.error(e.message || "Failed to delete");
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : "Failed to delete");
     } finally {
       setDeletingId(null);
     }

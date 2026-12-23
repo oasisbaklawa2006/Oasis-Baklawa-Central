@@ -76,6 +76,16 @@ for pattern in "${FORBIDDEN_PATTERNS[@]}"; do
   fi
 done
 
+if ! bash scripts/check-no-central-edge-function-deploy.sh >/dev/null 2>&1; then
+  bash scripts/check-no-central-edge-function-deploy.sh
+  violations=$((violations + 1))
+fi
+
+if ! bash scripts/check-central-edge-retirement-boundary.sh >/dev/null 2>&1; then
+  bash scripts/check-central-edge-retirement-boundary.sh
+  violations=$((violations + 1))
+fi
+
 if [ "$violations" -gt 0 ]; then
   echo ""
   echo "Repo ownership boundary check FAILED ($violations violation(s))."

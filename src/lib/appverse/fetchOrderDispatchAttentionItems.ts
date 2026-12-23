@@ -54,7 +54,7 @@ export async function fetchOrderDispatchAttentionItems(
       order_number: string | null;
       created_at: string | null;
     }>;
-    if (rows.length === 0) return { items: [], error: TRIAGE_PRODUCER_UNAVAILABLE };
+    if (rows.length === 0) return { items: [], error: null };
 
     const metaByOrderId = new Map(rows.map((row) => [row.id, row]));
     const factsByOrderId = await fetchOrderPriorityOwnerSlaFactsBatch(rows.map((row) => row.id));
@@ -67,7 +67,7 @@ export async function fetchOrderDispatchAttentionItems(
       })),
     );
 
-    return { items, error: TRIAGE_PRODUCER_UNAVAILABLE };
+    return { items, error: null };
   } catch {
     return { items: [], error: "Order dispatch warnings could not be read. The authorized Core triage producer read contract is also unavailable." };
   }

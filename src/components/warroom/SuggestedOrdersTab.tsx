@@ -11,6 +11,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { buildWarRoomClarificationReplyIdempotencyKey } from "@/lib/wa-governance/warRoomClarificationIdempotency";
 
 /* ─── types ─── */
 
@@ -310,13 +311,14 @@ export default function SuggestedOrdersTab({ activeCompanies }: Props) {
         return;
       }
       replyInvocationStarted = true;
+      const idempotencyKey = await buildWarRoomClarificationReplyIdempotencyKey(clarifyTarget.id, submittedMessage);
       const { data, error } = await supabase.functions.invoke("whatsapp-operator-reply", {
         body: {
           packet_id: packet.id,
           contact_id: packet.contact_id,
           phone_number: phoneNumber,
           message: submittedMessage,
-          idempotency_key: crypto.randomUUID(),
+          idempotency_key: idempotencyKey,
           potential_order_id: null,
         },
       });
