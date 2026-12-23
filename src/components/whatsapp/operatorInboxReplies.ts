@@ -83,18 +83,18 @@ export function replyRowToMessage(row: ReplyOutboxRow): Message {
   };
 }
 
-const STATE_LABELS: Record<OutboundReplyState, string> = {
-  queued: "Waiting to send",
-  unconfirmed: "Not confirmed. Do not resend.",
-  sent: "✓ Sent",
-  delivered: "✓✓ Delivered",
-  read: "✓✓ Read",
-  failed: "Failed",
-  not_sent: "Not sent",
-};
+const STATE_LABELS = new Map<OutboundReplyState, string>([
+  ["queued", "Waiting to send"],
+  ["unconfirmed", "Not confirmed. Do not resend."],
+  ["sent", "✓ Sent"],
+  ["delivered", "✓✓ Delivered"],
+  ["read", "✓✓ Read"],
+  ["failed", "Failed"],
+  ["not_sent", "Not sent"],
+]);
 
 export function replyStateLabel(state: OutboundReplyState): string {
-  return STATE_LABELS[state];
+  return STATE_LABELS.get(state) ?? "Not confirmed. Do not resend.";
 }
 
 /** Whole conversation: customer messages plus every reply, oldest first. */

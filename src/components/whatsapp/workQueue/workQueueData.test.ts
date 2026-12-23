@@ -7,25 +7,28 @@ type Row = { packet_id: string; direction: string; content: string | null; creat
 /** Minimal PostgREST-shaped fake: from().select().in().order().range() resolves rows (newest first). */
 function fakeClient(rows: Row[], opts: { failChunkContaining?: string; pageSize?: number; replies?: Row[]; failReplies?: boolean } = {}) {
   const calls: string[][] = [];
-  const replyFilters: Record<string, readonly string[]>[] = [];
+  const replyFilters: Map<string, readonly string[]>[] = [];
   const replyQuery = () => {
-    const filters: Record<string, readonly string[]> = {};
+    const filters = new Map<string, readonly string[]>();
     replyFilters.push(filters);
     const query = {
       in(column: string, values: readonly string[]) {
-        filters[column] = values;
+        filters.set(column, values);
         return query;
       },
       order: () => ({
-        range: (from: number, to: number) =>
-          Promise.resolve(
+        range: (from: number, to: number) => {
+          const packetIds = filters.get("packet_id");
+          if (!packetIds) throw new Error("Missing packet_id filter");
+          return Promise.resolve(
             opts.failReplies
               ? { data: null, error: { message: "boom" } }
               : {
-                  data: (opts.replies ?? []).filter((r) => filters.packet_id.includes(r.packet_id)).slice(from, to + 1),
+                  data: (opts.replies ?? []).filter((r) => packetIds.includes(r.packet_id)).slice(from, to + 1),
                   error: null,
                 },
-          ),
+          );
+        },
       }),
     };
     return query;
@@ -141,8 +144,9 @@ describe("reply state: failed replies and completeness", () => {
     expect(complete).toBe(true);
     expect(states.get("p1")).toMatchObject({ unanswered: false, lastInboundAt: "2026-12-04T10:00:00Z" });
     expect(states.get("p2")?.unanswered).toBe(true);
-    expect(replyFilters[0].message_origin).toEqual(["STAFF"]);
-    for (const status of ["FAILED_FINAL", "QUARANTINED", "CANCELLED"]) expect(replyFilters[0].status).not.toContain(status);
+    const [filters] = replyFilters;
+    expect(filters.get("message_origin")).toEqual(["STAFF"]);
+    for (const status of ["FAILED_FINAL", "QUARANTINED", "CANCELLED"]) expect(filters.get("status")).not.toContain(status);
   });
 
   it("reports incomplete when the outbox cannot be read", async () => {

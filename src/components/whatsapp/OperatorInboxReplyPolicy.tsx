@@ -157,7 +157,7 @@ export function OperatorInboxTemplateReply({
     };
   }, []);
 
-  const template = templates[selected];
+  const template = templates.find((_, index) => index === selected);
   if (!template) return null;
 
   return (

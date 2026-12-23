@@ -2,18 +2,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const range = vi.fn();
 const from = vi.fn((_table: string) => {
-  const query: Record<string, unknown> = {};
-  for (const method of ["select", "in", "order"]) query[method] = () => query;
-  query.range = range;
+  const query = {
+    select: () => query,
+    in: () => query,
+    order: () => query,
+    range,
+  };
   return query;
 });
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (table: string) => from(table) } }));
 
-import type { Message } from "../operatorInboxTypes";
+import type { Message, OutboundReplyState } from "../operatorInboxTypes";
 import {
   fetchRepliesForPacketIdsBatch,
   packetThread,
   replyRowToMessage,
+  replyStateLabel,
   type ReplyOutboxRow,
 } from "../operatorInboxReplies";
 import { packetNeedsReview } from "../operatorInboxTriage";
@@ -52,6 +56,23 @@ beforeEach(() => {
 });
 
 describe("replies from the outbox", () => {
+  it.each([
+    ["queued", "Waiting to send"],
+    ["unconfirmed", "Not confirmed. Do not resend."],
+    ["sent", "✓ Sent"],
+    ["delivered", "✓✓ Delivered"],
+    ["read", "✓✓ Read"],
+    ["failed", "Failed"],
+    ["not_sent", "Not sent"],
+  ] as const)("labels %s as %s", (state, label) => {
+    expect(replyStateLabel(state)).toBe(label);
+  });
+
+  it("treats unexpected runtime states as unconfirmed", () => {
+    expect(replyStateLabel("__proto__" as OutboundReplyState)).toBe("Not confirmed. Do not resend.");
+    expect(replyStateLabel("constructor" as OutboundReplyState)).toBe("Not confirmed. Do not resend.");
+  });
+
   it.each([
     ["QUEUED", "queued"],
     ["ACCEPTANCE_UNKNOWN", "unconfirmed"],
