@@ -4,9 +4,11 @@ import { Button } from "@/components/ui/button";
 import {
   activeReplyBlock,
   fetchWhatsAppReplyPolicy,
+  fetchWhatsAppReplyTemplates,
   recordWhatsAppContactConsent,
   replyBlockText,
   type WhatsAppReplyPolicy,
+  type WhatsAppReplyTemplate,
 } from "@/lib/wa-governance/replyPolicy";
 
 /** Current reply policy for one contact; `null` while unknown, which never blocks the composer. */
@@ -125,6 +127,62 @@ export function OperatorInboxReplyPolicyNotice({
           {error}
         </p>
       ) : null}
+    </div>
+  );
+}
+
+/** Approved templates, offered only while the 24-hour window is closed. */
+export function OperatorInboxTemplateReply({
+  sending,
+  onSend,
+}: {
+  sending: boolean;
+  onSend: (template: WhatsAppReplyTemplate) => void;
+}) {
+  const [templates, setTemplates] = useState<WhatsAppReplyTemplate[]>([]);
+  const [selected, setSelected] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchWhatsAppReplyTemplates(supabase).then(
+      (next) => {
+        if (!cancelled) setTemplates(next);
+      },
+      (error) => {
+        console.warn("[OperatorInbox] reply templates:", error);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const template = templates[selected];
+  if (!template) return null;
+
+  return (
+    <div className="mb-2 rounded-md border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700" data-operator-inbox-template-reply>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="shrink-0 font-medium">Approved template</span>
+          <select
+            value={selected}
+            onChange={(e) => { setSelected(Number(e.target.value)); }}
+            disabled={sending}
+            className="min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 py-1"
+          >
+            {templates.map((item, index) => (
+              <option key={`${item.name}:${item.language}`} value={index}>
+                {item.label} ({item.language})
+              </option>
+            ))}
+          </select>
+        </label>
+        <Button type="button" size="sm" className="h-7 px-2 text-xs" disabled={sending} onClick={() => { onSend(template); }}>
+          {sending ? "Sending…" : "Send template"}
+        </Button>
+      </div>
+      <p className="mt-2 whitespace-pre-wrap">{template.body}</p>
     </div>
   );
 }

@@ -2,10 +2,16 @@ import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-li
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const rpc = vi.fn();
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: (...args: unknown[]) => rpc(...args) } }));
+const templates = vi.fn();
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    rpc: (...args: unknown[]) => rpc(...args),
+    from: () => ({ select: () => ({ eq: () => ({ order: () => templates() }) }) }),
+  },
+}));
 
 import type { WhatsAppReplyPolicy } from "@/lib/wa-governance/replyPolicy";
-import { OperatorInboxReplyPolicyNotice, useWhatsAppReplyPolicy } from "../OperatorInboxReplyPolicy";
+import { OperatorInboxReplyPolicyNotice, OperatorInboxTemplateReply, useWhatsAppReplyPolicy } from "../OperatorInboxReplyPolicy";
 
 const open: WhatsAppReplyPolicy = {
   contactId: "c1",
@@ -79,5 +85,40 @@ describe("OperatorInboxReplyPolicyNotice", () => {
     fireEvent.click(screen.getByRole("button", { name: "Record opt-out" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Not allowed");
     expect(onChanged).not.toHaveBeenCalled();
+  });
+});
+
+describe("OperatorInboxTemplateReply", () => {
+  const row = (name: string, label: string) => ({
+    template_name: name,
+    language_code: "en",
+    label,
+    body_text: `${label} wording`,
+  });
+
+  it("shows the exact wording and sends the chosen template", async () => {
+    const onSend = vi.fn();
+    templates.mockResolvedValueOnce({ data: [row("follow_up", "Follow up"), row("order_ready", "Order ready")], error: null });
+    render(<OperatorInboxTemplateReply sending={false} onSend={onSend} />);
+    fireEvent.change(await screen.findByRole("combobox"), { target: { value: "1" } });
+    expect(screen.getByText("Order ready wording")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Send template" }));
+    expect(onSend).toHaveBeenCalledWith({
+      name: "order_ready",
+      language: "en",
+      label: "Order ready",
+      body: "Order ready wording",
+    });
+  });
+
+  it.each([
+    ["none are approved", { data: [], error: null }],
+    ["Core does not have the list yet", { data: null, error: { message: "relation not found" } }],
+  ])("shows nothing when %s", async (_name, result) => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    templates.mockResolvedValueOnce(result);
+    const view = render(<OperatorInboxTemplateReply sending={false} onSend={vi.fn()} />);
+    await act(async () => {});
+    expect(view.container).toBeEmptyDOMElement();
   });
 });

@@ -52,8 +52,8 @@ import {
 } from "@/components/whatsapp/operatorInboxPacketsLoader";
 import { fetchMessagesForPacketIdsBatch } from "@/components/whatsapp/operatorInboxMessagesBatch";
 import { fetchRepliesForPacketIdsBatch, packetThread, replyStateLabel } from "@/components/whatsapp/operatorInboxReplies";
-import { OperatorInboxReplyPolicyNotice, useWhatsAppReplyPolicy } from "@/components/whatsapp/OperatorInboxReplyPolicy";
-import { definiteReplyRefusal, replyBlockText } from "@/lib/wa-governance/replyPolicy";
+import { OperatorInboxReplyPolicyNotice, OperatorInboxTemplateReply, useWhatsAppReplyPolicy } from "@/components/whatsapp/OperatorInboxReplyPolicy";
+import { definiteReplyRefusal, replyBlockText, type WhatsAppReplyTemplate } from "@/lib/wa-governance/replyPolicy";
 import {
   loadOperatorInboxUiState,
   normalizePersistedBulkFilters,
@@ -744,8 +744,8 @@ export function WhatsAppInbox() {
   const replyPolicy = useWhatsAppReplyPolicy(selectedPacket?.contact_id ?? null, obsRefreshKey);
   const replyBlock = replyPolicy.block;
 
-  const handleSendReply = useCallback(async () => {
-    const trimmed = replyText.trim();
+  const handleSendReply = useCallback(async (template?: WhatsAppReplyTemplate) => {
+    const trimmed = template ? template.body : replyText.trim();
     if (!trimmed || !selectedPacket) return;
     if (!whatsappAuthority.has("wa.reply.send")) {
       alert("You do not have permission to send WhatsApp replies.");
@@ -756,7 +756,8 @@ export function WhatsAppInbox() {
       return;
     }
 
-    if (replyBlock) {
+    // An approved template may be sent after the window closes, but never after an opt-out.
+    if (replyBlock && !(template && replyBlock === "WA_SERVICE_WINDOW_CLOSED")) {
       setReplyFeedback({ packetId: selectedPacket.id, tone: "error", message: replyBlockText(replyBlock) });
       return;
     }
@@ -777,7 +778,7 @@ export function WhatsAppInbox() {
       }
     };
 
-    const signature = `${selectedPacket.id}:${selectedPacket.contact_id}:${trimmed}`;
+    const signature = `${selectedPacket.id}:${selectedPacket.contact_id}:${template ? `template:${template.name}:${template.language}` : trimmed}`;
     if (replyIdempotencyRef.current?.signature !== signature) {
       replyIdempotencyRef.current = { signature, key: crypto.randomUUID() };
     }
@@ -833,6 +834,7 @@ export function WhatsAppInbox() {
         message: trimmed,
         idempotency_key: replyIdempotencyRef.current.key,
         potential_order_id: selectedPotentialOrder?.id ?? null,
+        ...(template ? { template_name: template.name, template_language: template.language } : {}),
       },
     });
 
@@ -2156,6 +2158,12 @@ export function WhatsAppInbox() {
                     canOptIn={whatsappAuthority.has("wa.disclosure.authorize")}
                     onChanged={replyPolicy.setPolicy}
                   />
+                  {replyBlock === "WA_SERVICE_WINDOW_CLOSED" && !governedContextError && whatsappAuthority.has("wa.reply.send") ? (
+                    <OperatorInboxTemplateReply
+                      sending={replySending}
+                      onSend={(template) => { void handleSendReply(template); }}
+                    />
+                  ) : null}
                   {selectedPotentialOrder ? (
                     <div className="mb-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
                       <p className="font-semibold">Governed action: {selectedPotentialOrder.next_action.replace(/_/g, " ")}</p>

@@ -59,10 +59,30 @@ export async function recordWhatsAppContactConsent(
   return parsePolicy(data);
 }
 
+/** A template WhatsApp has approved. Core only accepts templates on this list and sends the listed wording. */
+export type WhatsAppReplyTemplate = { name: string; language: string; label: string; body: string };
+
+export async function fetchWhatsAppReplyTemplates(supabase: SupabaseClient): Promise<WhatsAppReplyTemplate[]> {
+  // Generated database types intentionally lag the forward-only companion Core PR.
+  const { data, error } = await (supabase as unknown as SupabaseClient)
+    .from("whatsapp_reply_templates")
+    .select("template_name,language_code,label,body_text")
+    .eq("is_active", true)
+    .order("label");
+  if (error) throw new Error(error.message || "REPLY_TEMPLATES_FAILED");
+  return (data ?? []).map((row) => ({
+    name: String(row.template_name),
+    language: String(row.language_code),
+    label: String(row.label),
+    body: String(row.body_text),
+  }));
+}
+
 const BLOCK_TEXT: Record<string, string> = {
   WA_CONTACT_OPTED_OUT: "This customer asked us to stop messaging. Replies are off until they agree again.",
   WA_SERVICE_WINDOW_CLOSED:
     "The 24-hour reply window has closed. You can reply once the customer writes again, or call them.",
+  WA_TEMPLATE_NOT_APPROVED: "This template is no longer approved. It was not sent.",
 };
 
 export function replyBlockText(code: string): string {
