@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { OperatorInboxOrderNoticePermission } from "@/components/whatsapp/OperatorInboxOrderNoticePermission";
 import { AlertTriangle, CheckCircle2, Loader2, Search, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -353,6 +354,10 @@ export function OperatorInboxCaseLifecycleActions({
           {!mayDisclose && identityScopes.length > 0 ? <ActionNotice error text="AAL2 / disclosure authorization is required for commercial scopes." /> : null}
         </div>
       </details>
+
+      {communicationCase.company_id ? (
+        <OperatorInboxOrderNoticePermission key={caseId} caseId={caseId} refreshKey={snapshot} canOptIn={mayDisclose} canOptOut={mayReply} />
+      ) : null}
 
       {showAiConclusionDecision ? (
       <details className="rounded border border-slate-200 bg-white">
