@@ -668,6 +668,7 @@ const AdminOperations = () => {
                 </button>
                 <button
                   onClick={handleAdjustStock}
+                  aria-label="Save stock change"
                   disabled={isSubmitting}
                   className="flex-1 py-2.5 rounded-lg font-semibold text-background bg-foreground hover:bg-foreground/90 transition-colors text-sm flex items-center justify-center"
                 >

@@ -28,10 +28,7 @@ beforeEach(() => {
     : { data: [], count: 0 });
 });
 
-const save = () => {
-  // The save button sits right after Cancel and has no text while it is busy.
-  fireEvent.click(screen.getByRole("button", { name: "Cancel" }).nextElementSibling as HTMLElement);
-};
+const save = () => fireEvent.click(screen.getByRole("button", { name: "Save stock change" }));
 async function addFive() {
   render(<MemoryRouter><AdminOperations /></MemoryRouter>);
   fireEvent.click(await screen.findByRole("button", { name: "Ready Goods" }));
