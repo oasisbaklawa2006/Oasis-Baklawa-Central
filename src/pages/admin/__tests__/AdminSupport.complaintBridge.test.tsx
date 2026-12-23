@@ -32,6 +32,8 @@ const resolutionRpc = "resolve_commercial_complaint_v1";
 const linkRpc = "link_return_case_to_commercial_complaint_v1";
 const handoffRpc = "get_commercial_complaint_handoff_facts_v1";
 
+const deletionListRpc = "list_customer_account_deletion_requests_v1";
+
 const ticket = {
   id: ticketId,
   order_id: "order-id",
@@ -87,10 +89,17 @@ beforeEach(() => {
     }
     if (relation === "users") return { select: () => ({ not: async () => ({ data: [] }) }) };
     if (relation === "audit_logs") return { insert: mock.audit };
+    if (relation === "commercial_complaints") {
+      return { select: () => ({ eq: () => ({ maybeSingle: async () => ({
+        data: { complaint_type: "DAMAGE", description: "Crushed boxes", evidence_references: ["Photos sent on WhatsApp"] },
+        error: null,
+      }) }) }) };
+    }
     throw new Error(`Unexpected table ${relation}`);
   });
   mock.rpc.mockImplementation((name: string) => {
     if (name === handoffRpc) return { maybeSingle: async () => ({ data: handoffRow, error: handoffError }) };
+    if (name === deletionListRpc) return Promise.resolve({ data: [], error: null });
     throw new Error(`Unexpected RPC ${name}`);
   });
 });
@@ -122,6 +131,31 @@ function fillFinanceForm(remedy: string) {
 }
 
 describe("Central complaint bridge", () => {
+  it("shows the claim evidence to Support", async () => {
+    mount(<AdminSupport />);
+    await expandTicket();
+    expect(await screen.findByText("Photos sent on WhatsApp")).toBeInTheDocument();
+  });
+
+  it("shows the claim evidence in the Finance lookup", async () => {
+    await lookupAsFinance();
+    expect(await screen.findByText("Photos sent on WhatsApp")).toBeInTheDocument();
+  });
+
+  it("offers deletion requests to administrators only", async () => {
+    mock.role = "ADMIN";
+    mount(<AdminSupport />);
+    fireEvent.click(await screen.findByRole("button", { name: "Deletion requests" }));
+    expect(await screen.findByText("No deletion requests.")).toBeInTheDocument();
+  });
+
+  it("does not offer or load deletion requests for Support", async () => {
+    mount(<AdminSupport />);
+    await screen.findByText(ticket.issue_type);
+    expect(screen.queryByRole("button", { name: "Deletion requests" })).not.toBeInTheDocument();
+    expect(mock.rpc).not.toHaveBeenCalledWith(deletionListRpc, expect.anything());
+  });
+
   it("separates all four records and displays only the adjustment ID from persisted facts", async () => {
     ticketRow.status = "resolved";
     handoffRow = {
@@ -266,7 +300,7 @@ describe("Central complaint bridge", () => {
     fireEvent.submit(submit.closest("form")!);
     expect(screen.getByRole("alert")).toHaveTextContent(/bank payment reference/);
     expect(mock.rpc).not.toHaveBeenCalledWith(resolutionRpc, expect.anything());
-    expect(mock.from).not.toHaveBeenCalled();
+    expect(mock.from.mock.calls.filter(([table]) => table !== "commercial_complaints")).toEqual([]);
   });
 
   it("requires AAL2 and shows the wallet entry ID returned by the Finance RPC", async () => {
@@ -302,7 +336,7 @@ describe("Central complaint bridge", () => {
       p_correlation_id: expect.any(String),
       p_idempotency_key: expect.any(String),
     });
-    expect(mock.from).not.toHaveBeenCalled();
+    expect(mock.from.mock.calls.filter(([table]) => table !== "commercial_complaints")).toEqual([]);
   });
 
   it("shows failure and writes no audit entry when closing the ticket changes no rows", async () => {

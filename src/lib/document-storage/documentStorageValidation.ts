@@ -38,7 +38,7 @@ export function assertSafeStorageKey(storageKey: string): void {
 }
 
 export function assertRegisteredBucket(bucket: string): DocumentStorageBucket {
-  if (bucket === "receipts" || bucket === "product-images" || bucket === "final-invoices" || bucket === "whatsapp_attachments") {
+  if (bucket === "receipts" || bucket === "product-images" || bucket === "final-invoices" || bucket === "whatsapp_attachments" || bucket === "complaint-evidence") {
     return bucket;
   }
   throw new DocumentStorageGovernanceError("unauthorized_bucket", `Bucket ${bucket} is not governed`);
