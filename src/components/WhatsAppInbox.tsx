@@ -22,13 +22,12 @@ import {
   groupMessagesByDayWithGapMarkers,
   inferLocalIntentFromText,
   inferPacketHealth,
-  isLastMessageInboundUnanswered,
+  latestUnansweredInbound,
   medianResponseLagSeconds,
   messageHasAttachmentHint,
   operatorInboxPacketPreviewSummary,
   packetStitchedPlainText,
   packetSlaUiMeta,
-  sortMessagesChronological,
   type LocalIntentTone,
   type PacketAgeBucket,
   type PacketHealth,
@@ -52,6 +51,9 @@ import {
   type GovernedPotentialOrder,
 } from "@/components/whatsapp/operatorInboxPacketsLoader";
 import { fetchMessagesForPacketIdsBatch } from "@/components/whatsapp/operatorInboxMessagesBatch";
+import { fetchRepliesForPacketIdsBatch, packetThread, replyStateLabel } from "@/components/whatsapp/operatorInboxReplies";
+import { OperatorInboxReplyPolicyNotice, useWhatsAppReplyPolicy } from "@/components/whatsapp/OperatorInboxReplyPolicy";
+import { definiteReplyRefusal, replyBlockText } from "@/lib/wa-governance/replyPolicy";
 import {
   loadOperatorInboxUiState,
   normalizePersistedBulkFilters,
@@ -497,8 +499,11 @@ export function WhatsAppInbox() {
         }
       }
       const ids = mergedRows.map((r) => r.id);
-      const { byPacket: messagesByPacket, errors: batchMessageErrors } = await withInboxReadTimeout(
-        (readSignal) => fetchMessagesForPacketIdsBatch(ids, readSignal),
+      const [{ byPacket: messagesByPacket, errors: batchMessageErrors }, replyBatch] = await withInboxReadTimeout(
+        (readSignal) => Promise.all([
+          fetchMessagesForPacketIdsBatch(ids, readSignal),
+          fetchRepliesForPacketIdsBatch(ids, readSignal),
+        ]),
         OPERATOR_INBOX_LOAD_TIMEOUT_MS,
         "Timed out loading governed conversation context.",
         signal,
@@ -551,6 +556,7 @@ export function WhatsAppInbox() {
         return {
           ...packet,
           messages,
+          replies: replyBatch.byPacket.get(packet.id) ?? [],
           customer_name: contact?.customer_name ?? "Unknown",
           phone_number: contact?.phone_number ?? "---",
           wa_contact_id: contact?.wa_contact_id ?? null,
@@ -571,7 +577,7 @@ export function WhatsAppInbox() {
       setPotentialOrders(potentialData);
       setEvidenceLinks(evidenceData);
 
-      setMessagesBatchWarnings([...batchMessageErrors, ...governanceWarnings]);
+      setMessagesBatchWarnings([...batchMessageErrors, ...governanceWarnings, ...replyBatch.errors]);
 
       setPackets(enrichedPackets);
       setHasMorePackets(rows.length === OPERATOR_INBOX_INITIAL_PACKET_LIMIT);
@@ -628,8 +634,8 @@ export function WhatsAppInbox() {
         "Timed out loading more conversations.",
       );
       const moreIds = moreRows.map((r) => r.id);
-      const { byPacket: moreMessagesByPacket, errors: moreBatchMessageErrors } = await withTimeout(
-        fetchMessagesForPacketIdsBatch(moreIds),
+      const [{ byPacket: moreMessagesByPacket, errors: moreBatchMessageErrors }, moreReplyBatch] = await withTimeout(
+        Promise.all([fetchMessagesForPacketIdsBatch(moreIds), fetchRepliesForPacketIdsBatch(moreIds)]),
         OPERATOR_INBOX_LOAD_TIMEOUT_MS,
         "Timed out loading governed context for more conversations.",
       );
@@ -674,6 +680,7 @@ export function WhatsAppInbox() {
         return {
           ...packet,
           messages,
+          replies: moreReplyBatch.byPacket.get(packet.id) ?? [],
           customer_name: contact?.customer_name ?? "Unknown",
           phone_number: contact?.phone_number ?? "---",
           wa_contact_id: contact?.wa_contact_id ?? null,
@@ -700,6 +707,8 @@ export function WhatsAppInbox() {
         ),
       );
 
+      // Missing replies only make the thread incomplete; they never disable replying.
+      if (moreReplyBatch.errors.length > 0) setMessagesBatchWarnings((prev) => [...prev, ...moreReplyBatch.errors]);
       if (moreGovernanceWarnings.length > 0) {
         setMessagesBatchWarnings((prev) => [...prev, ...moreGovernanceWarnings]);
         setGovernedContextError((prev) => (prev ? `${prev} ${moreGovernanceWarnings.join(" ")}` : moreGovernanceWarnings.join(" ")));
@@ -732,6 +741,9 @@ export function WhatsAppInbox() {
     ) ?? null;
   }, [evidenceLinks, potentialOrders, selectedPacket]);
 
+  const replyPolicy = useWhatsAppReplyPolicy(selectedPacket?.contact_id ?? null, obsRefreshKey);
+  const replyBlock = replyPolicy.block;
+
   const handleSendReply = useCallback(async () => {
     const trimmed = replyText.trim();
     if (!trimmed || !selectedPacket) return;
@@ -741,6 +753,11 @@ export function WhatsAppInbox() {
     }
     if (governedContextError) {
       alert(`Governed reply disabled: ${governedContextError}`);
+      return;
+    }
+
+    if (replyBlock) {
+      setReplyFeedback({ packetId: selectedPacket.id, tone: "error", message: replyBlockText(replyBlock) });
       return;
     }
 
@@ -771,8 +788,16 @@ export function WhatsAppInbox() {
       if (replyIdempotencyRef.current?.key === idempotencyKey) replyIdempotencyRef.current = null;
     };
 
-    const finalizeReplyResult = (data: unknown, invokeError: { message: string } | null) => {
+    const finalizeReplyResult = async (data: unknown, invokeError: { message: string } | null) => {
       if (invokeError) {
+        const refusal = await definiteReplyRefusal(invokeError);
+        if (refusal) {
+          // Nothing was sent or queued, so a corrected retry is a new send.
+          clearIdempotencyIfUnchanged();
+          setReplyFeedback({ packetId, tone: "error", message: refusal });
+          void loadPackets({ silent: true });
+          return;
+        }
         setReplyFeedback({
           packetId,
           tone: "pending",
@@ -841,7 +866,7 @@ export function WhatsAppInbox() {
         return;
       }
       const { data, error: invokeError } = raced;
-      finalizeReplyResult(data, invokeError);
+      await finalizeReplyResult(data, invokeError);
     } catch (err) {
       console.error("Reply error:", err);
       setReplyFeedback({
@@ -853,7 +878,7 @@ export function WhatsAppInbox() {
       clearTimeout(watchdogTimer);
       setReplySending(false);
     }
-  }, [replyText, selectedPacket, selectedPotentialOrder, loadPackets, whatsappAuthority, governedContextError]);
+  }, [replyText, selectedPacket, selectedPotentialOrder, loadPackets, replyBlock, whatsappAuthority, governedContextError]);
 
   const handleClassifyIntent = useCallback(async () => {
     if (!selectedPacket) return;
@@ -957,7 +982,7 @@ export function WhatsAppInbox() {
   const medianLagSecondsFromThreads = useMemo(() => {
     const lags: number[] = [];
     for (const p of packets) {
-      const sec = medianResponseLagSeconds(p.messages ?? []);
+      const sec = medianResponseLagSeconds(packetThread(p));
       if (sec != null) lags.push(sec);
     }
     if (lags.length === 0) return null;
@@ -979,7 +1004,7 @@ export function WhatsAppInbox() {
     const map = new Map<string, string>();
     for (const p of packets) {
       const stitched = packetStitchedPlainText(p.stitched_content);
-      const messagesText = (p.messages ?? []).map((m) => m.content ?? "").join(" ");
+      const messagesText = packetThread(p).map((m) => m.content ?? "").join(" ");
       const combinedText = `${stitched}\n${messagesText}`;
       const decodedHint = inferLocalIntentFromText(combinedText).label;
       map.set(p.id, `${combinedText}\n${decodedHint}`.toLowerCase());
@@ -996,13 +1021,13 @@ export function WhatsAppInbox() {
         !exceptionQueueKeepsPacket({
           exceptionQueueOnly,
           requiresAttention: packetRequiresOperatorAttention(autonomyByPacketId.get(p.id) ?? null),
-          messages: p.messages,
+          messages: packetThread(p),
           historyComplete: messagesBatchWarnings.length === 0,
         })
       ) {
         return false;
       }
-      if (unansweredOnly && !packetNeedsReview(p.messages)) return false;
+      if (unansweredOnly && !packetNeedsReview(packetThread(p))) return false;
       if (!q) return true;
       const preview = operatorInboxPacketPreviewSummary(p).toLowerCase();
       const fullText = packetSearchIndex.get(p.id) ?? "";
@@ -1015,8 +1040,9 @@ export function WhatsAppInbox() {
     });
   }, [packets, filterQuery, unansweredOnly, exceptionQueueOnly, bulkFilters, packetSearchIndex, autonomyByPacketId, deepLinkPacketId, messagesBatchWarnings]);
 
-  const taskBanner = useMemo(() => conversationBanner(selectedPacket?.messages), [selectedPacket?.messages]);
-  const needsReviewCount = useMemo(() => packets.filter((p) => packetNeedsReview(p.messages)).length, [packets]);
+  const selectedThread = useMemo(() => packetThread(selectedPacket), [selectedPacket]);
+  const taskBanner = useMemo(() => conversationBanner(selectedThread), [selectedThread]);
+  const needsReviewCount = useMemo(() => packets.filter((p) => packetNeedsReview(packetThread(p))).length, [packets]);
   const activeFilterCount =
     (unansweredOnly ? 1 : 0) +
     (exceptionQueueOnly ? 1 : 0) +
@@ -1177,11 +1203,8 @@ export function WhatsAppInbox() {
   );
 
   const highlightInboundMessageId = useMemo(() => {
-    const m = selectedPacket?.messages ?? [];
-    if (!isLastMessageInboundUnanswered(m)) return null;
-    const sorted = sortMessagesChronological(m);
-    return sorted[sorted.length - 1]?.id ?? null;
-  }, [selectedPacket?.messages]);
+    return latestUnansweredInbound(selectedThread)?.id ?? null;
+  }, [selectedThread]);
 
   const selectedOperationalEvents = useMemo(() => {
     if (!selectedPacket) return [];
@@ -1878,7 +1901,7 @@ export function WhatsAppInbox() {
                       <OperatorInboxIntentDot tone={selectedHeaderIntent.tone} label={selectedHeaderIntent.label} />
                     ) : null}
                     <OperatorInboxPacketHealthBadge
-                      health={inferPacketHealth(selectedPacket.last_message_at, selectedPacket.messages ?? [])}
+                      health={inferPacketHealth(selectedPacket.last_message_at, selectedThread)}
                     />
                   </div>
                 </div>
@@ -1892,7 +1915,7 @@ export function WhatsAppInbox() {
                   ) : null}
                 </p>
                 <p className="mt-2 text-sm font-medium text-gray-800" data-operator-inbox-plain-state>
-                  {packetPlainStatus(selectedPacket.messages).label}
+                  {packetPlainStatus(selectedThread).label}
                 </p>
                 <details className="mt-2 text-xs text-gray-600" data-operator-inbox-diagnostics>
                   <summary className="cursor-pointer font-medium text-gray-700 outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2">
@@ -1902,7 +1925,7 @@ export function WhatsAppInbox() {
                     <OperatorInboxPacketBadges
                       packetStatus={selectedPacket.status}
                       fragmentCount={selectedPacket.fragment_count}
-                      messages={selectedPacket.messages ?? []}
+                      messages={selectedThread}
                     />
                   </div>
                 </details>
@@ -1998,8 +2021,8 @@ export function WhatsAppInbox() {
                   className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-y-contain scroll-pt-2 scroll-pb-3 p-4"
                   style={isNarrow && composerHeight > 0 ? { paddingBottom: composerHeight + 16 } : undefined}
                 >
-                  {selectedPacket.messages && selectedPacket.messages.length > 0 ? (
-                    groupMessagesByDayWithGapMarkers(selectedPacket.messages).map((group) => (
+                  {selectedThread.length > 0 ? (
+                    groupMessagesByDayWithGapMarkers(selectedThread).map((group) => (
                       <div key={group.dayKey}>
                         <p className="mb-3 text-center text-[11px] font-semibold uppercase tracking-wider text-gray-400">
                           {group.dayLabel}
@@ -2020,7 +2043,11 @@ export function WhatsAppInbox() {
                                 <div
                                   className={cn(
                                     "max-w-[min(100%,20rem)] rounded-lg px-4 py-2",
-                                    msg.direction === "inbound" ? "bg-gray-200 text-gray-900" : "bg-green-500 text-white",
+                                    msg.direction === "inbound"
+                                      ? "bg-gray-200 text-gray-900"
+                                      : msg.reply?.state === "failed" || msg.reply?.state === "not_sent"
+                                        ? "bg-red-700 text-white"
+                                        : "bg-green-500 text-white",
                                     msg.id === highlightInboundMessageId &&
                                       msg.direction === "inbound" &&
                                       "ring-2 ring-amber-400 ring-offset-2 ring-offset-gray-100",
@@ -2029,7 +2056,16 @@ export function WhatsAppInbox() {
                                   <div className="mb-1 flex flex-wrap gap-1">
                                     {/* Direction is conveyed by bubble side/colour; keep it for assistive tech. */}
                                     <span className="sr-only">{msg.direction}</span>
-                                    {msg.status ? (
+                                    {msg.reply ? (
+                                      <span
+                                        className="inline-flex h-5 items-center rounded border border-white/40 px-1.5 text-[10px] font-medium"
+                                        data-reply-state={msg.reply.state}
+                                        title={msg.reply.stateAt ? new Date(msg.reply.stateAt).toLocaleString() : undefined}
+                                      >
+                                        {msg.reply.automatic ? "Automatic · " : ""}
+                                        {replyStateLabel(msg.reply.state)}
+                                      </span>
+                                    ) : msg.status ? (
                                       <Badge
                                         variant="outline"
                                         className={`h-5 px-1.5 text-[10px] font-normal ${
@@ -2082,9 +2118,10 @@ export function WhatsAppInbox() {
                                     })()}
                                   </div>
                                   <p className="whitespace-pre-wrap text-sm">{msg.content ?? ""}</p>
+                                  {msg.reply?.reason ? <p className="mt-1 text-xs">{msg.reply.reason}</p> : null}
                                   <p className="mt-1 text-xs opacity-70">
                                     {msg.created_at ? new Date(msg.created_at).toLocaleString() : ""}
-                                    {msg.provider ? ` · ${msg.provider}` : ""}
+                                    {!msg.reply && (msg.provider ? ` · ${msg.provider}` : "")}
                                     {msg.packet_sequence != null ? ` · #${msg.packet_sequence}` : ""}
                                   </p>
                                 </div>
@@ -2111,6 +2148,14 @@ export function WhatsAppInbox() {
                       Governed reply disabled: {governedContextError}
                     </div>
                   ) : null}
+                  <OperatorInboxReplyPolicyNotice
+                    key={selectedPacket.contact_id}
+                    policy={replyPolicy.policy}
+                    block={replyBlock}
+                    canOptOut={whatsappAuthority.has("wa.reply.send")}
+                    canOptIn={whatsappAuthority.has("wa.disclosure.authorize")}
+                    onChanged={replyPolicy.setPolicy}
+                  />
                   {selectedPotentialOrder ? (
                     <div className="mb-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
                       <p className="font-semibold">Governed action: {selectedPotentialOrder.next_action.replace(/_/g, " ")}</p>
@@ -2138,17 +2183,19 @@ export function WhatsAppInbox() {
                       }}
                       placeholder={governedContextError
                         ? "Reply disabled until governed context is available"
+                        : replyBlock
+                          ? "Replies are off for this customer right now"
                         : whatsappAuthority.has("wa.reply.send")
                           ? "Type governed clarification…"
                           : "Reply requires wa.reply.send permission"}
-                      disabled={replySending || Boolean(governedContextError) || !whatsappAuthority.has("wa.reply.send")}
+                      disabled={replySending || Boolean(replyBlock) || Boolean(governedContextError) || !whatsappAuthority.has("wa.reply.send")}
                       aria-label="Operator reply message draft"
                       className="flex-1 rounded-full border border-gray-300 bg-white px-4 py-2 focus:border-green-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2 disabled:bg-gray-100"
                     />
                     <button
                       type="button"
                       onClick={() => void handleSendReply()}
-                      disabled={replySending || Boolean(governedContextError) || !replyText.trim() || !whatsappAuthority.has("wa.reply.send")}
+                      disabled={replySending || Boolean(replyBlock) || Boolean(governedContextError) || !replyText.trim() || !whatsappAuthority.has("wa.reply.send")}
                       aria-label="Send WhatsApp reply"
                       className="rounded-full bg-green-500 px-6 py-2 font-medium text-white transition hover:bg-green-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700 focus-visible:ring-offset-2 disabled:bg-gray-300"
                     >
@@ -2283,10 +2330,10 @@ export function WhatsAppInbox() {
                       </summary>
                       <div className="mt-3 space-y-4">
                         <OperatorInboxOperationalContextPanel packet={selectedPacket} events={selectedOperationalEvents} />
-                        <OperatorInboxFailedMessagesReadOnlyPanel messages={selectedPacket.messages ?? []} />
-                        <OperatorInboxCustomerActivitySummary messages={selectedPacket.messages ?? []} />
+                        <OperatorInboxFailedMessagesReadOnlyPanel messages={selectedThread} />
+                        <OperatorInboxCustomerActivitySummary messages={selectedThread} />
                         <OperatorInboxLocalExplanationCards
-                          messages={selectedPacket.messages ?? []}
+                          messages={selectedThread}
                           lastMessageAtIso={selectedPacket.last_message_at}
                         />
                         <OperatorInboxLocalDraftPreview messages={selectedPacket.messages ?? []} />

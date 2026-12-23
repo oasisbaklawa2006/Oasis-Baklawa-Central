@@ -1,3 +1,4 @@
+import { utcIso } from "@/lib/wa-governance/utcTimestamp";
 import { supabase } from "@/integrations/supabase/client";
 import { compareMessagesChronological } from "./operatorInboxUtils";
 import type { Message } from "./operatorInboxTypes";
@@ -56,7 +57,7 @@ export async function fetchMessagesForPacketIdsBatch(
       for (const m of rows) {
         const pid = m.packet_id != null ? String(m.packet_id) : "";
         if (!pid || !byPacket.has(pid)) continue;
-        byPacket.get(pid)!.push(m);
+        byPacket.get(pid)!.push({ ...m, created_at: utcIso(m.created_at) });
       }
 
       if (rows.length < MESSAGES_PAGE_SIZE) break;

@@ -77,11 +77,10 @@ export function useOperatorInboxObservability(refreshKey: number) {
 
     next.failedOperatorReplies = await safeCount("failed operator replies", async () => {
       const r = await supabase
-        .from("whatsapp_messages")
+        .from("whatsapp_operator_reply_outbox")
         .select("id", { count: "exact", head: true })
-        .eq("direction", "outbound")
-        .eq("provider", "operator_reply")
-        .eq("status", "failed");
+        .eq("message_origin", "STAFF")
+        .eq("status", "FAILED_FINAL");
       return { count: r.count, error: r.error as Error | null };
     });
 

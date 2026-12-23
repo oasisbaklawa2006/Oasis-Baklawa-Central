@@ -5,10 +5,34 @@ import { fetchNeedsActionCount, fetchPacketOwnership, fetchReplyStates, readRepl
 type Row = { packet_id: string; direction: string; content: string | null; created_at: string; status?: string; provider?: string };
 
 /** Minimal PostgREST-shaped fake: from().select().in().order().range() resolves rows (newest first). */
-function fakeClient(rows: Row[], opts: { failChunkContaining?: string; pageSize?: number } = {}) {
+function fakeClient(rows: Row[], opts: { failChunkContaining?: string; pageSize?: number; replies?: Row[]; failReplies?: boolean } = {}) {
   const calls: string[][] = [];
+  const replyFilters: Record<string, readonly string[]>[] = [];
+  const replyQuery = () => {
+    const filters: Record<string, readonly string[]> = {};
+    replyFilters.push(filters);
+    const query = {
+      in(column: string, values: readonly string[]) {
+        filters[column] = values;
+        return query;
+      },
+      order: () => ({
+        range: (from: number, to: number) =>
+          Promise.resolve(
+            opts.failReplies
+              ? { data: null, error: { message: "boom" } }
+              : {
+                  data: (opts.replies ?? []).filter((r) => filters.packet_id.includes(r.packet_id)).slice(from, to + 1),
+                  error: null,
+                },
+          ),
+      }),
+    };
+    return query;
+  };
   const client = {
-    from() {
+    from(table: string) {
+      if (table === "whatsapp_operator_reply_outbox") return { select: replyQuery };
       return {
         select() {
           return {
@@ -35,7 +59,7 @@ function fakeClient(rows: Row[], opts: { failChunkContaining?: string; pageSize?
       };
     },
   };
-  return { client: client as unknown as SupabaseClient, calls };
+  return { client: client as unknown as SupabaseClient, calls, replyFilters };
 }
 
 const row = (packet_id: string, direction: string, at: string, content: string | null = `${direction}@${at}`): Row => ({
@@ -104,6 +128,30 @@ describe("reply state: failed replies and completeness", () => {
     expect(states.get("p2")?.unanswered).toBe(false);
   });
 
+  it("counts a staff reply from the outbox only when it is newer than the customer's last message", async () => {
+    const { client, replyFilters } = fakeClient(
+      // Production returns these UTC values without an offset.
+      [
+        { ...row("p1", "inbound", "10:00"), created_at: "2026-12-04T10:00:00" },
+        { ...row("p2", "inbound", "10:00"), created_at: "2026-12-04T10:00:00" },
+      ],
+      { replies: [{ ...row("p1", "outbound", "10:05") }, { ...row("p2", "outbound", "09:55") }] },
+    );
+    const { states, complete } = await readReplyStates(client, ["p1", "p2"]);
+    expect(complete).toBe(true);
+    expect(states.get("p1")).toMatchObject({ unanswered: false, lastInboundAt: "2026-12-04T10:00:00Z" });
+    expect(states.get("p2")?.unanswered).toBe(true);
+    expect(replyFilters[0].message_origin).toEqual(["STAFF"]);
+    for (const status of ["FAILED_FINAL", "QUARANTINED", "CANCELLED"]) expect(replyFilters[0].status).not.toContain(status);
+  });
+
+  it("reports incomplete when the outbox cannot be read", async () => {
+    const { client } = fakeClient([row("p1", "inbound", "10:00")], { failReplies: true });
+    const { states, complete } = await readReplyStates(client, ["p1"]);
+    expect(complete).toBe(false);
+    expect(states.get("p1")?.unanswered).toBe(true);
+  });
+
   it("reports incomplete when any read fails", async () => {
     const ids = Array.from({ length: 70 }, (_, i) => `p${i}`);
     const { client } = fakeClient(ids.map((id) => row(id, "inbound", "10:00")), { failChunkContaining: "p60" });
@@ -116,7 +164,8 @@ describe("reply state: failed replies and completeness", () => {
 /** Fake for the badge loader: tasks table (select/in/order/limit) plus the messages table. */
 function badgeClient(opts: { tasks: Record<string, unknown>[]; messages: Row[]; failMessages?: boolean }) {
   const client = {
-    from() {
+    from(table: string) {
+      const isOutbox = table === "whatsapp_operator_reply_outbox";
       return {
         select() {
           const chain = {
@@ -130,7 +179,7 @@ function badgeClient(opts: { tasks: Record<string, unknown>[]; messages: Row[]; 
                       opts.failMessages
                         ? Promise.resolve({ data: null, error: { message: "boom" } })
                         : Promise.resolve({
-                            data: opts.messages
+                            data: (isOutbox ? [] : opts.messages)
                               .filter((m) => ids.includes(m.packet_id))
                               .sort((a, b) => b.created_at.localeCompare(a.created_at))
                               .slice(from, to + 1),

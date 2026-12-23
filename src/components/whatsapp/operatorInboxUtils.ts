@@ -275,10 +275,24 @@ export function packetAgeBucket(lastMessageAtIso: string, now = Date.now()): Pac
   return "stale";
 }
 
+/**
+ * True when an outbound message is a person's reply that went out or is on its way. An automatic receipt,
+ * a hard failure or a reply that was never sent leaves the customer still waiting.
+ */
+export function countsAsReply(message: Message): boolean {
+  if (message.direction !== "outbound" || isHardFailedOperatorReply(message)) return false;
+  return !message.reply || (!message.reply.automatic && message.reply.state !== "not_sent");
+}
+
+/** The latest inbound message when nobody has replied since, otherwise null. */
+export function latestUnansweredInbound(messages: readonly Message[]): Message | null {
+  const relevant = sortMessagesChronological([...messages]).filter((m) => m.direction === "inbound" || countsAsReply(m));
+  const last = relevant[relevant.length - 1];
+  return last?.direction === "inbound" ? last : null;
+}
+
 export function isLastMessageInboundUnanswered(messages: Message[]): boolean {
-  const sorted = sortMessagesChronological(messages);
-  const last = sorted[sorted.length - 1];
-  return Boolean(last && last.direction === "inbound");
+  return latestUnansweredInbound(messages) !== null;
 }
 
 /** Median seconds from each inbound to the next outbound in the thread (read-only estimate). */
@@ -288,7 +302,7 @@ export function medianResponseLagSeconds(messages: Message[]): number | null {
   for (let i = 0; i < sorted.length - 1; i++) {
     const cur = sorted[i];
     if (cur.direction !== "inbound" || !cur.created_at) continue;
-    const nextOut = sorted.slice(i + 1).find((m) => m.direction === "outbound" && m.created_at);
+    const nextOut = sorted.slice(i + 1).find((m) => countsAsReply(m) && m.created_at);
     if (!nextOut?.created_at) continue;
     const sec = (new Date(nextOut.created_at).getTime() - new Date(cur.created_at).getTime()) / 1000;
     if (sec >= 0 && sec < 86400 * 7) lags.push(sec);
@@ -351,6 +365,8 @@ const PENDING_OPERATOR_REPLY_STATUSES = new Set([
 
 /** Outbound operator_reply rows that are genuinely failed — not pending reconciliation. */
 export function isHardFailedOperatorReply(message: Message): boolean {
+  // A failed automatic receipt is not a person's reply; it is shown in the thread but raises no alarm.
+  if (message.reply?.automatic) return false;
   if (message.direction !== "outbound" || message.provider !== "operator_reply") return false;
   const status = typeof message.status === "string" ? message.status.trim().toLowerCase() : "";
   if (!status) return false;
@@ -363,8 +379,10 @@ export function inferPacketHealth(
   messages: Message[],
 ): PacketHealth {
   const unanswered = isLastMessageInboundUnanswered(messages);
-  const failedOut = messages.some((m) => isHardFailedOperatorReply(m));
-  if (failedOut) return "operator_issue";
+  const thread = sortMessagesChronological(messages);
+  const lastFailed = thread.map(isHardFailedOperatorReply).lastIndexOf(true);
+  // A later reply that went out supersedes the failure.
+  if (lastFailed >= 0 && !thread.slice(lastFailed + 1).some(countsAsReply)) return "operator_issue";
   const age = packetAgeBucket(lastMessageAtIso);
   if (unanswered && age === "stale") return "stale_open";
   if (unanswered) return "needs_reply";
