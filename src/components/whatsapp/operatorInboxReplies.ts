@@ -29,37 +29,37 @@ export type ReplyOutboxRow = {
   quarantine_reason: string | null;
 };
 
-const STATE_BY_STATUS: Record<string, OutboundReplyState> = {
-  QUEUED: "queued",
-  SENDING: "queued",
-  FAILED_RETRYABLE: "queued",
-  ACCEPTANCE_UNKNOWN: "unconfirmed",
-  ACCEPTED: "sent",
-  DELIVERED: "delivered",
-  READ: "read",
-  FAILED_FINAL: "failed",
-  CANCELLED: "not_sent",
-  QUARANTINED: "not_sent",
-};
+const STATE_BY_STATUS = new Map<string, OutboundReplyState>([
+  ["QUEUED", "queued"],
+  ["SENDING", "queued"],
+  ["FAILED_RETRYABLE", "queued"],
+  ["ACCEPTANCE_UNKNOWN", "unconfirmed"],
+  ["ACCEPTED", "sent"],
+  ["DELIVERED", "delivered"],
+  ["READ", "read"],
+  ["FAILED_FINAL", "failed"],
+  ["CANCELLED", "not_sent"],
+  ["QUARANTINED", "not_sent"],
+]);
 
-const REASONS: Record<string, string> = {
-  WA_CONTACT_OPTED_OUT: "The customer asked us to stop messaging.",
-  WA_SERVICE_WINDOW_CLOSED: "More than 24 hours since the customer's last message.",
-  "131047": "More than 24 hours since the customer's last message.",
-  HTTP_401: "The WhatsApp provider rejected our sign-in.",
-  PROVIDER_NOT_CONFIGURED: "The WhatsApp provider is not set up.",
-  NETWORK_TIMEOUT: "The WhatsApp provider did not answer in time.",
-};
+const REASONS = new Map<string, string>([
+  ["WA_CONTACT_OPTED_OUT", "The customer asked us to stop messaging."],
+  ["WA_SERVICE_WINDOW_CLOSED", "More than 24 hours since the customer's last message."],
+  ["131047", "More than 24 hours since the customer's last message."],
+  ["HTTP_401", "The WhatsApp provider rejected our sign-in."],
+  ["PROVIDER_NOT_CONFIGURED", "The WhatsApp provider is not set up."],
+  ["NETWORK_TIMEOUT", "The WhatsApp provider did not answer in time."],
+]);
 
 export function replyReasonText(code: string | null | undefined): string | null {
   const key = code?.trim();
   if (!key) return null;
-  return REASONS[key] ?? `Reason code: ${key}`;
+  return REASONS.get(key) ?? `Reason code: ${key}`;
 }
 
 export function replyRowToMessage(row: ReplyOutboxRow): Message {
   // An unknown status must never look like a successful send.
-  const state = STATE_BY_STATUS[row.status] ?? "unconfirmed";
+  const state = STATE_BY_STATUS.get(row.status) ?? "unconfirmed";
   const reply: OutboundReplyMeta = {
     state,
     automatic: row.message_origin === "AUTONOMOUS",

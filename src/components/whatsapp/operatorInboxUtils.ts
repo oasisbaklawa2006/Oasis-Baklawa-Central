@@ -287,7 +287,7 @@ export function countsAsReply(message: Message): boolean {
 /** The latest inbound message when nobody has replied since, otherwise null. */
 export function latestUnansweredInbound(messages: readonly Message[]): Message | null {
   const relevant = sortMessagesChronological([...messages]).filter((m) => m.direction === "inbound" || countsAsReply(m));
-  const last = relevant[relevant.length - 1];
+  const last = relevant.at(-1);
   return last?.direction === "inbound" ? last : null;
 }
 

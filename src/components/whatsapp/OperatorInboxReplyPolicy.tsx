@@ -90,7 +90,7 @@ export function OperatorInboxReplyPolicyNotice({
               : "You can reply."}
         </p>
         {canChange && !open ? (
-          <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={() => setOpen(true)}>
+          <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={() => { setOpen(true); }}>
             {actionLabel}
           </Button>
         ) : null}
@@ -101,7 +101,7 @@ export function OperatorInboxReplyPolicyNotice({
             type="text"
             value={reason}
             maxLength={500}
-            onChange={(e) => setReason(e.target.value)}
+            onChange={(e) => { setReason(e.target.value); }}
             placeholder={policy.optedOut ? "How did they agree?" : "What did they ask for?"}
             aria-label={`Reason: ${actionLabel}`}
             className="min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 py-1"
@@ -115,7 +115,7 @@ export function OperatorInboxReplyPolicyNotice({
           >
             {saving ? "Saving…" : actionLabel}
           </Button>
-          <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => setOpen(false)}>
+          <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => { setOpen(false); }}>
             Cancel
           </Button>
         </div>

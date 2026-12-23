@@ -56,8 +56,7 @@ export async function fetchMessagesForPacketIdsBatch(
       const rows = (data ?? []) as unknown as Message[];
       for (const m of rows) {
         const pid = m.packet_id != null ? String(m.packet_id) : "";
-        if (!pid || !byPacket.has(pid)) continue;
-        byPacket.get(pid)!.push({ ...m, created_at: utcIso(m.created_at) });
+        byPacket.get(pid)?.push({ ...m, created_at: utcIso(m.created_at) });
       }
 
       if (rows.length < MESSAGES_PAGE_SIZE) break;
