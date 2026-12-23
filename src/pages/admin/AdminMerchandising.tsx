@@ -109,7 +109,7 @@ const AdminMerchandising = () => {
       .select("id, name, image_url")
       .in("id", productIds);
 
-    const prodMap: Record<string, any> = {};
+    const prodMap: Record<string, { name: string; image_url: string | null }> = {};
     (prods || []).forEach(p => { prodMap[p.id] = p; });
 
     const mapped: MappedProduct[] = mappings
