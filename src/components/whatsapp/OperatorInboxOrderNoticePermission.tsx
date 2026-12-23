@@ -86,7 +86,7 @@ export function OperatorInboxOrderNoticePermission({
                 <select
                   className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2"
                   value={method}
-                  onChange={(event) => setMethod(event.target.value as OrderNoticeMethod | "")}
+                  onChange={(event) => { setMethod(event.target.value as OrderNoticeMethod | ""); }}
                 >
                   <option value="">Choose</option>
                   {ORDER_NOTICE_METHODS.map((item) => (
@@ -96,7 +96,7 @@ export function OperatorInboxOrderNoticePermission({
               </label>
               <label>
                 Who agreed, and what they said
-                <Input className="mt-1" maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} />
+                <Input className="mt-1" maxLength={500} value={note} onChange={(event) => { setNote(event.target.value); }} />
               </label>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
