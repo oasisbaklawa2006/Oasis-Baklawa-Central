@@ -203,15 +203,15 @@ export default function WarRoomOrderCard({
     try {
       const result = await supabase
         .from("order_items")
-        .update({ quantity: n } as any)
+        .update({ quantity: n })
         .eq("id", itemId)
         .select("id");
       assertMutationPersisted("update", result, "Quantity");
       toast.success("Quantity updated");
       setEditQty((p) => { const x = { ...p }; delete x[itemId]; return x; });
       onRefresh?.();
-    } catch (e: any) {
-      toast.error(e?.message || "Failed to update quantity");
+    } catch (e: unknown) {
+      toast.error((e as { message?: string })?.message || "Failed to update quantity");
     } finally {
       setSavingQtyId(null);
     }
@@ -220,7 +220,7 @@ export default function WarRoomOrderCard({
     if (!order.company_id || cardBusy) return;
     setSavingProfile(true);
     try {
-      const payload: any = {};
+      const payload: Database["public"]["Tables"]["companies"]["Update"] = {};
       if (profilePhone.trim()) payload.phone = profilePhone.trim();
       if (profileGst.trim()) payload.gst_number = profileGst.trim();
       if (profileAddr.trim()) payload.registered_address = profileAddr.trim();
@@ -256,8 +256,8 @@ export default function WarRoomOrderCard({
       toast.success("Profile saved. Client queued for governance approval in Client Governance.");
       setProfileOpen(false);
       onRefresh?.();
-    } catch (e: any) {
-      toast.error(e?.message || "Failed to save profile");
+    } catch (e: unknown) {
+      toast.error((e as { message?: string })?.message || "Failed to save profile");
     } finally {
       setSavingProfile(false);
     }
@@ -270,7 +270,7 @@ export default function WarRoomOrderCard({
     try {
       const result = await supabase
         .from("companies")
-        .update({ status: "pending_approval" } as any)
+        .update({ status: "pending_approval" })
         .eq("id", order.company_id)
         .select("id");
 
@@ -295,8 +295,8 @@ export default function WarRoomOrderCard({
   
       toast.success("Client queued for governance approval. Complete activation in Client Governance.");
       onRefresh?.();
-    } catch (e: any) {
-      toast.error(e?.message || "Failed to queue client for approval");
+    } catch (e: unknown) {
+      toast.error((e as { message?: string })?.message || "Failed to queue client for approval");
     } finally {
       setSavingProfile(false);
     }
@@ -311,14 +311,14 @@ export default function WarRoomOrderCard({
     try {
       const result = await supabase
         .from("orders")
-        .update({ is_waste: true } as any)
+        .update({ is_waste: true })
         .eq("id", order.id)
         .select("id");
       assertMutationPersisted("update", result, "Reject");
       toast.success("Moved to Rejected");
       onRefresh?.();
-    } catch (e: any) {
-      toast.error(e?.message || "Failed to reject");
+    } catch (e: unknown) {
+      toast.error((e as { message?: string })?.message || "Failed to reject");
     } finally {
       setRejecting(false);
     }
@@ -331,14 +331,14 @@ export default function WarRoomOrderCard({
     try {
       const result = await supabase
         .from("orders")
-        .update({ is_waste: false } as any)
+        .update({ is_waste: false })
         .eq("id", order.id)
         .select("id");
       assertMutationPersisted("update", result, "Restore");
       toast.success("Order restored to queue");
       onRefresh?.();
-    } catch (e: any) {
-      toast.error(e?.message || "Failed to restore");
+    } catch (e: unknown) {
+      toast.error((e as { message?: string })?.message || "Failed to restore");
     } finally {
       setRejecting(false);
     }

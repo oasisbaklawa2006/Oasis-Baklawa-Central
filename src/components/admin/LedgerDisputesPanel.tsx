@@ -74,9 +74,9 @@ export const LedgerDisputesPanel = () => {
         .limit(50),
       fetchOpenDisputes(),
     ]);
-    setCreditCompanies((companiesRes.data || []) as any);
-    setLedgers((ledgersRes.data || []) as any);
-    setDisputes((disputesRes.data || []) as any);
+    setCreditCompanies((companiesRes.data || []) as CreditCompany[]);
+    setLedgers((ledgersRes.data || []) as unknown as LedgerRow[]);
+    setDisputes(disputesRes.data as unknown as DisputeRow[]);
     if (disputesRes.error) toast.error("Failed to load disputes: " + disputesRes.error.message);
     setLoading(false);
   };
@@ -93,15 +93,15 @@ export const LedgerDisputesPanel = () => {
         body: companyId ? { company_id: companyId } : {},
       });
       if (error) throw error;
-      const generated = (data as any)?.generated || 0;
+      const generated = (data as { generated?: number } | null)?.generated || 0;
       toast.success(
         companyId
           ? `Ledger generated and sent (${generated} client)`
           : `Bi-monthly run complete — ${generated} ledgers sent`,
       );
       fetchAll();
-    } catch (e: any) {
-      toast.error("Generation failed: " + (e?.message || "unknown"));
+    } catch (e: unknown) {
+      toast.error("Generation failed: " + ((e as { message?: string })?.message || "unknown"));
     } finally {
       setGenerating(null);
     }
