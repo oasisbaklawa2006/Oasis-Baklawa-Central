@@ -163,4 +163,16 @@ describe("WA-100 Shadow Client approval and draft handoff", () => {
     expect(screen.getByRole("button", { name: "Queue Client for Approval" })).toBeEnabled();
   });
 
+
+  it("keeps an open triage visible after its lead leaves the queue", async () => {
+    const section = (companies: (typeof company)[]) =>
+      createElement(MemoryRouter, null, createElement(ShadowClientSection, { companies, onRefresh }));
+    const view = render(section([company]));
+    fireEvent.click(screen.getByRole("button", { name: "Triage" }));
+    await screen.findByText("New Lead — No WhatsApp history detected for this number.");
+
+    view.rerender(section([]));
+
+    expect(screen.getByRole("button", { name: "Queue Client for Approval" })).toBeInTheDocument();
+  });
 });

@@ -92,6 +92,7 @@ const CMDWarRoom = () => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [rejectedOrders, setRejectedOrders] = useState<Order[]>([]);
   const [shadowCompanies, setShadowCompanies] = useState<ShadowCompany[]>([]);
+  const [mobileTriageOpen, setMobileTriageOpen] = useState(false);
   const [activeCompanies, setActiveCompanies] = useState<{ id: string; business_name: string }[]>([]);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [showHidden, setShowHidden] = useState(false);
@@ -723,14 +724,14 @@ const CMDWarRoom = () => {
       </div>
 
       {/* Shadow Client Verification Section — collapsible on mobile */}
-      {shadowCompanies.length > 0 && (
+      {(shadowCompanies.length > 0 || mobileTriageOpen) && (
         <details className="md:hidden rounded-xl border border-amber-500/30 bg-amber-500/5 overflow-hidden" open={false}>
           <summary className="cursor-pointer px-3 py-2 text-xs font-bold text-amber-700 flex items-center justify-between list-none">
             <span>📩 WhatsApp Lead Verification ({shadowCompanies.length} pending)</span>
             <span className="text-[10px] opacity-70">Tap to expand</span>
           </summary>
           <div className="p-2">
-            <ShadowClientSection companies={shadowCompanies} onRefresh={() => { fetchShadowCompanies(); fetchOrders(); }} />
+            <ShadowClientSection companies={shadowCompanies} onRefresh={() => { fetchShadowCompanies(); fetchOrders(); }} onTriageOpenChange={setMobileTriageOpen} />
           </div>
         </details>
       )}

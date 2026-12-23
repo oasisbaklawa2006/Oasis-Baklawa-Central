@@ -29,7 +29,6 @@ const MAX_ORDER_ITEMS = 10000;
 const MAX_COMPANIES = 2000;
 const MAX_USERS = 500;
 const MAX_PRODUCTS = 2000;
-const MAX_LEDGER_DISPUTES = 500;
 
 function defaultPeriod(): { start: string; end: string } {
   const now = new Date();
@@ -150,9 +149,9 @@ export function useManagementCommandCenter() {
           `products read truncated at ${MAX_PRODUCTS} of ${productsRes.count} rows — EAN/compliance may understate`,
         );
       }
-      if (disputesRes.count != null && disputesRes.count > MAX_LEDGER_DISPUTES) {
+      if (disputesRes.count != null && disputesRes.count > disputesRes.data.length) {
         sourceReadWarnings.push(
-          `ledger_disputes read truncated at ${MAX_LEDGER_DISPUTES} of ${disputesRes.count} rows — disputed totals may understate`,
+          `ledger_disputes read truncated at ${disputesRes.data.length} of ${disputesRes.count} rows — disputed totals may understate`,
         );
       }
 
@@ -164,7 +163,7 @@ export function useManagementCommandCenter() {
       const usersTruncated = usersRes.count != null && usersRes.count > MAX_USERS;
       const productsTruncated = productsRes.count != null && productsRes.count > MAX_PRODUCTS;
       const disputesTruncated =
-        disputesRes.count != null && disputesRes.count > MAX_LEDGER_DISPUTES;
+        disputesRes.count != null && disputesRes.count > disputesRes.data.length;
 
       const orderItemsFailed = Boolean(orderItemsRes.error);
       const usersFailed = Boolean(usersRes.error);

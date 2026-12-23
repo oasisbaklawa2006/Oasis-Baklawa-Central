@@ -18,6 +18,9 @@ type Untyped = {
 
 const core = supabase as unknown as Untyped;
 
+// Keeps each `.in()` filter within the hosted gateway's URL limit.
+const ID_BATCH = 200;
+
 /** `count` is the number of open disputes, which can exceed the rows returned. */
 export async function fetchOpenDisputes(): Promise<{
   data: Record<string, unknown>[];
@@ -31,12 +34,23 @@ export async function fetchOpenDisputes(): Promise<{
   if (open.error) return { data: [], error: open.error, count: null };
   const ids = (open.data ?? []).map((row) => String(row.dispute_id));
   if (ids.length === 0) return { data: [], error: null, count: 0 };
-  const rows = await core
-    .from("ledger_disputes")
-    .select("*, company:companies(business_name), ledger:bi_monthly_ledgers(period_start, period_end, total_amount)")
-    .in("id", ids)
-    .order("created_at", { ascending: false });
-  return { data: rows.data ?? [], error: rows.error, count: open.count ?? ids.length };
+  const batches: string[][] = [];
+  for (let i = 0; i < ids.length; i += ID_BATCH) batches.push(ids.slice(i, i + ID_BATCH));
+  const results = await Promise.all(
+    batches.map((batch) =>
+      core
+        .from("ledger_disputes")
+        .select("*, company:companies(business_name), ledger:bi_monthly_ledgers(period_start, period_end, total_amount)")
+        .in("id", batch)
+        .order("created_at", { ascending: false }),
+    ),
+  );
+  const failed = results.find((result) => result.error);
+  if (failed) return { data: [], error: failed.error, count: null };
+  const data = results
+    .flatMap((result) => result.data ?? [])
+    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  return { data, error: null, count: open.count ?? ids.length };
 }
 
 export async function resolveLedgerDispute(

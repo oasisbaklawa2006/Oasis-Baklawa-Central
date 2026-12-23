@@ -51,4 +51,19 @@ describe("ledgerDisputeClient", () => {
     expect(statusFilter).toHaveBeenCalledWith("current_status", ["OPEN", "INVESTIGATING"]);
     expect(idFilter).toHaveBeenCalledWith("id", ["d-1"]);
   });
+
+  it("looks up many open disputes in bounded batches", async () => {
+    const open = Array.from({ length: 450 }, (_, i) => ({ dispute_id: `d-${i}` }));
+    const statusFilter = () => Promise.resolve({ data: open, error: null, count: 450 });
+    const idFilter = vi.fn((_column: string, ids: string[]) => ({
+      order: () => Promise.resolve({ data: ids.map((id) => ({ id })), error: null }),
+    }));
+    from.mockImplementation((relation: string) => ({
+      select: () => ({ in: relation === "ledger_disputes" ? idFilter : statusFilter }),
+    }));
+    const result = await fetchOpenDisputes();
+    expect(idFilter.mock.calls.map(([, ids]) => ids.length)).toEqual([200, 200, 50]);
+    expect(result.data).toHaveLength(450);
+    expect(result.count).toBe(450);
+  });
 });

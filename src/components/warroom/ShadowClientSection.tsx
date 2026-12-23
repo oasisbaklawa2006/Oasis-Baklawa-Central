@@ -49,15 +49,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 interface Props {
   companies: ShadowCompany[];
   onRefresh: () => void;
+  onTriageOpenChange?: (open: boolean) => void;
 }
 
 type EntityCategory = "client" | "employee" | "other";
 type ActionType = "link" | "create";
 
-export default function ShadowClientSection({ companies, onRefresh }: Props) {
+export default function ShadowClientSection({ companies, onRefresh, onTriageOpenChange }: Props) {
   const [editingCompany, setEditingCompany] = useState<ShadowCompany | null>(null);
   const [form, setForm] = useState({ business_name: "", gst_number: "", fssai_number: "", registered_address: "" });
   const [saving, setSaving] = useState(false);
+  const triageOpen = editingCompany !== null;
+  useEffect(() => { onTriageOpenChange?.(triageOpen); }, [triageOpen, onTriageOpenChange]);
   const [draftOrders, setDraftOrders] = useState<Record<string, DraftOrderInfo[]>>({});
   const [historyMessages, setHistoryMessages] = useState<HistoryMessage[]>([]);
   const [scanningHistory, setScanningHistory] = useState(false);
@@ -265,7 +268,8 @@ export default function ShadowClientSection({ companies, onRefresh }: Props) {
     }
   };
 
-  if (companies.length === 0) return null;
+  // An open triage stays visible for a retry after its lead has left the queue.
+  if (companies.length === 0 && !editingCompany) return null;
 
   const editingDrafts = editingCompany ? draftOrders[editingCompany.id] || [] : [];
 
