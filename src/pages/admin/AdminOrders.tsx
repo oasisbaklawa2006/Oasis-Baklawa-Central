@@ -1,3 +1,4 @@
+import { assertMutationPersisted } from "@/lib/supabaseMutationGuard";
 import { useEffect, useState, useRef, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { clearOrderForDispatch, releaseOrderToInProduction, releaseOrderToManufacturing, releaseOrderToPackedReady } from "@/lib/order-authority/orderAuthorityClient";
@@ -256,6 +257,7 @@ const AdminOrders = () => {
       }
 
       // Insert requisitions + items per group
+      let failedStores = 0;
       for (const [store, storeItems] of Object.entries(groups)) {
         const { data: req, error: reqErr } = await supabase
           .from("store_requisitions")
@@ -265,6 +267,7 @@ const AdminOrders = () => {
 
         if (reqErr || !req) {
           toast.error(`Failed to create requisition for ${store}`);
+          failedStores += 1;
           continue;
         }
 
@@ -280,11 +283,15 @@ const AdminOrders = () => {
           const { error: itemErr } = await supabase
             .from("store_requisition_items")
             .insert(itemsToInsert);
-          if (itemErr) toast.error(`Failed to insert items for ${store}`);
+          if (itemErr) {
+            toast.error(`Failed to insert items for ${store}`);
+            failedStores += 1;
+          }
         }
       }
 
-      toast.success("Order auto-split & routed to stores!");
+      if (failedStores === 0) toast.success("Order auto-split & routed to stores!");
+      else toast.error(`Routing incomplete: ${failedStores} store(s) failed`);
       await fetchRequisitions(orderId);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Auto-split failed");
@@ -413,18 +420,21 @@ const AdminOrders = () => {
       // Update each item's actual_packed_qty
       for (const item of drawerItems) {
         const qty = packingQtys[item.id] ?? item.quantity;
-        await supabase
+        const result = await supabase
           .from("order_items")
           .update({ actual_packed_qty: qty })
-          .eq("id", item.id);
+          .eq("id", item.id)
+          .select("id");
+        assertMutationPersisted("update", result, "Packed quantity");
       }
 
       // Save packing proof attachment
-      await supabase.from("order_attachments").insert({
+      const { error: proofError } = await supabase.from("order_attachments").insert({
         order_id: selectedOrder.id,
         file_url: capturedPhotoRef,
         attachment_type: "packing_proof",
       });
+      if (proofError) throw new Error(`Packing proof: ${proofError.message}`);
 
       await releaseOrderToPackedReady(selectedOrder.id);
 
@@ -441,8 +451,8 @@ const AdminOrders = () => {
   const handleSaveEwayBill = async (orderId: string) => {
     if (!ewayInput.trim()) return toast.error("Enter an E-Way Bill number");
     setFinanceUpdating(true);
-    const { error } = await supabase.from("orders").update({ eway_bill_number: ewayInput.trim() }).eq("id", orderId);
-    if (error) toast.error("Failed to save E-Way Bill");
+    const { data, error } = await supabase.from("orders").update({ eway_bill_number: ewayInput.trim() }).eq("id", orderId).select("id");
+    if (error || !data?.length) toast.error("Failed to save E-Way Bill");
     else {
       toast.success("E-Way Bill saved");
       setSelectedOrder(prev => prev ? { ...prev, eway_bill_number: ewayInput.trim() } : prev);
@@ -454,8 +464,8 @@ const AdminOrders = () => {
   const handleSaveGatePass = async (orderId: string) => {
     if (!gatePassInput.trim()) return toast.error("Enter a Gate Pass number");
     setFinanceUpdating(true);
-    const { error } = await supabase.from("orders").update({ gate_pass_number: gatePassInput.trim() }).eq("id", orderId);
-    if (error) toast.error("Failed to save Gate Pass");
+    const { data, error } = await supabase.from("orders").update({ gate_pass_number: gatePassInput.trim() }).eq("id", orderId).select("id");
+    if (error || !data?.length) toast.error("Failed to save Gate Pass");
     else {
       toast.success("Gate Pass saved");
       setSelectedOrder(prev => prev ? { ...prev, gate_pass_number: gatePassInput.trim() } : prev);

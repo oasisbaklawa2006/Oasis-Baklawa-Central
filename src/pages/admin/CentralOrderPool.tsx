@@ -131,15 +131,17 @@ export default function CentralOrderPool() {
   const handleReject = async (order: SuggestedOrder) => {
     setActingId(order.id);
     const { data: u } = await supabase.auth.getUser();
-    await supabase
+    const { data, error } = await supabase
       .from("suggested_orders")
       .update({
         status: "rejected",
         reviewed_by: u.user?.id || null,
         reviewed_at: new Date().toISOString(),
       })
-      .eq("id", order.id);
-    toast.info("Suggestion rejected.");
+      .eq("id", order.id)
+      .select("id");
+    if (error || !data?.length) toast.error("Suggestion was not rejected.");
+    else toast.info("Suggestion rejected.");
     setActingId(null);
   };
 

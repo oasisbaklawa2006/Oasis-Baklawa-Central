@@ -1,3 +1,4 @@
+import { fetchOpenDisputes } from "@/lib/ledgerDisputeClient";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { endOfMonth, format, startOfMonth, subMonths } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
@@ -28,7 +29,6 @@ const MAX_ORDER_ITEMS = 10000;
 const MAX_COMPANIES = 2000;
 const MAX_USERS = 500;
 const MAX_PRODUCTS = 2000;
-const MAX_LEDGER_DISPUTES = 500;
 
 function defaultPeriod(): { start: string; end: string } {
   const now = new Date();
@@ -106,10 +106,7 @@ export function useManagementCommandCenter() {
           )
           .limit(MAX_PRODUCTS),
         loadActiveSupportTicketsPaginated(),
-        supabase
-          .from("ledger_disputes")
-          .select("id, status, ledger:bi_monthly_ledgers(total_amount)", { count: "exact" })
-          .limit(MAX_LEDGER_DISPUTES),
+        fetchOpenDisputes(),
       ]);
 
       if (ordersRes.error) throw new Error(ordersRes.error.message);
@@ -152,9 +149,9 @@ export function useManagementCommandCenter() {
           `products read truncated at ${MAX_PRODUCTS} of ${productsRes.count} rows — EAN/compliance may understate`,
         );
       }
-      if (disputesRes.count != null && disputesRes.count > MAX_LEDGER_DISPUTES) {
+      if (disputesRes.count != null && disputesRes.count > disputesRes.data.length) {
         sourceReadWarnings.push(
-          `ledger_disputes read truncated at ${MAX_LEDGER_DISPUTES} of ${disputesRes.count} rows — disputed totals may understate`,
+          `ledger_disputes read truncated at ${disputesRes.data.length} of ${disputesRes.count} rows — disputed totals may understate`,
         );
       }
 
@@ -166,7 +163,7 @@ export function useManagementCommandCenter() {
       const usersTruncated = usersRes.count != null && usersRes.count > MAX_USERS;
       const productsTruncated = productsRes.count != null && productsRes.count > MAX_PRODUCTS;
       const disputesTruncated =
-        disputesRes.count != null && disputesRes.count > MAX_LEDGER_DISPUTES;
+        disputesRes.count != null && disputesRes.count > disputesRes.data.length;
 
       const orderItemsFailed = Boolean(orderItemsRes.error);
       const usersFailed = Boolean(usersRes.error);
@@ -209,14 +206,10 @@ export function useManagementCommandCenter() {
         account_manager_id: string | null;
       }>;
 
-      const disputes = disputesFailed
+      // Open status comes from Core's authority view; `ledger_disputes.status` is frozen.
+      const openDisputes = disputesFailed
         ? []
-        : ((disputesRes.data ?? []) as Array<{
-            id: string;
-            status: string | null;
-            ledger: { total_amount: number | null } | null;
-          }>);
-      const openDisputes = disputes.filter((d) => d.status !== "resolved");
+        : (disputesRes.data as unknown as Array<{ ledger: { total_amount: number | null } | null }>);
       const disputedOrHeldAmount = disputesFailed
         ? 0
         : openDisputes.reduce((s, d) => s + (d.ledger?.total_amount ?? 0), 0);
