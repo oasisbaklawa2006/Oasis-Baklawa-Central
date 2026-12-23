@@ -4,7 +4,7 @@ import { Loader2, Search, ShieldAlert, Archive, RefreshCw } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { assertMutationPersisted, assertReturnedIdsMatch } from "@/lib/supabaseMutationGuard";
+import { archiveAuditLogBatch, UnconfirmedSaveError } from "@/lib/atomicSavesClient";
 
 interface AuditLog {
   id: string;
@@ -51,59 +51,23 @@ const AdminAudit = () => {
 
   const handleArchiveOld = async () => {
     setArchiving(true);
+    let total = 0;
     try {
-      const cutoff = new Date();
-      cutoff.setDate(cutoff.getDate() - 90);
-      const cutoffISO = cutoff.toISOString();
-
-      // Fetch old logs
-      const { data: oldLogs, error: fetchErr } = await supabase
-        .from("audit_logs")
-        .select("*")
-        .lt("created_at", cutoffISO);
-
-      if (fetchErr) throw fetchErr;
-      if (!oldLogs || oldLogs.length === 0) {
-        toast.info("No logs older than 90 days to archive.");
-        setArchiving(false);
-        return;
+      // Core archives in batches, each saved completely or not at all.
+      for (;;) {
+        const { archived, remaining } = await archiveAuditLogBatch();
+        total += archived;
+        if (archived === 0 || remaining === 0) break;
       }
-
-      // Insert into archive_logs
-      const archiveRows = (oldLogs as AuditLog[]).map((l) => ({
-        id: l.id,
-        action_type: l.action_type,
-        actor_id: l.actor_id,
-        module_name: l.module_name,
-        entity_name: l.entity_name,
-        entity_id: l.entity_id,
-        old_value: l.old_value,
-        new_value: l.new_value,
-        reason: l.reason,
-        risk_level: l.risk_level,
-        created_at: l.created_at,
-      }));
-
-      const sourceIds = archiveRows.map((row) => row.id);
-
-      const insertResult = await supabase.from("archive_logs").insert(archiveRows).select("id");
-      assertMutationPersisted("insert", insertResult, "Archive logs");
-      assertReturnedIdsMatch(insertResult, sourceIds, "Archive logs cardinality");
-
-      // Delete only the archived source rows once archive IDs match the selected batch.
-      const deleteResult = await supabase
-        .from("audit_logs")
-        .delete()
-        .in("id", sourceIds)
-        .select("id");
-      assertMutationPersisted("delete", deleteResult, "Audit log purge");
-      assertReturnedIdsMatch(deleteResult, sourceIds, "Audit log purge cardinality");
-
-      toast.success(`Archived ${oldLogs.length} log(s) older than 90 days.`);
-      fetchLogs();
+      if (total === 0) toast.info("No logs older than 90 days to archive.");
+      else toast.success(`Archived ${total} log(s) older than 90 days.`);
     } catch (err: unknown) {
-      toast.error("Archive failed: " + (err instanceof Error ? err.message : "Unknown error"));
+      const reason = err instanceof UnconfirmedSaveError
+        ? "The last batch could not be confirmed. It is safe to archive again."
+        : err instanceof Error ? err.message : "Unknown error";
+      toast.error(total > 0 ? `Archived ${total} log(s), then stopped: ${reason}` : `Archive failed: ${reason}`);
     }
+    if (total > 0) void fetchLogs();
     setArchiving(false);
   };
 
