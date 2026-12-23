@@ -53,6 +53,23 @@ describe("ComplaintEvidence", () => {
     expect(mock.filter).toHaveBeenCalledWith("id", complaintId);
   });
 
+  it("signs new links when a ticket is reopened, so an old link cannot expire on screen", async () => {
+    mock.read.mockResolvedValue(complaint([file("a.jpg")]));
+    const client = new QueryClient();
+    const view = () => (
+      <QueryClientProvider client={client}><ComplaintEvidence complaintId={complaintId} actorId="staff-id" /></QueryClientProvider>
+    );
+    const first = render(view());
+    await screen.findByRole("img", { name: "Claim photo 1" });
+    first.unmount();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    render(view());
+    expect(screen.getByRole("status")).toHaveTextContent("Loading claim evidence");
+    await screen.findByRole("img", { name: "Claim photo 1" });
+    expect(mock.sign).toHaveBeenCalledTimes(2);
+  });
+
   it("shows typed evidence as text and never as a link", async () => {
     mock.read.mockResolvedValue(complaint(["https://evil.test/photo.jpg"]));
     mount();

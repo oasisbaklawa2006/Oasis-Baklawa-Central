@@ -11,6 +11,8 @@ export default function ComplaintEvidence({ complaintId, actorId }: { complaintI
     queryKey: ["commercial-complaint-evidence", actorId, complaintId],
     queryFn: () => loadComplaintEvidence(complaintId),
     retry: false,
+    // Drop the links on close: a reopened ticket would restart the refresh timer on links that are already old.
+    gcTime: 0,
     staleTime: LINK_REFRESH_MS,
     refetchInterval: LINK_REFRESH_MS,
   });
