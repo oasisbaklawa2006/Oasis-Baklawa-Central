@@ -566,7 +566,7 @@ const AdminUsers = () => {
                               <button
                                 title="Archive Employee"
                                 className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                                onClick={() => setAccessAction({ kind: "archive", target: u })}
+                                onClick={() => { setAccessAction({ kind: "archive", target: u }); }}
                               >
                                 <Archive size={14} />
                               </button>
@@ -898,7 +898,7 @@ const AdminUsers = () => {
       {accessAction && (
         <div
           className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 p-4"
-          onClick={() => !savingAccess && closeAccessAction()}
+          onClick={() => { if (!savingAccess) closeAccessAction(); }}
         >
           <div
             className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-card border border-destructive/40 rounded-3xl p-6 shadow-2xl relative animate-in fade-in zoom-in-95 duration-200"
@@ -939,7 +939,7 @@ const AdminUsers = () => {
               <Input
                 id="staff-access-reason"
                 value={accessReason}
-                onChange={(e) => setAccessReason(e.target.value)}
+                onChange={(e) => { setAccessReason(e.target.value); }}
                 disabled={savingAccess}
                 className="mt-1.5"
               />

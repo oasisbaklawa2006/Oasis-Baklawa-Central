@@ -145,7 +145,7 @@ const AdminSupport = () => {
       admin_rating_communication: comm,
     }).eq("id", ticketId).select("id");
     if (!isPersisted(result)) toast.error("Rating not saved");
-    else { toast.success("Admin rating saved"); fetchAll(); }
+    else { toast.success("Admin rating saved"); void fetchAll(); }
   };
 
   const fmtDate = (d: string | null) => d ? new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) : "—";

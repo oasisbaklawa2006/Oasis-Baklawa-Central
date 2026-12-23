@@ -16,7 +16,7 @@ vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
 vi.mock("sonner", () => ({ toast: h.toast }));
 
 const employee = { id: "u1", full_name: "Asha", email: "asha@example.test", role: "store_incharge", is_active: true, invite_status: "active" };
-const reads: Record<string, unknown[]> = {
+const reads: Partial<Record<string, unknown[]>> = {
   users: [employee],
   roles: [{ id: "r1", role_key: "store_incharge", role_name: "Store" }, { id: "r2", role_key: "packer", role_name: "Packer" }],
   permissions: [
@@ -76,10 +76,10 @@ describe("AdminUsers reports only confirmed changes", () => {
   it("leaves the displayed role unchanged when the role is not saved", async () => {
     h.db.client.rpc.mockResolvedValue({ data: null, error: { code: "PGRST202", message: "missing" } });
     await mount();
-    const select = screen.getAllByDisplayValue("Store")[0] as HTMLSelectElement;
-    fireEvent.change(select, { target: { value: "packer" } });
+    const roleSelect = screen.getAllByDisplayValue("Store")[0] as HTMLSelectElement;
+    fireEvent.change(roleSelect, { target: { value: "packer" } });
     await waitFor(() => expect(h.toast.error).toHaveBeenCalledWith(expect.stringContaining("Nothing was changed")));
-    expect(select.value).toBe("store_incharge");
+    expect(roleSelect.value).toBe("store_incharge");
     expect(h.toast.success).not.toHaveBeenCalled();
   });
 
