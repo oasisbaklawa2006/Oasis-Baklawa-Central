@@ -6,7 +6,7 @@ import AdminOperations from "../AdminOperations";
 
 const h = vi.hoisted(() => ({
   db: null as unknown as ReturnType<typeof createFakeDb>,
-  toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
+  toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
 }));
 vi.mock("@/integrations/supabase/client", async () => {
   h.db = (await import("@/test/fakeSupabaseWrites")).createFakeDb();
@@ -93,5 +93,23 @@ describe("AdminOperations stock adjustment", () => {
     await waitFor(() => expect(h.toast.error).toHaveBeenCalledWith(expect.stringContaining("could not be confirmed"), expect.anything()));
     expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
     expect(h.db.writes("inventory_adjustments")).toEqual([]);
+  });
+
+  it("blocks another adjustment until the quantity has been read again", async () => {
+    stockWrite = { data: null, error: { message: "Failed to fetch" } };
+    readBack = { data: null, error: { message: "offline" } };
+    await addFive();
+    const check = await screen.findByRole("button", { name: "Check quantity" });
+    expect(screen.queryByRole("button", { name: "Adjust" })).not.toBeInTheDocument();
+
+    fireEvent.click(check);
+    await waitFor(() => expect(h.toast.error).toHaveBeenCalledWith(expect.stringContaining("could not be read")));
+    expect(screen.queryByRole("button", { name: "Adjust" })).not.toBeInTheDocument();
+
+    readBack = { data: { quantity: 17 } };
+    fireEvent.click(screen.getByRole("button", { name: "Check quantity" }));
+    expect(await screen.findByRole("button", { name: "Adjust" })).toBeInTheDocument();
+    expect(screen.getByText("17 in stock")).toBeInTheDocument();
+    expect(h.db.writes("factory_inventory")).toHaveLength(1);
   });
 });

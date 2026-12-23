@@ -99,6 +99,9 @@ const AdminOperations = () => {
 
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [adjustingProduct, setAdjustingProduct] = useState<InventoryItem | null>(null);
+  /** Products whose last stock change could not be confirmed. Blocked until the quantity is read again. */
+  const [unconfirmedStock, setUnconfirmedStock] = useState<ReadonlySet<string>>(new Set());
+  const [checkingStockId, setCheckingStockId] = useState<string | null>(null);
   const [adjustAmount, setAdjustAmount] = useState<number | "">("");
   const [adjustReason, setAdjustReason] = useState<string>("excess_production");
   const [adjustNotes, setAdjustNotes] = useState("");
@@ -192,6 +195,24 @@ const AdminOperations = () => {
     }
   };
 
+  const handleCheckStock = async (item: InventoryItem) => {
+    setCheckingStockId(item.id);
+    const { data, error } = await supabase
+      .from("factory_inventory")
+      .select("quantity")
+      .eq("product_id", item.id)
+      .maybeSingle();
+    setCheckingStockId(null);
+    if (error) {
+      toast.error(`The current quantity of ${item.name} could not be read. Try again.`);
+      return;
+    }
+    const stock = Number(data?.quantity ?? 0);
+    setInventory((prev) => prev.map((p) => (p.id === item.id ? { ...p, stock } : p)));
+    setUnconfirmedStock((prev) => new Set([...prev].filter((id) => id !== item.id)));
+    toast.info(`${item.name}: ${stock} in stock now. Adjust only if your last change is missing.`);
+  };
+
   const handleAdjustStock = async () => {
     if (!adjustingProduct || adjustAmount === "" || Number(adjustAmount) <= 0) return;
     if (adjustReason === "wastage" || adjustReason === "damage") {
@@ -273,7 +294,8 @@ const AdminOperations = () => {
       setAdjustNotes("");
     } catch (error) {
       if (error instanceof StockStateUnknownError) {
-        // Close the form so the amount cannot be resubmitted without checking the quantity.
+        // Close the form and block this product, so the amount cannot be resubmitted before the quantity is read again.
+        setUnconfirmedStock((prev) => new Set(prev).add(adjustingProduct.id));
         toast.error(error.message, { duration: Infinity });
         setAdjustingProduct(null);
         setAdjustAmount("");
@@ -586,14 +608,15 @@ const AdminOperations = () => {
                     <p
                       className={`text-sm mt-1 ${item.stock > 0 ? "text-green-600 font-medium" : "text-muted-foreground"}`}
                     >
-                      {item.stock} in stock
+                      {unconfirmedStock.has(item.id) ? "Quantity not confirmed" : `${item.stock} in stock`}
                     </p>
                   </div>
                   <button
-                    onClick={() => setAdjustingProduct(item)}
+                    onClick={() => (unconfirmedStock.has(item.id) ? void handleCheckStock(item) : setAdjustingProduct(item))}
+                    disabled={checkingStockId === item.id}
                     className="px-4 py-2 bg-muted hover:bg-muted/80 text-foreground rounded-lg text-sm font-semibold transition-colors"
                   >
-                    Adjust
+                    {unconfirmedStock.has(item.id) ? "Check quantity" : "Adjust"}
                   </button>
                 </div>
               ))}
