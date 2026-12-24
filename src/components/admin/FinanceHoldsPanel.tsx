@@ -107,7 +107,7 @@ export default function FinanceHoldsPanel() {
     setError(null);
     try {
       const decision = await work(key);
-      keys.current.delete(request);
+      keys.current = new Map([...keys.current].filter(([sent]) => sent !== request));
       toast.success(saved(decision));
       await reload();
       return true;
