@@ -1,7 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 
 /**
- * Stock, return and audit-archive saves. Core writes every table involved, including the audit
+ * Stock, factory-task, return and audit-archive saves. Core writes every table involved, including the audit
  * entry, in one transaction, so Central must not write any of them itself. Repeating a call with
  * the same values is safe: Core applies it once.
  */
@@ -25,6 +25,11 @@ const FRIENDLY_ERRORS: Record<string, string> = {
   STOCK_ADJUST_IDEMPOTENCY_CONFLICT: "This change was already sent with different values.",
   STOCK_ROWS_DUPLICATED_FOR_PRODUCT: "This product has more than one stock record. The duplicate must be corrected first.",
   PRODUCT_NOT_FOUND: "This product no longer exists.",
+  INTERNAL_TASK_ROLE_REQUIRED: "Your role cannot send factory tasks. Ask an admin, operations or production manager, or a store lead.",
+  INTERNAL_TASK_DEPARTMENT_INVALID: "This department has no production line, so no TV would show the task.",
+  INTERNAL_TASK_QUANTITY_INVALID: "Enter a quantity above zero.",
+  INTERNAL_TASK_TYPE_INVALID: "Select a valid task type.",
+  INTERNAL_TASK_IDEMPOTENCY_CONFLICT: "This task was already sent with different values.",
   CREDIT_ACTOR_REQUIRED: "Only active internal staff can settle returns.",
   CREDIT_FINANCE_AUTHORITY_REQUIRED: "Only Finance or an admin can settle returns.",
   CREDIT_AAL2_REQUIRED: "Complete two-step sign-in before settling a return.",
@@ -84,6 +89,28 @@ export async function adjustFactoryStock(change: StockAdjustment): Promise<numbe
   const quantity = result.new_quantity == null ? NaN : Number(result.new_quantity);
   if (result.product_id !== change.productId || !Number.isFinite(quantity)) throw new UnconfirmedSaveError();
   return quantity;
+}
+
+export type FactoryTask = {
+  productId: string;
+  /** Core production department code, as used by the factory TVs. */
+  department: string;
+  quantity: number;
+  taskType: string;
+  /** One key per intended task. Reuse it to retry; a new key creates another task. */
+  idempotencyKey: string;
+};
+
+/** Puts an internal task on a department's production queue, which its TV shows. */
+export async function createFactoryTask(task: FactoryTask): Promise<void> {
+  const result = await callAtomicSave("create_internal_production_task_v1", {
+    p_product_id: task.productId,
+    p_department: task.department,
+    p_quantity: task.quantity,
+    p_task_type: task.taskType,
+    p_idempotency_key: task.idempotencyKey,
+  });
+  if (typeof result.job_id !== "string") throw new UnconfirmedSaveError();
 }
 
 /** Credits the wallet and closes the order return. */
