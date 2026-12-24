@@ -4,7 +4,7 @@ import { Loader2, Search, ShieldAlert, Archive, RefreshCw } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { assertMutationPersisted, assertReturnedIdsMatch } from "@/lib/supabaseMutationGuard";
+import { archiveAuditLogBatch, UnconfirmedSaveError } from "@/lib/atomicSavesClient";
 
 interface AuditLog {
   id: string;
@@ -18,44 +18,6 @@ interface AuditLog {
   reason: string | null;
   risk_level: string | null;
   created_at: string;
-}
-
-// Keep ID filters comfortably below typical request-target limits. Each click
-// completes one bounded batch and can safely resume a previously copied batch.
-const ARCHIVE_BATCH_SIZE = 100;
-
-function canonicalAuditValue(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonicalAuditValue);
-  if (value !== null && typeof value === "object") {
-    return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b))
-      .map(([key, entry]) => [key, canonicalAuditValue(entry)]));
-  }
-  return value;
-}
-
-// Compare only the immutable source payload, not archive-table metadata
-// such as archived_at, which is assigned by the database.
-function auditEvidence(log: AuditLog): AuditLog {
-  return {
-    id: log.id,
-    action_type: log.action_type,
-    actor_id: log.actor_id,
-    module_name: log.module_name,
-    entity_name: log.entity_name,
-    entity_id: log.entity_id,
-    old_value: log.old_value,
-    new_value: log.new_value,
-    reason: log.reason,
-    risk_level: log.risk_level,
-    created_at: log.created_at,
-  };
-}
-
-function auditCopyMatches(expected: AuditLog, actual: AuditLog): boolean {
-  return (
-    JSON.stringify(canonicalAuditValue(expected)) ===
-    JSON.stringify(canonicalAuditValue(auditEvidence(actual)))
-  );
 }
 
 const HIGH_RISK_ACTIONS = [
@@ -89,82 +51,23 @@ const AdminAudit = () => {
 
   const handleArchiveOld = async () => {
     setArchiving(true);
+    let total = 0;
     try {
-      const cutoff = new Date();
-      cutoff.setDate(cutoff.getDate() - 90);
-      const cutoffISO = cutoff.toISOString();
-
-      // Fetch old logs
-      const { data: oldLogs, error: fetchErr } = await supabase
-        .from("audit_logs")
-        .select("*")
-        .lt("created_at", cutoffISO)
-        .order("created_at", { ascending: true })
-        .limit(ARCHIVE_BATCH_SIZE);
-
-      if (fetchErr) throw fetchErr;
-      if (!oldLogs || oldLogs.length === 0) {
-        toast.info("No logs older than 90 days to archive.");
-        setArchiving(false);
-        return;
+      // Core archives in batches, each saved completely or not at all.
+      for (;;) {
+        const { archived, remaining } = await archiveAuditLogBatch();
+        total += archived;
+        if (archived === 0 || remaining === 0) break;
       }
-
-      // Insert into archive_logs
-      const archiveRows = (oldLogs as AuditLog[]).map(auditEvidence);
-
-      const sourceIds = archiveRows.map((row) => row.id);
-
-      // Read existing copies before inserting. A lost response or failed purge
-      // from a prior attempt must not cause duplicate inserts or overwrite evidence.
-      const previous = await supabase.from("archive_logs").select("*").in("id", sourceIds);
-      if (previous.error) throw previous.error;
-      const previousRows = previous.data ?? [];
-      const previousById = new Map(previousRows.map((row) => [row.id, row]));
-      if (previousRows.length !== previousById.size ||
-          archiveRows.some((row) => {
-            const copy = previousById.get(row.id);
-            return copy !== undefined && !auditCopyMatches(row, copy);
-          })) {
-        throw new Error("Existing archive copies do not match source evidence; no purge attempted.");
-      }
-      const missing = archiveRows.filter((row) => !previousById.has(row.id));
-      if (missing.length > 0) {
-        const insertResult = await supabase.from("archive_logs").insert(missing).select("id");
-        assertMutationPersisted("insert", insertResult, "Archive logs");
-        assertReturnedIdsMatch(insertResult, missing.map((row) => row.id), "Archive logs cardinality");
-      }
-
-      // Verify the complete archive batch, including copies left by an earlier
-      // failed purge, before deleting any source evidence.
-      const stored = await supabase.from("archive_logs").select("*").in("id", sourceIds);
-      if (stored.error) throw stored.error;
-      assertReturnedIdsMatch(stored, sourceIds, "Archive confirmation");
-      const storedRows = stored.data ?? [];
-      const storedById = new Map(storedRows.map((row) => [row.id, row]));
-      if (storedRows.length !== sourceIds.length ||
-          archiveRows.some((row) => {
-            const copy = storedById.get(row.id);
-            return !copy || !auditCopyMatches(row, copy);
-          })) {
-        throw new Error("Archive copy verification failed; no purge attempted.");
-      }
-
-      // Delete only the source rows whose complete archive copies were verified.
-      const deleteResult = await supabase
-        .from("audit_logs")
-        .delete()
-        .in("id", sourceIds)
-        .select("id");
-      assertMutationPersisted("delete", deleteResult, "Audit log purge");
-      assertReturnedIdsMatch(deleteResult, sourceIds, "Audit log purge cardinality");
-
-      toast.success(`Archived ${oldLogs.length} log(s) older than 90 days.${oldLogs.length === ARCHIVE_BATCH_SIZE ? " Run again to archive the next batch if needed." : ""}`);
-      fetchLogs();
+      if (total === 0) toast.info("No logs older than 90 days to archive.");
+      else toast.success(`Archived ${total} log(s) older than 90 days.`);
     } catch (err: unknown) {
-      const detail = err && typeof err === "object" && "message" in err && typeof err.message === "string" ? err.message : "Unknown error";
-      toast.error("Archive not fully confirmed: " + detail + ". Existing copies will be checked before another attempt.");
-      void fetchLogs();
+      const reason = err instanceof UnconfirmedSaveError
+        ? "The last batch could not be confirmed. It is safe to archive again."
+        : err instanceof Error ? err.message : "Unknown error";
+      toast.error(total > 0 ? `Archived ${total} log(s), then stopped: ${reason}` : `Archive failed: ${reason}`);
     }
+    if (total > 0) void fetchLogs();
     setArchiving(false);
   };
 

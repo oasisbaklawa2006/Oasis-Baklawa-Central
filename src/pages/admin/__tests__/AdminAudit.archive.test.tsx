@@ -1,66 +1,53 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { createFakeDb } from "@/test/fakeSupabaseWrites";
 import AdminAudit from "../AdminAudit";
 
 const h = vi.hoisted(() => ({
-  from: vi.fn(), insert: vi.fn(), purge: vi.fn(),
-  readArchive: vi.fn(), toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
+  db: null as unknown as ReturnType<typeof createFakeDb>,
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: h.from } }));
+vi.mock("@/integrations/supabase/client", async () => {
+  h.db = (await import("@/test/fakeSupabaseWrites")).createFakeDb();
+  return { supabase: h.db.client };
+});
 vi.mock("sonner", () => ({ toast: h.toast }));
 
-const source = {
-  id: "audit-1", created_at: "2026-01-01T00:00:00+00:00", action_type: "update",
-  actor_id: null, module_name: "test", entity_name: null, entity_id: null,
-  old_value: { a: 1, b: 2 }, new_value: null, reason: null, risk_level: null,
-};
-
 beforeEach(() => {
-  vi.resetAllMocks();
-  h.insert.mockReturnValue({ select: async () => ({ data: [{ id: source.id }], error: null }) });
-  h.purge.mockReturnValue({ in: () => ({ select: async () => ({ data: [{ id: source.id }], error: null }) }) });
-  h.from.mockImplementation((table: string) => {
-    if (table === "archive_logs") {
-      return { select: () => ({ in: h.readArchive }), insert: h.insert };
-    }
-    return {
-      select: () => ({
-        order: () => ({ limit: async () => ({ data: [], error: null }) }),
-        lt: () => ({ order: () => ({ limit: async () => ({ data: [source], error: null }) }) }),
-      }),
-      delete: h.purge,
-    };
-  });
+  vi.clearAllMocks();
+  h.db.reset();
+  h.db.client.rpc.mockReset();
 });
 
 async function archive() {
   render(<AdminAudit />);
   fireEvent.click(await screen.findByRole("button", { name: /Archive Old Logs/ }));
 }
+const batch = (archived: number, remaining: number) => ({ data: { archived, remaining }, error: null });
 
-describe("AdminAudit bounded recovery", () => {
-  it("copies missing evidence and confirms it before purging", async () => {
-    h.readArchive.mockResolvedValueOnce({ data: [], error: null });
-    h.readArchive.mockResolvedValueOnce({ data: [{ ...source, archived_at: "2026-12-24T00:00:00Z" }], error: null });
+describe("AdminAudit archive", () => {
+  it("archives in Core until nothing old remains, without touching the tables itself", async () => {
+    h.db.client.rpc.mockResolvedValueOnce(batch(5000, 12)).mockResolvedValueOnce(batch(12, 0));
     await archive();
-    await waitFor(() => expect(h.toast.success).toHaveBeenCalled());
-    expect(h.insert).toHaveBeenCalledWith([source]);
-    expect(h.purge).toHaveBeenCalledOnce();
+    await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith("Archived 5012 log(s) older than 90 days."));
+    expect(h.db.client.rpc).toHaveBeenCalledTimes(2);
+    expect(h.db.writes()).toEqual([]);
   });
 
-  it("resumes a previously copied batch without inserting duplicate evidence", async () => {
-    h.readArchive.mockResolvedValue({ data: [{ ...source, archived_at: "2026-12-24T00:00:00Z", old_value: { b: 2, a: 1 } }], error: null });
+  it("says so when there is nothing to archive", async () => {
+    h.db.client.rpc.mockResolvedValueOnce(batch(0, 0));
     await archive();
-    await waitFor(() => expect(h.toast.success).toHaveBeenCalled());
-    expect(h.insert).not.toHaveBeenCalled();
-    expect(h.purge).toHaveBeenCalledOnce();
+    await waitFor(() => expect(h.toast.info).toHaveBeenCalledWith("No logs older than 90 days to archive."));
+    expect(h.toast.success).not.toHaveBeenCalled();
   });
 
-  it("refuses to purge when a pre-existing copy differs from the source", async () => {
-    h.readArchive.mockResolvedValue({ data: [{ ...source, old_value: { a: 9 } }], error: null });
+  it("reports how many were archived when a later batch fails", async () => {
+    h.db.client.rpc.mockResolvedValueOnce(batch(5000, 12))
+      .mockResolvedValueOnce({ data: null, error: { code: "42501", message: "AUDIT_ARCHIVE_ADMIN_REQUIRED" } });
     await archive();
-    await waitFor(() => expect(h.toast.error).toHaveBeenCalledWith(expect.stringContaining("Existing archive copies do not match")));
-    expect(h.insert).not.toHaveBeenCalled();
-    expect(h.purge).not.toHaveBeenCalled();
+    await waitFor(() => expect(h.toast.error).toHaveBeenCalledWith(
+      "Archived 5000 log(s), then stopped: Only an active admin can archive audit logs.",
+    ));
+    expect(h.toast.success).not.toHaveBeenCalled();
   });
 });
