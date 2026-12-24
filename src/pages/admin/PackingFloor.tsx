@@ -107,13 +107,13 @@ function OrderCard({ order, board, now, selected, onOpen }: { order: FloorOrder;
   );
 }
 
-function Quantity({ value, onChange, label }: { value: string; onChange: (value: string) => void; label: string }) {
+function Quantity({ value, onChange, label, busy }: { value: string; onChange: (value: string) => void; label: string; busy: boolean }) {
   const step = (by: number) => { onChange(formatQty(Math.max(0, (Number(value) || 0) + by))); };
   return (
     <div className="flex gap-2">
-      <button type="button" className={`${PLAIN} w-14 text-2xl`} aria-label="One less" onClick={() => { step(-1); }}>−</button>
-      <input className={`${FIELD} text-center text-xl font-semibold`} inputMode="decimal" aria-label={label} value={value} onChange={(e) => { onChange(e.target.value.replace(/[^\d.]/g, "")); }} />
-      <button type="button" className={`${PLAIN} w-14 text-2xl`} aria-label="One more" onClick={() => { step(1); }}>+</button>
+      <button type="button" className={`${PLAIN} w-14 text-2xl`} disabled={busy} aria-label="One less" onClick={() => { step(-1); }}>−</button>
+      <input className={`${FIELD} text-center text-xl font-semibold`} inputMode="decimal" disabled={busy} aria-label={label} value={value} onChange={(e) => { onChange(e.target.value.replace(/[^\d.]/g, "")); }} />
+      <button type="button" className={`${PLAIN} w-14 text-2xl`} disabled={busy} aria-label="One more" onClick={() => { step(1); }}>+</button>
     </div>
   );
 }
@@ -175,7 +175,7 @@ function ItemWork({ order, item, board, now, run, busy }: { order: FloorOrder; i
               .then((saved) => { if (saved) setMade(formatQty(Math.max(0, balance - Number(made)))); });
           }}>
             <p className="mb-2 font-semibold">How many did you just make? / मात्रा</p>
-            <Quantity value={made} onChange={setMade} label={`Quantity made of ${item.name}`} />
+            <Quantity busy={busy} value={made} onChange={setMade} label={`Quantity made of ${item.name}`} />
             <p className="my-2 text-[15px]">{over > 0 ? `${formatQty(over)} more than the order. They go to extra stock.` : `${formatQty(Math.max(0, balance - (Number(made) || 0)))} will be left after this.`}</p>
             <button type="submit" disabled={busy || !(Number(made) > 0)} className={`${PRIMARY} w-full`}>Save {formatQty(Number(made) || 0)} made</button>
           </form>
@@ -198,7 +198,7 @@ function ItemWork({ order, item, board, now, run, busy }: { order: FloorOrder; i
           {fixing && (
             <form className="rounded-lg bg-[#F1F4F5] p-3" onSubmit={(event) => { event.preventDefault(); void run({ action: "correct_made", itemId, args: { quantity: Number(correct) } }, "Count corrected").then((saved) => { if (saved) setFixing(false); }); }}>
               <p className="mb-2 font-semibold">Total made for this order</p>
-              <Quantity value={correct} onChange={setCorrect} label={`Correct total made of ${item.name}`} />
+              <Quantity busy={busy} value={correct} onChange={setCorrect} label={`Correct total made of ${item.name}`} />
               <div className="mt-2 flex gap-2"><button type="submit" disabled={busy || correct === ""} className={PRIMARY}>Save total</button><button type="button" className={PLAIN} onClick={() => { setFixing(false); }}>Cancel</button></div>
             </form>
           )}
@@ -418,7 +418,7 @@ export default function PackingFloor() {
               {!orders.length && <Empty>No orders in this view.</Empty>}
               {board.can.floor && (
                 <form className="mt-5 flex max-w-md items-end gap-2" onSubmit={(event: FormEvent) => { event.preventDefault(); void run({ action: "add_order", args: { order_number: number.trim() } }, "Order added").then((saved) => { if (saved) setNumber(""); }); }}>
-                  <label className="flex-1 text-[15px] font-semibold">Order missing? Add it by number<input className={`${FIELD} mt-1 font-normal`} value={number} onChange={(e) => { setNumber(e.target.value); }} /></label>
+                  <label className="flex-1 text-[15px] font-semibold">Order missing? Add it by number<input className={`${FIELD} mt-1 font-normal`} disabled={busy} value={number} onChange={(e) => { setNumber(e.target.value); }} /></label>
                   <button type="submit" disabled={busy || !number.trim()} className={PLAIN}>Add</button>
                 </form>
               )}

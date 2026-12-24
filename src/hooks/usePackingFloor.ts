@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { withTvTimeout } from "@/lib/tvDevice";
 import {
-  FloorFormatError, floorErrorMessage, hasUnacceptedOrder, parseBoard, soundsBetween, type FloorBoard,
+  boardNotReleased, FloorFormatError, floorErrorMessage, hasUnacceptedOrder, parseBoard, soundsBetween, type FloorBoard,
 } from "@/lib/packingFloor/packingFloor";
 import { FloorBuzzer } from "@/lib/packingFloor/sounds";
 
@@ -12,6 +12,7 @@ const core = supabase as unknown as { rpc: (fn: string, args?: Record<string, un
 
 export const FLOOR_POLL_MS = 10_000;
 const REMIND_MS = 30_000;
+const READ_FAILED = "Could not load the packing board.";
 
 export type FloorAction =
   | "accept" | "set_order" | "set_item" | "send_bom" | "store_reply" | "collect" | "made" | "correct_made" | "send"
@@ -21,6 +22,7 @@ export interface FloorCommand { action: FloorAction; orderId?: string; itemId?: 
 export function usePackingFloor() {
   const [board, setBoard] = useState<FloorBoard | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notReleased, setNotReleased] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [soundOn, setSoundOn] = useState(false);
@@ -35,7 +37,8 @@ export function usePackingFloor() {
       const { data, error: failure } = await withTvTimeout(() => core.rpc("packing_floor_board_v1"));
       if (request !== latest.current) return;
       if (failure) {
-        setError(floorErrorMessage(failure));
+        setError(floorErrorMessage(failure, READ_FAILED));
+        setNotReleased(boardNotReleased(failure));
         return;
       }
       const next = parseBoard(data);
@@ -49,9 +52,11 @@ export function usePackingFloor() {
       setNow(at);
       setUpdatedAt(Date.now());
       setError(null);
+      setNotReleased(false);
     } catch (reason) {
       if (request !== latest.current) return;
-      setError(reason instanceof FloorFormatError ? reason.message : "Could not load the packing board.");
+      setError(reason instanceof FloorFormatError ? reason.message : READ_FAILED);
+      setNotReleased(false);
     }
   }, [buzzer]);
 
@@ -107,5 +112,5 @@ export function usePackingFloor() {
     return { ok: true, extra: Number((reply.data as { extra_quantity?: number } | null)?.extra_quantity ?? 0) };
   }, [refresh]);
 
-  return { board, error, updatedAt, now, soundOn, toggleSound, play: buzzer.play.bind(buzzer), refresh, run };
+  return { board, error, notReleased, updatedAt, now, soundOn, toggleSound, play: buzzer.play.bind(buzzer), refresh, run };
 }

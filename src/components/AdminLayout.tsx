@@ -27,6 +27,7 @@ import { signOutAndClearSession } from "@/utils/authSession";
 import { useAdminRealtimeToasts } from "@/hooks/useAdminRealtimeToasts";
 import { shouldHideAdvancedGovernanceNav } from "@/lib/golden-chain/operatorNavigation";
 import { isDispatchRole } from "@/lib/auth/securityGatePolicy";
+import { canOpenPackingFloor } from "@/lib/packingFloor/roles";
 import { getAllowedModulesForRole, hasModuleAccess, type AppVerseModuleKey } from "@/lib/appverse/roleAccess";
 import { canAccessGoldenChainOperatorRoute } from "@/lib/appverse/routeAccess";
 import { canAccessCentralOrderPool } from "@/lib/centralOrderPool/centralOrderPoolAccess";
@@ -171,6 +172,7 @@ const AdminLayout = () => {
     .map((section) => ({
       ...section,
       items: section.items.filter((item) => {
+        if (item.to === "/packing-floor" && !canOpenPackingFloor(role)) return false;
         if (item.to === COMPLAINT_FINANCE_ROUTE && !canResolveCommercialComplaint(role)) return false;
         if (item.to === "/admin/central-pool") {
           if (!canAccessCentralOrderPool(role)) return false;

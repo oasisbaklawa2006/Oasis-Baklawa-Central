@@ -163,8 +163,10 @@ export function itemStatusText(order: FloorOrder, item: FloorItem, state: ItemSt
       if (late) return `${late.store} is ${formatDuration(now - Date.parse(late.promised_at!))} late`;
       const silent = open.find((r) => r.status === "requested");
       if (silent) return `Waiting, ${open.filter((r) => r.status === "requested").map((r) => r.store).join(" and ")} no reply`;
-      const last = open.reduce((a, b) => (Date.parse(a.promised_at!) > Date.parse(b.promised_at!) ? a : b));
-      return `Waiting, ${last.store} at ${factoryTime(last.promised_at!)}`;
+      const dated = open.flatMap((r) => (r.promised_at ? [{ store: r.store, at: r.promised_at }] : []));
+      if (!dated.length) return `Waiting, ${open.map((r) => r.store).join(" and ")} promised, no time given`;
+      const last = dated.reduce((a, b) => (Date.parse(a.at) > Date.parse(b.at) ? a : b));
+      return `Waiting, ${last.store} at ${factoryTime(last.at)}`;
     }
     case "making":
     case "start": {
@@ -312,13 +314,15 @@ export function soundsBetween(before: FloorBoard | null, after: FloorBoard, now:
 export const hasUnacceptedOrder = (board: FloorBoard) => board.orders.some((o) => !o.closed_at && !o.accepted_at);
 
 export class FloorFormatError extends Error {}
+const readableOrder = (order: FloorOrder | null) => typeof order?.id === "string" && Array.isArray(order.items)
+  && order.items.every((item: FloorItem | null) => typeof item?.id === "string" && Array.isArray(item.requests) && Array.isArray(item.components));
 /** A malformed reading is an error, never an empty wall. */
 export function parseBoard(value: unknown): FloorBoard {
   const board = value as FloorBoard | null;
   if (!board || typeof board !== "object" || !Array.isArray(board.orders) || !Array.isArray(board.tables)
     || !Array.isArray(board.extra) || !Array.isArray(board.today) || typeof board.emergency_minutes !== "number"
-    || Number.isNaN(Date.parse(board.server_now)) || !board.can) {
-    throw new FloorFormatError("The packing board answer was not understood");
+    || Number.isNaN(Date.parse(board.server_now)) || !board.can || !board.orders.every(readableOrder)) {
+    throw new FloorFormatError("The packing board answer was not understood.");
   }
   return {
     ...board,
@@ -339,9 +343,12 @@ const MESSAGES: Record<string, string> = {
   PACKING_FLOOR_TIME_INVALID: "Choose a time later than now.",
   PACKING_FLOOR_EXTRA_NOT_FOUND: "That extra stock is no longer there.",
 };
-export function floorErrorMessage(error: { message?: string; code?: string } | null): string {
+type FloorFailure = { message?: string; code?: string } | null;
+/** True while Core's packing board migration is not released yet. */
+export const boardNotReleased = (error: FloorFailure) => error?.code === "PGRST202" || /could not find the function/i.test(error?.message ?? "");
+export function floorErrorMessage(error: FloorFailure, otherwise = "Not saved. Try again."): string {
   const message = error?.message ?? "";
-  if (error?.code === "PGRST202" || /could not find the function/i.test(message)) return "The packing board is not switched on in the database yet.";
+  if (boardNotReleased(error)) return "The packing board is not switched on in the database yet.";
   const key = Object.keys(MESSAGES).find((k) => message.includes(k));
-  return key ? MESSAGES[key] : "Not saved. Try again.";
+  return key ? MESSAGES[key] : otherwise;
 }

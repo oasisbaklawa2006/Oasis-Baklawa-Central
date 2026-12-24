@@ -39,7 +39,7 @@ export function packingRows(board: FloorBoard, store: StoreCode, now: number): S
       : ["NEW REQUEST", "plain"];
     return [{
       key: order.id, priority: 1, reference: order.order_number, destination: "Packing & Assembly",
-      dispatch: [timing.small, timing.big].filter(Boolean).join(" "), availability: `${ready} / ${requests.length} ready`, status, tone, today: timing.today,
+      dispatch: order.due_at ? [timing.small, timing.big].filter(Boolean).join(" ") : "", availability: `${ready} / ${requests.length} ready`, status, tone, today: timing.today,
       item: order.items.filter((item) => openRequests({ ...order, items: [item] }, store).some((r) => r.status !== "collected")).map((item) => `${item.name} × ${formatQty(item.quantity)}`).join(", "),
     }];
   });

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FloorIcon } from "@/components/packing/FloorIcon";
 import { TvStage } from "@/components/packing/TvStage";
 import { storeCounters, type StoreRow, type StoreRowTone } from "@/lib/packingFloor/storeWork";
@@ -7,6 +7,8 @@ import { storeCounters, type StoreRow, type StoreRowTone } from "@/lib/packingFl
 export const TONE: Record<StoreRowTone, string> = { ready: "#1F6B45", part: "#8F5200", late: "#A82E27", wait: "#2F6283", plain: "#4C443E" };
 const TONE_COLOUR = new Map<string, string>(Object.entries(TONE));
 const ROWS = 9;
+const ROW_PX = 78;
+const HEADINGS_PX = 100;
 const PAGE_MS = 15_000;
 const GRID = "grid grid-cols-[60px_230px_1fr_200px_160px_330px] items-center gap-3 px-4";
 
@@ -18,7 +20,20 @@ export function StoreWall({ title, clock, meta, notice, rows, empty, sideTitle, 
     const timer = window.setInterval(() => { setPage((p) => p + 1); }, PAGE_MS);
     return () => { window.clearInterval(timer); };
   }, []);
-  const pages = Math.max(1, Math.ceil(rows.length / ROWS));
+  // Notices take height from the table, so only as many orders are shown as fit in full. The rest go to the next page.
+  const table = useRef<HTMLElement>(null);
+  const [fits, setFits] = useState(ROWS);
+  useEffect(() => {
+    const measure = () => {
+      const height = table.current?.clientHeight;
+      if (height) setFits(Math.max(1, Math.min(ROWS, Math.floor((height - HEADINGS_PX) / ROW_PX))));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    if (table.current) observer.observe(table.current);
+    return () => { observer.disconnect(); };
+  }, []);
+  const pages = Math.max(1, Math.ceil(rows.length / fits));
   const current = page % pages;
   const count = storeCounters(rows);
   const urgent = rows.find((r) => r.tone === "late" && r.today) ?? rows.find((r) => r.tone === "late");
@@ -36,10 +51,10 @@ export function StoreWall({ title, clock, meta, notice, rows, empty, sideTitle, 
       </div>
       {notice}
       <div className="flex min-h-0 flex-1 gap-4">
-        <section className="flex w-[1390px] flex-col overflow-hidden rounded-lg bg-[#F7F5F1]">
+        <section ref={table} className="flex w-[1390px] flex-col overflow-hidden rounded-lg bg-[#F7F5F1]">
           <h2 className="px-4 py-2.5 text-[24px] font-semibold" style={{ fontFamily: "inherit" }}>Orders and dispatch schedule{pages > 1 && `, ${current + 1} of ${pages}`}</h2>
           <div className={`${GRID} h-11 shrink-0 bg-[#EDE4CF] text-[17px] font-semibold text-[#4C443E]`}><span>PRI</span><span>ORDER</span><span>FOR</span><span>DISPATCH</span><span>READY</span><span>STATUS</span></div>
-          {rows.slice(current * ROWS, current * ROWS + ROWS).map((row) => (
+          {rows.slice(current * fits, current * fits + fits).map((row) => (
             <div key={row.key} className={`${GRID} mt-1.5 h-[72px] shrink-0 border-l-8 bg-white text-[23px]`} style={{ borderColor: row.today ? "#FF1F3D" : "transparent" }}>
               <b className="font-semibold">P{row.priority}</b><b className="truncate font-semibold">{row.reference}</b>
               <span className="min-w-0"><span className="block truncate">{row.destination}</span>{row.item && <span className="block truncate text-[17px] text-[#4C443E]">{row.item}</span>}</span>

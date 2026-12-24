@@ -26,6 +26,7 @@ import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { getRoleDestination, isStaffRole, isStorefrontRole, normalizeRole } from "@/lib/auth-routing";
 import { COMPLAINT_FINANCE_ROUTE } from "@/lib/support/complaintBridge";
 import { SECURITY_GATE_ALLOWED_ROLES } from "@/lib/auth/securityGatePolicy";
+import { PACKING_FLOOR_ROLES } from "@/lib/packingFloor/roles";
 
 // Lazy — split out of the main bundle
 const ResetPassword = lazy(() => import("./pages/ResetPassword.tsx"));
@@ -169,12 +170,6 @@ const OPERATIONS_CONTROLLER_ROLES = ADMIN_STAFF_ROLES.filter(
 );
 
 /** Mirrors Core's packing_floor_can('view') in migration 20261224200000. Core decides again on every call. */
-const PACKING_FLOOR_ROLES = [
-  ...ADMIN_ONLY_ROLES, "OPERATIONS_MANAGER", "PRODUCTION_MANAGER", "HOD_ASSEMBLY", "ASSEMBLY_MANAGER", "PACKING_SUPERVISOR",
-  "INVENTORY_MANAGER", "STORE_INCHARGE", "STORE_READY_GOODS", "RGS_ADMIN", "STORE_3RD_PARTY",
-  "DISPATCH_MANAGER", "DISPATCH_INCHARGE", "DISPATCH_HEAD",
-];
-
 const SALES_DASHBOARD_ROLES = [...ADMIN_ONLY_ROLES, "SALES_EXECUTIVE"];
 
 const queryClient = new QueryClient();

@@ -23,6 +23,15 @@ const board = (orders: FloorOrder[], over: Partial<FloorBoard> = {}): FloorBoard
   orders, tables: [], extra: [], today: [], ...over,
 });
 
+describe("a store promise", () => {
+  it("never invents a time", () => {
+    const text = (...requests: StoreRequest[]) => itemStatusText(order(), item({ requests }), "waiting", NOW, []);
+    const undated = request({ status: "promised" });
+    expect(text(undated)).toBe("Waiting, RGS promised, no time given");
+    expect(text(undated, request({ store: "3PGS", status: "promised", promised_at: at(30) }))).toBe("Waiting, 3PGS at 10:30");
+  });
+});
+
 describe("item state", () => {
   it.each([
     ["new", { accepted_at: null }, { bom_sent_at: null }],
@@ -133,6 +142,9 @@ describe("answers from Core", () => {
     expect(() => parseBoard(null)).toThrow(FloorFormatError);
     expect(() => parseBoard({ ...board([]), orders: undefined })).toThrow(FloorFormatError);
     expect(parseBoard(board([])).orders).toEqual([]);
+    expect(() => parseBoard({ ...board([]), orders: [{ id: "o1" }] })).toThrow(FloorFormatError);
+    expect(() => parseBoard({ ...board([]), orders: [{ ...order(), items: [{ id: "i1", requests: [] }] }] })).toThrow(FloorFormatError);
+    expect(parseBoard(board([order({ items: [] }), order()])).orders).toHaveLength(2);
   });
   it("says plainly when the database release is missing or a role is refused", () => {
     expect(floorErrorMessage({ code: "PGRST202", message: "x" })).toMatch(/not switched on/);

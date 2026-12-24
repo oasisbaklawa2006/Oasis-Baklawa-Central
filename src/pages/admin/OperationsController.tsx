@@ -202,7 +202,7 @@ const OperationsController = () => {
         </div>
       </header>
 
-      <nav aria-label="Handheld sections" className="sticky top-0 z-10 border-b border-[#E3DCCB] bg-[#F7F5EF] px-3 py-2">
+      <nav aria-label="Handheld sections" className="sticky top-14 z-10 border-b border-[#E3DCCB] bg-[#F7F5EF] px-3 py-2">
         <div className="mx-auto grid max-w-3xl grid-cols-4 gap-1">
           {TABS.map((tab) => {
             const Icon = tab.icon;

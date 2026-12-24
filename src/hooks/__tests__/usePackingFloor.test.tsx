@@ -48,4 +48,12 @@ describe("usePackingFloor", () => {
     expect(result.current.board).not.toBeNull();
     expect(result.current.error).not.toBeNull();
   });
+
+  it.each([["PGRST202", true], ["57014", false]])("tells a board that is not released from a failed first reading (%s)", async (code, notReleased) => {
+    rpc.mockResolvedValue({ data: null, error: { code, message: "failed" } });
+    const { result } = renderHook(() => usePackingFloor());
+    await waitFor(() => expect(result.current.error).not.toBeNull());
+    expect(result.current.notReleased).toBe(notReleased);
+    expect(result.current.error).not.toContain("Not saved");
+  });
 });

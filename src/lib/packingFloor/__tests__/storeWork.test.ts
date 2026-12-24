@@ -31,6 +31,11 @@ describe("packingRows", () => {
     expect(one([item("a", [request("unavailable")])])).toMatchObject({ status: "NOT AVAILABLE", tone: "late", today: true });
     expect(one([item("a", [request("requested")])]).status).toBe("NEW REQUEST");
   });
+  it("leaves the dispatch time empty when the order has no date", () => {
+    const undated = board([item("a", [request("ready")])]);
+    undated.orders[0].due_at = null;
+    expect(packingRows(undated, "RGS", NOW)[0].dispatch).toBe("");
+  });
   it("lists only the items the store must supply", () => {
     expect(one([item("a", [request("ready")]), item("b", [request("collected")])]).item).toBe("Item a × 10");
   });

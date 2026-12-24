@@ -222,6 +222,10 @@ export default function ReadyGoodsTV() {
         <span className="font-ui tabular-nums text-ops-inverse/50 text-2xl">{now.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })}</span>
       </div>
 
+      {packing.error && !packing.notReleased && (
+        <p role="alert" className="mb-4 rounded-xl bg-ops-gold-highlight px-5 py-3 font-ui text-xl font-semibold text-ops-espresso">The packing pick-up queue is not available. {packing.error} Trying again.</p>
+      )}
+
       {/* TOP: 3+1 Column Board */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 h-auto xl:h-[45vh] overflow-hidden">
         {deviceSession ? (
