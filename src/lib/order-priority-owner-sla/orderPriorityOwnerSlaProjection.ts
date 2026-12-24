@@ -110,6 +110,9 @@ export function resolveOrderOwner(raw: OrderPriorityOwnerSlaRawFacts): {
   slot: OrderOwnerSlot;
   provenance: OrderOwnerProvenance;
 } {
+  if (raw.assignedOwnerId) {
+    return { userId: raw.assignedOwnerId, displayName: null, slot: "assigned", provenance: "order_owner_assignment" };
+  }
   if (raw.draftOrderHandlerId) {
     return {
       userId: raw.draftOrderHandlerId,

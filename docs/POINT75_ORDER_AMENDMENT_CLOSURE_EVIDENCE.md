@@ -60,7 +60,7 @@
 ### 7. Production / packing / dispatch cutoffs
 
 - Facts RPC exposes `production_cutoff_reached`, `packing_cutoff_reached`, `dispatch_cutoff_reached`.
-- Central eligibility blocks substitution after packing; Core enforces compensating actions post-reservation.
+- Update, 24 Dec 2026: Core migration `20261224100200` decides what may change and returns the reasons. Central no longer keeps its own status lists.
 
 ### 8. Actor / reason / audit
 
@@ -74,7 +74,7 @@
 | Direct `orders` / `order_items` update for amend/cancel/substitute | Authority client + surface tests forbid in P75 surfaces |
 | Silent cancellation | No status shortcut in Order Management; Core RPC only |
 | Substitution without product/customer approval | `customerApprovalReference` field on substitution RPC contract |
-| Edits after irreversible execution | Eligibility blocks `dispatched+`; Core blockers for stale version |
+| Edits after irreversible execution | Core blockers for late status, factory, stock, money and stale version |
 | Stale-version overwrite | `expectedOrderStatus` + `commercialVersionId` required on every mutation |
 | Payment mismatch / history erasure | No direct finance column writes in P75 boundary |
 
@@ -110,7 +110,7 @@ Central fails closed with `POINT75_CORE_PREREQUISITE` when PostgREST reports RPC
 | 3 | Core-only mutation (no shadow edits) | **Complete at boundary** | Client + panel + surface guard tests |
 | 4 | Version/state/actor/reason/idempotency | **Complete** | Client contract + tests |
 | 5 | Fail closed when Core RPC absent | **Complete** | `PGRST202` handling + prerequisite string |
-| 6 | Deterministic lifecycle tests | **Complete** | `orderAmendmentEligibility.test.ts`, client tests |
+| 6 | Deterministic lifecycle tests | **Complete** | Client tests, `GovernedOrderChangePanel.test.tsx` |
 | 7 | Operator surface (Order Trace) | **Complete** | `OrderAmendmentActionsPanel` |
 | 8 | Authenticated order runtime proof | **BLOCKED** | Core RPC family absent |
 | 9 | Programme clearance | **NOT CLEARED** | `PR merged != Point75 cleared` |
@@ -124,7 +124,7 @@ Central fails closed with `POINT75_CORE_PREREQUISITE` when PostgREST reports RPC
 ```bash
 npm run typecheck
 npm run test -- src/lib/order-authority/__tests__/orderAmendmentAuthorityClient.test.ts
-npm run test -- src/lib/order-authority/__tests__/orderAmendmentEligibility.test.ts
+npm run test -- src/components/admin/__tests__/GovernedOrderChangePanel.test.tsx
 npm run test -- src/lib/order-authority/__tests__/point75OrderAmendmentClosure.test.ts
 npm run build
 ```

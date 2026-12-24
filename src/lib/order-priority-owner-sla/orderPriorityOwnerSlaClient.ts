@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { projectOrderPriorityOwnerSlaFacts } from "./orderPriorityOwnerSlaProjection";
 import type { OrderPriorityOwnerSlaFacts, OrderPriorityOwnerSlaRawFacts } from "./orderPriorityOwnerSlaTypes";
@@ -69,11 +70,28 @@ async function loadCommercialFactsByOrderId(
   return map;
 }
 
+/**
+ * Owners set by hand (Core 20261224100200, not in the generated types yet). Where the table does not exist yet the
+ * usual owner stands; any other failure is raised, so a different person is never shown as the owner.
+ */
+export async function loadAssignedOwners(orderIds: string[]): Promise<Map<string, string>> {
+  const { data, error } = await (supabase as unknown as SupabaseClient)
+    .from("order_owner_assignments")
+    .select("order_id, owner_user_id")
+    .in("order_id", orderIds);
+  if (error) {
+    if (error.code === "42P01" || error.code === "PGRST205") return new Map();
+    throw new Error("Assigned owners could not be read. Try again.");
+  }
+  return new Map((data ?? []).map((row) => [String(row.order_id), String(row.owner_user_id)]));
+}
+
 function toRawFacts(
   order: OrderRow,
   commercial: CommercialFactRow | undefined,
   draft: DraftRow | undefined,
   accountManagerId: string | null | undefined,
+  assignedOwnerId: string | undefined,
 ): OrderPriorityOwnerSlaRawFacts {
   return {
     orderId: order.id,
@@ -93,6 +111,7 @@ function toRawFacts(
     draftClientOwnerId: draft?.client_owner_id ?? null,
     draftClientOwnerName: draft?.client_owner_name ?? null,
     accountManagerId: accountManagerId ?? null,
+    assignedOwnerId: assignedOwnerId ?? null,
   };
 }
 
@@ -117,9 +136,10 @@ export async function fetchOrderPriorityOwnerSlaFactsBatch(
   const out = new Map<string, OrderPriorityOwnerSlaFacts>();
   if (uniqueIds.length === 0) return out;
 
-  const [ordersRes, commercialByOrderId] = await Promise.all([
+  const [ordersRes, commercialByOrderId, assignedOwners] = await Promise.all([
     supabase.from("orders").select(ORDER_SELECT).in("id", uniqueIds),
     loadCommercialFactsByOrderId(uniqueIds, onCommercialFactsUnavailable),
+    loadAssignedOwners(uniqueIds),
   ]);
 
   if (ordersRes.error) throw new Error(ordersRes.error.message);
@@ -156,6 +176,7 @@ export async function fetchOrderPriorityOwnerSlaFactsBatch(
       commercialByOrderId.get(order.id),
       draftByPromotedOrderId.get(order.id),
       order.company_id ? accountManagerByCompanyId.get(order.company_id) : null,
+      assignedOwners.get(order.id),
     );
     out.set(order.id, projectOrderPriorityOwnerSlaFacts(raw, nowIso, nowIso));
   }

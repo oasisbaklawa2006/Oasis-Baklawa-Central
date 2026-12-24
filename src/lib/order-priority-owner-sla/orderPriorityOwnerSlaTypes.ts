@@ -19,9 +19,9 @@ export type SlaDateProvenance =
   | "orders_requested_dispatch"
   | "none";
 
-export type OrderOwnerSlot = "order_handler" | "client_owner" | "account_manager" | "unassigned";
+export type OrderOwnerSlot = "assigned" | "order_handler" | "client_owner" | "account_manager" | "unassigned";
 
-export type OrderOwnerProvenance = "sales_order_draft" | "companies_account_manager" | "none";
+export type OrderOwnerProvenance = "order_owner_assignment" | "sales_order_draft" | "companies_account_manager" | "none";
 
 export type OrderSourceChannel = "whatsapp" | "buyer_app" | "admin" | "unknown";
 
@@ -45,6 +45,8 @@ export interface OrderPriorityOwnerSlaRawFacts {
   draftClientOwnerId?: string | null;
   draftClientOwnerName?: string | null;
   accountManagerId?: string | null;
+  /** Set when somebody reassigned the order; it outranks every other owner. */
+  assignedOwnerId?: string | null;
 }
 
 export interface OrderPriorityOwnerSlaFacts {
