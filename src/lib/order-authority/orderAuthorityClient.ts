@@ -7,6 +7,7 @@ import {
   decideFinanceOperationsClearance,
   getFinanceOperationsClearanceFacts,
 } from "@/lib/order-authority/financeClearanceAuthorityClient";
+import { requestOrderStatusNotice } from "@/lib/order-authority/orderStatusNotice";
 
 type RpcResult = { data: unknown; error: { message: string } | null };
 
@@ -104,6 +105,7 @@ export async function releaseOrderToManufacturing(
   if (!result?.ok) {
     throw new Error(formatBlockers(blockersFromResult(result)) || "Manufacturing release denied");
   }
+  void requestOrderStatusNotice(orderId, "order_confirmed", result);
   return result;
 }
 
@@ -120,6 +122,7 @@ export async function releaseOrderToInProduction(
   if (!result?.ok) {
     throw new Error(formatBlockers(blockersFromResult(result)) || "Production release denied");
   }
+  void requestOrderStatusNotice(orderId, "order_confirmed", result);
   return result;
 }
 
@@ -172,6 +175,7 @@ export async function releaseOrderToDispatched(
   if (!result?.ok) {
     throw new Error(formatBlockers(blockersFromResult(result)) || "Dispatch finalization denied");
   }
+  void requestOrderStatusNotice(orderId, "order_dispatched", result);
   return result;
 }
 

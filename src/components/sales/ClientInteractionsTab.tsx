@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { assertMutationPersisted } from "@/lib/supabaseMutationGuard";
 import { Loader2, Phone, MapPin, StickyNote, MessageSquare, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -126,12 +127,15 @@ export default function ClientInteractionsTab({
   };
 
   const handleFollowUpUpdate = async (interactionId: string, followUpDate: string | null) => {
-    const { error } = await supabase
+    const result = await supabase
       .from("client_interactions")
       .update({ follow_up_date: followUpDate })
-      .eq("id", interactionId);
-    if (error) {
-      toast.error(error.message);
+      .eq("id", interactionId)
+      .select("id");
+    try {
+      assertMutationPersisted("update", result);
+    } catch {
+      toast.error(result.error?.message ?? "Follow-up date not saved. Your account may not manage this client.");
       return;
     }
     void fetchInteractions();

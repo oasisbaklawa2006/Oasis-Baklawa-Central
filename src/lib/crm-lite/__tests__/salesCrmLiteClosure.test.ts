@@ -42,7 +42,7 @@ describe("CRM-lite Lane E closure — Points 74–78", () => {
 
   it("P77 — surfaces first-line tickets via order to company linkage", () => {
     expect(workspace).toContain('from("support_tickets")');
-    expect(workspace).toContain("order:orders(company_id, order_number)");
+    expect(workspace).toContain("attachTicketOrders(ticketRows, orders)");
     expect(workspace).toContain("SalesSupportEscalationDialog");
     expect(workspace).toContain("Escalate to support");
     expect(workspace).not.toContain("/admin/support");

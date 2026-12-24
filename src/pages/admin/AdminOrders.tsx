@@ -9,7 +9,6 @@ import { ArrowRight, Loader2, X, FileText, CheckCircle2, Truck, Printer, Package
 import TopNavBar from "@/components/TopNavBar";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { notifyOrderConfirmed, notifyOrderDelivered } from "@/utils/notifyEvent";
 import { formatSalesOrderLabel } from "@/utils/orderSoLabel";
 import { getPackedReadyBlockers, type PackedReadyGateInput } from "@/utils/packedReadyGate";
 import { PackedReadyEligibilityCard } from "@/components/admin/PackedReadyEligibility";
@@ -194,10 +193,6 @@ const AdminOrders = () => {
       }
 
       toast.success(`Moved to ${STATUS_LABELS[next as OrderStatus]}`);
-
-      const ref = order.id.slice(0, 8).toUpperCase();
-      if (next === "approved") notifyOrderConfirmed(order.id, ref).catch(() => {});
-      else if (next === "delivered") notifyOrderDelivered(order.id, ref).catch(() => {});
 
       if (next === "in_production") {
         const { data: freshItems } = await supabase

@@ -19,6 +19,8 @@ import {
 } from "@/lib/dispatch-finalization/createDispatchFinalizationBundle";
 import { DispatchFinalizationError } from "@/lib/dispatch-finalization/dispatchFinalizationTypes";
 import { createStockFinalizationBundle, type StockFinalizationBundle } from "@/lib/stock-finalization/createStockFinalizationBundle";
+import { DirectStockWritesClosedNotice } from "@/components/admin/DirectStockWritesClosedNotice";
+import { DIRECT_STOCK_WRITES_OPEN } from "@/lib/inventory-reservations/directStockWrites";
 import { createAndReserveInventoryForOrder } from "@/lib/inventory-reservations/createGovernedReservation";
 import { loadOrderLinesForReservation } from "@/lib/inventory-reservations/reservationBoardQueries";
 import { createSupabaseStockBalanceRepository } from "@/lib/stock-finalization/supabaseStockFinalizationStore";
@@ -186,7 +188,9 @@ export default function GoldenChainOperatorWizard() {
     if (viewState.stage === "completion_attestation" && !completionBundle?.canExecuteWrites) return true;
     if (viewState.stage === "dispatch_finalization" && !finalizationBundle?.canExecuteWrites) return true;
     if (viewState.stage === "stock_finalization" && !stockBundle?.canExecuteWrites) return true;
-    if (viewState.stage === "reservation" && !goldenChainUserCanReserveStock(role)) return true;
+    if (viewState.stage === "reservation" && (!DIRECT_STOCK_WRITES_OPEN || !goldenChainUserCanReserveStock(role))) {
+      return true;
+    }
     if (
       viewState.stage === "stock_finalization" &&
       requiresStockOverrideReason(role) &&
@@ -678,7 +682,12 @@ export default function GoldenChainOperatorWizard() {
             </p>
           )}
 
-          {viewState?.stage === "reservation" && !goldenChainUserCanReserveStock(role) && (
+          {!DIRECT_STOCK_WRITES_OPEN &&
+            (viewState?.stage === "reservation" || viewState?.stage === "stock_finalization") && (
+              <DirectStockWritesClosedNotice />
+            )}
+
+          {DIRECT_STOCK_WRITES_OPEN && viewState?.stage === "reservation" && !goldenChainUserCanReserveStock(role) && (
             <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-100">
               {GOLDEN_CHAIN_RESERVATION_DENIED_MESSAGE}
             </p>

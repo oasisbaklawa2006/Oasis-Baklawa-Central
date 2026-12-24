@@ -23,10 +23,37 @@ import {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type UntypedDb = SupabaseClient<any>;
 
-const OPEN_PRODUCTION_STATUSES = ["pending", "accepted", "in_production", "paused", "blocked"];
-const OPEN_ASSEMBLY_STATUSES = ["draft", "planned", "in_progress", "partially_completed", "pending_handover"];
-const OPEN_DISPATCH_STATUSES = ["draft", "open", "packing", "packed", "finance_pending", "finance_cleared"];
-const OPEN_PROCUREMENT_STATUSES = ["open", "partially_fulfilled", "pending_vendor"];
+// These lists must use Core's own status names (the table check constraints). A name Core does not
+// know matches nothing, so work in that stage would silently drop off the board.
+export const OPEN_PRODUCTION_STATUSES = ["pending", "accepted", "in_production", "paused"];
+export const OPEN_ASSEMBLY_STATUSES = [
+  "planned",
+  "partially_reserved",
+  "materials_reserved",
+  "issued",
+  "in_progress",
+  "qc_pending",
+  "partially_accepted",
+  "reconciliation_pending",
+  "job_completed",
+];
+export const OPEN_DISPATCH_STATUSES = [
+  "draft",
+  "awaiting_products",
+  "receiving",
+  "verification_hold",
+  "under_cartonisation",
+  "packing_list_generated",
+  "finance_check",
+  "pi_generated",
+  "payment_hold",
+  "commercially_released",
+  "transport_confirmed",
+  "ready_to_load",
+  "loaded",
+  "delivery_exception",
+];
+export const OPEN_PROCUREMENT_STATUSES = ["open", "vendor_assigned", "partially_received"];
 
 async function readProductionJobs(db: UntypedDb, limit: number): Promise<ProductionJobRow[]> {
   const { data, error } = await db
@@ -84,7 +111,7 @@ async function readOpenConsignments(db: UntypedDb, limit: number): Promise<Dispa
 async function readOpenProcurementRequirements(db: UntypedDb, limit: number): Promise<ProcurementRequirementRow[]> {
   const { data, error } = await db
     .from("b2b_procurement_requirements")
-    .select("id, requirement_number, sku, status, priority, expected_at, created_at, updated_at")
+    .select("id, requirement_number, sku, status, expected_at, created_at, updated_at")
     .in("status", OPEN_PROCUREMENT_STATUSES)
     .order("updated_at", { ascending: false })
     .limit(limit);

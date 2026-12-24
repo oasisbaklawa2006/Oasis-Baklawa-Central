@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { format, addDays, parseISO } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
+import { assertMutationPersisted } from "@/lib/supabaseMutationGuard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +15,7 @@ import { toast } from "@/hooks/use-toast";
 import SalesCrmAssistPanel from "@/components/sales/crm-lite/SalesCrmAssistPanel";
 import CreditRequestModal from "@/components/CreditRequestModal";
 import { resolveCreditBinding } from "@/lib/order-authority/creditWalletAuthorityClient";
-import { parseCrmLiteTickets } from "@/lib/crm-lite/parseCrmLiteTickets";
+import { attachTicketOrders, parseCrmLiteTickets } from "@/lib/crm-lite/parseCrmLiteTickets";
 import type { CrmLiteCompany, CrmLiteInteraction, CrmLiteTask, CrmLiteTicket, GovernedCreditOrder } from "@/lib/crm-lite/salesCrmLiteTypes";
 import SalesSupportEscalationDialog from "@/components/sales/crm-lite/SalesSupportEscalationDialog";
 
@@ -26,6 +27,19 @@ interface Props {
 }
 
 const todayIso = () => format(new Date(), "yyyy-MM-dd");
+
+/**
+ * Row security can refuse an update without an error: no row changes and PostgREST answers success.
+ * Returns the reason when nothing was saved, otherwise null.
+ */
+function unsavedReason(result: Parameters<typeof assertMutationPersisted>[1]): string | null {
+  try {
+    assertMutationPersisted("update", result);
+    return null;
+  } catch {
+    return result.error?.message ?? "Nothing was changed. Your account may not be allowed to edit this record.";
+  }
+}
 
 export default function SalesCrmLiteWorkspace({ userId, companies, assistFocusCompanyId, initialTab }: Props) {
   const companyIds = useMemo(() => companies.map((c) => c.id), [companies]);
@@ -122,16 +136,19 @@ export default function SalesCrmLiteWorkspace({ userId, companies, assistFocusCo
       return;
     }
 
-    const { data: ticketRows } = await supabase
+    const { data: ticketRows, error: ticketError } = await supabase
       .from("support_tickets")
       .select(
-        "id, order_id, issue_type, status, severity, created_at, commission_blocked, customer_rating, admin_rating_speed, admin_rating_quality, admin_rating_communication, sla_resolution_due, sla_resolved_at, order:orders(company_id, order_number)",
+        "id, order_id, issue_type, status, severity, created_at, commission_blocked, customer_rating, admin_rating_speed, admin_rating_quality, admin_rating_communication, sla_resolution_due, sla_resolved_at",
       )
       .in("order_id", orderIds)
       .order("created_at", { ascending: false })
       .limit(50);
 
-    setTickets(parseCrmLiteTickets(ticketRows));
+    if (ticketError) {
+      toast({ title: "Support tickets could not be loaded", description: ticketError.message, variant: "destructive" });
+    }
+    setTickets(parseCrmLiteTickets(attachTicketOrders(ticketRows, orders)));
     setLoading(false);
   }, [companyIds, userId]);
 
@@ -183,12 +200,15 @@ export default function SalesCrmLiteWorkspace({ userId, companies, assistFocusCo
   };
 
   const handleCompleteTask = async (taskId: string) => {
-    const { error } = await supabase
-      .from("crm_tasks")
-      .update({ status: "completed", completed_at: new Date().toISOString() })
-      .eq("id", taskId);
-    if (error) {
-      toast({ title: "Could not complete task", description: error.message, variant: "destructive" });
+    const unsaved = unsavedReason(
+      await supabase
+        .from("crm_tasks")
+        .update({ status: "completed", completed_at: new Date().toISOString() })
+        .eq("id", taskId)
+        .select("id"),
+    );
+    if (unsaved) {
+      toast({ title: "Could not complete task", description: unsaved, variant: "destructive" });
       return;
     }
     void refresh();
@@ -208,14 +228,17 @@ export default function SalesCrmLiteWorkspace({ userId, companies, assistFocusCo
       toast({ title: "Task not created", description: taskError.message, variant: "destructive" });
       return;
     }
-    const { error: clearError } = await supabase
-      .from("client_interactions")
-      .update({ follow_up_date: null })
-      .eq("id", interaction.id);
-    if (clearError) {
+    const unsaved = unsavedReason(
+      await supabase
+        .from("client_interactions")
+        .update({ follow_up_date: null })
+        .eq("id", interaction.id)
+        .select("id"),
+    );
+    if (unsaved) {
       toast({
         title: "Task created; follow-up not cleared",
-        description: clearError.message,
+        description: unsaved,
         variant: "destructive",
       });
     } else {
@@ -227,24 +250,30 @@ export default function SalesCrmLiteWorkspace({ userId, companies, assistFocusCo
   const handleSnoozeFollowUp = async (interaction: CrmLiteInteraction, days = 7) => {
     if (!interaction.follow_up_date) return;
     const nextDate = format(addDays(parseISO(interaction.follow_up_date), days), "yyyy-MM-dd");
-    const { error } = await supabase
-      .from("client_interactions")
-      .update({ follow_up_date: nextDate })
-      .eq("id", interaction.id);
-    if (error) {
-      toast({ title: "Snooze failed", description: error.message, variant: "destructive" });
+    const unsaved = unsavedReason(
+      await supabase
+        .from("client_interactions")
+        .update({ follow_up_date: nextDate })
+        .eq("id", interaction.id)
+        .select("id"),
+    );
+    if (unsaved) {
+      toast({ title: "Snooze failed", description: unsaved, variant: "destructive" });
       return;
     }
     void refresh();
   };
 
   const handleDismissFollowUp = async (interaction: CrmLiteInteraction) => {
-    const { error } = await supabase
-      .from("client_interactions")
-      .update({ follow_up_date: null })
-      .eq("id", interaction.id);
-    if (error) {
-      toast({ title: "Could not dismiss follow-up", description: error.message, variant: "destructive" });
+    const unsaved = unsavedReason(
+      await supabase
+        .from("client_interactions")
+        .update({ follow_up_date: null })
+        .eq("id", interaction.id)
+        .select("id"),
+    );
+    if (unsaved) {
+      toast({ title: "Could not dismiss follow-up", description: unsaved, variant: "destructive" });
       return;
     }
     void refresh();

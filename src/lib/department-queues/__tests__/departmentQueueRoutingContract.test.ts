@@ -58,8 +58,8 @@ describe("departmentQueueRoutingContract (Point86)", () => {
     expect(isTerminalQueueStatus(production, "completed")).toBe(true);
     expect(isTerminalQueueStatus(production, "pending")).toBe(false);
     const dispatch = laneByKey("dispatch")!;
-    expect(isTerminalQueueStatus(dispatch, "gate_released")).toBe(true);
-    expect(isTerminalQueueStatus(dispatch, "packing")).toBe(false);
+    expect(isTerminalQueueStatus(dispatch, "dispatched")).toBe(true);
+    expect(isTerminalQueueStatus(dispatch, "under_cartonisation")).toBe(false);
   });
 
   it("separates Point86 queue routing from Point87/88 execution actions", () => {

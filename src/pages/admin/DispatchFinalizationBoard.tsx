@@ -16,6 +16,8 @@ import {
   createDispatchFinalizationBundle,
   type DispatchFinalizationBundle,
 } from "@/lib/dispatch-finalization/createDispatchFinalizationBundle";
+import { DeliveryProofPanel } from "@/components/admin/DeliveryProofPanel";
+import { DispatchProofPanel } from "@/components/admin/DispatchProofPanel";
 import { OperationalTimeline } from "@/components/admin/OperationalTimeline";
 import { GovernanceBoardLiveNotice } from "@/components/admin/GovernanceBoardLiveNotice";
 import { GovernanceHandoffReferences } from "@/components/admin/GovernanceHandoffReferences";
@@ -197,6 +199,7 @@ export default function DispatchFinalizationBoard() {
   const [events, setEvents] = useState<OperationalEventRecord[]>([]);
   const [lineageLabels, setLineageLabels] = useState<string[]>([]);
   const [bundle, setBundle] = useState<DispatchFinalizationBundle | null>(null);
+  const [recordedDispatches, setRecordedDispatches] = useState(0);
   const [liveStatusByOrder, setLiveStatusByOrder] = useState<Record<string, string>>({});
 
   const boardState = useGovernanceBoardState(
@@ -365,7 +368,7 @@ export default function DispatchFinalizationBoard() {
           <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-600" aria-hidden />
           <p>
             First auditable path to <strong>orders.status → dispatched</strong>. Requires 4B gate, 4C commercial
-            release, 4D attestation, and transporter handoff. No payment, invoice, notifications, or stock deduction.
+            release, 4D attestation, and transporter handoff. No payment, invoice, or stock deduction.
           </p>
         </CardContent>
       </Card>
@@ -386,6 +389,10 @@ export default function DispatchFinalizationBoard() {
           />
         ))}
       </section>
+
+      <DispatchProofPanel onRecorded={() => { setRecordedDispatches((count) => count + 1); }} />
+
+      <DeliveryProofPanel refreshKey={recordedDispatches} />
 
       {lineageLabels.length > 0 && timelineOrderId && (
         <Card>
