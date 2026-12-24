@@ -79,6 +79,7 @@ const AdminLayout = () => {
         { to: "/admin/management-command-center", icon: BarChart3, label: "Management CMD", end: false, moduleKey: "management_reporting" },
         { to: "/admin/heartbeat", icon: Gauge, label: "Executive Dashboard", end: false, moduleKey: "cmd_war_room" },
         { to: "/operations-controller", icon: LayoutGrid, label: "Production board", end: false, moduleKey: "production" },
+        { to: "/packing-floor", icon: LayoutGrid, label: "Packing & Assembly wall", end: false, moduleKey: "dashboard" },
         { to: "/admin/assembly-tasks", icon: LayoutGrid, label: "Assembly board", end: false, moduleKey: "production" },
         { to: "/admin/dispatch-mgmt", icon: LayoutGrid, label: "Dispatch board", end: false, moduleKey: "packing" },
         { to: "/admin/execution/ready-goods", icon: LayoutGrid, label: "Ready goods board", end: false, moduleKey: "inventory" },

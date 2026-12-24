@@ -20,6 +20,7 @@ export const OASIS_DISPLAY_SURFACES: DisplaySurfaceDefinition[] = [
   { key: "bakery", label: "Bakery Line", route: "/tv/bakery", origin: "central", certification: "canonical", legacyDepartmentCode: "BAKERY" },
   { key: "ready-goods", label: "Ready Goods Store TV", route: "/tv/rgs", origin: "central", certification: "canonical", legacyDepartmentCode: "RGS" },
   { key: "third-party", label: "Third Party Goods Store TV", route: "/tv/3pgs", origin: "central", certification: "canonical" },
+  { key: "packing", label: "Packing & Assembly TV", route: "/tv/packing", origin: "central", certification: "canonical", legacyDepartmentCode: "PACKING_ASSEMBLY" },
   { key: "assembly", label: "Assembly TV", route: "/admin/assembly-tv", origin: "central", certification: "preview" },
   { key: "dispatch-central", label: "Dispatch TV (Central)", route: "/admin/dispatch-tv", origin: "central", certification: "preview" },
   { key: "trace-gate", label: "Trace Gate Display", route: "/tv/gate", origin: "trace", certification: "external_trace" },

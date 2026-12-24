@@ -33,6 +33,7 @@ object DisplaySurfaceRegistry {
         DisplaySurfaceDefinition("bakery", "Bakery Line", "/tv/bakery", WebOriginKind.CENTRAL, SurfaceCertification.CANONICAL, "BAKERY"),
         DisplaySurfaceDefinition("ready-goods", "Ready Goods Store TV", "/tv/rgs", WebOriginKind.CENTRAL, SurfaceCertification.CANONICAL, "RGS"),
         DisplaySurfaceDefinition("third-party", "Third Party Goods Store TV", "/tv/3pgs", WebOriginKind.CENTRAL, SurfaceCertification.CANONICAL),
+        DisplaySurfaceDefinition("packing", "Packing & Assembly TV", "/tv/packing", WebOriginKind.CENTRAL, SurfaceCertification.CANONICAL, "PACKING_ASSEMBLY"),
         DisplaySurfaceDefinition("assembly", "Assembly TV", "/admin/assembly-tv", WebOriginKind.CENTRAL, SurfaceCertification.PREVIEW),
         DisplaySurfaceDefinition("dispatch-central", "Dispatch TV (Central)", "/admin/dispatch-tv", WebOriginKind.CENTRAL, SurfaceCertification.PREVIEW),
         DisplaySurfaceDefinition("trace-gate", "Trace Gate Display", "/tv/gate", WebOriginKind.TRACE, SurfaceCertification.EXTERNAL_TRACE),

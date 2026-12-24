@@ -248,6 +248,18 @@ describe("AdminDepartment factory floor board", () => {
     expect(screen.getByRole("status").textContent).toContain("unavailable: production jobs");
   });
 
+  it("shows ready production jobs even when requisitions cannot be read", async () => {
+    h.handlers.store_requisitions = failing();
+    h.handlers.production_jobs = async () => ({ data: [job("aaaaaaaa-1", { order_id: "order-1" })], error: null });
+    render(<AdminDepartment />);
+    await settle(0);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("AAAAAAAA")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toContain("unavailable: requisitions");
+    expect(screen.getByText("Requisitions could not be loaded.")).toBeTruthy();
+    expect(screen.queryByText("No standby production tasks.")).toBeNull();
+  });
+
   it("lists the oldest requisition first, whatever order the server pages return", async () => {
     h.handlers.store_requisitions = async () => ({
       data: [

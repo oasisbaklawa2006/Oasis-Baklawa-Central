@@ -12,6 +12,7 @@ const ROUTES: Array<[string, string, string[]]> = [
   ["/tv/bakery", "BAKERY", ["HOD_BAKERY", "PROD_BAKERY", "SUPER_ADMIN", "ADMIN"]],
   ["/tv/nuts", "SEASONED_NUTS_MIXES", ["HOD_NUTS", "PROD_NUTS", "SUPER_ADMIN", "ADMIN"]],
   ["/tv/rgs", "RGS", ["STORE_READY_GOODS", "RGS_ADMIN", "TV_READY", "SUPER_ADMIN", "ADMIN"]],
+  ["/tv/packing", "PACKING_ASSEMBLY", ["HOD_ASSEMBLY", "ASSEMBLY_MANAGER", "PACKING_SUPERVISOR", "OPERATIONS_MANAGER", "SUPER_ADMIN", "ADMIN"]],
 ];
 
 const routeLine = (path: string) => app.split("\n").find((line) => line.includes(`<Route path="${path}"`)) ?? "";

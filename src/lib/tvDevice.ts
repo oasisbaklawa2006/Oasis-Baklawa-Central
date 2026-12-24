@@ -21,6 +21,7 @@ export const TV_GROUPS = [
   "BAKERY",
   "SEASONED_NUTS_MIXES",
   "RGS",
+  "PACKING_ASSEMBLY",
 ] as const;
 export type TvGroup = (typeof TV_GROUPS)[number];
 

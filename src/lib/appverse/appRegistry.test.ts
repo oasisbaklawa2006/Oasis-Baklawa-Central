@@ -16,9 +16,11 @@ describe("App-Verse application registry", () => {
 describe("App-Verse TV registry", () => {
   it("registers existing production and operational TV surfaces", () => {
     // Owner's six-TV estate (Central issue #368): five production lines +
-    // Ready Goods, plus Assembly/Dispatch preview TVs and the R4.6 3PGS TV.
+    // Ready Goods, plus Assembly/Dispatch preview TVs, the R4.6 3PGS TV
+    // and the Packing & Assembly order wall.
     // Dragees has no entry of its own -- see next test.
-    expect(APPVERSE_TV_SURFACES.length).toBe(9);
+    expect(APPVERSE_TV_SURFACES.length).toBe(10);
+    expect(APPVERSE_TV_SURFACES.some((surface) => surface.key === "packing" && surface.route === "/tv/packing")).toBe(true);
     expect(APPVERSE_TV_SURFACES.some((surface) => surface.key === "third-party")).toBe(true);
   });
 

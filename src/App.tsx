@@ -71,6 +71,8 @@ const OrderManagement = lazy(() => import("./pages/admin/OrderManagement.tsx"));
 const FactoryTVModule = lazy(() => import("./components/FactoryTVModule.tsx"));
 const AssemblyManagement = lazy(() => import("./pages/admin/AssemblyManagement.tsx"));
 const AssemblyTV = lazy(() => import("./pages/admin/AssemblyTV.tsx"));
+const PackingTV = lazy(() => import("./pages/admin/PackingTV.tsx"));
+const PackingFloor = lazy(() => import("./pages/admin/PackingFloor.tsx"));
 const ReadyGoodsStore = lazy(() => import("./pages/admin/ReadyGoodsStore.tsx"));
 const ReadyGoodsTV = lazy(() => import("./pages/admin/ReadyGoodsTV.tsx"));
 const RgsDayClose = lazy(() => import("./pages/admin/RgsDayClose.tsx"));
@@ -166,6 +168,13 @@ const OPERATIONS_CONTROLLER_ROLES = ADMIN_STAFF_ROLES.filter(
   (role) => !["DISPATCH_MANAGER", "DISPATCH_INCHARGE", "DISPATCH_HEAD", "PACKING_SUPERVISOR"].includes(role),
 );
 
+/** Mirrors Core's packing_floor_can('view') in migration 20261224200000. Core decides again on every call. */
+const PACKING_FLOOR_ROLES = [
+  ...ADMIN_ONLY_ROLES, "OPERATIONS_MANAGER", "PRODUCTION_MANAGER", "HOD_ASSEMBLY", "ASSEMBLY_MANAGER", "PACKING_SUPERVISOR",
+  "INVENTORY_MANAGER", "STORE_INCHARGE", "STORE_READY_GOODS", "RGS_ADMIN", "STORE_3RD_PARTY",
+  "DISPATCH_MANAGER", "DISPATCH_INCHARGE", "DISPATCH_HEAD",
+];
+
 const SALES_DASHBOARD_ROLES = [...ADMIN_ONLY_ROLES, "SALES_EXECUTIVE"];
 
 const queryClient = new QueryClient();
@@ -260,6 +269,7 @@ const App = () => (
                 <Routes>
                   <Route path="/splash" element={<Splash />} />
                   <Route path="/operations-controller" element={<ProtectedRoute><RoleProtectedRoute allowedRoles={[...OPERATIONS_CONTROLLER_ROLES]}><OperationsController /></RoleProtectedRoute></ProtectedRoute>} />
+                  <Route path="/packing-floor" element={<ProtectedRoute><RoleProtectedRoute allowedRoles={PACKING_FLOOR_ROLES}><PackingFloor /></RoleProtectedRoute></ProtectedRoute>} />
                   <Route path="/security/mfa" element={<ProtectedRoute><RoleProtectedRoute allowedRoles={["SUPER_ADMIN"]}><SecurityMfa /></RoleProtectedRoute></ProtectedRoute>} />
                   <Route path="/security/wa-exceptions" element={<ProtectedRoute><RoleProtectedRoute allowedRoles={["SUPER_ADMIN"]}><SecurityWaExceptions /></RoleProtectedRoute></ProtectedRoute>} />
                   <Route path="/security-gate" element={<ProtectedRoute><RoleProtectedRoute allowedRoles={[...SECURITY_GATE_ALLOWED_ROLES]}><AdminSecurityGate /></RoleProtectedRoute></ProtectedRoute>} />
@@ -646,6 +656,7 @@ const App = () => (
                       pattern as /tv/arabic-sweets etc.; /admin/rgs-tv is left in place
                       unchanged for in-app admin navigation. */}
                   <Route path="/tv/rgs" element={<TvDeviceRoute group="RGS" staffRoles={["STORE_READY_GOODS", "RGS_ADMIN", "TV_READY", "SUPER_ADMIN", "ADMIN"]}><ReadyGoodsTV /></TvDeviceRoute>} />
+                  <Route path="/tv/packing" element={<TvDeviceRoute group="PACKING_ASSEMBLY" staffRoles={["HOD_ASSEMBLY", "ASSEMBLY_MANAGER", "PACKING_SUPERVISOR", "OPERATIONS_MANAGER", "SUPER_ADMIN", "ADMIN"]}><PackingTV /></TvDeviceRoute>} />
                   <Route path="/tv/3pgs" element={<RoleProtectedRoute allowedRoles={["STORE_3RD_PARTY", "OPERATIONS_MANAGER", "TV_3PGS", "SUPER_ADMIN", "ADMIN"]}><ThreePgsTV /></RoleProtectedRoute>} />
                   <Route path="*" element={<NotFound />} />
                 </Routes>
