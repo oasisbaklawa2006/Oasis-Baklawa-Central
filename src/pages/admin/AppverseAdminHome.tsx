@@ -3,6 +3,7 @@ import AppverseRoleHome from "@/components/appverse/AppverseRoleHome";
 import AppverseWave1Launchpad from "@/components/appverse/AppverseWave1Launchpad";
 import AttentionStrip from "@/components/appverse/AttentionStrip";
 import CoreTriageQueue from "@/components/appverse/CoreTriageQueue";
+import TriageTeamOwnersCard from "@/components/appverse/TriageTeamOwnersCard";
 import { useAuth } from "@/hooks/useAuth";
 import { useAttentionItems } from "@/hooks/useAttentionItems";
 import { useMyTriageItems } from "@/hooks/useMyTriageItems";
@@ -33,6 +34,7 @@ export default function AppverseAdminHome() {
         triage={triage}
       />
       <CoreTriageQueue triage={coreTriage} snoozedUntilByItemId={triage.snoozedUntilByItemId} />
+      {isExecutive && <TriageTeamOwnersCard />}
       <Link
         to="/admin/appverse-launch"
         className="inline-flex text-xs font-semibold text-[hsl(var(--appverse-olive))] hover:underline"

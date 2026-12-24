@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import type { MyTriageItemsController } from "@/hooks/useMyTriageItems";
 import { describeTriageItemsFailure } from "@/lib/core-contracts/opsTriageItemsContract";
+import { describeTriageSource } from "@/lib/core-contracts/opsTriageProducerContract";
 
 interface Props {
   triage: MyTriageItemsController;
@@ -42,8 +44,8 @@ function formatUntil(iso: string): string {
 
 /**
  * WA-01: the caller's own unresolved Core triage items (list_my_ops_triage_items_v1).
- * Core supplies only an opaque source key and a hard-stop flag. This panel shows exactly that: it does not infer a
- * domain, severity, title or age, and an empty queue is never presented as proof that every domain is clear.
+ * Core supplies a source key and a hard-stop flag. A key of a kind Core documents is named and linked to where that work
+ * is handled; any other key is shown as given. This panel does not infer a severity, title or age, and an empty queue is never presented as proof that every domain is clear.
  */
 export default function CoreTriageQueue({ triage, snoozedUntilByItemId = EMPTY_SNOOZES }: Props) {
   const { status, items, truncated, stale } = triage;
@@ -108,6 +110,7 @@ export default function CoreTriageQueue({ triage, snoozedUntilByItemId = EMPTY_S
               <ul className="mt-2 space-y-2">
                 {items.map((item) => {
                   const snoozedUntil = item.hardStop ? undefined : activeSnooze(snoozedUntilByItemId.get(item.itemId), now);
+                  const source = describeTriageSource(item.sourceKey);
                   return (
                     <li
                       key={item.itemId}
@@ -116,8 +119,16 @@ export default function CoreTriageQueue({ triage, snoozedUntilByItemId = EMPTY_S
                       data-hard-stop={item.hardStop ? "true" : "false"}
                     >
                       <span className="break-all">
-                        <span className="text-muted-foreground">Source </span>
-                        <span className="font-medium">{item.sourceKey}</span>
+                        {source ? (
+                          <Link to={source.to} className="font-medium underline-offset-2 hover:underline">
+                            {source.label} {source.reference}
+                          </Link>
+                        ) : (
+                          <>
+                            <span className="text-muted-foreground">Source </span>
+                            <span className="font-medium">{item.sourceKey}</span>
+                          </>
+                        )}
                       </span>
                       {item.hardStop ? (
                         <span className="font-semibold text-destructive" data-testid="core-triage-hard-stop">

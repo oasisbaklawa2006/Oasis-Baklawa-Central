@@ -1,5 +1,6 @@
 import { act, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
 import CoreTriageQueue from "../CoreTriageQueue";
 import type { MyTriageItemsController } from "@/hooks/useMyTriageItems";
 
@@ -78,5 +79,12 @@ describe("CoreTriageQueue (WA-01)", () => {
       act(() => { vi.advanceTimersByTime(2_000); });
       expect(screen.queryByTestId("core-triage-snoozed")).not.toBeInTheDocument();
     });
+  });
+});
+
+describe("CoreTriageQueue source links", () => {
+  it("names a documented source and links to where it is handled", () => {
+    render(<MemoryRouter><CoreTriageQueue triage={ctl({ items: [item(1, false, `order:${OWNER}`)] })} /></MemoryRouter>);
+    expect(screen.getByRole("link", { name: "Order AAAAAAAA" })).toHaveAttribute("href", "/admin/central-pool");
   });
 });

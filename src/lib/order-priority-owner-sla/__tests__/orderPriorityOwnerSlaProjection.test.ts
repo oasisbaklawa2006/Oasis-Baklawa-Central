@@ -145,3 +145,20 @@ describe("Point74 order priority / owner / SLA projection", () => {
     expect(isDispatchPanicFromUrgency("standard")).toBe(false);
   });
 });
+
+describe("Point74 urgency and India-day regressions", () => {
+  it.each(["strict_deadline", "expedited", "Expedited "])("ranks %s ahead of standard orders", (urgency) => {
+    const band = normalizePriorityBand(urgency);
+    expect(band).toBe("urgent");
+    expect(priorityRankForBand(band)).toBeLessThan(priorityRankForBand("standard"));
+    expect(priorityRankForBand(band)).toBeGreaterThan(priorityRankForBand("panic"));
+  });
+
+  it("marks an order overdue from midnight in India, not from 05:30", () => {
+    const raw = { orderId: "o1", adminPromisedDate: "2026-12-24" } as OrderPriorityOwnerSlaRawFacts;
+    const lastMinute = projectOrderPriorityOwnerSlaFacts(raw, "2026-12-24T18:29:00.000Z");
+    const nextDay = projectOrderPriorityOwnerSlaFacts(raw, "2026-12-24T18:30:00.000Z");
+    expect(lastMinute.sla).toMatchObject({ overdue: false, daysUntilDue: 0 });
+    expect(nextDay.sla).toMatchObject({ overdue: true, daysUntilDue: -1 });
+  });
+});

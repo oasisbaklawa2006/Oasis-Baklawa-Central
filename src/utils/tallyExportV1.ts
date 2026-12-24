@@ -1,15 +1,13 @@
 /**
  * Tally Bridge v1 — CSV export for single-order, per-dispatch-leg accounting lines.
  * Uses packed quantities from packing_lists (no whole-SO fallthrough for partial shipments).
+ * Amounts come only from issued final invoices: catalogue prices move after an order is placed, so a line without an
+ * issued invoice amount is skipped, never estimated.
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import {
-  calculateLineTax,
-  calculateLineTotal,
-  calculatePackPrice,
-  getGstRate,
   getHsnCode,
   getProductCategory,
   getPrimaryPackWeightKg,
@@ -18,25 +16,12 @@ import {
 const PRODUCT_SELECT = [
   "id",
   "name",
-  "mrp",
-  "mrp_per_pc",
-  "price_per_kg",
-  "base_price",
-  "wholesale_price",
-  "price_b2b",
-  "price_wholesale",
-  "price_horeca",
-  "price_special",
   "avg_weight_per_pack",
   "net_weight_grams",
-  "gst_percentage",
   "hsn_code",
   "uom",
   "category",
   "sub_category",
-  "moq",
-  "packs_per_master_carton",
-  "pcs_per_master_carton",
 ].join(", ");
 
 /** Statuses at or after physical dispatch (export readiness). */
@@ -77,6 +62,15 @@ export interface TallyBridgeV1DispatchLeg {
   packingLines: TallyBridgeV1PackingLine[];
 }
 
+/** Issued final-invoice amounts for one order item, before tax and tax separately. */
+export interface TallyBridgeV1InvoiceLine {
+  quantity: number;
+  uom: string;
+  taxableValue: number;
+  taxAmount: number;
+  gstRate: number;
+}
+
 export interface TallyBridgeV1ExportData {
   order: {
     id: string;
@@ -87,10 +81,42 @@ export interface TallyBridgeV1ExportData {
   company: {
     business_name: string | null;
     gst_number: string | null;
-    price_tier: string | null;
   } | null;
   dispatches: TallyBridgeV1DispatchLeg[];
   productsById: Map<string, Record<string, unknown>>;
+  invoiceLinesByOrderItemId: Map<string, TallyBridgeV1InvoiceLine>;
+}
+
+async function fetchIssuedInvoiceLines(
+  client: SupabaseClient<Database>,
+  orderId: string,
+): Promise<{ ok: true; lines: Map<string, TallyBridgeV1InvoiceLine> } | { ok: false; error: string }> {
+  const lines = new Map<string, TallyBridgeV1InvoiceLine>();
+  const { data: invoices, error: invoiceError } = await client
+    .from("final_invoices")
+    .select("id")
+    .eq("order_id", orderId)
+    .eq("status", "ISSUED");
+  if (invoiceError) return { ok: false, error: invoiceError.message };
+  if (!invoices?.length) return { ok: true, lines };
+
+  const { data: rows, error: lineError } = await client
+    .from("final_invoice_lines")
+    .select("order_item_id, actual_dispatch_qty, uom, taxable_value, tax_amount, gst_rate")
+    .in("final_invoice_id", invoices.map((invoice) => invoice.id));
+  if (lineError) return { ok: false, error: lineError.message };
+
+  for (const row of rows ?? []) {
+    const earlier = lines.get(row.order_item_id);
+    lines.set(row.order_item_id, {
+      quantity: (earlier?.quantity ?? 0) + Number(row.actual_dispatch_qty),
+      uom: row.uom,
+      taxableValue: (earlier?.taxableValue ?? 0) + Number(row.taxable_value),
+      taxAmount: (earlier?.taxAmount ?? 0) + Number(row.tax_amount),
+      gstRate: Number(row.gst_rate),
+    });
+  }
+  return { ok: true, lines };
 }
 
 export async function fetchTallyBridgeV1ExportData(
@@ -120,14 +146,13 @@ export async function fetchTallyBridgeV1ExportData(
   if (order.company_id) {
     const { data: comp } = await client
       .from("companies")
-      .select("business_name, gst_number, price_tier")
+      .select("business_name, gst_number")
       .eq("id", order.company_id)
       .maybeSingle();
     if (comp) {
       company = {
         business_name: comp.business_name,
         gst_number: comp.gst_number,
-        price_tier: comp.price_tier ?? null,
       };
     }
   }
@@ -149,10 +174,18 @@ export async function fetchTallyBridgeV1ExportData(
   }
 
   const dispatchIds = dispatches.map((d) => d.id);
-  const { data: packingRows } = await client
+  const { data: packingRows, error: packingError } = await client
     .from("packing_lists")
     .select("id, dispatch_id, product_id, order_item_id, packed_quantity")
     .in("dispatch_id", dispatchIds);
+  if (packingError) {
+    return { ok: false, error: packingError.message };
+  }
+
+  const invoiceLines = await fetchIssuedInvoiceLines(client, orderId);
+  if (invoiceLines.ok === false) {
+    return { ok: false, error: invoiceLines.error };
+  }
 
   const productIds = [
     ...new Set((packingRows || []).map((r) => r.product_id).filter(Boolean)),
@@ -161,6 +194,9 @@ export async function fetchTallyBridgeV1ExportData(
   const productsById = new Map<string, Record<string, unknown>>();
   if (productIds.length > 0) {
     const productsRes = await client.from("products").select(PRODUCT_SELECT).in("id", productIds);
+    if (productsRes.error) {
+      return { ok: false, error: productsRes.error.message };
+    }
     const rawData = productsRes.data;
     const productRows = Array.isArray(rawData)
       ? (rawData as unknown as Array<{ id: string }>)
@@ -207,6 +243,7 @@ export async function fetchTallyBridgeV1ExportData(
       company,
       dispatches: legs,
       productsById,
+      invoiceLinesByOrderItemId: invoiceLines.lines,
     },
   };
 }
@@ -238,6 +275,43 @@ const CSV_HEADER = [
   "line_total_incl_tax",
 ] as const;
 
+function roundPaise(n: number): number {
+  return Math.round((n + Number.EPSILON) * 100) / 100;
+}
+
+interface PackedAmounts {
+  taxable: number;
+  tax: number;
+}
+
+/**
+ * Shares each invoiced amount across the packing lines of every leg. Each share is the difference between two rounded
+ * running totals, so the legs always add up to the invoiced amount exactly.
+ */
+function allocateInvoicedAmounts(
+  data: TallyBridgeV1ExportData,
+): { amountsByPackingLineId: Map<string, PackedAmounts>; overPackedItemIds: Set<string> } {
+  const packedByItemId = new Map<string, number>();
+  const amountsByPackingLineId = new Map<string, PackedAmounts>();
+  const overPackedItemIds = new Set<string>();
+  for (const { packingLines } of data.dispatches) {
+    for (const line of packingLines) {
+      const invoiced = line.order_item_id ? data.invoiceLinesByOrderItemId.get(line.order_item_id) : undefined;
+      if (!line.order_item_id || !invoiced || invoiced.quantity <= 0 || line.packed_quantity <= 0) continue;
+      const before = packedByItemId.get(line.order_item_id) ?? 0;
+      const after = before + line.packed_quantity;
+      packedByItemId.set(line.order_item_id, after);
+      if (after > invoiced.quantity) overPackedItemIds.add(line.order_item_id);
+      const share = (amount: number) =>
+        roundPaise(
+          roundPaise((amount * after) / invoiced.quantity) - roundPaise((amount * before) / invoiced.quantity),
+        );
+      amountsByPackingLineId.set(line.id, { taxable: share(invoiced.taxableValue), tax: share(invoiced.taxAmount) });
+    }
+  }
+  return { amountsByPackingLineId, overPackedItemIds };
+}
+
 export function buildTallyBridgeV1Csv(
   data: TallyBridgeV1ExportData,
   options?: { dispatchId?: string | null },
@@ -247,11 +321,11 @@ export function buildTallyBridgeV1Csv(
   const warnings: string[] = [];
   if (!data.order.final_invoice_url) {
     warnings.push(
-      "Final invoice URL is not on file for this order. Export is allowed — verify taxable values and GST against your signed invoice before posting to Tally.",
+      "The signed final invoice file is not linked to this order. Amounts come from the issued invoice record — check them against the signed copy before posting to Tally.",
     );
   }
 
-  const tier = data.company?.price_tier ?? null;
+  const { amountsByPackingLineId, overPackedItemIds } = allocateInvoicedAmounts(data);
   const partyName = data.company?.business_name ?? "";
   const partyGst = data.company?.gst_number ?? "";
 
@@ -295,14 +369,22 @@ export function buildTallyBridgeV1Csv(
         continue;
       }
 
-      const cat = getProductCategory(product);
-      const uom = cat === "bulk_kg" ? "Box" : "Pc";
-      const rate = calculatePackPrice(product, tier);
-      const taxable = calculateLineTotal(product, qty, tier);
-      const gstAmt = calculateLineTax(product, qty, tier);
-      const gstPct = getGstRate(product);
-      const total = taxable + gstAmt;
+      const invoiced = pl.order_item_id ? data.invoiceLinesByOrderItemId.get(pl.order_item_id) : undefined;
+      const amounts = amountsByPackingLineId.get(pl.id);
+      if (!pl.order_item_id || !invoiced || !amounts) {
+        warnings.push(
+          `Packing line ${pl.id.slice(0, 8)}… has no issued final invoice line — row skipped. Issue the final invoice first.`,
+        );
+        continue;
+      }
+      if (overPackedItemIds.has(pl.order_item_id)) {
+        warnings.push(
+          `Packing line ${pl.id.slice(0, 8)}… belongs to an item packed at more than the invoiced quantity — row skipped.`,
+        );
+        continue;
+      }
 
+      const cat = getProductCategory(product);
       let desc = String(product.name ?? "—");
       if (cat === "bulk_kg") {
         const wt = getPrimaryPackWeightKg(product);
@@ -328,13 +410,13 @@ export function buildTallyBridgeV1Csv(
         pl.product_id,
         desc,
         getHsnCode(product),
-        uom,
+        invoiced.uom,
         String(qty),
-        money(rate),
-        money(taxable),
-        String(gstPct),
-        money(gstAmt),
-        money(total),
+        money(invoiced.taxableValue / invoiced.quantity),
+        money(amounts.taxable),
+        String(invoiced.gstRate),
+        money(amounts.tax),
+        money(amounts.taxable + amounts.tax),
       ]);
     }
   }
@@ -342,7 +424,7 @@ export function buildTallyBridgeV1Csv(
   if (exportedLines === 0) {
     return {
       ok: false,
-      error: "No exportable lines: check packing lists and product links for the selected dispatch leg(s).",
+      error: "No exportable lines: check the issued final invoice, packing lists and product links for the selected dispatch leg(s).",
       warnings,
     };
   }

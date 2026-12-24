@@ -11,20 +11,23 @@ import type {
 } from "./orderPriorityOwnerSlaTypes";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 
-function startOfUtcDay(iso: string): number {
-  const d = new Date(iso);
+/** Calendar day in India. Date-only values parse as UTC midnight, so the shift keeps them on the same day. */
+function startOfIstDay(iso: string): number {
+  const d = new Date(new Date(iso).getTime() + IST_OFFSET_MS);
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
 }
 
-function daysBetweenUtc(fromIso: string, toIso: string): number {
-  return Math.round((startOfUtcDay(toIso) - startOfUtcDay(fromIso)) / DAY_MS);
+function daysBetweenIst(fromIso: string, toIso: string): number {
+  return Math.round((startOfIstDay(toIso) - startOfIstDay(fromIso)) / DAY_MS);
 }
 
 export function normalizePriorityBand(dispatchUrgency: string | null | undefined): OrderPriorityBand {
   if (!dispatchUrgency) return "unknown";
   const normalized = dispatchUrgency.trim().toLowerCase();
   if (normalized === "panic") return "panic";
+  if (normalized === "strict_deadline" || normalized === "expedited") return "urgent";
   if (normalized === "standard" || normalized === "normal") return "standard";
   return "unknown";
 }
@@ -33,6 +36,8 @@ export function priorityRankForBand(band: OrderPriorityBand): number {
   switch (band) {
     case "panic":
       return 10;
+    case "urgent":
+      return 30;
     case "standard":
       return 50;
     default:
@@ -160,9 +165,9 @@ export function projectOrderPriorityOwnerSlaFacts(
   const band = normalizePriorityBand(raw.dispatchUrgency);
   const slaResolved = resolveSlaDueDate(raw);
   const overdue =
-    slaResolved.dueDate !== null && startOfUtcDay(nowIso) > startOfUtcDay(slaResolved.dueDate);
+    slaResolved.dueDate !== null && startOfIstDay(nowIso) > startOfIstDay(slaResolved.dueDate);
   const daysUntilDue =
-    slaResolved.dueDate !== null ? daysBetweenUtc(nowIso, slaResolved.dueDate) : null;
+    slaResolved.dueDate !== null ? daysBetweenIst(nowIso, slaResolved.dueDate) : null;
 
   return {
     orderId: raw.orderId,
@@ -197,8 +202,8 @@ export function compareOrderPoolQueueItems(a: OrderPoolQueueSortInput, b: OrderP
   if (a.facts.sla.overdue && !b.facts.sla.overdue) return -1;
   if (!a.facts.sla.overdue && b.facts.sla.overdue) return 1;
 
-  const aDue = a.facts.sla.dueDate ? startOfUtcDay(a.facts.sla.dueDate) : Number.POSITIVE_INFINITY;
-  const bDue = b.facts.sla.dueDate ? startOfUtcDay(b.facts.sla.dueDate) : Number.POSITIVE_INFINITY;
+  const aDue = a.facts.sla.dueDate ? startOfIstDay(a.facts.sla.dueDate) : Number.POSITIVE_INFINITY;
+  const bDue = b.facts.sla.dueDate ? startOfIstDay(b.facts.sla.dueDate) : Number.POSITIVE_INFINITY;
   if (aDue !== bDue) return aDue - bDue;
 
   return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
