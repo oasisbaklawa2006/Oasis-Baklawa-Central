@@ -20,6 +20,7 @@ export const DOCUMENT_STORAGE_BUCKETS = [
   "product-images",
   "final-invoices",
   "whatsapp_attachments",
+  "complaint-evidence",
 ] as const;
 
 export type DocumentStorageBucket = (typeof DOCUMENT_STORAGE_BUCKETS)[number];

@@ -14,6 +14,11 @@ export function canLinkComplaintReturn(role: string | null) {
   return role === "ADMIN" || role === "SUPER_ADMIN" || role === "SUPPORT_EXECUTIVE";
 }
 
+/** Same roles as Core's is_admin(), which guards the deletion request functions. */
+export function canManageAccountDeletion(role: string | null) {
+  return role === "ADMIN" || role === "SUPER_ADMIN";
+}
+
 export const isBridgeId = (value: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 
