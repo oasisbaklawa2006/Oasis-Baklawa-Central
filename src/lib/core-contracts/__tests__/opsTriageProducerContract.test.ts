@@ -48,6 +48,10 @@ describe("refreshTriageItems", () => {
   });
   it("does not report success on a malformed answer", async () => {
     expect(await refreshTriageItems(client({ opened: "3" }))).toEqual({ ok: false, failure: "unknown" });
+    for (const unowned of [3, [4], null, { SALES: "4" }]) {
+      const answer = { opened: 0, reopened: 0, resolved: 0, older_not_opened: 0, unowned };
+      expect(await refreshTriageItems(client(answer))).toEqual({ ok: false, failure: "unknown" });
+    }
     expect(await refreshTriageItems(client(null))).toEqual({ ok: false, failure: "unknown" });
   });
 });

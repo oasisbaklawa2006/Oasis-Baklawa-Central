@@ -88,8 +88,8 @@ function DeliveryForm({
   );
 }
 
-/** Lists dispatched orders without proof of delivery, so dispatch staff can record it. */
-export function DeliveryProofPanel() {
+/** Lists dispatched orders without proof of delivery, so dispatch staff can record it. A new `refreshKey` reloads it. */
+export function DeliveryProofPanel({ refreshKey = 0 }: { refreshKey?: number }) {
   const { user, role } = useAuth();
   const [orders, setOrders] = useState<OrderAwaitingDeliveryProof[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -107,7 +107,7 @@ export function DeliveryProofPanel() {
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, refreshKey]);
 
   const actorId = canRecordDispatchEvidence(role) ? user?.id : undefined;
 
@@ -153,7 +153,7 @@ export function DeliveryProofPanel() {
                     order={order}
                     actorId={actorId}
                     onRecorded={() => {
-                      setOpenOrderId(null);
+                      setOpenOrderId((open) => (open === order.orderId ? null : open));
                       void load();
                     }}
                   />

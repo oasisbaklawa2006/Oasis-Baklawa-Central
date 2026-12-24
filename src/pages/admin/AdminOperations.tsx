@@ -571,7 +571,7 @@ const AdminOperations = () => {
                   <select
                     value={taskType}
                     aria-label="Priority / Task Type"
-                    disabled={!!unconfirmedTask}
+                    disabled={isSubmitting || !!unconfirmedTask}
                     onChange={(e) => setTaskType(e.target.value)}
                     className="w-full p-2.5 rounded-lg border border-border bg-background text-sm font-semibold outline-none"
                   >
@@ -584,7 +584,7 @@ const AdminOperations = () => {
                   <select
                     value={taskProduct}
                     aria-label="Product"
-                    disabled={!!unconfirmedTask}
+                    disabled={isSubmitting || !!unconfirmedTask}
                     onChange={(e) => setTaskProduct(e.target.value)}
                     className="w-full p-2.5 rounded-lg border border-border bg-background text-sm outline-none"
                   >
@@ -604,7 +604,7 @@ const AdminOperations = () => {
                       min="1"
                       value={taskQty}
                       aria-label="Quantity"
-                      disabled={!!unconfirmedTask}
+                      disabled={isSubmitting || !!unconfirmedTask}
                       onChange={(e) => { setTaskQty(e.target.value === "" ? "" : Number(e.target.value)); }}
                       placeholder="0"
                       className="w-full p-2.5 rounded-lg border border-border bg-background text-sm outline-none"
@@ -615,7 +615,7 @@ const AdminOperations = () => {
                     <select
                       value={taskDept}
                       aria-label="Target Dept."
-                      disabled={!!unconfirmedTask}
+                      disabled={isSubmitting || !!unconfirmedTask}
                       onChange={(e) => setTaskDept(e.target.value)}
                       className="w-full p-2.5 rounded-lg border border-border bg-background text-sm outline-none"
                     >

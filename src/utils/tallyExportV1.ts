@@ -161,7 +161,8 @@ export async function fetchTallyBridgeV1ExportData(
     .from("dispatches")
     .select("id, dispatch_date, dispatch_number, is_partial, transporter_name, tracking_number")
     .eq("order_id", orderId)
-    .order("dispatch_date", { ascending: true, nullsFirst: false });
+    .order("dispatch_date", { ascending: true, nullsFirst: false })
+    .order("id", { ascending: true });
 
   if (dispErr) {
     return { ok: false, error: dispErr.message };
@@ -177,7 +178,8 @@ export async function fetchTallyBridgeV1ExportData(
   const { data: packingRows, error: packingError } = await client
     .from("packing_lists")
     .select("id, dispatch_id, product_id, order_item_id, packed_quantity")
-    .in("dispatch_id", dispatchIds);
+    .in("dispatch_id", dispatchIds)
+    .order("id", { ascending: true });
   if (packingError) {
     return { ok: false, error: packingError.message };
   }
@@ -279,6 +281,9 @@ function roundPaise(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100;
 }
 
+/** Adding decimal quantities such as 0.1 and 0.2 overshoots 0.3 by a hair; that is not over-packing. */
+const QUANTITY_TOLERANCE = 1e-6;
+
 interface PackedAmounts {
   taxable: number;
   tax: number;
@@ -301,7 +306,7 @@ function allocateInvoicedAmounts(
       const before = packedByItemId.get(line.order_item_id) ?? 0;
       const after = before + line.packed_quantity;
       packedByItemId.set(line.order_item_id, after);
-      if (after > invoiced.quantity) overPackedItemIds.add(line.order_item_id);
+      if (after - invoiced.quantity > QUANTITY_TOLERANCE) overPackedItemIds.add(line.order_item_id);
       const share = (amount: number) =>
         roundPaise(
           roundPaise((amount * after) / invoiced.quantity) - roundPaise((amount * before) / invoiced.quantity),

@@ -18,8 +18,8 @@ import { DispatchProofPanel } from "../DispatchProofPanel";
 const type = (label: RegExp, value: string) => {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 };
-const openAndFill = async () => {
-  render(<DispatchProofPanel />);
+const openAndFill = async (onRecorded?: () => void) => {
+  render(<DispatchProofPanel onRecorded={onRecorded} />);
   fireEvent.click(await screen.findByRole("button", { name: "Record dispatch" }));
   type(/^Transporter/, "VRL");
   type(/^LR, AWB/, "LR-9");
@@ -35,8 +35,9 @@ beforeEach(() => {
 });
 
 describe("DispatchProofPanel", () => {
-  it("needs the vehicle and driver by road, then saves", async () => {
-    await openAndFill();
+  it("needs the vehicle and driver by road, then saves and reports it", async () => {
+    const onRecorded = vi.fn();
+    await openAndFill(onRecorded);
     expect(save()).toBeDisabled();
     type(/^Vehicle/, "HR55 1234");
     type(/^Driver name/, "Ravi");
@@ -44,6 +45,7 @@ describe("DispatchProofPanel", () => {
     list.mockResolvedValue({ data: [], error: null });
     fireEvent.click(save());
     expect(await screen.findByText(/No cleared orders are waiting/)).toBeInTheDocument();
+    expect(onRecorded).toHaveBeenCalledTimes(1);
     expect(rpc).toHaveBeenCalledTimes(1);
     expect(rpc).toHaveBeenCalledWith("record_dispatch_proof_packet_v1", expect.objectContaining({
       p_order_id: "o1",

@@ -89,7 +89,10 @@ export async function refreshTriageItems(client: CoreRpcClient): Promise<TriageP
   if (error) return { ok: false, failure: classify(error) };
   const row = (data ?? {}) as Record<string, unknown>;
   const { opened, reopened, resolved, older_not_opened: older } = row;
-  const unowned = Object.values((row.unowned ?? { missing: null }) as Record<string, unknown>);
+  if (typeof row.unowned !== "object" || row.unowned === null || Array.isArray(row.unowned)) {
+    return { ok: false, failure: "unknown" };
+  }
+  const unowned = Object.values(row.unowned as Record<string, unknown>);
   if (!isCount(opened) || !isCount(reopened) || !isCount(resolved) || !isCount(older) || !unowned.every(isCount)) {
     return { ok: false, failure: "unknown" };
   }

@@ -199,6 +199,7 @@ export default function DispatchFinalizationBoard() {
   const [events, setEvents] = useState<OperationalEventRecord[]>([]);
   const [lineageLabels, setLineageLabels] = useState<string[]>([]);
   const [bundle, setBundle] = useState<DispatchFinalizationBundle | null>(null);
+  const [recordedDispatches, setRecordedDispatches] = useState(0);
   const [liveStatusByOrder, setLiveStatusByOrder] = useState<Record<string, string>>({});
 
   const boardState = useGovernanceBoardState(
@@ -389,9 +390,9 @@ export default function DispatchFinalizationBoard() {
         ))}
       </section>
 
-      <DispatchProofPanel />
+      <DispatchProofPanel onRecorded={() => { setRecordedDispatches((count) => count + 1); }} />
 
-      <DeliveryProofPanel />
+      <DeliveryProofPanel refreshKey={recordedDispatches} />
 
       {lineageLabels.length > 0 && timelineOrderId && (
         <Card>

@@ -138,7 +138,7 @@ function DispatchForm({
 }
 
 /** Lets dispatch staff record the gate exit themselves, since they can't open the Security Gate page. */
-export function DispatchProofPanel() {
+export function DispatchProofPanel({ onRecorded }: { onRecorded?: () => void }) {
   const { user, role } = useAuth();
   const [orders, setOrders] = useState<OrderAwaitingDispatchProof[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -198,8 +198,9 @@ export function DispatchProofPanel() {
                     order={order}
                     actorId={actorId}
                     onRecorded={() => {
-                      setOpenOrderId(null);
+                      setOpenOrderId((open) => (open === order.orderId ? null : open));
                       void load();
+                      onRecorded?.();
                     }}
                   />
                 ) : null}

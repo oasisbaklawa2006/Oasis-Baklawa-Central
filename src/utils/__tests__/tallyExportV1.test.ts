@@ -78,6 +78,18 @@ describe("buildTallyBridgeV1Csv", () => {
     expect(result.warnings.join(" ")).toContain("no issued final invoice line");
   });
 
+  it("does not mistake a decimal rounding remainder for over-packing", () => {
+    const data = exportData({
+      invoiceLinesByOrderItemId: new Map([
+        [ITEM_ID, { quantity: 0.3, uom: "kg", taxableValue: 300, taxAmount: 15, gstRate: 5 }],
+      ]),
+    });
+    data.dispatches[0].packingLines = [0.1, 0.2].map((packed_quantity, index) => ({
+      id: `pl-${index}`, product_id: PRODUCT_ID, order_item_id: ITEM_ID, packed_quantity,
+    }));
+    expect(build(data).csv.split("\r\n")).toHaveLength(3);
+  });
+
   it("refuses to export more units than were invoiced", () => {
     const data = exportData();
     data.dispatches[0].packingLines[0].packed_quantity = 11;

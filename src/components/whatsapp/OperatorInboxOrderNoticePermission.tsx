@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,16 +36,20 @@ export function OperatorInboxOrderNoticePermission({
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const savesByCase = useRef(new Map<string, number>());
 
   useEffect(() => {
     let cancelled = false;
+    // A read that started before a save can answer after it, with the old value.
+    const savesAtStart = savesByCase.current.get(caseId) ?? 0;
+    const isStale = () => cancelled || (savesByCase.current.get(caseId) ?? 0) !== savesAtStart;
     fetchOrderNoticePermission(supabase, caseId).then(
       (next) => {
-        if (!cancelled) setLoaded(next);
+        if (!isStale()) setLoaded(next);
       },
       (caught) => {
         console.warn("[OperatorInbox] order notice permission:", caught);
-        if (!cancelled) setLoaded(null);
+        if (!isStale()) setLoaded(null);
       },
     );
     return () => {
@@ -62,7 +66,10 @@ export function OperatorInboxOrderNoticePermission({
     setSaving(true);
     setError(null);
     try {
-      setLoaded(await recordOrderNoticePermission(supabase, { caseId, status, method, note }));
+      const saved = await recordOrderNoticePermission(supabase, { caseId, status, method, note });
+      savesByCase.current.set(caseId, (savesByCase.current.get(caseId) ?? 0) + 1);
+      // Another case may have been opened and loaded meanwhile: leave its permission on screen.
+      setLoaded((current) => (current && current.caseId !== caseId ? current : saved));
       setMethod("");
       setNote("");
     } catch (caught) {

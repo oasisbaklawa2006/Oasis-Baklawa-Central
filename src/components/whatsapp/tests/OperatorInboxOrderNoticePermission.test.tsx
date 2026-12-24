@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const rpc = vi.fn();
@@ -39,6 +39,21 @@ describe("OperatorInboxOrderNoticePermission", () => {
       p_note: "Owner agreed on call",
     });
     expect(screen.queryByRole("button", { name: "Customer agreed" })).toBeNull();
+  });
+
+  it("keeps a saved answer when an older read arrives late", async () => {
+    rpc.mockResolvedValueOnce(payload("OPTED_IN"));
+    const view = show();
+    await screen.findByRole("status");
+    let answerLate: (value: unknown) => void = () => {};
+    rpc.mockReturnValueOnce(new Promise((resolve) => { answerLate = resolve; }));
+    view.rerender(<OperatorInboxOrderNoticePermission caseId="case-1" refreshKey={1} canOptIn canOptOut />);
+    fill();
+    rpc.mockResolvedValueOnce(payload("OPTED_OUT"));
+    fireEvent.click(screen.getByRole("button", { name: "Customer said no" }));
+    expect(await screen.findByText(/does not want order updates/)).toBeInTheDocument();
+    await act(async () => { answerLate(payload("OPTED_IN")); await Promise.resolve(); });
+    expect(screen.getByRole("status")).toHaveTextContent("does not want order updates");
   });
 
   it("explains a refusal and keeps what was typed", async () => {

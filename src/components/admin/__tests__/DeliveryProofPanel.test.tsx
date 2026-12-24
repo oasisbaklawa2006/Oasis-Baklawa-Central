@@ -66,6 +66,31 @@ describe("DeliveryProofPanel", () => {
     });
   });
 
+  it("keeps another order's form open when an earlier save finishes", async () => {
+    const [first] = waiting.data;
+    list.mockResolvedValue({ data: [first, { ...first, order_id: "o2", orders: { order_number: "OB-102" } }], error: null });
+    let finish: (value: unknown) => void = () => {};
+    rpc.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    render(<DeliveryProofPanel />);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Record delivery" }))[0]);
+    fill();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm delivery" }));
+    fireEvent.click(screen.getByRole("button", { name: "Record delivery" }));
+    fill();
+    finish({ data: [{ delivery_proof_id: "p1", already_recorded: true }], error: null });
+    await waitFor(() => { expect(list).toHaveBeenCalledTimes(2); });
+    expect(screen.getByLabelText("Received by")).toHaveValue(" Asha, store manager ");
+  });
+
+  it("loads again when a dispatch has just been recorded", async () => {
+    list.mockResolvedValue({ data: [], error: null });
+    const view = render(<DeliveryProofPanel refreshKey={0} />);
+    await screen.findByText(/No dispatched orders are waiting/);
+    list.mockResolvedValue(waiting);
+    view.rerender(<DeliveryProofPanel refreshKey={1} />);
+    expect(await screen.findByText("Order OB-101")).toBeInTheDocument();
+  });
+
   it("asks for no notice when the same proof was already saved", async () => {
     rpc.mockResolvedValue({ data: [{ delivery_proof_id: "p1", already_recorded: true }], error: null });
     await open();

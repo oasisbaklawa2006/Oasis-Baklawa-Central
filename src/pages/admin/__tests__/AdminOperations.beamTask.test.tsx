@@ -72,13 +72,22 @@ describe("AdminOperations beam task", () => {
   it("resends an unconfirmed task unchanged, with the same key", async () => {
     h.db.client.rpc.mockResolvedValueOnce(lost).mockResolvedValueOnce(denied).mockResolvedValueOnce(saved);
     await beam();
-    await waitFor(() => expect(screen.getByLabelText("Quantity")).toBeDisabled());
+    await screen.findByRole("button", { name: "Send again" });
+    expect(screen.getByLabelText("Quantity")).toBeDisabled();
     send("Send again");
     await waitFor(() => expect(h.toast.error.mock.lastCall?.[0]).toContain("still not confirmed"));
     send("Send again");
     await waitFor(() => expect(h.toast.success).toHaveBeenCalled());
     expect(sent(1)).toEqual(sent(0));
     expect(sent(2)).toEqual(sent(0));
+  });
+
+  it("locks every field while the task is being sent", async () => {
+    h.db.client.rpc.mockReturnValue(new Promise(() => {}));
+    await beam();
+    for (const label of ["Priority / Task Type", "Product", "Quantity", "Target Dept."]) {
+      expect(screen.getByLabelText(label)).toBeDisabled();
+    }
   });
 
   it("asks for the missing details instead of doing nothing", async () => {
