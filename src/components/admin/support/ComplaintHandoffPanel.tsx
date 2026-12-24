@@ -9,6 +9,7 @@ import {
   isBridgeId,
   returnLinkError,
 } from "@/lib/support/complaintBridge";
+import ComplaintEvidence from "./ComplaintEvidence";
 import ComplaintFinanceResolution from "./ComplaintFinanceResolution";
 
 interface Props {
@@ -85,6 +86,7 @@ export default function ComplaintHandoffPanel({ ticketId, actorId, role, queueAc
           ) : "No Finance adjustment recorded"}</dd>
         </div>
       </dl>
+      <ComplaintEvidence complaintId={facts.complaint_id} actorId={actorId} />
       {handoff.isError && (
         <div className="space-y-2">
           <p role="alert">Could not refresh the handoff. Displayed facts are from the previous read.</p>

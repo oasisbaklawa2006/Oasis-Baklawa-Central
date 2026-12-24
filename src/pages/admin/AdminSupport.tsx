@@ -5,9 +5,10 @@ import { Loader2, CheckCircle2, Clock, User, Star, ChevronDown, ChevronUp, Refre
 import { useAuth } from "@/hooks/useAuth";
 import { Navigate } from "react-router-dom";
 import ComplaintHandoffPanel from "@/components/admin/support/ComplaintHandoffPanel";
+import AccountDeletionRequests from "@/components/admin/support/AccountDeletionRequests";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { canLinkComplaintReturn, canResolveCommercialComplaint, isBridgeId } from "@/lib/support/complaintBridge";
+import { canLinkComplaintReturn, canManageAccountDeletion, canResolveCommercialComplaint, isBridgeId } from "@/lib/support/complaintBridge";
 import { Badge } from "@/components/ui/badge";
 import { computeSupportTicketSlaState, isSupportTicketActive, isSupportTicketSlaBreached } from "@/lib/support/supportTicketPolicy";
 
@@ -81,7 +82,7 @@ const AdminSupport = () => {
   const [staff, setStaff] = useState<StaffUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [resolving, setResolving] = useState<string | null>(null);
-  const [tab, setTab] = useState<"active" | "resolved" | "offenders">("active");
+  const [tab, setTab] = useState<"active" | "resolved" | "offenders" | "deletions">("active");
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const fetchAll = useCallback(async () => {
@@ -175,6 +176,7 @@ const AdminSupport = () => {
     { key: "active" as const, label: `Active (${activeTickets.length})` },
     { key: "resolved" as const, label: `Closed tickets (${resolvedTickets.length})` },
     { key: "offenders" as const, label: `Top Offenders (${offenders.length})` },
+    ...(canManageAccountDeletion(role) ? [{ key: "deletions" as const, label: "Deletion requests" }] : []),
   ];
 
   const renderTicketRow = (t: Ticket) => {
@@ -368,6 +370,8 @@ const AdminSupport = () => {
             )}
         </div>
       )}
+
+      {tab === "deletions" && user && canManageAccountDeletion(role) && <AccountDeletionRequests actorId={user.id} />}
     </div>
   );
 };
