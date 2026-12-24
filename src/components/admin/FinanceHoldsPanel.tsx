@@ -26,26 +26,24 @@ interface HoldRow extends FinanceHold {
 }
 
 /** Every hold and everything that settles one, page by page: an old hold must not drop out behind newer records. */
-async function loadHoldEvents() {
-  const read = (from: number) =>
-    supabase
-      .from("finance_control_events")
-      .select("id, order_id, control_kind, decision, amount, reason, actor_id, prior_event_id, created_at")
-      .in("control_kind", ["HOLD", "RELEASE", "REVERSAL", "SECOND_APPROVAL"])
-      .order("created_at", { ascending: false })
-      .order("id")
-      .range(from, from + PAGE - 1);
-  const rows: NonNullable<Awaited<ReturnType<typeof read>>["data"]> = [];
-  try {
-    for (let from = 0; ; from += PAGE) {
-      const { data, error } = await read(from);
-      if (error) throw error;
-      rows.push(...data);
-      if (data.length < PAGE) return rows;
-    }
-  } catch {
-    throw new Error("Finance holds could not be read. Try again.");
-  }
+function readHoldEvents(from: number) {
+  return supabase
+    .from("finance_control_events")
+    .select("id, order_id, control_kind, decision, amount, reason, actor_id, prior_event_id, created_at")
+    .in("control_kind", ["HOLD", "RELEASE", "REVERSAL", "SECOND_APPROVAL"])
+    .order("created_at", { ascending: false })
+    .order("id")
+    .range(from, from + PAGE - 1);
+}
+
+type HoldEvent = NonNullable<Awaited<ReturnType<typeof readHoldEvents>>["data"]>[number];
+
+function loadHoldEvents(from = 0, earlier: HoldEvent[] = []): PromiseLike<HoldEvent[]> {
+  return readHoldEvents(from).then(({ data, error }) => {
+    if (error) throw new Error("Finance holds could not be read. Try again.");
+    const rows = [...earlier, ...data];
+    return data.length < PAGE ? rows : loadHoldEvents(from + PAGE, rows);
+  });
 }
 
 async function loadHolds(): Promise<HoldRow[]> {
