@@ -157,7 +157,8 @@ enum class TvDepartment(val code: String, val routePath: String, val displayName
     FUSION_SWEETS("FUSION_SWEETS", "/tv/fusion", "Fusion Sweets"),
     SEASONED_NUTS_MIXES("SEASONED_NUTS_MIXES", "/tv/nuts", "Seasoned Nuts & Mixes"),
     BAKERY("BAKERY", "/tv/bakery", "Bakery"),
-    RGS("RGS", "/tv/rgs", "Ready Goods Store");
+    RGS("RGS", "/tv/rgs", "Ready Goods Store"),
+    PACKING_ASSEMBLY("PACKING_ASSEMBLY", "/tv/packing", "Packing & Assembly");
 
     companion object {
         fun fromCode(code: String?): TvDepartment? = entries.firstOrNull { it.code == code?.trim()?.uppercase() }

@@ -56,6 +56,7 @@ Maps to surface key via `DisplaySurfaceRegistry` legacy codes.
 | `bakery` | `/tv/bakery` | Central | Yes |
 | `ready-goods` | `/tv/rgs` | Central | Yes |
 | `third-party` | `/tv/3pgs` | Central | Yes |
+| `packing` | `/tv/packing` | Central | Yes |
 | `assembly` | `/admin/assembly-tv` | Central | **Preview only** |
 | `dispatch-central` | `/admin/dispatch-tv` | Central | **Preview only** |
 | `trace-gate` | `/tv/gate` | Trace | Yes (Trace software) |

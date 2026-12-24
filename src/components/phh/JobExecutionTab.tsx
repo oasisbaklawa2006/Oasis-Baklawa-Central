@@ -22,6 +22,8 @@ type OpenIssue = {
   created_at: string;
 };
 
+const STAGE_LABEL_BY_KEY = new Map(Object.entries(STAGE_LABELS));
+
 interface Props {
   jobs: ProductionJob[];
   userId: string | undefined;
@@ -254,8 +256,8 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
     return (
       <div className="text-center py-16">
         <Play size={48} className="mx-auto text-slate-300 mb-3" />
-        <p className="text-slate-400 font-bold uppercase tracking-widest text-sm">No Active Jobs</p>
-        <p className="text-xs text-slate-400 mt-1">Accept jobs from the Intake tab first</p>
+        <p className="text-[#6B6358] font-bold uppercase  text-sm">No Active Jobs</p>
+        <p className="text-xs text-[#6B6358] mt-1">Accept jobs from the Intake tab first</p>
       </div>
     );
   }
@@ -268,14 +270,14 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
     return (
       <div className="space-y-4">
         {/* Back */}
-        <button onClick={() => setSelectedJob(null)} className="text-sm font-bold text-slate-500 flex items-center gap-1">
+        <button onClick={() => { setSelectedJob(null); }} className="text-sm font-bold text-[#6B6358] flex items-center gap-1">
           ← Back to Active Jobs
         </button>
 
         {/* Job Header */}
         <div className={`bg-white rounded-2xl border-2 ${pri.border} p-4`}>
           <div className="flex gap-3 items-start">
-            <div className="w-16 h-16 bg-slate-100 rounded-xl flex-shrink-0 flex items-center justify-center overflow-hidden">
+            <div className="w-16 h-16 bg-[#F1EDE3] rounded-xl flex-shrink-0 flex items-center justify-center overflow-hidden">
               {selectedJob.product?.image_url ? (
                 <img src={selectedJob.product.image_url} alt="" className="w-full h-full object-cover" />
               ) : (
@@ -283,29 +285,33 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
               )}
             </div>
             <div>
-              <h3 className="font-black text-lg text-slate-900">{selectedJob.product?.name}</h3>
-              <p className="text-xs text-slate-500 font-bold">Batch: {selectedJob.batch_number || "—"} • Qty: {selectedJob.assigned_qty}</p>
-              <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded mt-1 inline-block ${pri.bg} ${pri.text}`}>{pri.label}</span>
+              <h3 className="font-semibold text-lg text-[#1C1915]">{selectedJob.product?.name}</h3>
+              <span className={`text-xs font-semibold uppercase px-3 py-1 rounded-full mt-1 inline-block ${pri.bg} ${pri.text}`}>{pri.label}</span>
             </div>
           </div>
+          <dl className="mt-4 grid grid-cols-3 gap-3">
+            {([["Assigned", String(selectedJob.assigned_qty)], ["Batch", selectedJob.batch_number || "None yet"], ["Stage", STAGE_LABELS[selectedJob.stage] ?? selectedJob.stage]] as const).map(([label, value]) => (
+              <div key={label} className="min-w-0"><dt className="text-sm text-[#6B6358]">{label}</dt><dd className="truncate text-lg font-semibold">{value}</dd></div>
+            ))}
+          </dl>
         </div>
 
         {/* Stage Progress */}
-        <div className="bg-white rounded-2xl p-4 border border-slate-200">
-          <p className="text-[10px] font-black uppercase tracking-widest text-slate-500 mb-3">Production Stage</p>
+        <div className="bg-white rounded-2xl p-4 border border-[#E3DCCB]">
+          <p className="text-xs font-semibold uppercase  text-[#6B6358] mb-3">Production Stage</p>
           <div className="flex items-center gap-1">
             {STAGE_ORDER.map((s, i) => (
               <div key={s} className="flex-1 flex flex-col items-center">
-                <div className={`w-full h-2 rounded-full ${i <= stageIdx ? "bg-emerald-500" : "bg-slate-200"}`} />
-                <span className={`text-[9px] font-bold mt-1 ${i <= stageIdx ? "text-emerald-600" : "text-slate-400"}`}>{STAGE_LABELS[s]}</span>
+                <div className={`w-full h-2 rounded-full ${i <= stageIdx ? "bg-emerald-500" : "bg-[#E3DCCB]"}`} />
+                <span className={`text-xs font-medium mt-1 ${i <= stageIdx ? "text-emerald-600" : "text-[#6B6358]"}`}>{STAGE_LABEL_BY_KEY.get(s) ?? s}</span>
               </div>
             ))}
           </div>
           {stageIdx < STAGE_ORDER.length - 1 && selectedJob.status === "in_production" && (
             <button
-              onClick={() => handleAdvanceStage(selectedJob)}
+              onClick={() => { void handleAdvanceStage(selectedJob); }}
               disabled={!!acting}
-              className="w-full mt-3 py-2.5 rounded-xl bg-slate-900 text-white font-bold text-xs uppercase tracking-widest active:scale-95 flex items-center justify-center gap-1"
+              className="w-full mt-3 py-2.5 rounded-xl bg-[#1B1915] text-white font-bold text-xs uppercase  active:scale-95 flex items-center justify-center gap-1"
             >
               Advance to {STAGE_LABELS[STAGE_ORDER[stageIdx + 1]]} <ChevronRight size={14} />
             </button>
@@ -315,9 +321,9 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
         {/* Start / Pause / Resume */}
         {selectedJob.status === "accepted" && (
           <button
-            onClick={() => handleStart(selectedJob)}
+            onClick={() => { void handleStart(selectedJob); }}
             disabled={!!acting}
-            className="w-full py-4 rounded-2xl bg-blue-600 text-white font-black text-sm uppercase tracking-widest active:scale-95 flex items-center justify-center gap-2"
+            className="w-full py-4 rounded-2xl bg-blue-600 text-white font-semibold text-sm uppercase  active:scale-95 flex items-center justify-center gap-2"
           >
             {acting ? <Loader2 size={16} className="animate-spin" /> : <><Play size={16} /> Start Production</>}
           </button>
@@ -327,7 +333,7 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
           <button
             onClick={() => { setShowPauseModal(true); }}
             disabled={!!acting}
-            className="w-full py-3 rounded-xl bg-amber-500 text-white font-black text-xs uppercase tracking-widest active:scale-95 flex items-center justify-center gap-2"
+            className="w-full py-3 rounded-xl bg-[#FFEEC7] text-[#7A4B00] font-semibold text-xs uppercase  active:scale-95 flex items-center justify-center gap-2"
           >
             <Pause size={14} /> Pause Production
           </button>
@@ -335,9 +341,9 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
 
         {selectedJob.status === "paused" && (
           <button
-            onClick={() => handleResume(selectedJob)}
+            onClick={() => { void handleResume(selectedJob); }}
             disabled={!!acting}
-            className="w-full py-3 rounded-xl bg-emerald-600 text-white font-black text-xs uppercase tracking-widest active:scale-95 flex items-center justify-center gap-2"
+            className="w-full py-3 rounded-xl bg-emerald-600 text-white font-semibold text-xs uppercase  active:scale-95 flex items-center justify-center gap-2"
           >
             {acting ? <Loader2 size={14} className="animate-spin" /> : <><RotateCcw size={14} /> Resume Production</>}
           </button>
@@ -345,49 +351,49 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
 
         {/* Data Entry for completion */}
         {(selectedJob.status === "in_production" || selectedJob.status === "paused") && (
-          <div className="bg-white rounded-2xl p-4 border border-slate-200 space-y-3">
-            <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Completion Data</p>
+          <div className="bg-white rounded-2xl p-4 border border-[#E3DCCB] space-y-3">
+            <p className="text-xs font-semibold uppercase  text-[#6B6358]">Completion Data</p>
             <div>
-              <label className="text-[11px] font-bold text-slate-500 uppercase">Produced Qty</label>
-              <input type="number" value={producedQty} onChange={(e) => setProducedQty(e.target.value)} placeholder="0"
-                className="w-full border border-slate-200 rounded-xl p-3 text-lg font-black outline-none focus:border-emerald-500 mt-1" />
+              <label className="text-xs font-bold text-[#6B6358] uppercase">Produced Qty</label>
+              <input type="number" value={producedQty} onChange={(e) => { setProducedQty(e.target.value); }} placeholder="0"
+                className="w-full border border-[#E3DCCB] rounded-xl p-3 text-lg font-semibold outline-none focus:border-emerald-500 mt-1" />
             </div>
             <div>
-              <label className="text-[11px] font-bold text-slate-500 uppercase">Wasted Qty</label>
-              <input type="number" value={wastedQty} onChange={(e) => setWastedQty(e.target.value)} placeholder="0"
-                className="w-full border border-slate-200 rounded-xl p-3 text-lg font-black outline-none focus:border-red-400 mt-1" />
+              <label className="text-xs font-bold text-[#6B6358] uppercase">Wasted Qty</label>
+              <input type="number" value={wastedQty} onChange={(e) => { setWastedQty(e.target.value); }} placeholder="0"
+                className="w-full border border-[#E3DCCB] rounded-xl p-3 text-lg font-semibold outline-none focus:border-red-400 mt-1" />
             </div>
             <div>
-              <label className="text-[11px] font-bold text-slate-500 uppercase">Net Weight / Unit (kg)</label>
-              <input type="number" step="0.01" value={netWeight} onChange={(e) => setNetWeight(e.target.value)} placeholder="0.00"
-                className="w-full border border-slate-200 rounded-xl p-3 text-lg font-black outline-none focus:border-blue-400 mt-1" />
+              <label className="text-xs font-bold text-[#6B6358] uppercase">Net Weight / Unit (kg)</label>
+              <input type="number" step="0.01" value={netWeight} onChange={(e) => { setNetWeight(e.target.value); }} placeholder="0.00"
+                className="w-full border border-[#E3DCCB] rounded-xl p-3 text-lg font-semibold outline-none focus:border-blue-400 mt-1" />
             </div>
             {executionFields.length > 0 && (
-              <div className="space-y-2 rounded-xl bg-slate-50 p-3">
-                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">{departmentLabel} details</p>
+              <div className="space-y-2 rounded-xl bg-[#F7F5EF] p-3">
+                <p className="text-xs font-semibold uppercase  text-[#6B6358]">{departmentLabel} details</p>
                 {executionFields.map((field) => (
                   <div key={field.key}>
-                    <label className="text-[11px] font-bold text-slate-500 uppercase">{field.label}</label>
+                    <label className="text-xs font-bold text-[#6B6358] uppercase">{field.label}</label>
                     <input
                       type={field.type}
                       value={executionMetadata[field.key] ?? ""}
                       placeholder={field.placeholder}
-                      onChange={(e) => setExecutionMetadata((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                      className="w-full border border-slate-200 rounded-lg p-2 text-sm outline-none focus:border-emerald-500 mt-1"
+                      onChange={(e) => { setExecutionMetadata((prev) => ({ ...prev, [field.key]: e.target.value })); }}
+                      className="w-full border border-[#E3DCCB] rounded-lg p-2 text-sm outline-none focus:border-emerald-500 mt-1"
                     />
                   </div>
                 ))}
               </div>
             )}
             {producedQty && (
-              <p className="text-xs font-bold text-slate-500">
+              <p className="text-xs font-bold text-[#6B6358]">
                 Validation: {parseFloat(producedQty || "0") + parseFloat(wastedQty || "0")} / {selectedJob.assigned_qty} assigned
               </p>
             )}
             <button
-              onClick={() => handleComplete(selectedJob)}
+              onClick={() => { void handleComplete(selectedJob); }}
               disabled={!!acting}
-              className="w-full py-4 rounded-2xl bg-emerald-700 text-white font-black text-sm uppercase tracking-widest active:scale-95 flex items-center justify-center gap-2 shadow-lg"
+              className="w-full py-4 rounded-2xl bg-emerald-700 text-white font-semibold text-sm uppercase  active:scale-95 flex items-center justify-center gap-2 shadow-lg"
             >
               {acting ? <Loader2 size={16} className="animate-spin" /> : <><Lock size={16} /> Production Completed → Transfer to RGS</>}
             </button>
@@ -397,21 +403,21 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
         {/* Open Issues for this job */}
         {openIssues.length > 0 && (
           <div className="bg-white rounded-2xl p-4 border border-red-200 space-y-3">
-            <p className="text-[10px] font-black uppercase tracking-widest text-red-500">Open issues on this job</p>
+            <p className="text-xs font-semibold uppercase  text-red-500">Open issues on this job</p>
             {openIssues.map((issue) => (
-              <div key={issue.id} className="rounded-xl border border-slate-200 p-3 space-y-2">
-                <p className="text-xs font-bold uppercase text-slate-500">{issue.issue_type}</p>
-                <p className="text-sm text-slate-700">{issue.comment}</p>
+              <div key={issue.id} className="rounded-xl border border-[#E3DCCB] p-3 space-y-2">
+                <p className="text-xs font-bold uppercase text-[#6B6358]">{issue.issue_type}</p>
+                <p className="text-sm text-[#3A352D]">{issue.comment}</p>
                 <textarea
                   value={resolutionNotesById[issue.id] ?? ""}
-                  onChange={(e) => setResolutionNotesById((prev) => ({ ...prev, [issue.id]: e.target.value }))}
+                  onChange={(e) => { setResolutionNotesById((prev) => ({ ...prev, [issue.id]: e.target.value })); }}
                   placeholder="Resolution notes (what fixed it)..."
-                  className="w-full border border-slate-200 rounded-lg p-2 text-sm min-h-[60px] outline-none focus:border-emerald-500"
+                  className="w-full border border-[#E3DCCB] rounded-lg p-2 text-sm min-h-[60px] outline-none focus:border-emerald-500"
                 />
                 <button
-                  onClick={() => handleResolveIssue(issue)}
+                  onClick={() => { void handleResolveIssue(issue); }}
                   disabled={!!acting}
-                  className="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-black text-xs uppercase tracking-widest active:scale-95 flex items-center justify-center gap-1"
+                  className="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-xs uppercase  active:scale-95 flex items-center justify-center gap-1"
                 >
                   {acting === issue.id ? <Loader2 size={14} className="animate-spin" /> : <><CheckCircle2 size={14} /> Mark Resolved</>}
                 </button>
@@ -422,9 +428,9 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
 
         {/* Report Issue */}
         <button
-          onClick={() => setShowIssueModal(true)}
+          onClick={() => { setShowIssueModal(true); }}
           disabled={!!acting}
-          className="w-full py-3 rounded-xl bg-red-50 text-red-600 font-black text-xs uppercase tracking-widest border border-red-200 active:scale-95 flex items-center justify-center gap-2"
+          className="w-full py-3 rounded-xl bg-red-50 text-red-600 font-semibold text-xs uppercase  border border-red-200 active:scale-95 flex items-center justify-center gap-2"
         >
           <AlertTriangle size={14} /> Report Issue
         </button>
@@ -434,23 +440,23 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
           {showPauseModal && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
               <motion.div initial={{ scale: 0.9 }} animate={{ scale: 1 }} exit={{ scale: 0.9 }} className="bg-white rounded-2xl w-full max-w-sm p-5 space-y-4">
-                <h3 className="font-black text-lg">Pause Reason</h3>
+                <h3 className="font-semibold text-lg">Pause Reason</h3>
                 <div className="flex flex-col gap-2">
                   {[
                     { val: "machine_breakdown", label: "🔧 Machine Breakdown" },
                     { val: "material_shortage", label: "📦 Material Shortage" },
                     { val: "other", label: "📝 Other" },
                   ].map((r) => (
-                    <button key={r.val} onClick={() => setPauseReason(r.val)}
-                      className={`py-3 px-4 rounded-xl text-sm font-bold text-left border-2 ${pauseReason === r.val ? "border-amber-500 bg-amber-50" : "border-slate-200"}`}>
+                    <button key={r.val} onClick={() => { setPauseReason(r.val); }}
+                      className={`py-3 px-4 rounded-xl text-sm font-bold text-left border-2 ${pauseReason === r.val ? "border-amber-500 bg-amber-50" : "border-[#E3DCCB]"}`}>
                       {r.label}
                     </button>
                   ))}
                 </div>
-                <textarea value={pauseComment} onChange={(e) => setPauseComment(e.target.value)} placeholder="Additional notes..." className="w-full border border-slate-200 rounded-xl p-3 text-sm min-h-[80px] outline-none" />
+                <textarea value={pauseComment} onChange={(e) => { setPauseComment(e.target.value); }} placeholder="Additional notes..." className="w-full border border-[#E3DCCB] rounded-xl p-3 text-sm min-h-[80px] outline-none" />
                 <div className="flex gap-2">
-                  <button onClick={() => setShowPauseModal(false)} className="flex-1 py-3 rounded-xl bg-slate-100 font-bold text-sm">Cancel</button>
-                  <button onClick={handlePause} disabled={!pauseReason || !!acting} className="flex-1 py-3 rounded-xl bg-amber-500 text-white font-black text-sm active:scale-95">Confirm Pause</button>
+                  <button onClick={() => { setShowPauseModal(false); }} className="flex-1 py-3 rounded-xl bg-[#F1EDE3] font-bold text-sm">Cancel</button>
+                  <button onClick={() => { void handlePause(); }} disabled={!pauseReason || !!acting} className="flex-1 py-3 rounded-xl bg-[#FFEEC7] text-[#7A4B00] font-semibold text-sm active:scale-95">Confirm Pause</button>
                 </div>
               </motion.div>
             </motion.div>
@@ -462,19 +468,19 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
           {showIssueModal && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
               <motion.div initial={{ scale: 0.9 }} animate={{ scale: 1 }} exit={{ scale: 0.9 }} className="bg-white rounded-2xl w-full max-w-sm p-5 space-y-4">
-                <h3 className="font-black text-lg text-red-600">Report Issue</h3>
+                <h3 className="font-semibold text-lg text-red-600">Report Issue</h3>
                 <div className="flex gap-2">
                   {["material", "machine", "delay"].map((t) => (
-                    <button key={t} onClick={() => setIssueType(t)}
-                      className={`flex-1 py-2.5 rounded-xl text-xs font-black uppercase border-2 ${issueType === t ? "border-red-500 bg-red-50 text-red-600" : "border-slate-200 text-slate-500"}`}>
+                    <button key={t} onClick={() => { setIssueType(t); }}
+                      className={`flex-1 py-2.5 rounded-xl text-xs font-semibold uppercase border-2 ${issueType === t ? "border-red-500 bg-red-50 text-red-600" : "border-[#E3DCCB] text-[#6B6358]"}`}>
                       {t}
                     </button>
                   ))}
                 </div>
-                <textarea value={issueComment} onChange={(e) => setIssueComment(e.target.value)} placeholder="Describe the issue..." className="w-full border border-slate-200 rounded-xl p-3 text-sm min-h-[100px] outline-none" />
+                <textarea value={issueComment} onChange={(e) => { setIssueComment(e.target.value); }} placeholder="Describe the issue..." className="w-full border border-[#E3DCCB] rounded-xl p-3 text-sm min-h-[100px] outline-none" />
                 <div className="flex gap-2">
-                  <button onClick={() => setShowIssueModal(false)} className="flex-1 py-3 rounded-xl bg-slate-100 font-bold text-sm">Cancel</button>
-                  <button onClick={handleReportIssue} disabled={!!acting} className="flex-1 py-3 rounded-xl bg-red-600 text-white font-black text-sm active:scale-95 flex items-center justify-center gap-1">
+                  <button onClick={() => { setShowIssueModal(false); }} className="flex-1 py-3 rounded-xl bg-[#F1EDE3] font-bold text-sm">Cancel</button>
+                  <button onClick={() => { void handleReportIssue(); }} disabled={!!acting} className="flex-1 py-3 rounded-xl bg-red-600 text-white font-semibold text-sm active:scale-95 flex items-center justify-center gap-1">
                     {acting ? <Loader2 size={14} className="animate-spin" /> : "Submit Issue"}
                   </button>
                 </div>
@@ -499,11 +505,14 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
             key={job.id}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            onClick={() => setSelectedJob(job)}
+            onClick={() => { setSelectedJob(job); }}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelectedJob(job); } }}
             className={`bg-white rounded-2xl border-l-[6px] ${pri.border} p-4 shadow-sm active:scale-[0.98] transition-transform cursor-pointer`}
           >
             <div className="flex gap-3 items-center">
-              <div className="w-14 h-14 bg-slate-100 rounded-xl flex-shrink-0 flex items-center justify-center overflow-hidden">
+              <div className="w-14 h-14 bg-[#F1EDE3] rounded-xl flex-shrink-0 flex items-center justify-center overflow-hidden">
                 {job.product?.image_url ? (
                   <img src={job.product.image_url} alt="" className="w-full h-full object-cover" />
                 ) : (
@@ -511,22 +520,22 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
                 )}
               </div>
               <div className="flex-1 min-w-0">
-                <h4 className="font-black text-slate-900 text-sm truncate">{job.product?.name}</h4>
-                <p className="text-[10px] text-slate-500 font-bold">Batch: {job.batch_number || "—"} • Qty: {job.assigned_qty}</p>
+                <h4 className="font-semibold text-[#1C1915] text-sm truncate">{job.product?.name}</h4>
+                <p className="text-xs text-[#6B6358] font-bold">Batch: {job.batch_number || "—"} • Qty: {job.assigned_qty}</p>
                 <div className="flex items-center gap-2 mt-1.5">
-                  <div className="flex-1 h-1.5 bg-slate-100 rounded-full">
+                  <div className="flex-1 h-1.5 bg-[#F1EDE3] rounded-full">
                     <div className="h-full bg-emerald-500 rounded-full transition-all" style={{ width: `${stagePercent}%` }} />
                   </div>
-                  <span className="text-[9px] font-black text-slate-500 uppercase">{STAGE_LABELS[job.stage]}</span>
+                  <span className="text-xs font-semibold text-[#6B6358] uppercase">{STAGE_LABELS[job.stage]}</span>
                 </div>
               </div>
               <div className="flex flex-col items-center gap-1">
-                <span className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded ${
-                  job.status === "paused" ? "bg-amber-100 text-amber-600" : "bg-blue-100 text-blue-600"
+                <span className={`text-xs font-semibold uppercase px-1.5 py-0.5 rounded ${
+                  job.status === "paused" ? "bg-amber-100 text-amber-800" : "bg-blue-100 text-blue-600"
                 }`}>
                   {job.status === "paused" ? "⏸ PAUSED" : job.status === "accepted" ? "READY" : "▶ ACTIVE"}
                 </span>
-                <ChevronRight size={16} className="text-slate-400" />
+                <ChevronRight size={16} className="text-[#6B6358]" />
               </div>
             </div>
           </motion.div>

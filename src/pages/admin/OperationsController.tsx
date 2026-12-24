@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { Loader2, ClipboardList, Play, Camera, AlertTriangle, Zap, ClipboardCheck } from "lucide-react";
+import { Loader2, ClipboardList, Play, Camera, Zap, ClipboardCheck } from "lucide-react";
 import TopNavBar from "@/components/TopNavBar";
 import { normalizeRole } from "@/lib/auth-routing";
 import JobIntakeTab from "@/components/phh/JobIntakeTab";
@@ -130,12 +130,13 @@ const OperationsController = () => {
     setUrgentCount(0);
     setLastGoodAt(null);
     setLoading(true);
-    fetchJobs();
-    const interval = setInterval(fetchJobs, 15000);
-    return () => clearInterval(interval);
+    void fetchJobs();
+    const interval = setInterval(() => { void fetchJobs(); }, 15000);
+    return () => { clearInterval(interval); };
   }, [fetchJobs, myDepartment]);
 
   const pendingCount = jobs.filter((j) => j.status === "pending").length;
+  const urgentJobs = jobs.filter((j) => j.priority === "urgent" || j.priority === "red");
   const activeCount = jobs.filter((j) => ["accepted", "in_production", "paused"].includes(j.status)).length;
 
   if (loading) {
@@ -147,18 +148,18 @@ const OperationsController = () => {
   }
 
   const TABS = [
-    { key: "intake" as const, label: "Intake", icon: ClipboardList, badge: pendingCount },
-    { key: "execution" as const, label: "Execute", icon: Play, badge: activeCount },
-    { key: "quick_entry" as const, label: "Quick Log", icon: Camera, badge: 0 },
-    { key: "day_end" as const, label: "Day End", icon: ClipboardCheck, badge: 0 },
+    { key: "intake" as const, label: "Queue", icon: ClipboardList, badge: pendingCount },
+    { key: "execution" as const, label: "Active", icon: Play, badge: activeCount },
+    { key: "quick_entry" as const, label: "Quick", icon: Camera, badge: 0 },
+    { key: "day_end" as const, label: "Day end", icon: ClipboardCheck, badge: 0 },
   ];
 
   return (
-    <div className="appverse-shell bg-ops-parchment min-h-screen pb-safe font-ui" data-testid="macro-production-execution-surface">
+    <div className="appverse-shell bg-[#F7F5EF] min-h-screen pb-safe font-ui" data-testid="macro-production-execution-surface">
       <TopNavBar />
 
       {loadError && (
-        <div className="mx-4 mt-20 rounded-lg border border-ops-copperwood/40 bg-ops-error-bg px-4 py-3 text-sm text-ops-error-ink">
+        <div className="mx-4 mb-0 mt-20 rounded-lg border border-ops-copperwood/40 bg-ops-error-bg px-4 py-3 text-sm text-ops-error-ink">
           <p className="font-medium">Production queue unavailable</p>
           <p className="mt-1 text-xs">{loadError}</p>
           {lastGoodAt ? (
@@ -176,78 +177,64 @@ const OperationsController = () => {
         </div>
       )}
 
-      {/* Urgent Flash Banner */}
-      {urgentCount > 0 && (
-        <div className="bg-ops-copperwood text-ops-espresso px-4 py-2.5 flex items-center gap-2 animate-pulse sticky top-16 z-20" style={{ animationDuration: "1.5s" }}>
-          <Zap size={16} />
-          <span className="text-xs font-semibold uppercase tracking-wider font-ui">
-            {urgentCount} URGENT/RED job{urgentCount > 1 ? "s" : ""} awaiting action
-          </span>
-          <AlertTriangle size={16} className="ml-auto" />
-        </div>
-      )}
-
-      {/* Header */}
-      <div className="bg-ops-espresso text-ops-inverse pt-24 pb-4 px-4 sticky top-0 z-10 shadow-md">
-        <div className="flex justify-between items-end mb-4">
-          <div>
-            <h1 className="font-ui text-2xl font-semibold tracking-wider uppercase">PHH Engine</h1>
-            <p className="text-xs text-ops-champagne font-semibold tracking-widest mt-1">Production Handheld • {deptLabel}</p>
+      <header className="bg-[#1B1915] px-4 pb-4 pt-20 text-white">
+        <div className="mx-auto flex max-w-3xl items-end justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold uppercase text-[#E3BC6A]">{deptLabel}</p>
+            <h1 className="text-[26px] font-bold leading-tight" style={{ fontFamily: "inherit" }}>Production Handheld</h1>
+            <p className="mt-1 text-sm text-[#CFC8BB]">{lastGoodAt ? `Updated ${lastGoodAt.toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" })}` : "Waiting for data"}</p>
           </div>
-
-          <div className="flex flex-col items-end">
-            <span className="text-[9px] font-semibold text-ops-champagne uppercase tracking-widest mb-1">Department</span>
-            {roleDepartment ? (
-              <span className="text-xs font-semibold text-ops-gold-highlight bg-ops-inverse/10 px-3 py-2 rounded-lg">{deptLabel}</span>
-            ) : (
+          <div className="flex shrink-0 flex-col items-end gap-2">
+            <span className={`rounded-full px-3 py-1 text-xs font-semibold ${loadError ? "bg-[#5C1219] text-[#FFB7BC]" : "bg-[#1C4A31] text-[#A8E6C3]"}`}>{loadError ? "NOT UPDATING" : "LIVE"}</span>
+            {!roleDepartment && (
               <select
+                aria-label="Department"
                 value={myDepartment}
-                onChange={(e) => setMyDepartment(e.target.value)}
-                className="bg-ops-inverse/10 border border-ops-inverse/20 text-ops-inverse text-xs font-semibold py-2 px-3 rounded-lg outline-none"
+                onChange={(e) => { setMyDepartment(e.target.value); }}
+                className="min-h-11 max-w-[150px] rounded-lg border border-white/30 bg-[#353024] px-2 text-sm font-semibold text-white"
               >
                 {DEPARTMENTS.map((d) => (
-                  <option key={d.value} value={d.value} className="text-black">{d.label}</option>
+                  <option key={d.value} value={d.value}>{d.label}</option>
                 ))}
               </select>
             )}
           </div>
         </div>
+      </header>
 
-        {/* Tab bar */}
-        <div className="flex gap-1 bg-ops-secondary-ink p-1 rounded-xl">
+      <nav aria-label="Handheld sections" className="sticky top-14 z-10 border-b border-[#E3DCCB] bg-[#F7F5EF] px-3 py-2">
+        <div className="mx-auto grid max-w-3xl grid-cols-4 gap-1">
           {TABS.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.key;
             return (
-              <button
-                key={tab.key}
-                onClick={() => setActiveTab(tab.key)}
-                className={`flex-1 py-2.5 rounded-lg text-[11px] font-semibold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 relative font-ui ${
-                  active ? "bg-ops-inverse text-ops-espresso shadow-sm" : "text-ops-champagne hover:text-ops-inverse"
-                }`}
-              >
-                <Icon size={14} />
+              <button key={tab.key} type="button" aria-current={active ? "page" : undefined} onClick={() => { setActiveTab(tab.key); }}
+                className={`flex min-h-12 items-center justify-center gap-1.5 rounded-xl text-[15px] font-semibold ${active ? "bg-[#1B1915] text-white" : "text-[#5D564B]"}`}>
+                <Icon size={16} aria-hidden="true" className="hidden sm:block" />
                 {tab.label}
-                {tab.badge > 0 && (
-                  <span className={`absolute -top-1 -right-1 w-5 h-5 rounded-full text-[9px] font-semibold flex items-center justify-center tabular-nums ${
-                    active ? "bg-ops-copperwood text-ops-espresso" : "bg-ops-copperwood text-ops-espresso"
-                  }`}>
-                    {tab.badge}
-                  </span>
-                )}
+                {tab.badge > 0 && <span className={`rounded-full px-1.5 text-xs tabular-nums ${active ? "bg-white text-[#1B1915]" : "bg-[#1B1915] text-white"}`}>{tab.badge}</span>}
               </button>
             );
           })}
         </div>
-      </div>
+      </nav>
+
+      {urgentCount > 0 && (
+        <div role="status" className="mx-auto mt-4 max-w-3xl px-4">
+          <div className="rounded-xl bg-[#FBDDD9] px-4 py-3 text-[#8F1C16]">
+            <p className="flex items-center gap-2 text-sm font-semibold"><Zap size={16} aria-hidden="true" />{urgentCount} URGENT/RED job{urgentCount > 1 ? "s" : ""} awaiting action</p>
+            {urgentJobs[0]?.product?.name && <p className="mt-1 text-lg font-semibold text-[#1C1915]">{urgentJobs[0].product.name} • {Math.max(0, Number(urgentJobs[0].assigned_qty ?? 0) - Number(urgentJobs[0].produced_qty ?? 0))} to make</p>}
+          </div>
+        </div>
+      )}
 
       {/* Content */}
-      <div className="p-4">
+      <div className="mx-auto max-w-3xl p-4">
         {activeTab === "intake" && (
-          <JobIntakeTab jobs={jobs} userId={user?.id} onRefresh={fetchJobs} />
+          <JobIntakeTab jobs={jobs} userId={user?.id} onRefresh={() => { void fetchJobs(); }} />
         )}
         {activeTab === "execution" && (
-          <JobExecutionTab jobs={jobs} userId={user?.id} department={myDepartment} onRefresh={fetchJobs} />
+          <JobExecutionTab jobs={jobs} userId={user?.id} department={myDepartment} onRefresh={() => { void fetchJobs(); }} />
         )}
         {activeTab === "quick_entry" && (
           <QuickEntryTab department={myDepartment} departmentLabel={deptLabel} userId={user?.id} />

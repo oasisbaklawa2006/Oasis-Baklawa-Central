@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Boxes, Loader2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { AlertTriangle } from "lucide-react";
+import { TvStage } from "@/components/packing/TvStage";
+import { StoreWall, StoreWallCard } from "@/components/stores/StoreWall";
+import { usePackingFloor } from "@/hooks/usePackingFloor";
+import { factoryDay, factoryTime, formatQty } from "@/lib/packingFloor/packingFloor";
+import { demandRows, expectedArrivals, packingRows } from "@/lib/packingFloor/storeWork";
 import { loadThreePgsCommandCentreSnapshotSafe, type ThreePgsSnapshotLoadResult } from "@/lib/threePgsSnapshotLoader";
-import { buildThreePgsTvLanes } from "@/lib/threePgsSatelliteModel";
 import { threePgsReadLimitNotice, type Snapshot } from "./threePgsCommandCentreModel";
 
 const REFRESH_MS = 30000;
@@ -78,85 +81,63 @@ export default function ThreePgsTV() {
     };
   }, [load]);
 
-  const lanes = useMemo(() => (snapshot ? buildThreePgsTvLanes(snapshot) : []), [snapshot]);
+  const packing = usePackingFloor();
   const readLimitNotice = snapshot ? threePgsReadLimitNotice(snapshot) : null;
-  const topDemand = snapshot ? snapshot.demand.slice(0, 8) : [];
   // Three distinct states: still loading, unavailable (no authoritative snapshot yet), and data (possibly stale).
   const unavailable = snapshot === null && !loading;
   const status = snapshot === null ? (unavailable ? "Unavailable" : "Loading") : error ? "Stale / error" : loading ? "Refreshing" : readLimitNotice ? "Live / bounded" : "Live";
+  const rows = useMemo(
+    () => (snapshot ? [...(packing.board ? packingRows(packing.board, "3PGS", packing.now) : []), ...demandRows(snapshot)] : []),
+    [snapshot, packing.board, packing.now],
+  );
+  const arrivals = useMemo(() => (snapshot ? expectedArrivals(snapshot, now.getTime()) : []), [snapshot, now]);
 
-  return (
-    <div className="min-h-screen bg-slate-950 p-6 text-white" data-testid="three-pgs-tv">
-      <header className="mb-6 flex items-center justify-between gap-4 border-b border-white/10 pb-4">
-        <div className="flex items-center gap-3">
-          <Boxes className="h-8 w-8 text-amber-300" aria-hidden />
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight">3PGS Store Wall</h1>
-            <p className="text-sm text-white/70">Read-only governed stock, demand and inbound status</p>
-          </div>
-        </div>
-        <div className="text-right text-sm text-white/70">
-          <p>{now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</p>
-          <p>{status}</p>
-          {lastSuccessAt ? (
-            <p data-testid="three-pgs-last-success">Last successful update {lastSuccessAt.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</p>
-          ) : null}
-        </div>
-      </header>
+  const alert = error ? (
+    <div role="alert" className="flex shrink-0 items-center gap-2 rounded-lg bg-[#FFC04D] px-5 py-2 text-[20px] font-semibold text-black">
+      <AlertTriangle className="h-6 w-6" aria-hidden />
+      {error}
+    </div>
+  ) : null;
 
-      {error ? (
-        <div role="alert" className="mb-6 flex items-center gap-2 rounded-xl border border-red-400/40 bg-red-950/40 p-4 text-red-100">
-          <AlertTriangle className="h-5 w-5" aria-hidden />
-          {error}
-        </div>
-      ) : null}
-
-      {snapshot === null ? (
-        unavailable ? (
-          <p role="status" className="text-xl text-white/80" data-testid="three-pgs-unavailable">
+  if (snapshot === null) {
+    return (
+      <TvStage className="items-center justify-center gap-6 bg-[#2D2420] p-10 text-center text-white">
+        <h1 className="text-[40px] font-semibold" style={{ fontFamily: "inherit" }}>3PGS store</h1>
+        <p className="text-[22px]">{status}</p>
+        {alert}
+        {unavailable ? (
+          <p role="status" className="text-[28px]" data-testid="three-pgs-unavailable">
             3PGS data is unavailable: no authoritative snapshot has been loaded yet. Quantities are not shown. Retrying automatically.
           </p>
-        ) : (
-          <div className="flex items-center gap-2 text-white/70">
-            <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
-            Loading governed 3PGS truth...
-          </div>
-        )
-      ) : (
-        <>
-          {readLimitNotice ? <p role="status" data-testid="three-pgs-read-limit" className="mb-4 rounded-xl border border-amber-400/50 p-4 text-amber-100">{readLimitNotice}</p> : null}
-          <div className="mb-8 grid gap-4 md:grid-cols-3 xl:grid-cols-6">
-            {lanes.map((lane) => (
-              <div key={lane.key} className="rounded-2xl border border-white/10 bg-white/5 p-5">
-                <p className="text-4xl font-bold tabular-nums">{lane.value.toLocaleString("en-IN")}</p>
-                <p className="mt-2 text-sm uppercase tracking-wide text-white/70">{lane.label}</p>
-              </div>
-            ))}
-          </div>
+        ) : <p className="text-[28px]">Loading orders and stock</p>}
+      </TvStage>
+    );
+  }
 
-          <section>
-            <h2 className="mb-4 text-xl font-semibold">Top priority demand</h2>
-            <div className="grid gap-3 xl:grid-cols-2">
-              {topDemand.map((row) => (
-                <div key={row.demand_id} className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/5 p-4">
-                  <div>
-                    <p className="text-2xl font-semibold">{row.sku}</p>
-                    <p className="text-sm text-white/70">{row.demand_reference}</p>
-                  </div>
-                  <div className="text-right">
-                    <Badge className="mb-2 bg-amber-400 text-slate-950">#{row.priority_rank}</Badge>
-                    <p className="text-3xl font-bold tabular-nums">{row.outstanding_qty}</p>
-                    <p className="text-xs uppercase text-white/70">{row.demand_source_type}</p>
-                  </div>
-                </div>
-              ))}
-              {topDemand.length === 0 ? (
-                <p className="text-white/70">No outstanding governed demand.</p>
-              ) : null}
-            </div>
-          </section>
-        </>
-      )}
+  return (
+    <div data-testid="three-pgs-tv">
+      <StoreWall
+        title="3PGS: today's orders and dispatches"
+        clock={now.toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" })}
+        meta={<>
+          <p>{status}</p>
+          {lastSuccessAt ? <p data-testid="three-pgs-last-success">Last successful update {lastSuccessAt.toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", second: "2-digit" })}</p> : null}
+        </>}
+        notice={<>
+          {alert}
+          {readLimitNotice ? <p role="status" data-testid="three-pgs-read-limit" className="shrink-0 rounded-lg bg-[#FFE3AE] px-5 py-2 text-[18px]">{readLimitNotice}</p> : null}
+          {packing.error ? <p className="shrink-0 rounded-lg bg-[#FFE3AE] px-5 py-2 text-[18px]">Packing requests: {packing.error}{packing.board ? " Showing the last update." : ""}</p> : null}
+        </>}
+        rows={rows}
+        empty="No outstanding governed demand."
+        sideTitle="Stock expected"
+        sideNote="Open purchases, late ones first"
+        side={arrivals.length ? arrivals.slice(0, 6).map((a) => (
+          <StoreWallCard key={a.key} title={a.sku} tone={a.tone} status={a.status}
+            line={`${formatQty(a.quantity)}, ${a.expectedAt ? `${factoryDay(a.expectedAt)} ${factoryTime(a.expectedAt)}` : "no date"}`}
+            note={a.affects ? `affects ${a.affects} ${a.affects === 1 ? "order" : "orders"}` : undefined} />
+        )) : <p className="text-[20px]">No open purchases.</p>}
+      />
     </div>
   );
 }

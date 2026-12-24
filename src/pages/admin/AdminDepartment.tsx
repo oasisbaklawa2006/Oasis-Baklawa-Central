@@ -414,15 +414,19 @@ const AdminDepartment = () => {
     };
   }, [refresh]);
 
-  const loading = !firstCycleDone && requisitions === null;
-  const hasLoadedRequisitions = requisitions !== null;
+  // A slow or failed requisition read must not hide production jobs that are ready to work on.
+  const hasQueueData = requisitions !== null || (jobs !== null && jobs.length > 0);
+  const loading = !firstCycleDone && !hasQueueData;
   // "Produced today" is shown only if the stored total is for the CURRENT reporting date; after a rollover with
   // a failed refresh, yesterday's total must not masquerade as today's.
   const todayProduced = produced !== null && produced.date === reportDay ? produced.total : null;
   const delayed: string[] = [];
   const stamp = (f: Freshness) => (f.okAt ? `last updated ${f.okAt.toLocaleTimeString("en-IN", { hour12: true })}` : "not yet loaded");
   const unavailable: string[] = [];
-  if (reqFresh.failed) delayed.push(`requisitions (${stamp(reqFresh)})`);
+  if (reqFresh.failed) {
+    if (requisitions !== null) delayed.push(`requisitions (${stamp(reqFresh)})`);
+    else unavailable.push("requisitions");
+  }
   if (jobFresh.failed) {
     if (jobs !== null) delayed.push(`production jobs (${stamp(jobFresh)})`);
     else unavailable.push("production jobs");
@@ -447,7 +451,11 @@ const AdminDepartment = () => {
   const urgentReqs = queue.filter((r) => r.order_id !== null);
   const standbyReqs = queue.filter((r) => r.order_id === null);
   const emptyText = (text: string) =>
-    jobs !== null ? text : jobFresh.failed ? "Production jobs could not be loaded." : "Loading production jobs…";
+    jobs === null
+      ? jobFresh.failed ? "Production jobs could not be loaded." : "Loading production jobs…"
+      : requisitions === null
+        ? reqFresh.failed ? "Requisitions could not be loaded." : "Loading requisitions…"
+        : text;
 
   const DAILY_TARGET = 5000;
 
@@ -458,8 +466,8 @@ const AdminDepartment = () => {
       </div>
     );
 
-  // First load failed: never present that as "no requirements". Polling keeps retrying.
-  if (!hasLoadedRequisitions)
+  // Nothing could be read: never present that as "no requirements". Polling keeps retrying.
+  if (!hasQueueData)
     return (
       <div className="flex min-h-screen flex-col bg-[#0B101E] text-white">
         <TopNavBar />

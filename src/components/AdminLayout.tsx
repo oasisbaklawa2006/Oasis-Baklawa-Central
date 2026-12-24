@@ -27,6 +27,7 @@ import { signOutAndClearSession } from "@/utils/authSession";
 import { useAdminRealtimeToasts } from "@/hooks/useAdminRealtimeToasts";
 import { shouldHideAdvancedGovernanceNav } from "@/lib/golden-chain/operatorNavigation";
 import { isDispatchRole } from "@/lib/auth/securityGatePolicy";
+import { canOpenPackingFloor } from "@/lib/packingFloor/roles";
 import { getAllowedModulesForRole, hasModuleAccess, type AppVerseModuleKey } from "@/lib/appverse/roleAccess";
 import { canAccessGoldenChainOperatorRoute } from "@/lib/appverse/routeAccess";
 import { canAccessCentralOrderPool } from "@/lib/centralOrderPool/centralOrderPoolAccess";
@@ -79,6 +80,7 @@ const AdminLayout = () => {
         { to: "/admin/management-command-center", icon: BarChart3, label: "Management CMD", end: false, moduleKey: "management_reporting" },
         { to: "/admin/heartbeat", icon: Gauge, label: "Executive Dashboard", end: false, moduleKey: "cmd_war_room" },
         { to: "/operations-controller", icon: LayoutGrid, label: "Production board", end: false, moduleKey: "production" },
+        { to: "/packing-floor", icon: LayoutGrid, label: "Packing & Assembly wall", end: false, moduleKey: "dashboard" },
         { to: "/admin/assembly-tasks", icon: LayoutGrid, label: "Assembly board", end: false, moduleKey: "production" },
         { to: "/admin/dispatch-mgmt", icon: LayoutGrid, label: "Dispatch board", end: false, moduleKey: "packing" },
         { to: "/admin/execution/ready-goods", icon: LayoutGrid, label: "Ready goods board", end: false, moduleKey: "inventory" },
@@ -170,6 +172,7 @@ const AdminLayout = () => {
     .map((section) => ({
       ...section,
       items: section.items.filter((item) => {
+        if (item.to === "/packing-floor" && !canOpenPackingFloor(role)) return false;
         if (item.to === COMPLAINT_FINANCE_ROUTE && !canResolveCommercialComplaint(role)) return false;
         if (item.to === "/admin/central-pool") {
           if (!canAccessCentralOrderPool(role)) return false;

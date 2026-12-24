@@ -304,6 +304,27 @@ export const FACTORY_OPERATIONS_ROUTES: FactoryRouteEntry[] = [
     evidence: "Read-only kanban over governed b2b_assembly_jobs via assemblyJobReadBoundary (Point90). No mutation paths. TV_ASSEMBLY/TV_DISPLAY still land on /admin/cmd-war-room until physical TV UAT certifies default landing.",
   },
 
+  {
+    route: "/packing-floor",
+    label: "Packing and Assembly Wall App",
+    subsystem: "ASSEMBLY_PACKING",
+    technicallyAllowedRoles: ["SUPER_ADMIN", "ADMIN", "OPERATIONS_MANAGER", "PRODUCTION_MANAGER", "HOD_ASSEMBLY", "ASSEMBLY_MANAGER", "PACKING_SUPERVISOR", "INVENTORY_MANAGER", "STORE_INCHARGE", "STORE_READY_GOODS", "RGS_ADMIN", "STORE_3RD_PARTY", "DISPATCH_MANAGER", "DISPATCH_INCHARGE", "DISPATCH_HEAD"],
+    intendedPrimaryAudience: ["HOD_ASSEMBLY", "ASSEMBLY_MANAGER", "PACKING_SUPERVISOR"],
+    status: "FACTORY_CURRENT",
+    deviceClass: "BOTH",
+    evidence: "Phone and desktop app over packing_floor_board_v1 and packing_floor_command_v1 (Core 20261224200000). Order wall and store requests only: no stock movement, no order status change.",
+  },
+  {
+    route: "/tv/packing",
+    label: "Packing and Assembly TV",
+    subsystem: "ASSEMBLY_PACKING",
+    technicallyAllowedRoles: ["HOD_ASSEMBLY", "ASSEMBLY_MANAGER", "PACKING_SUPERVISOR", "OPERATIONS_MANAGER", "SUPER_ADMIN", "ADMIN"],
+    intendedPrimaryAudience: ["TV_ASSEMBLY"],
+    status: "FACTORY_CURRENT",
+    deviceClass: "TV",
+    evidence: "TvDeviceRoute group PACKING_ASSEMBLY. Read-only wall over packing_floor_board_v1.",
+  },
+
   // ── DISPATCH ─────────────────────────────────────────────────────────────
   {
     route: "/admin/dispatch-mgmt",

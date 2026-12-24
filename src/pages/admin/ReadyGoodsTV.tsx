@@ -1,4 +1,8 @@
 import { useEffect, useState, useCallback, useContext, useRef } from "react";
+import { DepartmentWall, type WallTone } from "@/components/tv/DepartmentWall";
+import { usePackingFloor } from "@/hooks/usePackingFloor";
+import { factoryTime, formatQty } from "@/lib/packingFloor/packingFloor";
+import { packingRows, type StoreRowTone } from "@/lib/packingFloor/storeWork";
 import { supabase } from "@/integrations/supabase/client";
 import {
   TvDeviceSessionContext,
@@ -10,6 +14,8 @@ import { Package, AlertTriangle, CheckCircle2, Clock, Loader2, type LucideIcon }
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableHeader, TableHead, TableBody, TableRow, TableCell } from "@/components/ui/table";
+
+const WALL_TONE: Record<StoreRowTone, WallTone> = { ready: "ok", part: "partial", late: "urgent", wait: "idle", plain: "idle" };
 
 interface TVItem {
   id: string;
@@ -45,6 +51,8 @@ export default function ReadyGoodsTV() {
   // True only under TvDeviceRoute's ACTIVE device branch. A dedicated RGS TV identity is denied order_items/products
   // by RLS and reads only Core's tv_rgs_stock_snapshot(); order demand is not available to a device session.
   const deviceSession = useContext(TvDeviceSessionContext);
+
+  const packing = usePackingFloor();
 
   // Only the newest refresh may update the board: an older response that finishes late must not clear a newer error or
   // replace newer stock data (the board would then read as healthy while the latest snapshot failed).
@@ -113,10 +121,10 @@ export default function ReadyGoodsTV() {
     setLoading(false);
   }, [deviceSession]);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
+  useEffect(() => { void fetchData(); }, [fetchData]);
   useEffect(() => {
-    const interval = setInterval(() => { fetchData(); setNow(new Date()); }, 30000);
-    return () => clearInterval(interval);
+    const interval = setInterval(() => { void fetchData(); setNow(new Date()); }, 30000);
+    return () => { clearInterval(interval); };
   }, [fetchData]);
 
   const readyItems = items.filter(i => i.production_status === "completed");
@@ -145,6 +153,38 @@ export default function ReadyGoodsTV() {
         <p className="font-ui text-4xl font-semibold">Could not load the Ready Goods stock snapshot</p>
         <p className="font-ui text-xl text-ops-inverse/70">{deviceError}</p>
       </div>
+    );
+  }
+
+  // With Core's packing board released, both a staff and a device session see what Packing is waiting for.
+  if (packing.board) {
+    const waiting = packingRows(packing.board, "RGS", packing.now);
+    const late = waiting.filter((r) => r.tone === "late");
+    return (
+      <DepartmentWall
+        title="RGS: Ready Goods Store"
+        subtitle="Ready stock, picking and issue to Packing"
+        clock={factoryTime(now)}
+        updated={packing.error ? "Not updating" : "Live"}
+        stale={!!packing.error}
+        alert={packing.error ? `${packing.error} Showing the last update.` : late.length ? `${late.map((r) => r.reference).join(", ")} waiting on Ready Goods` : ""}
+        cardsTitle="Pickup queue"
+        cards={waiting.map((row) => ({
+          key: row.key, tone: WALL_TONE[row.tone], badge: row.today ? "Today" : row.tone === "late" ? "Late" : row.tone === "ready" ? "Ready" : row.tone === "part" ? "Partial" : "Waiting",
+          title: `P&A pickup • ${row.reference}`, item: row.item ?? "", note: `${row.status} • ${row.availability}`, aside: row.dispatch ? `Dispatch ${row.dispatch}` : "No dispatch date",
+        }))}
+        empty={<p className="text-[30px] font-semibold">Packing is not waiting for anything from Ready Goods.</p>}
+        tableTitle="Low stock (fewer than 10 left)"
+        columns={["PRODUCT", "LEFT"]}
+        rows={[...lowStock].sort((a, b) => a.computed_stock - b.computed_stock).map((item) => ({ key: item.id, cells: [item.name, formatQty(item.computed_stock)], alert: false }))}
+        factsTitle="Store status"
+        facts={[
+          { tone: "ok", text: `Ready for pick-up: ${waiting.filter((r) => r.tone === "ready").length}` },
+          { tone: late.length ? "urgent" : "ok", text: late.length ? `Late or not available: ${late.length}` : "Nothing is late" },
+          { tone: lowStock.length ? "partial" : "ok", text: lowStock.length ? `Low in stock: ${lowStock.length}` : "No product is low" },
+        ]}
+        footer="Ready Goods accepts the quantity, stock updates, goods are picked and issued, and the receiver confirms."
+      />
     );
   }
 
@@ -181,6 +221,10 @@ export default function ReadyGoodsTV() {
         <h1 className="font-ui text-4xl font-semibold tracking-tight">📦 RGS LIVE BOARD</h1>
         <span className="font-ui tabular-nums text-ops-inverse/50 text-2xl">{now.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })}</span>
       </div>
+
+      {packing.error && !packing.notReleased && (
+        <p role="alert" className="mb-4 rounded-xl bg-ops-gold-highlight px-5 py-3 font-ui text-xl font-semibold text-ops-espresso">The packing pick-up queue is not available. {packing.error} Trying again.</p>
+      )}
 
       {/* TOP: 3+1 Column Board */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 h-auto xl:h-[45vh] overflow-hidden">

@@ -26,7 +26,7 @@ const client = (reply: { data: unknown; error: { message?: string; code?: string
 });
 
 describe("TV device helpers", () => {
-  it("names exactly Core's six canonical TV groups", () => {
+  it("names exactly Core's canonical TV groups", () => {
     expect([...TV_GROUPS]).toEqual([
       "ARABIC_SWEETS",
       "CHOCOLATES_CONFECTIONERY",
@@ -34,6 +34,7 @@ describe("TV device helpers", () => {
       "BAKERY",
       "SEASONED_NUTS_MIXES",
       "RGS",
+      "PACKING_ASSEMBLY",
     ]);
   });
 

@@ -116,7 +116,7 @@ export default function DayEndSignoffTab({ department, userId }: Props) {
   if (loading) {
     return (
       <div className="flex justify-center py-16">
-        <Loader2 className="w-8 h-8 animate-spin text-slate-400" />
+        <Loader2 className="w-8 h-8 animate-spin text-[#6B6358]" />
       </div>
     );
   }
@@ -124,11 +124,11 @@ export default function DayEndSignoffTab({ department, userId }: Props) {
   if (loadError) {
     return (
       <div className="bg-white rounded-2xl p-4 border border-red-200 space-y-3">
-        <p className="text-sm font-black text-red-600">Could not load today's day-end status</p>
-        <p className="text-xs text-slate-500">{loadError}</p>
+        <p className="text-sm font-semibold text-red-600">Could not load today's day-end status</p>
+        <p className="text-xs text-[#6B6358]">{loadError}</p>
         <button
           onClick={() => void load()}
-          className="w-full py-2 rounded-xl bg-slate-100 text-slate-600 font-bold text-xs uppercase tracking-widest active:scale-95"
+          className="w-full py-2 rounded-xl bg-[#F1EDE3] text-[#5D564B] font-bold text-xs uppercase  active:scale-95"
         >
           Retry
         </button>
@@ -138,25 +138,25 @@ export default function DayEndSignoffTab({ department, userId }: Props) {
 
   if (!current) {
     return (
-      <div className="bg-white rounded-2xl p-4 border border-slate-200 space-y-3">
+      <div className="bg-white rounded-2xl p-4 border border-[#E3DCCB] space-y-3">
         <div className="flex items-center gap-2">
-          <ClipboardCheck size={18} className="text-slate-500" />
-          <p className="text-sm font-black text-slate-900">Day-end sign-off — {todayIso()}</p>
+          <ClipboardCheck size={18} className="text-[#6B6358]" />
+          <p className="text-sm font-semibold text-[#1C1915]">Day-end sign-off — {todayIso()}</p>
         </div>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-[#6B6358]">
           Not yet submitted today. Submitting compiles a real, department-wide snapshot for today from actual job
           data and signs it under your identity — it does not close or modify any open job.
         </p>
         <textarea
           value={exceptionNotes}
-          onChange={(e) => setExceptionNotes(e.target.value)}
+          onChange={(e) => { setExceptionNotes(e.target.value); }}
           placeholder="Exception notes (optional)..."
-          className="w-full border border-slate-200 rounded-xl p-3 text-sm min-h-[80px] outline-none focus:border-emerald-500"
+          className="w-full border border-[#E3DCCB] rounded-xl p-3 text-sm min-h-[80px] outline-none focus:border-emerald-500"
         />
         <button
           onClick={() => void submit(exceptionNotes, null)}
           disabled={submitting || !userId}
-          className="w-full py-3 rounded-xl bg-slate-900 text-white font-black text-xs uppercase tracking-widest active:scale-95 flex items-center justify-center gap-2"
+          className="w-full py-3 rounded-xl bg-[#1B1915] text-white font-semibold text-xs uppercase  active:scale-95 flex items-center justify-center gap-2"
         >
           {submitting ? <Loader2 size={14} className="animate-spin" /> : <><CheckCircle2 size={14} /> Submit Day-End Signoff</>}
         </button>
@@ -168,14 +168,14 @@ export default function DayEndSignoffTab({ department, userId }: Props) {
     <div className="bg-white rounded-2xl p-4 border border-emerald-200 space-y-3">
       <div className="flex items-center gap-2">
         <CheckCircle2 size={18} className="text-emerald-600" />
-        <p className="text-sm font-black text-slate-900">Signed for {current.business_date}</p>
+        <p className="text-sm font-semibold text-[#1C1915]">Signed for {current.business_date}</p>
       </div>
       <div className="grid grid-cols-2 gap-2 text-xs">
         {Object.entries(SUMMARY_LABELS).map(([key, label]) => (
           current.summary[key] !== undefined ? (
-            <div key={key} className="rounded-lg bg-slate-50 p-2">
-              <p className="text-slate-400 uppercase text-[9px] font-bold">{label}</p>
-              <p className="font-black text-slate-900">{String(current.summary[key])}</p>
+            <div key={key} className="rounded-lg bg-[#F7F5EF] p-2">
+              <p className="text-[#6B6358] uppercase text-xs font-bold">{label}</p>
+              <p className="font-semibold text-[#1C1915]">{String(current.summary[key])}</p>
             </div>
           ) : null
         ))}
@@ -183,44 +183,44 @@ export default function DayEndSignoffTab({ department, userId }: Props) {
           const value = current.summary[key];
           if (!Array.isArray(value)) return null;
           return (
-            <div key={key} className="rounded-lg bg-slate-50 p-2">
-              <p className="text-slate-400 uppercase text-[9px] font-bold">{label}</p>
-              <p className="font-black text-slate-900">{value.length}</p>
+            <div key={key} className="rounded-lg bg-[#F7F5EF] p-2">
+              <p className="text-[#6B6358] uppercase text-xs font-bold">{label}</p>
+              <p className="font-semibold text-[#1C1915]">{value.length}</p>
             </div>
           );
         })}
       </div>
       {current.exception_notes ? (
-        <p className="text-xs text-slate-600"><span className="font-bold">Exception notes:</span> {current.exception_notes}</p>
+        <p className="text-xs text-[#5D564B]"><span className="font-bold">Exception notes:</span> {current.exception_notes}</p>
       ) : null}
-      <p className="text-[10px] text-slate-400">
+      <p className="text-xs text-[#6B6358]">
         Signed by {current.signed_by} at {new Date(current.signed_at).toLocaleString()}
       </p>
 
       {!showCorrection ? (
         <button
-          onClick={() => setShowCorrection(true)}
-          className="w-full py-2 rounded-xl bg-slate-100 text-slate-600 font-bold text-xs uppercase tracking-widest active:scale-95"
+          onClick={() => { setShowCorrection(true); }}
+          className="w-full py-2 rounded-xl bg-[#F1EDE3] text-[#5D564B] font-bold text-xs uppercase  active:scale-95"
         >
           Submit a correction
         </button>
       ) : (
         <div className="space-y-2 rounded-xl bg-amber-50 p-3">
-          <p className="text-[10px] font-black uppercase tracking-widest text-amber-600">
+          <p className="text-xs font-semibold uppercase  text-amber-800">
             A correction is a new, separate signed record referencing this one — this record is never edited.
           </p>
           <textarea
             value={correctionNotes}
-            onChange={(e) => setCorrectionNotes(e.target.value)}
+            onChange={(e) => { setCorrectionNotes(e.target.value); }}
             placeholder="Why is this being corrected?"
-            className="w-full border border-slate-200 rounded-xl p-3 text-sm min-h-[70px] outline-none focus:border-amber-500"
+            className="w-full border border-[#E3DCCB] rounded-xl p-3 text-sm min-h-[70px] outline-none focus:border-amber-500"
           />
           <div className="flex gap-2">
-            <button onClick={() => setShowCorrection(false)} className="flex-1 py-2.5 rounded-xl bg-white border border-slate-200 font-bold text-xs">Cancel</button>
+            <button onClick={() => { setShowCorrection(false); }} className="flex-1 py-2.5 rounded-xl bg-white border border-[#E3DCCB] font-bold text-xs">Cancel</button>
             <button
               onClick={() => void submit(correctionNotes, current.id)}
               disabled={submitting || !correctionNotes.trim() || !userId}
-              className="flex-1 py-2.5 rounded-xl bg-amber-500 text-white font-black text-xs active:scale-95"
+              className="flex-1 py-2.5 rounded-xl bg-[#FFEEC7] text-[#7A4B00] font-semibold text-xs active:scale-95"
             >
               {submitting ? <Loader2 size={14} className="animate-spin mx-auto" /> : "Submit Correction"}
             </button>

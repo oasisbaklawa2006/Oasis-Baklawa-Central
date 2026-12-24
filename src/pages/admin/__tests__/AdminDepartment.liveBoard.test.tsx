@@ -157,6 +157,7 @@ const job = (id: string, over: Record<string, unknown> = {}) => ({
 });
 /** One open job without an order: work for stock. */
 const goodJobs = (): Handler => async () => ({ data: [job("bbbbbbbb-2")], error: null });
+const noJobs = (): Handler => async () => ({ data: [], error: null });
 const goodLogs = (): Handler => async () => ({ data: [{ id: "log-1", produced_qty: 1200 }, { id: "log-2", produced_qty: 300 }, { id: "log-3", produced_qty: null }], error: null });
 const failing = (): Handler => async () => ({ data: null, error: { message: "network down" } });
 
@@ -248,6 +249,18 @@ describe("AdminDepartment factory floor board", () => {
     expect(screen.getByRole("status").textContent).toContain("unavailable: production jobs");
   });
 
+  it("shows ready production jobs even when requisitions cannot be read", async () => {
+    h.handlers.store_requisitions = failing();
+    h.handlers.production_jobs = async () => ({ data: [job("aaaaaaaa-1", { order_id: "order-1" })], error: null });
+    render(<AdminDepartment />);
+    await settle(0);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("AAAAAAAA")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toContain("unavailable: requisitions");
+    expect(screen.getByText("Requisitions could not be loaded.")).toBeTruthy();
+    expect(screen.queryByText("No standby production tasks.")).toBeNull();
+  });
+
   it("lists the oldest requisition first, whatever order the server pages return", async () => {
     h.handlers.store_requisitions = async () => ({
       data: [
@@ -294,6 +307,7 @@ describe("AdminDepartment factory floor board", () => {
   });
 
   it("a permanently stalled requisitions request cannot block all future polling", async () => {
+    h.handlers.production_jobs = noJobs();
     let attempt = 0;
     h.handlers.store_requisitions = () => {
       attempt += 1;
@@ -411,6 +425,7 @@ describe("AdminDepartment factory floor board", () => {
   });
 
   it("does not present a failed first load as an empty queue", async () => {
+    h.handlers.production_jobs = noJobs();
     h.handlers.store_requisitions = failing();
     render(<AdminDepartment />);
     await settle(0);
@@ -596,6 +611,7 @@ describe("AdminDepartment factory floor board", () => {
     });
 
     it("a server limit below the page size is detected for requisitions: the first load fails loudly, not as a short queue", async () => {
+      h.handlers.production_jobs = noJobs();
       h.serverMaxRows = 100;
       h.handlers.store_requisitions = async () => ({
         data: Array.from({ length: 300 }, (_, i) =>
@@ -675,6 +691,7 @@ describe("AdminDepartment factory floor board", () => {
 
   describe("review hardening", () => {
     it("a failed FIRST load keeps the account navigation available", async () => {
+      h.handlers.production_jobs = noJobs();
       h.handlers.store_requisitions = failing();
       render(<AdminDepartment />);
       await settle(0);
