@@ -27,17 +27,11 @@ export type GovernedOrderChangePanelProps = {
 
 type OrderLine = { id: string; quantity: number; product: { name: string } | null };
 
-const ACTION_LABELS: Record<OrderChangeAction, string> = {
-  amend: "Change quantity or remove a line",
-  substitute: "Replace a product",
-  cancel: "Cancel the order",
-};
-
-const SAVED: Record<OrderChangeAction, string> = {
-  amend: "Order changed",
-  substitute: "Product replaced",
-  cancel: "Order cancelled",
-};
+const CHANGES: { key: OrderChangeAction; label: string; saved: string }[] = [
+  { key: "amend", label: "Change quantity or remove a line", saved: "Order changed" },
+  { key: "substitute", label: "Replace a product", saved: "Product replaced" },
+  { key: "cancel", label: "Cancel the order", saved: "Order cancelled" },
+];
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : "The order could not be changed.");
 
@@ -141,7 +135,7 @@ export function GovernedOrderChangePanel({ orderId, orderNumber, onChanged }: Go
       } else {
         await requestOrderAmendment({ ...base, lineChanges: [{ orderItemId: lineId, newQuantity, remove: removing }] });
       }
-      toast.success(waiting ? "Cancellation requested. A second admin must confirm it." : SAVED[change]);
+      toast.success(waiting ? "Cancellation requested. A second admin must confirm it." : CHANGES.find(({ key }) => key === change)?.saved);
       setAction(null);
       setReason("");
       setLineId("");
@@ -159,17 +153,15 @@ export function GovernedOrderChangePanel({ orderId, orderNumber, onChanged }: Go
     }
   };
 
-  const allowed: Record<OrderChangeAction, boolean> = {
-    amend: facts?.amendmentAllowed ?? false,
-    substitute: facts?.substitutionAllowed ?? false,
-    cancel: facts?.cancellationAllowed ?? false,
-  };
   const request = facts?.cancellationRequest ?? null;
   const askedByMe = request !== null && request.requestedBy === user?.id;
   // Core lets only an admin or super admin confirm, and never the person who asked.
   const canConfirm = !askedByMe && ["ADMIN", "SUPER_ADMIN"].includes(normalizeRole(role) ?? "");
-  if (request) allowed.cancel = allowed.cancel && canConfirm;
-  const noneAllowed = !Object.values(allowed).includes(true);
+  const allowed = new Set<OrderChangeAction>();
+  if (facts?.amendmentAllowed) allowed.add("amend");
+  if (facts?.substitutionAllowed) allowed.add("substitute");
+  if (facts?.cancellationAllowed && (!request || canConfirm)) allowed.add("cancel");
+  const noneAllowed = allowed.size === 0;
 
   return (
     <section className="space-y-3 rounded-lg border border-border bg-muted/20 p-3" data-point="75" aria-labelledby={`${id}-heading`}>
@@ -197,19 +189,19 @@ export function GovernedOrderChangePanel({ orderId, orderNumber, onChanged }: Go
       )}
       {facts && !noneAllowed && (
         <div className="flex flex-wrap gap-2">
-          {(Object.keys(ACTION_LABELS) as OrderChangeAction[]).filter((key) => allowed[key]).map((key) => (
+          {CHANGES.filter(({ key }) => allowed.has(key)).map(({ key, label }) => (
             <Button key={key} type="button" size="sm" variant={action === key ? "default" : "outline"} aria-pressed={action === key}
-              disabled={saving} onClick={() => open(key)}>{ACTION_LABELS[key]}</Button>
+              disabled={saving} onClick={() => { open(key); }}>{label}</Button>
           ))}
         </div>
       )}
-      {facts && action && allowed[action] && (
+      {facts && action && allowed.has(action) && (
         <form className="space-y-3 border-t border-border pt-3" onSubmit={(event) => { event.preventDefault(); void submit(facts, action); }}>
           {action !== "cancel" && (
             <div className="space-y-1">
               <label htmlFor={`${id}-line`} className="text-xs font-medium">Order line</label>
               <select id={`${id}-line`} className="min-h-10 w-full rounded-md border border-input bg-background px-2 text-sm" value={lineId}
-                disabled={saving} onChange={(event) => setLineId(event.target.value)}>
+                disabled={saving} onChange={(event) => { setLineId(event.target.value); }}>
                 <option value="">Choose a line</option>
                 {lines.map((line) => (
                   <option key={line.id} value={line.id}>{line.product?.name ?? "Unnamed product"}, {line.quantity} ordered</option>
@@ -223,13 +215,13 @@ export function GovernedOrderChangePanel({ orderId, orderNumber, onChanged }: Go
               <div className="space-y-1">
                 <label htmlFor={`${id}-approval`} className="text-xs font-medium">How the customer agreed</label>
                 <Input id={`${id}-approval`} placeholder="For example, phone call with the buyer on 24 Dec" maxLength={500}
-                  value={customerApproval} disabled={saving} onChange={(event) => setCustomerApproval(event.target.value)} />
+                  value={customerApproval} disabled={saving} onChange={(event) => { setCustomerApproval(event.target.value); }} />
               </div>
             </>
           )}
           {action === "amend" && (
             <label className="flex items-center gap-2 text-xs">
-              <input type="checkbox" checked={removeLine} disabled={saving} onChange={(event) => setRemoveLine(event.target.checked)} />
+              <input type="checkbox" checked={removeLine} disabled={saving} onChange={(event) => { setRemoveLine(event.target.checked); }} />
               Remove this line from the order
             </label>
           )}
@@ -237,16 +229,16 @@ export function GovernedOrderChangePanel({ orderId, orderNumber, onChanged }: Go
             <div className="space-y-1">
               <label htmlFor={`${id}-quantity`} className="text-xs font-medium">New quantity</label>
               <Input id={`${id}-quantity`} type="number" inputMode="decimal" min="0" step="any" className="max-w-40" value={quantity}
-                disabled={saving} onChange={(event) => setQuantity(event.target.value)} />
+                disabled={saving} onChange={(event) => { setQuantity(event.target.value); }} />
             </div>
           )}
           <div className="space-y-1">
             <label htmlFor={`${id}-reason`} className="text-xs font-medium">Reason</label>
-            <Textarea id={`${id}-reason`} maxLength={1000} value={reason} disabled={saving} onChange={(event) => setReason(event.target.value)} />
+            <Textarea id={`${id}-reason`} maxLength={1000} value={reason} disabled={saving} onChange={(event) => { setReason(event.target.value); }} />
           </div>
           {saveError && <p role="alert" className="text-xs text-destructive">{saveError}</p>}
           {action === "cancel" && !confirmingCancel ? (
-            <Button type="button" size="sm" variant="destructive" disabled={reason.trim().length < 3} onClick={() => setConfirmingCancel(true)}>
+            <Button type="button" size="sm" variant="destructive" disabled={reason.trim().length < 3} onClick={() => { setConfirmingCancel(true); }}>
               Cancel this order
             </Button>
           ) : (
@@ -261,7 +253,7 @@ export function GovernedOrderChangePanel({ orderId, orderNumber, onChanged }: Go
               <Button type="submit" size="sm" variant={action === "cancel" ? "destructive" : "default"} disabled={saving || reason.trim().length < 3}>
                 {saving ? "Saving…" : action !== "cancel" ? "Save change" : request ? "Yes, cancel the order" : "Yes, request cancellation"}
               </Button>
-              <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={() => setAction(null)}>Keep as it is</Button>
+              <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={() => { setAction(null); }}>Keep as it is</Button>
             </div>
           )}
         </form>

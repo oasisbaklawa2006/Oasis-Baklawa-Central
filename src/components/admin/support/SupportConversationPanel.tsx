@@ -110,7 +110,7 @@ export default function SupportConversationPanel({ ticketId, closed, onReplied, 
       ) : messages && (
         <div className="space-y-2">
           <label htmlFor={inputId} className="text-xs font-medium">Reply to the customer</label>
-          <Textarea id={inputId} value={draft} maxLength={SUPPORT_REPLY_MAX} disabled={sending} onChange={(event) => setDraft(event.target.value)} />
+          <Textarea id={inputId} value={draft} maxLength={SUPPORT_REPLY_MAX} disabled={sending} onChange={(event) => { setDraft(event.target.value); }} />
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" size="sm" disabled={sending || draft.trim() === ""} onClick={() => void send()}>
               {sending ? "Sending…" : "Send reply"}

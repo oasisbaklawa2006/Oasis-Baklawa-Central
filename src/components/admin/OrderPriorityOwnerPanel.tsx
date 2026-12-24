@@ -96,7 +96,7 @@ export default function OrderPriorityOwnerPanel({ orderId }: { orderId: string }
             <label className="text-xs font-medium">
               Priority
               <select className="mt-1 block min-h-10 w-full rounded-md border border-input bg-background px-2 text-sm font-normal" value={urgency}
-                disabled={saving} onChange={(event) => setUrgency(event.target.value === "panic" ? "panic" : "standard")}>
+                disabled={saving} onChange={(event) => { setUrgency(event.target.value === "panic" ? "panic" : "standard"); }}>
                 <option value="standard">Standard</option>
                 <option value="panic">Urgent, move to the front</option>
               </select>
@@ -104,7 +104,7 @@ export default function OrderPriorityOwnerPanel({ orderId }: { orderId: string }
             <label className="text-xs font-medium">
               Owner
               <select className="mt-1 block min-h-10 w-full rounded-md border border-input bg-background px-2 text-sm font-normal" value={ownerId}
-                disabled={saving} onChange={(event) => setOwnerId(event.target.value)}>
+                disabled={saving} onChange={(event) => { setOwnerId(event.target.value); }}>
                 <option value="" disabled>No owner</option>
                 {ownerId && !staff.some((person) => person.id === ownerId) && <option value={ownerId}>Current owner</option>}
                 {staff.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
@@ -115,7 +115,7 @@ export default function OrderPriorityOwnerPanel({ orderId }: { orderId: string }
             <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); void save(saved); }}>
               <label className="min-w-0 flex-1 text-xs font-medium">
                 Reason
-                <Input className="mt-1 font-normal" maxLength={1000} value={reason} disabled={saving} onChange={(event) => setReason(event.target.value)} />
+                <Input className="mt-1 font-normal" maxLength={1000} value={reason} disabled={saving} onChange={(event) => { setReason(event.target.value); }} />
               </label>
               <Button type="submit" size="sm" disabled={saving || reason.trim().length < 3}>{saving ? "Saving…" : "Save"}</Button>
             </form>

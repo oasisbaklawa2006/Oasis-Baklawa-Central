@@ -451,7 +451,7 @@ export default function OrderTraceSheet({ orderId, open, onOpenChange }: OrderTr
               <OrderAmendmentActionsPanel
                 orderId={order.id}
                 orderNumber={order.order_number}
-                onChanged={() => setReloadCount((count) => count + 1)}
+                onChanged={() => { setReloadCount((count) => count + 1); }}
               />
 
               <OrderPriorityOwnerPanel key={order.id} orderId={order.id} />

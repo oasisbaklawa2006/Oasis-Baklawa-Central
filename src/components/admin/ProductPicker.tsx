@@ -51,7 +51,7 @@ export function ProductPicker({ label, picked, onPick, disabled }: Props) {
     return (
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="text-xs font-medium">{label}:</span> {picked.name}
-        <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={() => onPick(null)}>Choose another</Button>
+        <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={() => { onPick(null); }}>Choose another</Button>
       </div>
     );
   }
@@ -59,14 +59,14 @@ export function ProductPicker({ label, picked, onPick, disabled }: Props) {
   return (
     <div className="space-y-1">
       <label htmlFor={id} className="text-xs font-medium">{label}</label>
-      <Input id={id} type="search" placeholder="Type part of the name" value={term} disabled={disabled} onChange={(event) => setTerm(event.target.value)} />
+      <Input id={id} type="search" placeholder="Type part of the name" value={term} disabled={disabled} onChange={(event) => { setTerm(event.target.value); }} />
       {failed && <p role="alert" className="text-xs text-destructive">Products could not be searched. Try again.</p>}
       {results?.length === 0 && <p role="status" className="text-xs text-muted-foreground">No active product has that name.</p>}
       {results && results.length > 0 && (
         <ul className="max-h-48 overflow-y-auto rounded-md border border-border">
           {results.map((product) => (
             <li key={product.id}>
-              <button type="button" className="w-full px-3 py-2 text-left text-sm hover:bg-muted" disabled={disabled} onClick={() => onPick(product)}>{product.name}</button>
+              <button type="button" className="w-full px-3 py-2 text-left text-sm hover:bg-muted" disabled={disabled} onClick={() => { onPick(product); }}>{product.name}</button>
             </li>
           ))}
         </ul>

@@ -83,8 +83,8 @@ export default function FinanceHoldsPanel() {
   useEffect(() => {
     void reload();
     supabase.auth.mfa.getAuthenticatorAssuranceLevel().then(
-      ({ data }) => setVerified(data?.currentLevel === "aal2"),
-      () => setVerified(false),
+      ({ data }) => { setVerified(data?.currentLevel === "aal2"); },
+      () => { setVerified(false); },
     );
   }, [reload]);
 
@@ -164,13 +164,13 @@ export default function FinanceHoldsPanel() {
           <h3 className="text-sm font-semibold">Hold an order</h3>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="text-xs font-medium">Order number
-              <Input className="mt-1 font-normal" value={orderNumber} disabled={busy} onChange={(event) => setOrderNumber(event.target.value)} />
+              <Input className="mt-1 font-normal" value={orderNumber} disabled={busy} onChange={(event) => { setOrderNumber(event.target.value); }} />
             </label>
             <label className="text-xs font-medium">Amount (₹)
-              <Input className="mt-1 font-normal" type="number" min="0" step="any" value={amount} disabled={busy} onChange={(event) => setAmount(event.target.value)} />
+              <Input className="mt-1 font-normal" type="number" min="0" step="any" value={amount} disabled={busy} onChange={(event) => { setAmount(event.target.value); }} />
             </label>
             <label className="text-xs font-medium">Reason
-              <Input className="mt-1 font-normal" maxLength={1000} value={reason} disabled={busy} onChange={(event) => setReason(event.target.value)} />
+              <Input className="mt-1 font-normal" maxLength={1000} value={reason} disabled={busy} onChange={(event) => { setReason(event.target.value); }} />
             </label>
           </div>
           <Button type="submit" size="sm" disabled={busy || orderNumber.trim() === "" || reason.trim().length < 5}>Place hold</Button>
@@ -216,7 +216,7 @@ function HoldItem({ hold, own, disabled, run }: HoldItemProps) {
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           <Input aria-label={`Reason for ${name}`} placeholder="Reason, at least 5 characters" className="h-9 max-w-xs" maxLength={1000}
-            value={reason} disabled={disabled} onChange={(event) => setReason(event.target.value)} />
+            value={reason} disabled={disabled} onChange={(event) => { setReason(event.target.value); }} />
           {hold.state === "active"
             ? <Button type="button" size="sm" disabled={blocked} onClick={release}>Release hold</Button>
             : (
