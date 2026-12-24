@@ -77,6 +77,11 @@ export function parsePricingDraftView(row: CatalogueDraftRow): CataloguePricingD
     price_type: readString(payload, "price_type"),
     calculated_price: readNumber(payload, "calculated_price", "base_price"),
     currency: readString(payload, "currency"),
+    uom: readString(payload, "uom"),
+    gst_rate: readNumber(payload, "gst_rate"),
+    tax_inclusive: readBoolean(payload, "tax_inclusive"),
+    valid_from: readString(payload, "valid_from"),
+    valid_until: readString(payload, "valid_until"),
     submitted_at: row.submitted_at,
   };
 }
@@ -94,6 +99,9 @@ export function parseMoqDraftView(row: CatalogueDraftRow): CatalogueMoqDraftView
     moq_applicable: readBoolean(payload, "moq_applicable"),
     moq_value: readNumber(payload, "moq_value", "min_order_quantity"),
     moq_uom: readString(payload, "moq_uom"),
+    increment_value: readNumber(payload, "increment_value"),
+    increment_uom: readString(payload, "increment_uom"),
+    min_carton_qty: readNumber(payload, "min_carton_qty"),
     submitted_at: row.submitted_at,
   };
 }

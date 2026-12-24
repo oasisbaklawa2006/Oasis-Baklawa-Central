@@ -56,6 +56,11 @@ export interface CataloguePricingDraftView {
   price_type: string | null;
   calculated_price: number | null;
   currency: string | null;
+  uom: string | null;
+  gst_rate: number | null;
+  tax_inclusive: boolean | null;
+  valid_from: string | null;
+  valid_until: string | null;
   submitted_at: string | null;
 }
 
@@ -68,6 +73,9 @@ export interface CatalogueMoqDraftView {
   moq_applicable: boolean | null;
   moq_value: number | null;
   moq_uom: string | null;
+  increment_value: number | null;
+  increment_uom: string | null;
+  min_carton_qty: number | null;
   submitted_at: string | null;
 }
 
