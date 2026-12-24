@@ -50,8 +50,12 @@ export default function SupportConversationPanel({ ticketId, closed, onReplied, 
   // Kept until the text changes, so a retry after a lost answer cannot post twice.
   const attempt = useRef<{ body: string; key: string } | null>(null);
 
+  // Only the newest read may update the list: an older answer that arrives late is out of date.
+  const latestRead = useRef(0);
   const reload = useCallback(async () => {
+    const read = ++latestRead.current;
     const result = await listSupportMessages(client, ticketId);
+    if (read !== latestRead.current) return;
     if (result.ok === false) {
       setReadError(READ_FAILURE[result.failure]);
       return;

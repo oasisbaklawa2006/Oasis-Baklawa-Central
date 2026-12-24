@@ -144,8 +144,8 @@ export function GovernedOrderChangePanel({ orderId, orderNumber, onChanged }: Go
       setReplacement(null);
       setCustomerApproval("");
       setConfirmingCancel(false);
-      if (onChanged && !waiting) onChanged();
-      else await load();
+      if (!waiting) onChanged?.();
+      await load();
     } catch (error) {
       setSaveError(messageOf(error));
     } finally {

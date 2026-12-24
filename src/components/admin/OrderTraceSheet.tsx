@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { Loader2, Route } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -95,9 +95,11 @@ export default function OrderTraceSheet({ orderId, open, onOpenChange }: OrderTr
   const [items, setItems] = useState<TraceItemRow[]>([]);
   const [reqs, setReqs] = useState<TraceReqRow[]>([]);
   const [jobs, setJobs] = useState<TraceJobRow[]>([]);
+  const shownOrderId = useRef<string | null>(null);
 
   useEffect(() => {
     if (!open || !orderId) {
+      shownOrderId.current = null;
       setOrder(null);
       setItems([]);
       setReqs([]);
@@ -108,13 +110,19 @@ export default function OrderTraceSheet({ orderId, open, onOpenChange }: OrderTr
 
     let cancelled = false;
 
+    // A reload of the order on screen keeps it there, so a save still in progress in a panel is not lost.
+    const reloading = shownOrderId.current === orderId;
+    shownOrderId.current = orderId;
+
     (async () => {
-      setLoading(true);
       setError(null);
-      setOrder(null);
-      setItems([]);
-      setReqs([]);
-      setJobs([]);
+      if (!reloading) {
+        setLoading(true);
+        setOrder(null);
+        setItems([]);
+        setReqs([]);
+        setJobs([]);
+      }
       try {
         const [orderRes, itemsRes, reqsRes, jobsRes] = await Promise.all([
           supabase
@@ -456,7 +464,7 @@ export default function OrderTraceSheet({ orderId, open, onOpenChange }: OrderTr
 
               <OrderPriorityOwnerPanel key={order.id} orderId={order.id} />
 
-              <PartialFulfilmentPanel orderId={order.id} />
+              <PartialFulfilmentPanel key={`${order.id}:${reloadCount}`} orderId={order.id} />
 
               <section className="space-y-2">
                 <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Timeline (hint)</h3>

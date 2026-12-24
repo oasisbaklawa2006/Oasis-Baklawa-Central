@@ -97,8 +97,8 @@ const AdminSupport = () => {
     setAwaitingReply(result.ok ? result.value : new Set());
   }, [canAnswer]);
 
+  // The page loader is for the first read only: showing it again would unmount an open reply.
   const fetchAll = useCallback(async () => {
-    setLoading(true);
     const [ticketRes, staffRes] = await Promise.all([
       supabase.from("support_tickets").select("*").order("created_at", { ascending: false }),
       supabase.from("users").select("id, full_name, email").not("role", "is", null),

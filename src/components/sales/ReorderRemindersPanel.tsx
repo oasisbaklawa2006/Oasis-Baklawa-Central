@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { defaultCoreRpcClient, type CoreRpcClient } from "@/lib/core-contracts/coreRpc";
@@ -31,8 +31,12 @@ export default function ReorderRemindersPanel({ client = CORE_CLIENT }: { client
   const [message, setMessage] = useState<{ text: string; failed: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Only the newest read may update the list: an older answer that arrives late is out of date.
+  const latestRead = useRef(0);
   const reload = useCallback(async () => {
+    const read = ++latestRead.current;
     const result = await listReorderReminders(client);
+    if (read !== latestRead.current) return;
     if (result.ok === false) {
       setReadError(result.failure === "unknown" ? "The reminders could not be read. Try again." : FAILURE[result.failure]);
       return;

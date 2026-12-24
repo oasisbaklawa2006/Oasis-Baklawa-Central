@@ -71,15 +71,18 @@ async function loadCommercialFactsByOrderId(
 }
 
 /**
- * Owners set by hand (Core 20261224100200, not in the generated types yet). A failed read keeps the usual owner,
- * so queues still load where the table does not exist.
+ * Owners set by hand (Core 20261224100200, not in the generated types yet). Where the table does not exist yet the
+ * usual owner stands; any other failure is raised, so a different person is never shown as the owner.
  */
 export async function loadAssignedOwners(orderIds: string[]): Promise<Map<string, string>> {
   const { data, error } = await (supabase as unknown as SupabaseClient)
     .from("order_owner_assignments")
     .select("order_id, owner_user_id")
     .in("order_id", orderIds);
-  if (error) return new Map();
+  if (error) {
+    if (error.code === "42P01" || error.code === "PGRST205") return new Map();
+    throw new Error("Assigned owners could not be read. Try again.");
+  }
   return new Map((data ?? []).map((row) => [String(row.order_id), String(row.owner_user_id)]));
 }
 

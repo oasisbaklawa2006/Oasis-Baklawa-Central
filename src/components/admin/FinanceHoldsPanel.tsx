@@ -17,7 +17,7 @@ import {
 } from "@/lib/core-contracts/financeHoldContract";
 import { normalizeRole } from "@/lib/roleNormalization";
 
-const EVENT_LIMIT = 1000;
+const PAGE = 1000;
 const rupees = (value: number | null) => (value === null ? "no amount" : `₹${value.toLocaleString("en-IN")}`);
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : "The change could not be confirmed.");
 
@@ -25,14 +25,27 @@ interface HoldRow extends FinanceHold {
   orderNumber: string | null;
 }
 
-async function loadHolds(): Promise<{ holds: HoldRow[]; truncated: boolean }> {
-  const { data, error } = await supabase
-    .from("finance_control_events")
-    .select("id, order_id, control_kind, decision, amount, reason, actor_id, prior_event_id, created_at")
-    .order("created_at", { ascending: false })
-    .limit(EVENT_LIMIT);
-  if (error) throw new Error("Finance holds could not be read. Try again.");
-  const open = openFinanceHolds(data);
+/** Every hold and everything that settles one, page by page: an old hold must not drop out behind newer records. */
+async function loadHoldEvents() {
+  const read = (from: number) =>
+    supabase
+      .from("finance_control_events")
+      .select("id, order_id, control_kind, decision, amount, reason, actor_id, prior_event_id, created_at")
+      .in("control_kind", ["HOLD", "RELEASE", "REVERSAL", "SECOND_APPROVAL"])
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(from, from + PAGE - 1);
+  const rows: NonNullable<Awaited<ReturnType<typeof read>>["data"]> = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await read(from);
+    if (error) throw new Error("Finance holds could not be read. Try again.");
+    rows.push(...data);
+    if (data.length < PAGE) return rows;
+  }
+}
+
+async function loadHolds(): Promise<HoldRow[]> {
+  const open = openFinanceHolds(await loadHoldEvents());
   const orderIds = [...new Set(open.map((hold) => hold.orderId).filter((value) => value !== null))];
   const numbers = new Map<string, string | null>();
   if (orderIds.length > 0) {
@@ -40,10 +53,7 @@ async function loadHolds(): Promise<{ holds: HoldRow[]; truncated: boolean }> {
     if (orders.error) throw new Error("The held orders could not be read. Try again.");
     orders.data.forEach((order) => numbers.set(order.id, order.order_number));
   }
-  return {
-    holds: open.map((hold) => ({ ...hold, orderNumber: hold.orderId ? numbers.get(hold.orderId) ?? null : null })),
-    truncated: data.length === EVENT_LIMIT,
-  };
+  return open.map((hold) => ({ ...hold, orderNumber: hold.orderId ? numbers.get(hold.orderId) ?? null : null }));
 }
 
 async function findOrder(orderNumber: string) {
@@ -58,7 +68,6 @@ export default function FinanceHoldsPanel() {
   const { user, role } = useAuth();
   const id = useId();
   const [holds, setHolds] = useState<HoldRow[] | null>(null);
-  const [truncated, setTruncated] = useState(false);
   const [verified, setVerified] = useState<boolean | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -66,17 +75,20 @@ export default function FinanceHoldsPanel() {
   const [orderNumber, setOrderNumber] = useState("");
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
-  // One key per exact request, so a retry after a lost answer is not recorded twice.
-  const attempt = useRef<{ request: string; key: string } | null>(null);
+  // One key per exact request, kept until it succeeds, so a retry after a lost answer is not recorded twice.
+  const keys = useRef(new Map<string, string>());
+  // Only the newest read may update the list: an older answer could bring back a released hold.
+  const latestRead = useRef(0);
 
   const reload = useCallback(async () => {
+    const read = ++latestRead.current;
     try {
       const next = await loadHolds();
-      setHolds(next.holds);
-      setTruncated(next.truncated);
+      if (read !== latestRead.current) return;
+      setHolds(next);
       setReadError(null);
     } catch (failure) {
-      setReadError(messageOf(failure));
+      if (read === latestRead.current) setReadError(messageOf(failure));
     }
   }, []);
 
@@ -89,12 +101,13 @@ export default function FinanceHoldsPanel() {
   }, [reload]);
 
   const run = async (request: string, work: (key: string) => Promise<string>, saved: (decision: string) => string) => {
-    if (attempt.current?.request !== request) attempt.current = { request, key: `central:hold:${crypto.randomUUID()}` };
+    const key = keys.current.get(request) ?? `central:hold:${crypto.randomUUID()}`;
+    keys.current.set(request, key);
     setBusy(true);
     setError(null);
     try {
-      const decision = await work(attempt.current.key);
-      attempt.current = null;
+      const decision = await work(key);
+      keys.current.delete(request);
       toast.success(saved(decision));
       await reload();
       return true;
@@ -150,7 +163,6 @@ export default function FinanceHoldsPanel() {
       )}
       {readError && <p role="alert" className="text-sm text-destructive">{readError}</p>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      {truncated && <p className="text-xs text-muted-foreground">Only the latest {EVENT_LIMIT} finance control records were checked, so older holds may be missing.</p>}
       {!holds && !readError && <p role="status" className="text-sm text-muted-foreground">Loading holds…</p>}
       {holds?.length === 0 && <p className="text-sm text-muted-foreground">No order is on hold.</p>}
       <ul className="divide-y divide-border">
