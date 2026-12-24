@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import InwardAdviceModal from "@/components/sales/InwardAdviceModal";
 import ClientInteractionsTab from "@/components/sales/ClientInteractionsTab";
+import ReorderRemindersPanel from "@/components/sales/ReorderRemindersPanel";
 import SalesIntelligencePanel from "@/components/sales/SalesIntelligencePanel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -319,6 +320,8 @@ const SalesPerformanceHub = () => {
           </Button>
         </div>
       </div>
+
+      {canUseHub && <ReorderRemindersPanel />}
 
       {loading ? (
         <div className="flex items-center justify-center py-20">

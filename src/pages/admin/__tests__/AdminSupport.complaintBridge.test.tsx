@@ -99,7 +99,7 @@ beforeEach(() => {
   });
   mock.rpc.mockImplementation((name: string) => {
     if (name === handoffRpc) return { maybeSingle: async () => ({ data: handoffRow, error: handoffError }) };
-    if (name === deletionListRpc) return Promise.resolve({ data: [], error: null });
+    if (name === deletionListRpc || name.startsWith("staff_support_")) return Promise.resolve({ data: [], error: null });
     throw new Error(`Unexpected RPC ${name}`);
   });
 });

@@ -15,22 +15,16 @@ import { canCommerciallyRelease } from "@/lib/finance-governance/financeApproval
 import { createFinanceGovernanceBundle, type FinanceGovernanceBundle } from "@/lib/finance-governance/createFinanceGovernanceBundle";
 import { financeSignalLabel } from "@/lib/dispatch-readiness/financeDispatchSignal";
 import { OperationalTimeline } from "@/components/admin/OperationalTimeline";
+import FinanceHoldsPanel from "@/components/admin/FinanceHoldsPanel";
 import { GovernanceBoardLiveNotice } from "@/components/admin/GovernanceBoardLiveNotice";
 import { GovernancePrerequisiteList } from "@/components/admin/GovernancePrerequisiteList";
 import type { OperationalEventRecord } from "@/lib/operational-events/types";
 import { FINANCE_HOLD_LABELS } from "@/lib/finance-governance/financeHoldRules";
 import type { FinanceEvidenceRecord } from "@/lib/finance-governance/financeGovernanceTypes";
 import {
-  COMMERCIAL_HOLD_RELEASE_CORE_PREREQUISITE,
-  assertCommercialHoldReleaseCoreAvailable,
   executeFinanceControlWrite,
-  FinanceHoldReleaseAuthorityError,
   requiresSecondApproval,
 } from "@/lib/order-authority/financeHoldReleaseAuthorityClient";
-import {
-  resolvePoint80ControlBoundary,
-  type Point80ControlBoundaryState,
-} from "@/lib/order-authority/financeControlBoundary";
 import {
   loadFinanceGovernanceRows,
   PREVIEW_FINANCE_INPUTS,
@@ -55,24 +49,12 @@ function formatEvidenceRow(row: FinanceEvidenceRecord): string {
   return `${row.reviewType} · ${row.reviewStatus} · ref=${row.evidenceRef ?? "—"}`;
 }
 
-function commercialShadowWriteBlockedMessage(): string {
-  try {
-    assertCommercialHoldReleaseCoreAvailable();
-  } catch (error) {
-    if (error instanceof FinanceHoldReleaseAuthorityError) {
-      return error.prerequisite ?? error.message;
-    }
-  }
-  return COMMERCIAL_HOLD_RELEASE_CORE_PREREQUISITE;
-}
-
 export default function FinanceGovernanceBoard() {
   const { user, role } = useAuth();
   const [events, setEvents] = useState<OperationalEventRecord[]>([]);
   const [acting, setActing] = useState<string | null>(null);
   const [bundle, setBundle] = useState<FinanceGovernanceBundle | null>(null);
   const [evidenceByOrder, setEvidenceByOrder] = useState<Record<string, FinanceEvidenceRecord[]>>({});
-  const [point80Boundary, setPoint80Boundary] = useState<Point80ControlBoundaryState | null>(null);
 
   const boardState = useGovernanceBoardState(
     supabase,
@@ -89,13 +71,6 @@ export default function FinanceGovernanceBoard() {
       })
       .catch(() => {
         if (!cancelled) setBundle(null);
-      });
-    void resolvePoint80ControlBoundary(supabase)
-      .then((boundary) => {
-        if (!cancelled) setPoint80Boundary(boundary);
-      })
-      .catch(() => {
-        if (!cancelled) setPoint80Boundary(null);
       });
     return () => {
       cancelled = true;
@@ -156,41 +131,9 @@ export default function FinanceGovernanceBoard() {
     ]);
   };
 
-  const prerequisiteMessage =
-    point80Boundary?.prerequisiteMessage ??
-    bundle?.corePrerequisiteMessage ??
-    commercialShadowWriteBlockedMessage();
-
-  const runOperationsHold = async (input: FinanceGovernanceInput) => {
-    if (!user?.id || !role) return;
-    setActing(input.orderId);
-    try {
-      const result = await executeFinanceControlWrite({
-        lane: "operations",
-        action: "hold",
-        orderId: input.orderId,
-        reason: "Finance review hold — manual review required",
-        evidenceReference: `point80:operations-hold:${input.orderId}`,
-        actorId: user.id,
-        actorRole: role,
-        aal2Verified: false,
-        commercialValue: input.orderValue,
-        holdType: "compliance_review_pending",
-        typedControlAvailable: point80Boundary?.canExecuteTypedWrites ?? false,
-      });
-      appendControlEvent(
-        input.orderId,
-        result.alreadyDecided ? "Operations hold already recorded" : "Operations hold recorded",
-        `Core decision ${result.decision} · event ${result.eventId}`,
-      );
-      boardState.reload();
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Operations hold failed";
-      toast.error(message);
-    } finally {
-      setActing(null);
-    }
-  };
+  /** Core refuses these writes without an authenticator sign-in, so ask Auth instead of assuming. */
+  const hasAuthenticatorSignIn = async () =>
+    (await supabase.auth.mfa.getAuthenticatorAssuranceLevel()).data?.currentLevel === "aal2";
 
   const runOperationsRelease = async (input: FinanceGovernanceInput) => {
     if (!user?.id || !role) return;
@@ -204,7 +147,7 @@ export default function FinanceGovernanceBoard() {
         evidenceReference: `point80:operations-release:${input.orderId}`,
         actorId: user.id,
         actorRole: role,
-        aal2Verified: false,
+        aal2Verified: await hasAuthenticatorSignIn(),
         commercialValue: input.orderValue,
         secondApproverActorId: requiresSecondApproval(input.orderValue) ? null : undefined,
       });
@@ -234,7 +177,7 @@ export default function FinanceGovernanceBoard() {
         evidenceReference: `point80:operations-reversal:${input.orderId}`,
         actorId: user.id,
         actorRole: role,
-        aal2Verified: false,
+        aal2Verified: await hasAuthenticatorSignIn(),
         commercialValue: input.orderValue,
       });
       appendControlEvent(
@@ -280,18 +223,16 @@ export default function FinanceGovernanceBoard() {
         showPreviewCards={boardState.showPreviewCards}
       />
 
+      <FinanceHoldsPanel />
+
       <Card className="border-amber-500/30 bg-amber-500/5">
         <CardContent className="flex gap-2 pt-4 text-sm">
           <ShieldAlert className="h-5 w-5 shrink-0 text-amber-600" aria-hidden />
           <div className="space-y-1">
             <p>
-              Operations release/reversal route through PF-6C clearance (
-              <code className="text-[11px]">decide_finance_operations_clearance_v1</code>). Typed finance holds
-              require PF-6D Core RPCs (<code className="text-[11px]">place_finance_hold_v1</code>) and remain blocked
-              until Core deploys the full Point 80 control family. AAL2 step-up and dual approval are enforced
-              fail-closed in Central before any Core mutation.
+              Granting or revoking operations clearance below needs an authenticator sign-in, and a second person for large
+              orders. Order holds are placed and released above.
             </p>
-            <p className="text-[11px] text-muted-foreground">{prerequisiteMessage}</p>
           </div>
         </CardContent>
       </Card>
@@ -346,15 +287,6 @@ export default function FinanceGovernanceBoard() {
 
                 <div className="space-y-2 border-t border-border/50 pt-2">
                   <p className="text-xs font-medium">Governed actions</p>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="w-full justify-start"
-                    disabled={!!acting}
-                    onClick={() => void runOperationsHold(input)}
-                  >
-                    Place typed finance hold (PF-6D)
-                  </Button>
                   <Button
                     size="sm"
                     className="w-full justify-start"

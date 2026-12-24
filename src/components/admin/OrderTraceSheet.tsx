@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { Loader2, Route } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -16,6 +16,7 @@ import { deriveFinanceReleaseState, getFinanceReleaseBlockers } from "@/utils/fi
 import { FinanceReleaseChips } from "@/components/admin/FinanceReleaseChips";
 import { OperationalTimeline, type OperationalTimelineFilter } from "@/components/admin/OperationalTimeline";
 import { OrderAmendmentActionsPanel } from "@/components/admin/OrderAmendmentActionsPanel";
+import OrderPriorityOwnerPanel from "@/components/admin/OrderPriorityOwnerPanel";
 import { PartialFulfilmentPanel } from "@/components/admin/PartialFulfilmentPanel";
 import {
   buildOrderOperationalFeedFromTrace,
@@ -88,14 +89,17 @@ function VisibilityChip({ label, active }: { label: string; active: boolean }) {
 export default function OrderTraceSheet({ orderId, open, onOpenChange }: OrderTraceSheetProps) {
   const [timelineFilter, setTimelineFilter] = useState<OperationalTimelineFilter>("all");
   const [loading, setLoading] = useState(false);
+  const [reloadCount, setReloadCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [order, setOrder] = useState<TraceOrderRow | null>(null);
   const [items, setItems] = useState<TraceItemRow[]>([]);
   const [reqs, setReqs] = useState<TraceReqRow[]>([]);
   const [jobs, setJobs] = useState<TraceJobRow[]>([]);
+  const shownOrderId = useRef<string | null>(null);
 
   useEffect(() => {
     if (!open || !orderId) {
+      shownOrderId.current = null;
       setOrder(null);
       setItems([]);
       setReqs([]);
@@ -106,13 +110,19 @@ export default function OrderTraceSheet({ orderId, open, onOpenChange }: OrderTr
 
     let cancelled = false;
 
+    // A reload of the order on screen keeps it there, so a save still in progress in a panel is not lost.
+    const reloading = shownOrderId.current === orderId;
+    shownOrderId.current = orderId;
+
     (async () => {
-      setLoading(true);
       setError(null);
-      setOrder(null);
-      setItems([]);
-      setReqs([]);
-      setJobs([]);
+      if (!reloading) {
+        setLoading(true);
+        setOrder(null);
+        setItems([]);
+        setReqs([]);
+        setJobs([]);
+      }
       try {
         const [orderRes, itemsRes, reqsRes, jobsRes] = await Promise.all([
           supabase
@@ -176,7 +186,7 @@ export default function OrderTraceSheet({ orderId, open, onOpenChange }: OrderTr
     return () => {
       cancelled = true;
     };
-  }, [open, orderId]);
+  }, [open, orderId, reloadCount]);
 
   useEffect(() => {
     if (open) setTimelineFilter("all");
@@ -448,11 +458,13 @@ export default function OrderTraceSheet({ orderId, open, onOpenChange }: OrderTr
 
               <OrderAmendmentActionsPanel
                 orderId={order.id}
-                orderStatus={order.status}
                 orderNumber={order.order_number}
+                onChanged={() => { setReloadCount((count) => count + 1); }}
               />
 
-              <PartialFulfilmentPanel orderId={order.id} />
+              <OrderPriorityOwnerPanel key={order.id} orderId={order.id} />
+
+              <PartialFulfilmentPanel key={`${order.id}:${reloadCount}`} orderId={order.id} />
 
               <section className="space-y-2">
                 <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Timeline (hint)</h3>

@@ -25,8 +25,6 @@ import {
 import { assertNotShadowWrite } from "@/lib/exception-governance";
 import { blockLegacyPartialSplitMutation } from "@/lib/order-partial-fulfilment";
 
-const DEPARTMENTS = ["Baklawa", "Chocolate", "Laddu", "Bakery", "Hampers", "Packaging Store"];
-
 /** Production departments that have a factory TV, by Core department code. */
 const TASK_DEPARTMENTS = [
   { code: "ARABIC_SWEETS", label: "Arabic Sweets" },
@@ -35,6 +33,13 @@ const TASK_DEPARTMENTS = [
   { code: "SEASONED_NUTS_MIXES", label: "Seasoned Nuts & Mixes" },
   { code: "BAKERY", label: "Bakery" },
 ] as const;
+
+/** Where an order line can be routed: the factory lines, then the two stores that already hold routed lines. */
+const ROUTING_DEPARTMENTS = [
+  ...TASK_DEPARTMENTS,
+  { code: "Packing & Assembly", label: "Packing & Assembly" },
+  { code: "3PCS", label: "Third-party store" },
+];
 
 /** Aligns with FinanceReleaseBoard “Ready” tab — cleared payment, not yet in production. */
 const FINANCE_READY_PAYMENT = ["verified_advance", "on_credit", "paid", "advance_paid"] as const;
@@ -182,7 +187,7 @@ const AdminOperations = () => {
         .eq("id", itemId)
         .select("id");
       assertMutationPersisted("update", result, "Department");
-      toast.success(`Item routed to ${department}`);
+      toast.success(`Item routed to ${ROUTING_DEPARTMENTS.find((d) => d.code === department)?.label ?? department}`);
       void fetchOpsData({ silent: true });
     } catch {
       toast.error("Failed to assign department");
@@ -509,9 +514,12 @@ const AdminOperations = () => {
                                 className={`flex-1 sm:w-48 px-3 py-2.5 rounded-lg text-sm font-semibold border outline-none transition-colors ${item.department ? "bg-foreground text-background border-foreground" : "bg-background text-muted-foreground border-border hover:border-primary"}`}
                               >
                                 <option value="">Route to Dept...</option>
-                                {DEPARTMENTS.map((dept) => (
-                                  <option key={dept} value={dept}>
-                                    {dept}
+                                {item.department && !ROUTING_DEPARTMENTS.some((d) => d.code === item.department) && (
+                                  <option value={item.department}>{item.department}</option>
+                                )}
+                                {ROUTING_DEPARTMENTS.map((d) => (
+                                  <option key={d.code} value={d.code}>
+                                    {d.label}
                                   </option>
                                 ))}
                               </select>

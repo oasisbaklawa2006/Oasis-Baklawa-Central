@@ -7,13 +7,15 @@ function source(path: string) {
 }
 
 describe("Point 80 finance hold/release surface guard", () => {
-  it("FinanceGovernanceBoard routes writes through financeHoldReleaseAuthorityClient only", () => {
+  it("FinanceGovernanceBoard routes clearance writes through the authority client and holds through Core's hold contract", () => {
     const page = source("src/pages/admin/FinanceGovernanceBoard.tsx");
     expect(page).toContain("executeFinanceControlWrite");
-    expect(page).toContain("resolvePoint80ControlBoundary");
-    expect(page).toContain("typedControlAvailable");
+    expect(page).toContain("<FinanceHoldsPanel />");
+    expect(page).not.toContain("aal2Verified: false");
     expect(page).not.toContain("place_finance_commercial_hold_v1");
-    expect(page).toContain("COMMERCIAL_HOLD_RELEASE_CORE_PREREQUISITE");
+    const holds = source("src/components/admin/FinanceHoldsPanel.tsx");
+    expect(holds).toContain("financeHoldContract");
+    expect(holds).not.toMatch(/\.(insert|update|upsert|delete)\(/);
     expect(page).not.toContain("bundle.service.commercialRelease");
     expect(page).not.toContain("bundle.service.startReview");
     expect(page).not.toContain("bundle.service.placeHold");
