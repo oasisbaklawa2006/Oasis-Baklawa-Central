@@ -58,6 +58,14 @@ describe("ApprovalInbox price and MOQ review", () => {
     expect(panel.getByText("From 2027-01-01")).toBeTruthy();
   });
 
+  it("does not call GST extra when the draft leaves inclusion out", async () => {
+    state.drafts.set("catalogue_pricing_drafts", [
+      draft("d4", { product_id: "p-1", price_channel: "b2b", calculated_price: 10, uom: "kg", gst_rate: 5 }),
+    ]);
+    const panel = await openTab(/pricing drafts/i);
+    expect(await panel.findByText("5% GST, included or extra not stated")).toBeTruthy();
+  });
+
   it("shows the order step and the full-carton rule of an MOQ", async () => {
     state.products = { data: [{ id: "p-1", name: "Sample Box", sku: "SKU-1" }], error: null };
     state.drafts.set("catalogue_moq_drafts", [

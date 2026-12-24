@@ -78,6 +78,7 @@ function priceText(draft: Extract<CatalogueDraftView, { kind: "pricing" }>): str
 
 function gstText(draft: Extract<CatalogueDraftView, { kind: "pricing" }>): string {
   if (draft.gst_rate == null) return "GST not set";
+  if (draft.tax_inclusive == null) return `${draft.gst_rate}% GST, included or extra not stated`;
   return `${draft.gst_rate}% GST ${draft.tax_inclusive ? "included" : "extra"}`;
 }
 
