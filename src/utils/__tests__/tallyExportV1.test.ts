@@ -34,7 +34,7 @@ function exportData(overrides: Partial<TallyBridgeV1ExportData> = {}): TallyBrid
 
 function firstRow(csv: string): Record<string, string> {
   const [header, row] = csv.split("\r\n").map((line) => line.split(","));
-  return Object.fromEntries(header.map((name, index) => [name, row[index]]));
+  return Object.fromEntries(header.map((name, index) => [name, row.at(index) ?? ""]));
 }
 
 function build(data: TallyBridgeV1ExportData) {
@@ -69,7 +69,7 @@ describe("buildTallyBridgeV1Csv", () => {
     const { csv } = build(exportData({ dispatches: legs, invoiceLinesByOrderItemId }));
     const rows = csv.split("\r\n").slice(1).map((line) => line.split(","));
     const taxable = csv.split("\r\n")[0].split(",").indexOf("taxable_value");
-    expect(rows.map((row) => row[taxable])).toEqual(["33.33", "33.34", "33.33"]);
+    expect(rows.map((row) => row.at(taxable))).toEqual(["33.33", "33.34", "33.33"]);
   });
 
   it("refuses a line that has no issued invoice amount instead of estimating it", () => {

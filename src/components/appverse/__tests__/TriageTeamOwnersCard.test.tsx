@@ -7,8 +7,9 @@ const TEAMS = ["CUSTOMER_SERVICE", "FINANCE", "LOGISTICS", "OPERATIONS", "SALES"
 const loadStaff = () => Promise.resolve([{ id: OWNER, name: "Asha" }]);
 
 function client(over: Record<string, { data: unknown; error: unknown }> = {}) {
+  const overrides = new Map(Object.entries(over));
   return {
-    rpc: vi.fn((name: string) => Promise.resolve(over[name] ?? {
+    rpc: vi.fn((name: string) => Promise.resolve(overrides.get(name) ?? {
       data: name === "list_ops_triage_team_owners_v1" ? TEAMS.map((team) => ({ team, owner_id: null, owner_name: null })) : null,
       error: null,
     })),

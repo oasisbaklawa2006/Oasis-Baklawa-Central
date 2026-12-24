@@ -80,15 +80,15 @@ export default function TriageTeamOwnersCard({ client = CORE_CLIENT, loadStaff =
     });
   }, [loadStaff]);
 
-  const save = async (team: TriageTeam, ownerId: string) => {
+  const save = async (team: TriageTeam, ownerId: string, label: string) => {
     setBusy(true);
     setWriteError(null);
     const result = await setTriageTeamOwner(client, team, ownerId);
     if (result.ok === false) {
       setWriteError(
         result.failure === "invalid"
-          ? `${TEAM_LABELS[team]} was not saved: that person is not active staff.`
-          : `${TEAM_LABELS[team]} was not saved. Try again.`,
+          ? `${label} was not saved: that person is not active staff.`
+          : `${label} was not saved. Try again.`,
       );
     }
     await reload();
@@ -133,7 +133,7 @@ export default function TriageTeamOwnersCard({ client = CORE_CLIENT, loadStaff =
                   className="mt-1 block min-h-10 w-full rounded-xl border border-border bg-background px-2 text-xs font-normal"
                   value={row.ownerId ?? ""}
                   disabled={busy}
-                  onChange={(event) => void save(row.team, event.target.value)}
+                  onChange={(event) => void save(row.team, event.target.value, TEAM_LABELS[row.team])}
                 >
                   <option value="" disabled>
                     No owner
