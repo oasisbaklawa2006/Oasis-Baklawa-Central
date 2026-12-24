@@ -15,6 +15,7 @@ export type AdvanceNotificationDeliveryResult = {
 export async function deliverAdvancePaymentRequestNotifications(input: {
   companyId: string | null;
   message: string;
+  recipientEmail?: string | null;
 }): Promise<AdvanceNotificationDeliveryResult> {
   const failures: string[] = [];
   let inAppInserted = false;
@@ -35,15 +36,19 @@ export async function deliverAdvancePaymentRequestNotifications(input: {
     failures.push("in-app notification: company_id missing");
   }
 
-  const queued = await queueNotification({
-    eventType: "advance_requested",
-    messageBody: input.message,
-    priority: "high",
-  });
-  if (queued.queued) {
-    outboxQueued = true;
-  } else {
-    failures.push(`outbox: ${queued.reason ?? "queue rejected"}`);
+  // The outbox only accepts a message that has a recipient. Without one there is no email to queue.
+  if (input.recipientEmail) {
+    const queued = await queueNotification({
+      eventType: "advance_requested",
+      messageBody: input.message,
+      recipientEmail: input.recipientEmail,
+      priority: "high",
+    });
+    if (queued.queued) {
+      outboxQueued = true;
+    } else {
+      failures.push(`outbox: ${queued.reason ?? "queue rejected"}`);
+    }
   }
 
   return { inAppInserted, outboxQueued, failures };
@@ -63,11 +68,13 @@ export async function executeGovernedAdvanceRequest(input: {
   orderId: string;
   companyId: string | null;
   message: string;
+  recipientEmail?: string | null;
 }): Promise<GovernedAdvanceRequestResult> {
   const transition = await confirmPrepaidOrderAwaitingAdvance(input.orderId);
   const notifications = await deliverAdvancePaymentRequestNotifications({
     companyId: input.companyId,
     message: input.message,
+    recipientEmail: input.recipientEmail,
   });
   return {
     transitionCommitted: true,

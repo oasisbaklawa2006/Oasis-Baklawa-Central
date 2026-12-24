@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
 import { Loader2, ClipboardList, Plus, Trash2, IndianRupee } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,6 +47,7 @@ export default function InwardAdviceModal({
   products: Product[];
   userId: string | undefined;
 }) {
+  const { user } = useAuth();
   const [saving, setSaving] = useState(false);
   const [companyId, setCompanyId] = useState("");
   const [reason, setReason] = useState("");
@@ -80,7 +82,7 @@ export default function InwardAdviceModal({
       .insert({
         company_id: companyId,
         sales_exec_id: userId || null,
-        type: "return",
+        type: "sales_return",
         reason,
         accompanying_docs: docs || null,
         expected_value: parseFloat(expectedValue) || 0,
@@ -108,14 +110,16 @@ export default function InwardAdviceModal({
     if (itemErr) {
       toast.error("Advice created but items failed: " + itemErr.message);
     } else {
-      // 3. Audit log
-      await supabase.from("audit_logs").insert({
+      // 3. Audit log. Core only accepts the signed-in account as actor, which differs from the
+      // accountable executive when an admin enters the advice for someone else.
+      const { error: auditErr } = await supabase.from("audit_logs").insert({
         action_type: "inward_advice_created",
-        actor_id: userId || null,
+        actor_id: user?.id ?? null,
         entity_id: advice.id,
         entity_name: "inward_material_advice",
-        new_value: { company_id: companyId, reason, expected_value: expectedValue, item_count: items.length },
+        new_value: { company_id: companyId, sales_exec_id: userId ?? null, reason, expected_value: expectedValue, item_count: items.length },
       });
+      if (auditErr) console.error("[InwardAdvice] audit entry not saved:", auditErr.message);
       toast.success("Inward Advice submitted — you are now accountable for this value.");
       resetForm();
       onOpenChange(false);

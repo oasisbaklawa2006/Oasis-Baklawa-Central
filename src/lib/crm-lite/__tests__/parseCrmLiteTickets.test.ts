@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseCrmLiteTickets } from "../parseCrmLiteTickets";
+import { attachTicketOrders, parseCrmLiteTickets } from "../parseCrmLiteTickets";
 
 describe("parseCrmLiteTickets", () => {
   it("normalizes nested order joins from Supabase select rows", () => {
@@ -46,5 +46,15 @@ describe("parseCrmLiteTickets", () => {
   it("returns an empty list for invalid payloads", () => {
     expect(parseCrmLiteTickets(null)).toEqual([]);
     expect(parseCrmLiteTickets([{ id: "missing-order-id" }])).toEqual([]);
+  });
+
+  it("links a ticket to the order the caller already read, without a database embed", () => {
+    const rows = [{ id: "t-1", order_id: "o-1" }, { id: "t-2", order_id: "o-9" }];
+    const [linked, unlinked] = parseCrmLiteTickets(
+      attachTicketOrders(rows, [{ id: "o-1", order_number: "SO-1", company_id: "c-1" }]),
+    );
+    expect(linked.order).toEqual({ company_id: "c-1", order_number: "SO-1" });
+    expect(unlinked.order).toBeNull();
+    expect(parseCrmLiteTickets(attachTicketOrders(null, []))).toEqual([]);
   });
 });

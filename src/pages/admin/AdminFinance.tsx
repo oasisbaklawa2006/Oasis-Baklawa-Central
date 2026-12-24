@@ -633,7 +633,7 @@ const AdminFinance = () => {
 
       // GUARD: Never release a ₹0 order
       if (liveSOValue <= 0) {
-        toast.error("⛔ Cannot release order with ₹0 value. Run Restore Total first.");
+        toast.error("⛔ Cannot release an order with ₹0 value. Its items need prices first.");
         console.error(`[Finance] ABORT: order ${financialEntry.orderId} has ₹0 live DB value.`);
         setSavingEntry(false);
         return;
@@ -948,7 +948,7 @@ const AdminFinance = () => {
         {zeroValueOrders.length > 0 && (
           <div className="mt-6 bg-red-50 border-2 border-red-300 rounded-2xl p-5">
             <h3 className="font-bold text-red-800 text-sm uppercase tracking-widest mb-3 flex items-center gap-2">
-              <AlertTriangle size={16} /> ₹0 Value Orders — Restore Required ({zeroValueOrders.length})
+              <AlertTriangle size={16} /> ₹0 Value Orders — Prices Missing ({zeroValueOrders.length})
             </h3>
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-3">
               {zeroValueOrders.map((order) => (
@@ -958,34 +958,9 @@ const AdminFinance = () => {
                     <p className="font-bold text-slate-900">{order.company?.business_name || "Unknown"}</p>
                     <p className="text-xs text-red-500 font-bold">Status: {order.status} • Value: ₹0</p>
                   </div>
-                  <button
-                    onClick={async () => {
-                      setActing(order.id);
-                      try {
-                        const { data: restored, error } = await supabase.rpc("restore_order_financials", { _order_id: order.id });
-                        if (error) {
-                          toast.error("Restore failed: " + error.message);
-                        } else {
-                          toast.success(`✅ Order value restored to ${formatPrice(restored || 0)}`);
-                          await supabase.from("audit_logs").insert({
-                            action_type: "order_value_restored",
-                            module_name: "Finance",
-                            entity_name: "orders",
-                            entity_id: order.id,
-                            actor_id: user?.id || null,
-                            new_value: { restored_value: restored },
-                            risk_level: "high",
-                          });
-                          fetchOrders();
-                        }
-                      } catch { toast.error("Restore failed."); }
-                      setActing(null);
-                    }}
-                    disabled={acting === order.id}
-                    className="py-2 bg-red-600 text-white rounded-lg text-xs font-bold hover:bg-red-700 flex justify-center items-center gap-1.5"
-                  >
-                    {acting === order.id ? <Loader2 size={14} className="animate-spin" /> : <><RotateCcw size={14} /> Restore Total from Items</>}
-                  </button>
+                  <p className="text-xs text-slate-600">
+                    This order's items have no price, so it can't be released. The total can't be rebuilt from Finance.
+                  </p>
                 </div>
               ))}
             </div>
@@ -1077,10 +1052,12 @@ const AdminFinance = () => {
                               message: notifMsg,
                             });
                             if (result.notifications.failures.length === 0) {
-                              toast.success(`Payment request sent to ${order.company?.business_name || "Client"}`);
+                              toast.success(
+                                `Advance confirmed. ${order.company?.business_name || "The client"} sees the payment request in the app. No email was sent.`,
+                              );
                             } else {
                               toast.warning(
-                                `Advance confirmed. Notification delivery pending — ${result.notifications.failures.join("; ")}`,
+                                `Advance confirmed, but the client was not notified: ${result.notifications.failures.join("; ")}`,
                               );
                             }
                             fetchOrders();

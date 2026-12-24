@@ -21,9 +21,11 @@ import {
   type StockFinalizationBundle,
   type StockFinalizationInput,
 } from "@/lib/stock-finalization";
+import { DIRECT_STOCK_WRITES_CLOSED_MESSAGE } from "@/lib/inventory-reservations/directStockWrites";
 import { createSupabaseStockBalanceRepository } from "@/lib/stock-finalization/supabaseStockFinalizationStore";
 import { OperationalTimeline } from "@/components/admin/OperationalTimeline";
 import { GovernanceBoardLiveNotice } from "@/components/admin/GovernanceBoardLiveNotice";
+import { DirectStockWritesClosedNotice } from "@/components/admin/DirectStockWritesClosedNotice";
 import { GovernancePrerequisiteList } from "@/components/admin/GovernancePrerequisiteList";
 import type { OperationalEventRecord } from "@/lib/operational-events/types";
 import {
@@ -191,7 +193,7 @@ export default function StockFinalizationBoard() {
     if (!projection || !input) return [];
     const reasons = [...projection.blockingReasons, ...missingSignals];
     if (!canExecuteWrites) {
-      reasons.push("Physical stock writes unavailable — Phase 4G persistence or demo flag required.");
+      reasons.push(DIRECT_STOCK_WRITES_CLOSED_MESSAGE);
     }
     if (!input.dispatchLineageId) {
       reasons.push("dispatchLineageId missing — finalize dispatch on 4E first (dispatch_release_lineage).");
@@ -220,9 +222,7 @@ export default function StockFinalizationBoard() {
   async function handleFinalize() {
     if (!input || !projection) return;
     if (!canExecuteWrites || !bundle) {
-      setMessage(
-        "Physical stock writes are disabled until Phase 4G migrations are applied and Supabase persistence is available (or VITE_STOCK_FINALIZATION_DEMO=true for controlled demo only).",
-      );
+      setMessage(DIRECT_STOCK_WRITES_CLOSED_MESSAGE);
       return;
     }
     if (!projection.canFinalizeConsumption) {

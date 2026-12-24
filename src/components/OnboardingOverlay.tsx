@@ -75,16 +75,18 @@ const OnboardingOverlay = () => {
     check();
   }, [user]);
 
-  const isEmployee = role && !["customer_user", "buyer", "b2b_buyer", "special_buyer", "horeca_buyer", "wholesale_buyer", "bulk_buyer", "client"].includes(role);
+  const isEmployee = role && !["customer_user", "buyer", "b2b_buyer", "special_buyer", "horeca_buyer", "wholesale_buyer", "bulk_buyer", "client"].includes(role.toLowerCase());
   const steps = isEmployee ? EMPLOYEE_STEPS : CUSTOMER_STEPS;
   const isLast = step === steps.length - 1;
 
   const handleComplete = async () => {
     if (!user) return;
-    await supabase
+    const { data, error } = await supabase
       .from("users")
-      .update({ has_seen_tutorial: true } as any)
-      .eq("id", user.id);
+      .update({ has_seen_tutorial: true })
+      .eq("id", user.id)
+      .select("id");
+    if (error || !data?.length) console.error("[Onboarding] completion not saved:", error?.message ?? "no row changed");
     setVisible(false);
   };
 

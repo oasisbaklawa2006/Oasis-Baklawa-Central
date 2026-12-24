@@ -50,6 +50,24 @@ function productDepartmentMatchesTab(activeDept: string, product: RequisitionIte
   return tabVariants.some((t) => t === d1 || t === d2);
 }
 
+/** Core department codes that belong to a tab under a different name. */
+const DEPT_BY_CANONICAL_CODE: Record<string, string> = {
+  CHOCOLATES_CONFECTIONERY: "chocolate",
+  SEASONED_NUTS_MIXES: "nuts_mixes",
+};
+
+/** A production job names its own department, so it matches a tab even when it has no product. */
+function jobDepartmentTab(job: { department: string; canonical_department: string | null }): string | null {
+  const byName = (raw: string | null) =>
+    DEPARTMENTS.find((d) => [d, DEPT_LABELS[d]].some((v) => normalizeDeptForMatch(v) === normalizeDeptForMatch(raw)));
+  return (
+    byName(job.department) ??
+    byName(job.canonical_department) ??
+    DEPT_BY_CANONICAL_CODE[(job.canonical_department ?? job.department).toUpperCase()] ??
+    null
+  );
+}
+
 interface RequisitionItem {
   id: string;
   product_id: string;
@@ -60,7 +78,10 @@ interface RequisitionItem {
 
 interface Requisition {
   id: string;
-  order_id: string;
+  kind: "requisition" | "job";
+  /** Tab of a production job. A requisition is matched through its products instead. */
+  jobTab?: string | null;
+  order_id: string | null;
   target_store: string;
   status: string | null;
   created_at: string | null;
@@ -107,8 +128,45 @@ type RequisitionRow = {
   }> | null;
 };
 
+type ProductionJobRow = {
+  id: string;
+  order_id: string | null;
+  product_id: string | null;
+  department: string;
+  canonical_department: string | null;
+  assigned_qty: number;
+  produced_qty: number | null;
+  status: string;
+  created_at: string | null;
+  product: RequisitionItem["product"];
+};
+
+/** Core statuses of a job that still needs work on the floor. */
+const OPEN_JOB_STATUSES = ["pending", "accepted", "in_production", "paused"];
+
+const mapJob = (j: ProductionJobRow): Requisition => ({
+  id: j.id,
+  kind: "job",
+  jobTab: jobDepartmentTab(j),
+  order_id: j.order_id,
+  target_store: j.status.replace(/_/g, " "),
+  status: j.status,
+  created_at: j.created_at,
+  notes: null,
+  items: [
+    {
+      id: j.id,
+      product_id: j.product_id ?? "",
+      requested_qty: j.assigned_qty,
+      fulfilled_qty: j.produced_qty,
+      product: j.product,
+    },
+  ],
+});
+
 const mapRequisition = (r: RequisitionRow): Requisition => ({
   id: r.id,
+  kind: "requisition",
   order_id: r.order_id,
   target_store: r.target_store,
   status: r.status,
@@ -178,8 +236,10 @@ const NEVER: Freshness = { failed: false, okAt: null };
 const AdminDepartment = () => {
   // null = not read successfully yet (distinct from a genuine empty queue / zero production).
   const [requisitions, setRequisitions] = useState<Requisition[] | null>(null);
+  const [jobs, setJobs] = useState<Requisition[] | null>(null);
   const [produced, setProduced] = useState<{ total: number; date: string } | null>(null);
   const [reqFresh, setReqFresh] = useState<Freshness>(NEVER);
+  const [jobFresh, setJobFresh] = useState<Freshness>(NEVER);
   const [prodFresh, setProdFresh] = useState<Freshness>(NEVER);
   const [firstCycleDone, setFirstCycleDone] = useState(false);
   const [activeDept, setActiveDept] = useState("arabic_sweets");
@@ -225,9 +285,9 @@ const AdminDepartment = () => {
     // Reconcile the reporting day on every refresh: the midnight timer handles normal rollovers, but a forward wall-clock
     // correction would otherwise leave the board on yesterday's day until the timer fires. No-op when unchanged.
     setReportDay(reportDate);
-    const done = { req: false, prod: false };
+    const done = { req: false, job: false, prod: false };
 
-    // Both reads start immediately and independently: one slow dataset can neither delay nor trigger the other.
+    // All reads start immediately and independently: one slow dataset can neither delay nor trigger another.
     // Each is read to completion with the fail-closed keyset loader (no implicit server row cap, no offset drift).
     const requisitionTask = (async () => {
       try {
@@ -251,6 +311,28 @@ const AdminDepartment = () => {
       }
     })();
 
+    const jobTask = (async () => {
+      try {
+        const rows = await readAllRows<ProductionJobRow>(
+          "production_jobs",
+          () =>
+            supabase
+              .from("production_jobs")
+              .select("id, order_id, product_id, department, canonical_department, assigned_qty, produced_qty, status, created_at, product:products(name, department, production_department)", { count: "exact" })
+              .in("status", OPEN_JOB_STATUSES)
+              .abortSignal(signal),
+          open,
+        );
+        if (!open()) return;
+        setJobs(rows.map(mapJob).sort(byAgeThenId));
+        setJobFresh({ failed: false, okAt: new Date() });
+      } catch {
+        if (open()) setJobFresh((f) => ({ ...f, failed: true })); // keep the last authoritative list
+      } finally {
+        done.job = true;
+      }
+    })();
+
     const productionTask = (async () => {
       try {
         const rows = await readAllRows<{ id: string; produced_qty: number | null }>(
@@ -268,13 +350,14 @@ const AdminDepartment = () => {
       }
     })();
 
-    // Bound the WHOLE cycle (auth/session acquisition + both reads). The abort signal cancels network calls;
+    // Bound the WHOLE cycle (auth/session acquisition + all reads). The abort signal cancels network calls;
     // the deadline also covers work that never settles at all.
     const deadline = new Promise<void>((resolve) => {
       cycle.wake = resolve;
       cycle.timer = setTimeout(() => {
         if (open()) {
           if (!done.req) setReqFresh((f) => ({ ...f, failed: true }));
+          if (!done.job) setJobFresh((f) => ({ ...f, failed: true }));
           if (!done.prod) setProdFresh((f) => ({ ...f, failed: true }));
         }
         cycle.expired = true;
@@ -283,7 +366,7 @@ const AdminDepartment = () => {
       }, FETCH_DEADLINE_MS);
     });
 
-    await Promise.race([Promise.allSettled([requisitionTask, productionTask]), deadline]);
+    await Promise.race([Promise.allSettled([requisitionTask, jobTask, productionTask]), deadline]);
     clearTimeout(cycle.timer);
     if (active.current === cycle) active.current = null; // never release a newer cycle's slot
     if (!cycle.cancelled) {
@@ -340,20 +423,31 @@ const AdminDepartment = () => {
   const stamp = (f: Freshness) => (f.okAt ? `last updated ${f.okAt.toLocaleTimeString("en-IN", { hour12: true })}` : "not yet loaded");
   const unavailable: string[] = [];
   if (reqFresh.failed) delayed.push(`requisitions (${stamp(reqFresh)})`);
+  if (jobFresh.failed) {
+    if (jobs !== null) delayed.push(`production jobs (${stamp(jobFresh)})`);
+    else unavailable.push("production jobs");
+  }
   if (prodFresh.failed) {
     // A retained total is only shown for its own reporting date; otherwise the ticker hides it, so say so.
     if (todayProduced !== null) delayed.push(`production total (${stamp(prodFresh)})`);
     else unavailable.push("today's production total");
   }
 
-  // Filter requisitions by department — match product's department or production_department (normalized)
-  const filteredReqs = useMemo(() => {
-    return (requisitions ?? []).filter((r) => r.items.some((i) => productDepartmentMatchesTab(activeDept, i.product)));
-  }, [requisitions, activeDept]);
+  // Requisitions match a tab through their products (normalized); production jobs name their own department.
+  const queue = useMemo(
+    () =>
+      [
+        ...(requisitions ?? []).filter((r) => r.items.some((i) => productDepartmentMatchesTab(activeDept, i.product))),
+        ...(jobs ?? []).filter((j) => j.jobTab === activeDept),
+      ].sort(byAgeThenId),
+    [requisitions, jobs, activeDept],
+  );
 
-  // Split: URGENT = linked to sales orders (target_store typically != 'stock'), STANDBY = production for stock
-  const urgentReqs = filteredReqs.filter((r) => r.target_store !== "stock");
-  const standbyReqs = filteredReqs.filter((r) => r.target_store === "stock");
+  // Split: URGENT = needed for a sales order, STANDBY = production for stock (no order).
+  const urgentReqs = queue.filter((r) => r.order_id !== null);
+  const standbyReqs = queue.filter((r) => r.order_id === null);
+  const emptyText = (text: string) =>
+    jobs !== null ? text : jobFresh.failed ? "Production jobs could not be loaded." : "Loading production jobs…";
 
   const DAILY_TARGET = 5000;
 
@@ -439,7 +533,7 @@ const AdminDepartment = () => {
             <div className="flex-1 overflow-y-auto space-y-4 pr-2">
               {urgentReqs.length === 0 ? (
                 <div className="bg-[#161D2F] border border-white/5 rounded-2xl p-10 text-center text-slate-500 font-bold text-xl">
-                  No urgent requirements.
+                  {emptyText("No urgent requirements.")}
                 </div>
               ) : (
                 urgentReqs.map((req) => <RequisitionCard key={req.id} req={req} nowMs={nowMs} />)
@@ -459,7 +553,7 @@ const AdminDepartment = () => {
             <div className="flex-1 overflow-y-auto space-y-4 pr-2">
               {standbyReqs.length === 0 ? (
                 <div className="bg-[#161D2F] border border-white/5 rounded-2xl p-10 text-center text-slate-500 font-bold text-xl">
-                  No standby production tasks.
+                  {emptyText("No standby production tasks.")}
                 </div>
               ) : (
                 standbyReqs.map((req) => <RequisitionCard key={req.id} req={req} nowMs={nowMs} />)
@@ -527,11 +621,11 @@ const RequisitionCard = memo(function RequisitionCard({ req, nowMs }: { req: Req
       <div className="p-5">
         <div className="flex justify-between items-center mb-4">
           <div>
-            <p className="text-xs font-black tracking-widest text-slate-500 uppercase mb-1">Requisition</p>
+            <p className="text-xs font-black tracking-widest text-slate-500 uppercase mb-1">{req.kind === "job" ? "Production job" : "Requisition"}</p>
             <p className="text-2xl font-mono font-bold text-white">{req.id.split("-")[0].toUpperCase()}</p>
           </div>
           <div className="text-right">
-            <p className="text-xs font-black tracking-widest text-slate-500 uppercase mb-1">Store</p>
+            <p className="text-xs font-black tracking-widest text-slate-500 uppercase mb-1">{req.kind === "job" ? "Status" : "Store"}</p>
             <p className="text-lg font-bold text-[#C4A052]">{req.target_store}</p>
           </div>
           <div className={`px-4 py-2 rounded-xl font-black text-lg ${isOverdue ? "bg-red-500/20 text-red-400" : "bg-emerald-500/20 text-emerald-400"}`}>
@@ -546,7 +640,7 @@ const RequisitionCard = memo(function RequisitionCard({ req, nowMs }: { req: Req
             >
               <span className="font-bold text-slate-300 truncate pr-3 text-lg">{item.product?.name || "Unknown"}</span>
               <span className={`text-2xl font-black px-4 py-1 rounded-lg ${isOverdue ? "text-red-400 bg-red-500/10" : "text-emerald-400 bg-emerald-500/10"}`}>
-                {item.requested_qty}
+                {req.kind === "job" && item.fulfilled_qty ? `${item.fulfilled_qty} / ${item.requested_qty}` : item.requested_qty}
               </span>
             </div>
           ))}

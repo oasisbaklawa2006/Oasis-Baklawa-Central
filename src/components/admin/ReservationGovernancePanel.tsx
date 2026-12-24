@@ -16,7 +16,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { GovernancePrerequisiteList } from "@/components/admin/GovernancePrerequisiteList";
+import { DirectStockWritesClosedNotice } from "@/components/admin/DirectStockWritesClosedNotice";
 import { RgsMatchingEvidence } from "@/components/admin/RgsMatchingEvidence";
+import { DIRECT_STOCK_WRITES_OPEN } from "@/lib/inventory-reservations/directStockWrites";
 import { createAndReserveInventoryForOrder } from "@/lib/inventory-reservations/createGovernedReservation";
 import {
   buildReservationCreateBlockers,
@@ -187,6 +189,7 @@ export function ReservationGovernancePanel() {
   );
 
   const canCreateAndReserve =
+    DIRECT_STOCK_WRITES_OPEN &&
     canWrite &&
     Boolean(selectedLine) &&
     contextMatchesSelection &&
@@ -378,6 +381,8 @@ export function ReservationGovernancePanel() {
             <code className="text-[10px]">createSupabaseReservationService</code> only. Does not finalize stock or
             write <code className="text-[10px]">stock_consumption_lineage</code>.
           </p>
+
+          {!DIRECT_STOCK_WRITES_OPEN && <DirectStockWritesClosedNotice />}
 
           {tablesOk === false && (
             <p className="text-destructive text-xs flex items-center gap-2">
@@ -597,7 +602,7 @@ export function ReservationGovernancePanel() {
               <Button
                 variant="secondary"
                 size="sm"
-                disabled={!canWrite || !selectedLine || busy !== null}
+                disabled={!DIRECT_STOCK_WRITES_OPEN || !canWrite || !selectedLine || busy !== null}
                 onClick={() => void handleSeedBalance()}
               >
                 {busy === "balance" ? <Loader2 className="h-3 w-3 animate-spin" /> : "Open initial balance"}
