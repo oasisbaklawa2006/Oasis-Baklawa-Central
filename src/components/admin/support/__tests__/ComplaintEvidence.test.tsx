@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ComplaintEvidence from "../ComplaintEvidence";
 
@@ -93,6 +93,21 @@ describe("ComplaintEvidence", () => {
     mount();
     expect(await screen.findByRole("img", { name: "Claim photo 2" })).toBeInTheDocument();
     expect(screen.getByText("Claim photo 1 could not be opened.")).toBeInTheDocument();
+  });
+
+  it("says so when a photo fails to download, and tries again once its link is renewed", async () => {
+    mock.read.mockResolvedValue(complaint([file("a.jpg"), file("b.jpg")]));
+    const client = new QueryClient();
+    render(<QueryClientProvider client={client}><ComplaintEvidence complaintId={complaintId} actorId="staff-id" /></QueryClientProvider>);
+
+    fireEvent.error(await screen.findByRole("img", { name: "Claim photo 1" }));
+    expect(screen.getByText("Claim photo 1 could not be opened.")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Claim photo 2" })).toBeInTheDocument();
+
+    mock.sign.mockImplementation(async (path: string) => ({ data: { signedUrl: `https://files.test/${path}?token=new` }, error: null }));
+    await act(() => client.refetchQueries());
+    expect(await screen.findByRole("img", { name: "Claim photo 1" })).toHaveAttribute(
+      "src", "https://files.test/company/user/order/a.jpg?token=new");
   });
 
   it("says so when the evidence cannot be read, instead of showing none", async () => {

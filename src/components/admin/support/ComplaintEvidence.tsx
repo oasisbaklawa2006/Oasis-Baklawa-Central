@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { SIGNED_URL_TTL_SECONDS } from "@/lib/document-storage/documentStoragePolicy";
@@ -41,14 +42,16 @@ export default function ComplaintEvidence({ complaintId, actorId }: { complaintI
 }
 
 function EvidenceItem({ item, number }: { item: ComplaintEvidenceItem; number: number }) {
+  // Remembered by link, so a renewed link gets a fresh try.
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   if (item.kind === "text") return <p className="whitespace-pre-wrap break-words rounded-md border p-2">{item.text}</p>;
   if (item.kind === "unknown") return <p className="rounded-md border p-2">Unrecognised evidence entry {number}.</p>;
-  if (!item.url) return <p className="rounded-md border p-2">Claim {item.isPdf ? "document" : "photo"} {number} could not be opened.</p>;
+  if (!item.url || item.url === failedUrl) return <p className="rounded-md border p-2">Claim {item.isPdf ? "document" : "photo"} {number} could not be opened.</p>;
   return (
     <a href={item.url} target="_blank" rel="noopener noreferrer" className="block text-primary underline">
       {item.isPdf
         ? `Open claim document ${number} (PDF)`
-        : <img src={item.url} alt={`Claim photo ${number}`} loading="lazy"
+        : <img src={item.url} alt={`Claim photo ${number}`} loading="lazy" onError={() => setFailedUrl(item.url)}
             className="h-32 w-32 rounded-md border object-cover" />}
     </a>
   );
