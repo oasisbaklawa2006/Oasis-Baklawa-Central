@@ -75,15 +75,17 @@ vi.mock("@/integrations/supabase/client", () => {
       return c;
     };
     c.then = (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) => {
-      const handler = h.handlers[table];
-      return handler()
+      const { store_requisitions, production_jobs, daily_production_logs } = h.handlers;
+      const pending =
+        table === "store_requisitions" ? store_requisitions() : table === "production_jobs" ? production_jobs() : daily_production_logs();
+      return pending
         .then((result) => {
           if (!Array.isArray(result.data)) return result;
           // Predicates are applied like the server would, before the cursor/count/limit. A row that does not carry the
           // column (older fixtures) is not constrained by it; fixtures that declare the column are filtered faithfully.
           const matching = (result.data as Array<{ id: string }>)
             .filter((r) => state.eqs.every(([column, value]) => !Object.prototype.hasOwnProperty.call(r, column) || (r as Record<string, unknown>)[column] === value))
-            .filter((r) => state.ins.every(([column, values]) => values.includes((r as Record<string, unknown>)[column])))
+            .filter((r) => state.ins.every(([column, values]) => values.includes(new Map<string, unknown>(Object.entries(r)).get(column))))
             .filter((r) => state.afterId === null || r.id > state.afterId)
             .sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
           // The API may cap a response below the requested limit (server max-rows); the exact count is still the full match.
@@ -228,7 +230,9 @@ describe("AdminDepartment factory floor board", () => {
     expect(screen.getByText("BBBBBBBB")).toBeTruthy();
     expect(screen.queryByText("CCCCCCCC")).toBeNull();
 
-    act(() => screen.getByText("Chocolate").click());
+    act(() => {
+      screen.getByText("Chocolate").click();
+    });
     expect(screen.getByText("DDDDDDDD")).toBeTruthy();
     expect(screen.getByText("EEEEEEEE")).toBeTruthy();
     expect(screen.queryByText("BBBBBBBB")).toBeNull();

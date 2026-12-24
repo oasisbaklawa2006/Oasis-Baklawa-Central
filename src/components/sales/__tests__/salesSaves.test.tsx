@@ -16,10 +16,10 @@ const h = vi.hoisted(() => ({
 
 vi.mock("@/integrations/supabase/client", () => {
   const chain = (table: string) => {
-    let result: () => Result = () => ({ data: h.rows[table] ?? [], error: null });
+    let result: () => Result = () => ({ data: new Map(Object.entries(h.rows)).get(table) ?? [], error: null });
     let update: (typeof h.updates)[number] | null = null;
-    const c: Record<string, unknown> = {};
-    for (const m of ["eq", "in", "not", "lte", "order", "limit"]) c[m] = () => c;
+    const self = () => c;
+    const c: Record<string, unknown> = { eq: self, in: self, not: self, lte: self, order: self, limit: self };
     c.select = (columns: string) => {
       if (update) update.asked = columns;
       return c;
@@ -49,7 +49,7 @@ vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "admin-1" } })
 vi.mock("@/components/CreditRequestModal", () => ({ default: () => null }));
 vi.mock("@/components/ui/select", () => ({
   Select: ({ value, onValueChange, children }: { value: string; onValueChange: (v: string) => void; children: React.ReactNode }) => (
-    <select value={value} onChange={(e) => onValueChange(e.target.value)}>
+    <select value={value} onChange={(e) => { onValueChange(e.target.value); }}>
       <option value="" />
       {children}
     </select>

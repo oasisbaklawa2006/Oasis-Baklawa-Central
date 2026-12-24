@@ -51,19 +51,19 @@ function productDepartmentMatchesTab(activeDept: string, product: RequisitionIte
 }
 
 /** Core department codes that belong to a tab under a different name. */
-const DEPT_BY_CANONICAL_CODE: Record<string, string> = {
-  CHOCOLATES_CONFECTIONERY: "chocolate",
-  SEASONED_NUTS_MIXES: "nuts_mixes",
-};
+const DEPT_BY_CANONICAL_CODE = new Map<string, string>([
+  ["CHOCOLATES_CONFECTIONERY", "chocolate"],
+  ["SEASONED_NUTS_MIXES", "nuts_mixes"],
+]);
+const DEPT_NAMES = Object.entries(DEPT_LABELS).map(([key, label]) => ({ key, names: [key, label].map(normalizeDeptForMatch) }));
 
 /** A production job names its own department, so it matches a tab even when it has no product. */
 function jobDepartmentTab(job: { department: string; canonical_department: string | null }): string | null {
-  const byName = (raw: string | null) =>
-    DEPARTMENTS.find((d) => [d, DEPT_LABELS[d]].some((v) => normalizeDeptForMatch(v) === normalizeDeptForMatch(raw)));
+  const byName = (raw: string | null) => DEPT_NAMES.find((d) => d.names.includes(normalizeDeptForMatch(raw)))?.key;
   return (
     byName(job.department) ??
     byName(job.canonical_department) ??
-    DEPT_BY_CANONICAL_CODE[(job.canonical_department ?? job.department).toUpperCase()] ??
+    DEPT_BY_CANONICAL_CODE.get((job.canonical_department ?? job.department).toUpperCase()) ??
     null
   );
 }
