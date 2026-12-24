@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/useAuth";
-import { isDispatchRole } from "@/lib/auth/securityGatePolicy";
+import { canRecordDispatchEvidence } from "@/lib/auth/securityGatePolicy";
 import {
   listOrdersAwaitingDeliveryProof,
   recordDeliveryProof,
@@ -23,10 +23,6 @@ function refusalText(error: unknown): string {
   const message = error instanceof Error ? error.message : "";
   if (message.startsWith("NOT_AUTHORIZED")) return "Only dispatch managers and admins can confirm a delivery.";
   return REFUSALS[message] ?? (message || "The delivery was not saved.");
-}
-
-function canConfirmDelivery(role: string | null | undefined): boolean {
-  return isDispatchRole(role) || ["ADMIN", "SUPER_ADMIN", "OWNER"].includes(role?.trim().toUpperCase() ?? "");
 }
 
 function DeliveryForm({
@@ -113,7 +109,7 @@ export function DeliveryProofPanel() {
     void load();
   }, [load]);
 
-  const actorId = canConfirmDelivery(role) ? user?.id : undefined;
+  const actorId = canRecordDispatchEvidence(role) ? user?.id : undefined;
 
   return (
     <Card data-delivery-proof-panel>

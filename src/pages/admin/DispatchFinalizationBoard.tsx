@@ -17,6 +17,7 @@ import {
   type DispatchFinalizationBundle,
 } from "@/lib/dispatch-finalization/createDispatchFinalizationBundle";
 import { DeliveryProofPanel } from "@/components/admin/DeliveryProofPanel";
+import { DispatchProofPanel } from "@/components/admin/DispatchProofPanel";
 import { OperationalTimeline } from "@/components/admin/OperationalTimeline";
 import { GovernanceBoardLiveNotice } from "@/components/admin/GovernanceBoardLiveNotice";
 import { GovernanceHandoffReferences } from "@/components/admin/GovernanceHandoffReferences";
@@ -387,6 +388,8 @@ export default function DispatchFinalizationBoard() {
           />
         ))}
       </section>
+
+      <DispatchProofPanel />
 
       <DeliveryProofPanel />
 
