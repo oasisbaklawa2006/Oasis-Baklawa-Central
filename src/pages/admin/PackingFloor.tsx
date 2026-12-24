@@ -8,6 +8,7 @@ import {
   itemStatusText, matchesFilter, nextJobs, orderTiming, ordersForExtra, sortOrders,
   type FloorBoard, type FloorFilter, type FloorItem, type FloorOrder, type ItemState, type PillTone, type StoreCode, type StoreRequest,
 } from "@/lib/packingFloor/packingFloor";
+import { packingRows, storeCounters } from "@/lib/packingFloor/storeWork";
 
 /**
  * Packing and Assembly on a phone or a desktop: one screen, two layouts. RGS and 3PGS staff use the Stores tab to answer
@@ -290,6 +291,33 @@ function StoreRow({ order, item, request, board, now, run, busy }: { order: Floo
   );
 }
 
+/** The owner's 3PGS home: what to do next and four counters. RGS gets the same. */
+function StoreHome({ board, stores, now }: { board: FloorBoard; stores: StoreCode[]; now: number }) {
+  const rows = stores.flatMap((store) => packingRows(board, store, now).map((row) => ({ ...row, store })));
+  const next = rows.filter((r) => r.tone !== "ready").sort((a, b) => Number(b.today) - Number(a.today) || Number(b.tone === "late") - Number(a.tone === "late"))[0];
+  const count = storeCounters(rows);
+  return (
+    <div className="mb-5 grid gap-3">
+      {next && (
+        <div className="rounded-xl bg-[#F2EBDB] p-4">
+          <p className="text-sm font-semibold text-[#4B5233]">What should I do next?</p>
+          <p className="text-2xl font-semibold">{next.status === "NOT AVAILABLE" ? "Find stock for" : "Prepare"} {next.reference}</p>
+          <p>{next.store}, {next.availability}, dispatch {next.dispatch || "date not set"}</p>
+        </div>
+      )}
+      <dl className="grid grid-cols-4 gap-2 text-center">
+        {([["due today", count.today, "text-[#B00018]"], ["ready", count.ready, "text-[#0B5530]"], ["partial", count.partial, "text-[#8F5200]"], ["delayed", count.delayed, "text-[#B00018]"]] as const).map(([label, value, colour]) => (
+          <div key={label} className="flex flex-col-reverse rounded-lg bg-white py-2"><dt className="text-sm">{label}</dt><dd className={`text-2xl font-semibold ${colour}`}>{value}</dd></div>
+        ))}
+      </dl>
+      <nav aria-label="Store pages" className="flex flex-wrap gap-2">
+        {stores.includes("3PGS") && board.can["3PGS"] && <><Link className={`${PLAIN} flex items-center`} to="/admin/3pgs-procurement-queue">3PGS stock and purchases</Link><Link className={`${PLAIN} flex items-center`} to="/admin/inventory-receiving">Receive goods</Link></>}
+        {stores.includes("RGS") && board.can.RGS && <Link className={`${PLAIN} flex items-center`} to="/admin/ready-goods">RGS stock</Link>}
+      </nav>
+    </div>
+  );
+}
+
 const Empty = ({ children }: { children: ReactNode }) => <p className="rounded-lg bg-white p-6 text-lg">{children}</p>;
 
 export default function PackingFloor() {
@@ -389,6 +417,7 @@ export default function PackingFloor() {
             </>
           )}
 
+          {tab === "stores" && <StoreHome board={board} stores={myStores} now={now} />}
           {tab === "stores" && (
             <div className="grid gap-5 lg:grid-cols-2">
               {myStores.map((store) => {

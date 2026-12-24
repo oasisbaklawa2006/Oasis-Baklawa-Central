@@ -177,6 +177,9 @@ export function itemStatusText(order: FloorOrder, item: FloorItem, state: ItemSt
   }
 }
 
+export const requestIsLate = (request: StoreRequest, now: number) =>
+  request.status === "promised" && request.promised_at !== null && Date.parse(request.promised_at) < now;
+
 export type PillTone = "ok" | "alert" | "idle" | "wait" | "pickup" | "none";
 /** BOM, RGS and 3PGS boxes. "none" means the BOM asked nothing of that store. */
 export function itemPills(item: FloorItem): { label: string; tone: PillTone; text: string }[] {

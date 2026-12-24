@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Factory, PackageCheck, RefreshCw, ShieldCheck, Truck, Warehouse } from "lucide-react";
+import { AlertTriangle, RefreshCw, Truck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { productionGovernedRpc } from "@/lib/production-lifecycle";
 import { rgsGovernedRpc } from "@/lib/rgsGovernedRpc";
@@ -200,6 +200,14 @@ export async function fetchAllRgsFactoryOrderLines(
     return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
   });
 }
+
+type PillTone = "good" | "warn" | "bad" | "plain";
+const PILL: Record<PillTone, string> = { good: "bg-[#DDF0E3] text-[#1B6B41]", warn: "bg-[#FFEEC7] text-[#865200]", bad: "bg-[#FBDDD9] text-[#A3221B]", plain: "bg-[#EEEAE0] text-[#3A352D]" };
+const FILTER_TONE: Record<QueueFilter, PillTone> = { shortages: "bad", production: "warn", receipts: "good", all: "plain" };
+const PANEL = "rounded-xl border border-[#E3DCCB] bg-[#FFFEFA] p-5";
+const EYEBROW = "text-xs font-semibold uppercase text-[#8A6414]";
+const QUEUE_GRID = "grid-cols-3 gap-2 px-2 sm:grid-cols-[1.1fr_1.5fr_44px_52px_52px_128px] sm:gap-3";
+const SCREENS = [["Ready stock", "/admin/ready-goods-stock"], ["Demand planner", "/admin/production-demand-planner"], ["Day closing", "/admin/ready-goods-day-close"], ["Reports and audit", "/admin/ready-goods-reports"]] as const;
 
 /** RGS is the business-facing alias of the canonical FINISHED_GOODS store. */
 export default function ReadyGoodsStore() {
@@ -562,12 +570,13 @@ export default function ReadyGoodsStore() {
     });
   }, [availability, demand, jobs, reservations, conversions]);
 
-  const filtered = states.filter((row) => {
-    if (filter === "shortages") return row.shortageQty > 0 || (row.requestedQty > 0 && row.conversion?.conversion_status !== "CONFIRMED");
-    if (filter === "production") return row.jobs.some((job) => openJobStatuses.has(job.status));
-    if (filter === "receipts") return row.jobs.some((job) => transfers.some((transfer) => transfer.job_id === job.id));
+  const matchesFilter = (row: DemandState, queue: QueueFilter) => {
+    if (queue === "shortages") return row.shortageQty > 0 || (row.requestedQty > 0 && row.conversion?.conversion_status !== "CONFIRMED");
+    if (queue === "production") return row.jobs.some((job) => openJobStatuses.has(job.status));
+    if (queue === "receipts") return row.jobs.some((job) => transfers.some((transfer) => transfer.job_id === job.id));
     return true;
-  });
+  };
+  const filtered = states.filter((row) => matchesFilter(row, filter));
   const selected = states.find((row) => row.id === selectedId) ?? null;
   const selectedTransfers = selected
     ? transfers.filter((transfer) => selected.jobs.some((job) => job.id === transfer.job_id))
@@ -576,7 +585,6 @@ export default function ReadyGoodsStore() {
     ? issueEvents.filter((issue) => selected.reservations.some((reservation) => reservation.id === issue.reservation_id))
     : [];
   const shortageCount = states.filter((row) => row.shortageQty > 0).length;
-  const openProductionCount = jobs.filter((job) => openJobStatuses.has(job.status)).length;
   // Custody/allocation stay disabled until every page of every read model loaded.
   const custodyLocked = loading || error != null;
   // Legacy (un-anchored) reservations stay reachable while they hold stock OR
@@ -594,7 +602,6 @@ export default function ReadyGoodsStore() {
   const legacyJobsShown = legacyJobs.filter((job) =>
     openJobStatuses.has(job.status) || legacyTransfers.some((transfer) => transfer.job_id === job.id));
   const legacyIssueEvents = issueEvents.filter((issue) => legacyCustody.some((reservation) => reservation.id === issue.reservation_id));
-  const pendingAcceptanceCount = transfers.filter((row) => !row.rgs_notified).length;
 
   const renderTransfer = (transfer: Transfer) => (
         <div key={transfer.id} className="rounded-lg border p-3 text-sm">
@@ -711,59 +718,84 @@ export default function ReadyGoodsStore() {
         </div>
   );
 
+  const sum = (values: (number | null)[]) => values.reduce<number>((total, value) => total + Number(value ?? 0), 0);
+  const inFilter: Record<QueueFilter, number> = {
+    shortages: states.filter((row) => matchesFilter(row, "shortages")).length, production: states.filter((row) => matchesFilter(row, "production")).length,
+    receipts: states.filter((row) => matchesFilter(row, "receipts")).length, all: states.length,
+  };
+  const pendingReceipts = transfers.filter((row) => row.status === "in_transit" || row.status === "received");
+  const receiptVariances = pendingReceipts.filter((row) => row.received_qty != null && Number(row.received_qty) !== Number(row.quantity)).length;
+  const toPick = reservations.filter((row) => row.reserved_qty > 0 && !isTerminalReservation(row)).length;
+  const waitingAck = issueEvents.filter((row) => row.status === "issued").length;
+  const demandState = (row: DemandState): [string, PillTone] =>
+    row.requestedQty <= 0 ? ["Completed", "plain"] : !row.product_id ? ["Product missing", "bad"] : row.conversion?.conversion_status !== "CONFIRMED" ? ["Conversion pending", "warn"]
+      : row.shortageQty <= 0 ? ["Ready", "good"] : row.jobs.some((job) => openJobStatuses.has(job.status)) ? ["In prod", "warn"] : ["Shortage", "bad"];
+
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4 pb-24" data-testid="macro-ready-goods-surface">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+    <div className="appverse-shell mx-auto max-w-[1440px] space-y-5 p-4 pb-24 font-ui text-[#1C1915]" data-testid="macro-ready-goods-surface">
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight">Ready Goods Store (RGS)</h1>
-          <p className="text-xs text-muted-foreground">Demand matching · shortage routing · Production-to-RGS evidence</p>
+          <h1 className="text-2xl font-bold sm:text-[28px]" style={{ fontFamily: "inherit" }}>RGS Command Centre</h1>
+          <p className="text-sm text-[#6B6358]">Demand, production, receipt, pick, issue, handover</p>
         </div>
         <Button size="sm" variant="outline" onClick={() => void load()} disabled={loading}>
           <RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />Refresh
         </Button>
       </header>
+      <nav aria-label="Ready Goods screens" className="flex gap-2 overflow-x-auto rounded-xl bg-[#1B1915] p-1.5 text-sm font-semibold text-[#CFC8BB]">
+        <span aria-current="page" className="shrink-0 rounded-lg bg-[#353024] px-4 py-2.5 text-white">Command</span>
+        {SCREENS.map(([label, to]) => <a key={to} href={to} className="shrink-0 rounded-lg px-4 py-2.5 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">{label}</a>)}
+      </nav>
 
       {error && <Card className="border-destructive/40"><CardContent className="flex items-center gap-2 p-4 text-sm text-destructive"><AlertTriangle className="h-4 w-4" />RGS contracts could not be read: {error}</CardContent></Card>}
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Metric icon={AlertTriangle} label="Demand shortages" value={shortageCount} risk={shortageCount > 0} />
-        <Metric icon={Factory} label="Open production jobs" value={openProductionCount} />
-        <Metric icon={PackageCheck} label="Transfers awaiting acknowledgement" value={pendingAcceptanceCount} risk={pendingAcceptanceCount > 0} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Metric label="Open demand" value={states.filter((row) => row.requestedQty > 0).length} note={`${shortageCount} shortage`} tone={shortageCount ? "bad" : "good"} />
+        <Metric label="Ready stock" value={sum(availability.map((row) => row.available_for_b2b_qty))} note={`${availability.filter((row) => row.available_for_b2b_qty > 0).length} SKUs`} tone="good" />
+        <Metric label="Pending receipt" value={pendingReceipts.length} note={`${receiptVariances} variance`} tone={receiptVariances ? "warn" : "good"} />
+        <Metric label="Pick / issue" value={toPick} note={`${waitingAck} waiting ack`} tone={waitingAck ? "warn" : "good"} />
       </div>
 
-      <Card className="border-emerald-200 bg-emerald-50/40">
-        <CardContent className="flex gap-3 p-4 text-sm">
-          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
-          <div><p className="font-semibold">Governed custody actions</p><p className="text-muted-foreground">Allocation, shortage routing, receipt recording and acceptance now post through oasis-supabase-core's governed RPCs. Every action is idempotent and only accepted quantity ever posts to permanent RGS stock.</p></div>
-        </CardContent>
-      </Card>
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <section className={PANEL}>
+          <p className={EYEBROW}>Demand control</p>
+          <h2 className="text-lg font-semibold" style={{ fontFamily: "inherit" }}>Orders and internal demand</h2>
+          <div className="my-3 flex flex-wrap gap-2">{(["shortages", "production", "receipts", "all"] as const).map((value) => (
+            <button key={value} type="button" aria-label={value} aria-pressed={filter === value} onClick={() => setFilter(value)}
+              className={`min-h-10 rounded-full px-4 text-sm font-semibold capitalize ${PILL[FILTER_TONE[value]]} ${filter === value ? "ring-2 ring-[#1C1915]" : ""}`}>{value} {inFilter[value]}</button>
+          ))}</div>
+          <div className={`${QUEUE_GRID} hidden border-b border-[#E3DCCB] pb-2 text-[11px] font-medium text-[#6B6358] sm:grid`}><span>ORDER</span><span>SKU / PRODUCT</span><span>REQ</span><span>READY</span><span>SHORT</span><span>STATE</span></div>
+          {filtered.map((row) => {
+            const [label, tone] = demandState(row);
+            const packs = row.conversion?.conversion_status === "CONFIRMED" ? formatQty(row.conversion.primary_pack_count) : "?";
+            return (
+              <button key={row.id} type="button" onClick={() => setSelectedId(row.id)} aria-pressed={selectedId === row.id}
+                className={`${QUEUE_GRID} grid w-full items-center border-b border-[#E3DCCB] py-3.5 text-left text-sm ${selectedId === row.id ? "bg-[#FFF4E6]" : "hover:bg-[#FBF6EA]"}`}>
+                <span className="order-3 col-span-3 min-w-0 sm:order-none sm:col-span-1"><b className="block text-xs font-semibold">SO#{shortRef(row.order_id)}</b><span className="block truncate text-xs text-[#6B6358]">{row.order?.company?.business_name ?? "Customer"}</span></span>
+                <span className="col-span-2 min-w-0 sm:col-span-1"><b className="block truncate font-semibold">{row.sku}</b><span className="block truncate text-xs text-[#6B6358]">{row.product?.name ?? row.sku}</span>
+                  <span className="block truncate text-xs text-[#6B6358]">{row.requestedQty <= 0 ? "No remaining demand" : `${row.jobs.length} linked production job${row.jobs.length === 1 ? "" : "s"}`}</span></span>
+                <b className="order-4 font-semibold tabular-nums sm:order-none"><Small>Req</Small>{packs}</b><b className="order-5 font-semibold tabular-nums text-[#1F7A4A] sm:order-none"><Small>Ready</Small>{formatQty(row.availableQty)}</b>
+                <b className={`order-6 font-semibold tabular-nums sm:order-none ${row.shortageQty > 0 ? "text-[#B3261E]" : ""}`}><Small>Short</Small>{packs === "?" ? "?" : formatQty(row.shortageQty)}</b>
+                <span className="text-right sm:text-left"><Pill tone={tone}>{label}</Pill></span>
+              </button>
+            );
+          })}
+          {!loading && !filtered.length && <Empty text="No RGS demand matches this queue." />}
+          <p className="mt-4 text-xs text-[#6B6358]">Quantities are packs. Only the quantity Ready Goods accepts is added to stock.</p>
+        </section>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(320px,0.9fr)_minmax(0,1.6fr)]">
-        <Card>
-          <CardHeader className="space-y-3">
-            <CardTitle className="text-base">RGS demand queue</CardTitle>
-            <div className="flex flex-wrap gap-2">{(["shortages", "production", "receipts", "all"] as const).map((value) => <Button key={value} size="sm" variant={filter === value ? "default" : "outline"} aria-pressed={filter === value} onClick={() => setFilter(value)} className="capitalize">{value}</Button>)}</div>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {filtered.map((row) => <button key={row.id} type="button" onClick={() => setSelectedId(row.id)} className={`w-full rounded-lg border p-3 text-left transition-colors ${selectedId === row.id ? "border-primary bg-primary/5" : "hover:bg-muted/40"}`}>
-              <div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="truncate text-sm font-semibold">{row.product?.name ?? row.sku}</p><p className="mt-1 text-[11px] text-muted-foreground">SO#{shortRef(row.order_id)} · {row.order?.company?.business_name ?? "Customer"}</p></div><Badge variant={row.shortageQty > 0 ? "destructive" : "outline"}>{row.requestedQty <= 0 ? "Completed" : !row.product_id ? "Product missing" : row.conversion?.conversion_status !== "CONFIRMED" ? "Conversion pending" : row.shortageQty > 0 ? `${formatQty(row.shortageQty)} packs short` : "Available"}</Badge></div>
-              <p className="mt-2 text-[11px] text-muted-foreground">{formatQty(row.availableQty)} packs available · {row.requestedQty <= 0 ? "No remaining demand" : !row.product_id ? "Product mapping required" : row.conversion?.conversion_status === "CONFIRMED" ? `${formatQty(row.conversion.primary_pack_count)} packs required` : "conversion unavailable"} · {row.jobs.length} linked production job{row.jobs.length === 1 ? "" : "s"}</p>
-            </button>)}
-            {!loading && !filtered.length && <Empty text="No RGS demand matches this queue." />}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Warehouse className="h-4 w-4 text-primary" />Demand and custody detail</CardTitle></CardHeader>
-          <CardContent>
-            {selected ? <div className="space-y-5">
-              <div className="grid gap-3 rounded-lg border bg-muted/20 p-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Detail label="Customer order" value={`SO#${shortRef(selected.order_id)}`} />
+        <section className={PANEL}>
+          <p className={EYEBROW}>Selected demand</p>
+            {selected ? <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-semibold" style={{ fontFamily: "inherit" }}>{selected.product?.name ?? "No product mapped"}</h2>
+                <div className="mb-2 mt-2 flex flex-wrap gap-2"><Pill tone="plain">{`SO#${shortRef(selected.order_id)}`}</Pill>{selected.shortageQty > 0 && <Pill tone="bad">{`${formatQty(selected.shortageQty)} packs short`}</Pill>}</div>
                 <Detail label="SKU" value={selected.sku} />
                 <Detail label="Commercial Order" value={selected.conversion?.commercial_quantity != null ? `${formatQty(selected.conversion.commercial_quantity)} ${selected.conversion.commercial_uom ?? ""}` : formatQty(selected.requestedQty)} />
                 <Detail label="RGS Packs (Rounded Up)" value={selected.conversion?.primary_pack_count != null ? formatQty(selected.conversion.primary_pack_count) : "Unavailable"} />
                 <Detail label="Production Requirement (kg)" value={selected.conversion?.manufacturing_quantity_kg != null ? formatQty(selected.conversion.manufacturing_quantity_kg) : "Unavailable"} />
                 <Detail label="Rounding Variance" value={selected.conversion?.rounding_variance_kg != null ? `${formatQty(selected.conversion.rounding_variance_kg)} kg` : "Unavailable"} />
+                {selectedTransfers.length > 0 && <Detail label="Sent to RGS / accepted" value={`${formatQty(sum(selectedTransfers.map((t) => t.quantity)))} / ${formatQty(sum(selectedTransfers.map((t) => t.accepted_qty)))}`} />}
               </div>
 
               {selected.requestedQty > 0 && selected.conversion?.conversion_status !== "CONFIRMED" && (
@@ -820,8 +852,7 @@ export default function ReadyGoodsStore() {
                 {!selectedIssueEvents.length && <Empty text="No stock has been issued out of RGS for this demand yet." />}
               </section>
             </div> : <Empty text="Select an RGS demand line to inspect its availability and production evidence." />}
-          </CardContent>
-        </Card>
+        </section>
       </div>
 
       {(legacyCustody.length > 0 || legacyJobsShown.length > 0) && (
@@ -862,6 +893,8 @@ export default function ReadyGoodsStore() {
 function shortRef(value: string) { return value.slice(0, 8).toUpperCase(); }
 function formatQty(value: number) { return Number(value).toLocaleString("en-IN", { maximumFractionDigits: 3 }); }
 function StatusBadge({ status }: { status: string }) { return <Badge variant={status === "rejected" ? "destructive" : "outline"} className="text-[10px] uppercase">{status.replace(/_/g, " ")}</Badge>; }
-function Detail({ label, value }: { label: string; value: string }) { return <div><p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p><p className="mt-1 text-sm font-semibold">{value}</p></div>; }
-function Metric({ icon: Icon, label, value, risk = false }: { icon: typeof Warehouse; label: string; value: number; risk?: boolean }) { return <Card><CardContent className="flex items-center gap-3 p-4"><Icon className={`h-5 w-5 ${risk ? "text-destructive" : "text-primary"}`} /><div><p className="text-2xl font-bold">{value}</p><p className="text-xs text-muted-foreground">{label}</p></div></CardContent></Card>; }
+function Detail({ label, value }: { label: string; value: string }) { return <div className="flex items-baseline justify-between gap-4 border-b border-[#E3DCCB] py-3 text-sm"><span className="text-[#6B6358]">{label}</span><b className="text-right font-semibold">{value}</b></div>; }
+function Small({ children }: { children: string }) { return <span className="mr-1 text-xs font-medium text-[#6B6358] sm:hidden">{children}</span>; }
+function Pill({ tone, children }: { tone: PillTone; children: string }) { return <span className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${PILL[tone]}`}>{children}</span>; }
+function Metric({ label, value, note, tone }: { label: string; value: number; note: string; tone: PillTone }) { return <div className={`${PANEL} !p-4`}><p className="text-xs font-medium uppercase text-[#6B6358]">{label}</p><div className="mt-1 flex flex-wrap items-end justify-between gap-2"><b className="text-3xl font-bold tabular-nums">{formatQty(value)}</b><Pill tone={tone}>{note}</Pill></div></div>; }
 function Empty({ text }: { text: string }) { return <p className="py-8 text-center text-sm text-muted-foreground">{text}</p>; }

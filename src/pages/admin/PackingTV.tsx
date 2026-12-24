@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { FloorIcon, type FloorIconName } from "@/components/packing/FloorIcon";
+import { TvStage } from "@/components/packing/TvStage";
 import { usePackingFloor } from "@/hooks/usePackingFloor";
 import {
   FLOOR_FILTERS, SOURCES, factoryDay, factoryTime, formatDuration, formatQty, isSameFactoryDay, itemBalance, itemPills,
@@ -8,10 +9,8 @@ import {
 } from "@/lib/packingFloor/packingFloor";
 
 /**
- * Packing and Assembly wall display. Drawn on a fixed 1920x1080 stage and scaled to the screen, because Android TVs
- * report many different sizes for the same panel. Read-only: every change is made in the phone and desktop app.
+ * Packing and Assembly wall display. Read-only: every change is made in the phone and desktop app.
  */
-const STAGE = { width: 1920, height: 1080 };
 const SLIP = { column: 916, head: 118, band: 164, gap: 12 };
 const COLUMNS = 4;
 const SIDE_ROWS = 7;
@@ -150,17 +149,6 @@ function SlipCard({ slip, board, now }: { slip: Slip; board: FloorBoard; now: nu
   );
 }
 
-function useStageScale() {
-  const read = () => Math.min(window.innerWidth / STAGE.width, window.innerHeight / STAGE.height);
-  const [scale, setScale] = useState(read);
-  useEffect(() => {
-    const update = () => setScale(read());
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, []);
-  return scale;
-}
-
 function ToolButton({ icon, label, active, onClick }: { icon: FloorIconName; label: string; active?: boolean; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={active} className="flex w-[104px] flex-col items-center justify-center gap-1 border-r border-black text-[16px] font-medium leading-[18px]"
@@ -172,7 +160,6 @@ function ToolButton({ icon, label, active, onClick }: { icon: FloorIconName; lab
 
 export default function PackingTV() {
   const { board, error, updatedAt, now, soundOn, toggleSound, play } = usePackingFloor();
-  const scale = useStageScale();
   const [filter, setFilter] = useState<FloorFilter>("all");
   const [page, setPage] = useState(0);
   const [heldUntil, setHeldUntil] = useState(0);
@@ -211,9 +198,8 @@ export default function PackingTV() {
 
   let free = 0;
   return (
-    <div className="flex h-screen w-screen items-center justify-center overflow-hidden bg-black">
+    <TvStage className="pf-stage bg-black text-white">
       <style>{CSS}</style>
-      <div className="pf-stage relative flex shrink-0 flex-col overflow-hidden bg-black text-white" style={{ ...STAGE, transform: `scale(${scale})`, fontFamily: "Inter, 'Segoe UI', sans-serif" }}>
         <header className="flex h-16 shrink-0 items-center bg-[#1B2429] pr-4">
           <h1 className="whitespace-nowrap px-5 text-[25px] font-semibold" style={{ fontFamily: "inherit" }}>Packing &amp; Assembly</h1>
           {FLOOR_FILTERS.map((tab) => {
@@ -283,7 +269,6 @@ export default function PackingTV() {
             );
           })}
         </footer>
-      </div>
-    </div>
+    </TvStage>
   );
 }

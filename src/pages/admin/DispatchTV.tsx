@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Truck, PackageCheck, ShieldAlert, Loader2, AlertTriangle } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
-import { canReleaseOrderToDispatch, getFinanceReleaseBlockers, type FinanceReleaseBlocker } from "@/utils/financeReleaseState";
+import { Loader2 } from "lucide-react";
+import { DepartmentWall, type WallCard, type WallTone } from "@/components/tv/DepartmentWall";
+import { factoryTime, formatQty } from "@/lib/packingFloor/packingFloor";
+import { canReleaseOrderToDispatch } from "@/utils/financeReleaseState";
 import { withTimeout, isQueryTimeoutError } from "@/lib/query-timeout";
 
 interface DispatchTVOrderItem {
@@ -62,7 +62,7 @@ export default function DispatchTV() {
 
       // Cap warning is based on the raw fetched row count (before lane splitting), so it reflects the
       // actual query truncation risk, not just how many rows happened to land in one lane.
-      const rows = ((data as any[]) || []) as DispatchTVOrder[];
+      const rows = (data ?? []) as unknown as DispatchTVOrder[];
       setOrders(rows);
       setCoverageWarning(
         rows.length >= TV_DISPLAY_LIMIT
@@ -113,53 +113,6 @@ export default function DispatchTV() {
     return totalQty > 0 ? Math.round((packedQty / totalQty) * 100) : 0;
   };
 
-  const Column = ({
-    title,
-    icon: Icon,
-    items: colOrders,
-    color,
-    blink,
-    showBlockReason,
-  }: {
-    title: string;
-    icon: any;
-    items: DispatchTVOrder[];
-    color: string;
-    blink?: boolean;
-    showBlockReason?: boolean;
-  }) => (
-    <div className="flex flex-col h-full">
-      <div className={`px-4 py-3 ${color} flex items-center gap-2 rounded-t-xl`}>
-        <Icon size={24} />
-        <span className="text-xl font-black uppercase tracking-wider">{title}</span>
-        <Badge className="ml-auto bg-white/20 text-white text-lg px-3">{colOrders.length}</Badge>
-      </div>
-      <div className="flex-1 overflow-y-auto overflow-x-hidden space-y-2 p-2 bg-black/40 rounded-b-xl min-h-[20vh]">
-        {colOrders.length === 0 && <p className="text-center text-white/30 text-lg py-8">Empty</p>}
-        {colOrders.map((order) => {
-          const pct = packProgress(order);
-          const blockers: FinanceReleaseBlocker[] = showBlockReason
-            ? getFinanceReleaseBlockers(financeTraceInput(order))
-            : [];
-          return (
-            <div key={order.id} className={`bg-white/10 rounded-xl p-3 border border-white/10 ${blink ? "animate-pulse" : ""}`}>
-              <p className="text-white text-lg font-bold truncate overflow-hidden">{order.company?.business_name || "Unknown"}</p>
-              <div className="flex justify-between mt-1">
-                <span className="text-white/60 text-sm font-mono">SO#{order.id.slice(0, 8).toUpperCase()}</span>
-                <span className="text-white text-lg font-black">{pct}% packed</span>
-              </div>
-              <Progress value={pct} className="h-2 mt-2" />
-              <p className="text-white/40 text-xs font-mono mt-1">
-                ₹{(order.sales_order_value ?? 0).toLocaleString("en-IN")} · {order.payment_status || "unknown"}
-              </p>
-              {showBlockReason && blockers[0] && <p className="text-amber-300 text-xs mt-1">{blockers[0].message}</p>}
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-
   if (loading) {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center">
@@ -168,35 +121,43 @@ export default function DispatchTV() {
     );
   }
 
+  const units = (rows: DispatchTVOrder[], key: "quantity" | "actual_packed_qty") =>
+    rows.reduce((sum, order) => sum + (order.order_items ?? []).reduce((n, item) => n + (item[key] ?? 0), 0), 0);
+  const waiting = packedReadyOrders.filter((order) => !isFinanceBlocked(order));
+  const lanes: { badge: string; tone: WallTone; label: string; rows: DispatchTVOrder[] }[] = [
+    { badge: "Dispatch ready", tone: "ok", label: "Dispatch ready", rows: dispatchReadyOrders },
+    { badge: "Finance hold", tone: "urgent", label: "Finance hold", rows: financeBlockedOrders },
+    { badge: "Packed", tone: "partial", label: "Packed, to clear", rows: waiting },
+  ];
+  // Payment amounts are deliberately not shown: this wall is visible to everyone on the floor.
+  const cards: WallCard[] = lanes.flatMap((lane) => lane.rows.map((order) => ({
+    key: order.id, tone: lane.tone, badge: lane.badge,
+    title: `SO-${order.id.slice(0, 8).toUpperCase()} • ${order.company?.business_name || "Unknown customer"}`,
+    item: `${(order.order_items ?? []).length} item${(order.order_items ?? []).length === 1 ? "" : "s"}`, quantity: `${packProgress(order)}% packed`,
+    note: lane.tone === "ok" ? "Ready to load" : lane.tone === "partial" ? "Waiting for dispatch clearance" : "Waiting for Finance",
+  })));
+
   return (
-    <div className="min-h-screen bg-black text-white p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-        <h1 className="text-3xl font-black tracking-tight">🚚 DISPATCH LIVE BOARD</h1>
-        <span className="text-white/50 text-lg font-mono">{now.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })}</span>
-      </div>
-      <Badge variant="outline" className="mb-4 border-white/30 text-white/70 text-[10px] uppercase">
-        Read-only live queue — internal preview, not yet evidence-validated
-      </Badge>
-
-      {error && (
-        <div className="mb-4 flex items-center gap-2 rounded-xl border border-red-500/40 bg-red-950/40 p-3 text-red-200">
-          <AlertTriangle size={18} />
-          <span>Failed to load dispatch queue: {error}</span>
-        </div>
-      )}
-
-      {coverageWarning && !error && (
-        <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-950/40 p-3 text-amber-100">
-          <AlertTriangle size={18} />
-          <span>{coverageWarning}</span>
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 h-auto xl:h-[70vh]">
-        <Column title="Packed Ready" icon={PackageCheck} items={packedReadyOrders} color="bg-blue-600" />
-        <Column title="Dispatch Ready" icon={Truck} items={dispatchReadyOrders} color="bg-emerald-600" blink />
-        <Column title="Finance Blocked" icon={ShieldAlert} items={financeBlockedOrders} color="bg-red-700" showBlockReason />
-      </div>
-    </div>
+    <DepartmentWall
+      title="Dispatch"
+      subtitle="Packed orders, finance holds and loading"
+      clock={factoryTime(now)}
+      updated={error ? "Not updating" : "Live"}
+      stale={!!error}
+      alert={error ? `Failed to load dispatch queue: ${error}` : [financeBlockedOrders.length ? `${financeBlockedOrders.length} held by Finance` : "", coverageWarning ?? ""].filter(Boolean).join(" • ")}
+      cardsTitle="Dispatch queue"
+      cards={cards}
+      empty={<p className="text-[30px] font-semibold">{error ? "The dispatch queue could not be read." : "No packed orders are waiting."}</p>}
+      tableTitle="Queue summary"
+      columns={["STAGE", "ORDERS", "UNITS", "PACKED"]}
+      rows={error ? [] : lanes.map((lane) => ({ key: lane.label, cells: [lane.label, String(lane.rows.length), formatQty(units(lane.rows, "quantity")), formatQty(units(lane.rows, "actual_packed_qty"))], alert: false }))}
+      factsTitle="Dispatch status"
+      facts={error ? [{ tone: "urgent", text: "Retrying every 30 seconds" }] : [
+        { tone: "ok", text: `Can be loaded now: ${dispatchReadyOrders.length}` },
+        { tone: waiting.length ? "partial" : "ok", text: `Packed, waiting for clearance: ${waiting.length}` },
+        { tone: financeBlockedOrders.length ? "urgent" : "ok", text: `Held by Finance: ${financeBlockedOrders.length}` },
+      ]}
+      footer="This screen is read only. Clear and complete dispatches from Packing & Dispatch."
+    />
   );
 }

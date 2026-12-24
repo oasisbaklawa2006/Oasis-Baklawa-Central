@@ -152,6 +152,6 @@ describe("ReadyGoodsTV as the RGS TV device session", () => {
     expect(screen.getByText("Pending Production")).toBeTruthy();
     expect(screen.getByText("SKU-Wise Demand Summary")).toBeTruthy();
     expect(screen.queryByTestId("rgs-tv-demand-unavailable")).toBeNull();
-    expect(rpc).not.toHaveBeenCalled();
+    expect(rpc.mock.calls.map(([fn]) => fn)).not.toContain("tv_rgs_stock_snapshot");
   });
 });

@@ -50,8 +50,8 @@ export const STAGE_LABELS: Record<string, string> = {
 
 export const PRIORITY_STYLES: Record<string, { bg: string; text: string; border: string; label: string }> = {
   red: { bg: "bg-red-500/20", text: "text-red-600", border: "border-red-500", label: "RED PRIORITY" },
-  urgent: { bg: "bg-amber-500/20", text: "text-amber-600", border: "border-amber-500", label: "URGENT" },
-  normal: { bg: "bg-slate-100", text: "text-slate-600", border: "border-slate-300", label: "NORMAL" },
+  urgent: { bg: "bg-amber-500/20", text: "text-amber-800", border: "border-amber-500", label: "URGENT" },
+  normal: { bg: "bg-[#F1EDE3]", text: "text-[#5D564B]", border: "border-[#D5CCB7]", label: "NORMAL" },
 };
 
 // Canonical department codes from oasis-supabase-core's production_departments
