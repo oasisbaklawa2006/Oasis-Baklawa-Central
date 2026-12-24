@@ -15,6 +15,8 @@ import { packingRows, storeCounters } from "@/lib/packingFloor/storeWork";
  * requests; the department uses the rest. Core decides who may do what, the buttons only follow its answer.
  */
 type Tab = "now" | "orders" | "stores" | "extra" | "today";
+/** Whether this person may answer for the store. */
+const canReply = (board: FloorBoard, store: StoreCode) => (store === "RGS" ? board.can.RGS : board.can["3PGS"]);
 type Run = (command: FloorCommand, done?: string) => Promise<boolean>;
 
 const PILLS: Record<PillTone, [string, FloorIconName]> = {
@@ -25,11 +27,11 @@ const PILLS: Record<PillTone, [string, FloorIconName]> = {
   pickup: ["bg-[#12B45A] text-[#00210D]", "pickup"],
   none: ["bg-[#F1F4F5] text-[#51646E]", "ok"],
 };
-const STATUS: Record<ItemState, string> = {
+const STATUS = new Map<string, string>(Object.entries({
   new: "bg-[#C4001F] text-white", bom_not_sent: "bg-[#C4001F] text-white", blocked: "bg-[#101A1E] text-white",
   pickup: "bg-[#0E7A3E] text-white", waiting: "bg-[#FFE3AE] text-[#3A2500]", start: "bg-[#DCEBFF] text-[#0A3570]",
   making: "bg-[#DCEBFF] text-[#0A3570]", ready: "bg-[#0E7A3E] text-white", sent: "bg-[#E4EAEC] text-[#33444C]",
-};
+} satisfies Record<ItemState, string>));
 const BUTTON = "min-h-12 rounded-md px-4 text-base font-semibold disabled:opacity-50";
 const PRIMARY = `${BUTTON} bg-[#0B63CE] text-white`;
 const GREEN = `${BUTTON} bg-[#0E7A3E] text-white`;
@@ -91,7 +93,7 @@ function OrderCard({ order, board, now, selected, onOpen }: { order: FloorOrder;
                 {!off && <Pills item={item} />}
               </div>
             </div>
-            <div className={`px-3 py-1.5 text-[15px] font-semibold ${STATUS[state]}`}>{itemStatusText(order, item, state, now, board.tables)}</div>
+            <div className={`px-3 py-1.5 text-[15px] font-semibold ${STATUS.get(state) ?? ""}`}>{itemStatusText(order, item, state, now, board.tables)}</div>
           </div>
         );
       })}
@@ -138,7 +140,7 @@ function ItemWork({ order, item, board, now, run, busy }: { order: FloorOrder; i
           <h3 className="text-lg font-semibold leading-snug" style={{ fontFamily: "inherit" }}>{item.name}</h3>
           {item.pack_size && <p className="text-sm text-[#33444C]">{item.pack_size}</p>}
           {item.customisation && <p className="mt-1 rounded bg-[#FFF0C4] px-2 py-1 text-[15px]">{item.customisation}</p>}
-          <p className={`mt-1.5 inline-block rounded px-2 py-1 text-sm font-semibold ${STATUS[state]}`}>{itemStatusText(order, item, state, now, board.tables)}</p>
+          <p className={`mt-1.5 inline-block rounded px-2 py-1 text-sm font-semibold ${STATUS.get(state) ?? ""}`}>{itemStatusText(order, item, state, now, board.tables)}</p>
         </div>
       </div>
       <dl className="mt-3 grid grid-cols-4 gap-1.5 text-center">
@@ -247,7 +249,7 @@ function OrderDetail({ order, board, now, run, busy, onClose }: { order: FloorOr
               <summary className="min-h-8 cursor-pointer font-semibold">Source, dispatch time and priority</summary>
               <div className="mt-2 grid gap-3">
                 <label className="text-[15px] font-semibold">Order source
-                  <select className={`${FIELD} mt-1 font-normal`} disabled={busy} value={order.source} onChange={(e) => void run({ action: "set_order", orderId, args: { source: e.target.value } }, "Source saved")}>{SOURCE_KEYS.map((key) => <option key={key} value={key}>{SOURCES[key].label}</option>)}</select>
+                  <select className={`${FIELD} mt-1 font-normal`} disabled={busy} value={order.source} onChange={(e) => void run({ action: "set_order", orderId, args: { source: e.target.value } }, "Source saved")}>{Object.entries(SOURCES).map(([key, source]) => <option key={key} value={key}>{source.label}</option>)}</select>
                 </label>
                 <form className="flex items-end gap-2" onSubmit={(event) => { event.preventDefault(); void run({ action: "set_order", orderId, args: { at: fromLocalInput(due) } }, "Dispatch time saved"); }}>
                   <label className="min-w-0 flex-1 text-[15px] font-semibold">Dispatch by<input type="datetime-local" className={`${FIELD} mt-1 font-normal`} value={due} onChange={(e) => { setDue(e.target.value); }} /></label>
@@ -279,15 +281,15 @@ function StoreRow({ order, item, request, board, now, run, busy }: { order: Floo
       </div>
       {material.length > 0 && <ul className="mt-2 border-t border-[#C5D1D6] pt-2">{material.map((c, i) => <li key={i} className="flex justify-between gap-2"><span>{c.name ?? "Unnamed material"}</span><b className="font-semibold">{formatQty(c.quantity)}</b></li>)}</ul>}
       {request.note && request.status !== "unavailable" && <p className="mt-2 rounded bg-[#FFF0C4] px-2 py-1">{request.note}</p>}
-      {board.can[store] && request.status !== "ready" && (
+      {canReply(board, store) && request.status !== "ready" && (
         <div className="mt-3 grid gap-2">
-          <button type="button" disabled={busy} className={GREEN} onClick={() => reply("ready")}>Ready for pick-up</button>
-          <div className="grid grid-cols-3 gap-2">{[15, 30, 60].map((minutes) => <button key={minutes} type="button" disabled={busy} className={`${PLAIN} whitespace-nowrap px-0 text-[15px]`} onClick={() => reply("promised", new Date(now + minutes * 60_000).toISOString())}>In {minutes} min</button>)}</div>
+          <button type="button" disabled={busy} className={GREEN} onClick={() => { reply("ready"); }}>Ready for pick-up</button>
+          <div className="grid grid-cols-3 gap-2">{[15, 30, 60].map((minutes) => <button key={minutes} type="button" disabled={busy} className={`${PLAIN} whitespace-nowrap px-0 text-[15px]`} onClick={() => { reply("promised", new Date(now + minutes * 60_000).toISOString()); }}>In {minutes} min</button>)}</div>
           <details><summary className="min-h-10 cursor-pointer py-2 text-[15px] underline">Another time, or not available</summary>
             <div className="grid gap-2">
-              <div className="flex gap-2"><input type="datetime-local" aria-label="Ready at" className={FIELD} value={time} onChange={(e) => { setTime(e.target.value); }} /><button type="button" disabled={busy || !time} className={PLAIN} onClick={() => reply("promised", fromLocalInput(time))}>Promise</button></div>
+              <div className="flex gap-2"><input type="datetime-local" aria-label="Ready at" className={FIELD} value={time} onChange={(e) => { setTime(e.target.value); }} /><button type="button" disabled={busy || !time} className={PLAIN} onClick={() => { reply("promised", fromLocalInput(time)); }}>Promise</button></div>
               <input className={FIELD} maxLength={300} aria-label="Note for Packing" placeholder="Note for Packing" value={note} onChange={(e) => { setNote(e.target.value); }} />
-              <button type="button" disabled={busy} className={`${BUTTON} bg-[#101A1E] text-white`} onClick={() => reply("unavailable")}>Not available</button>
+              <button type="button" disabled={busy} className={`${BUTTON} bg-[#101A1E] text-white`} onClick={() => { reply("unavailable"); }}>Not available</button>
             </div>
           </details>
         </div>
@@ -361,7 +363,7 @@ export default function PackingFloor() {
   const open = board.orders.filter((o) => !o.closed_at);
   const orders = sortOrders(board.orders.filter((o) => matchesFilter(o, filter, now, board.emergency_minutes)), now, board.emergency_minutes);
   const detail = board.orders.find((o) => o.id === openId);
-  const myStores = (["RGS", "3PGS"] as StoreCode[]).filter((s) => board.can.floor || board.can[s]);
+  const myStores = (["RGS", "3PGS"] as StoreCode[]).filter((s) => board.can.floor || canReply(board, s));
   const requests = sortOrders(open, now, board.emergency_minutes).flatMap((order) => order.items.flatMap((item) => item.requests
     .filter((r) => r.status !== "collected" && myStores.includes(r.store)).map((request) => ({ order, item, request }))));
   const waiting = requests.filter((r) => r.request.status !== "ready").length;

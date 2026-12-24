@@ -121,8 +121,8 @@ export default function DispatchTV() {
     );
   }
 
-  const units = (rows: DispatchTVOrder[], key: "quantity" | "actual_packed_qty") =>
-    rows.reduce((sum, order) => sum + (order.order_items ?? []).reduce((n, item) => n + (item[key] ?? 0), 0), 0);
+  const units = (rows: DispatchTVOrder[], read: (item: NonNullable<DispatchTVOrder["order_items"]>[number]) => number | null | undefined) =>
+    rows.reduce((sum, order) => sum + (order.order_items ?? []).reduce((n, item) => n + (read(item) ?? 0), 0), 0);
   const waiting = packedReadyOrders.filter((order) => !isFinanceBlocked(order));
   const lanes: { badge: string; tone: WallTone; label: string; rows: DispatchTVOrder[] }[] = [
     { badge: "Dispatch ready", tone: "ok", label: "Dispatch ready", rows: dispatchReadyOrders },
@@ -150,7 +150,7 @@ export default function DispatchTV() {
       empty={<p className="text-[30px] font-semibold">{error ? "The dispatch queue could not be read." : "No packed orders are waiting."}</p>}
       tableTitle="Queue summary"
       columns={["STAGE", "ORDERS", "UNITS", "PACKED"]}
-      rows={error ? [] : lanes.map((lane) => ({ key: lane.label, cells: [lane.label, String(lane.rows.length), formatQty(units(lane.rows, "quantity")), formatQty(units(lane.rows, "actual_packed_qty"))], alert: false }))}
+      rows={error ? [] : lanes.map((lane) => ({ key: lane.label, cells: [lane.label, String(lane.rows.length), formatQty(units(lane.rows, (item) => item.quantity)), formatQty(units(lane.rows, (item) => item.actual_packed_qty))], alert: false }))}
       factsTitle="Dispatch status"
       facts={error ? [{ tone: "urgent", text: "Retrying every 30 seconds" }] : [
         { tone: "ok", text: `Can be loaded now: ${dispatchReadyOrders.length}` },

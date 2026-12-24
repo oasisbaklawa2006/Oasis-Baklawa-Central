@@ -22,6 +22,8 @@ type OpenIssue = {
   created_at: string;
 };
 
+const STAGE_LABEL_BY_KEY = new Map(Object.entries(STAGE_LABELS));
+
 interface Props {
   jobs: ProductionJob[];
   userId: string | undefined;
@@ -301,7 +303,7 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
             {STAGE_ORDER.map((s, i) => (
               <div key={s} className="flex-1 flex flex-col items-center">
                 <div className={`w-full h-2 rounded-full ${i <= stageIdx ? "bg-emerald-500" : "bg-[#E3DCCB]"}`} />
-                <span className={`text-xs font-medium mt-1 ${i <= stageIdx ? "text-emerald-600" : "text-[#6B6358]"}`}>{STAGE_LABELS[s]}</span>
+                <span className={`text-xs font-medium mt-1 ${i <= stageIdx ? "text-emerald-600" : "text-[#6B6358]"}`}>{STAGE_LABEL_BY_KEY.get(s) ?? s}</span>
               </div>
             ))}
           </div>

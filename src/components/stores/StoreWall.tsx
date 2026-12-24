@@ -5,6 +5,7 @@ import { storeCounters, type StoreRow, type StoreRowTone } from "@/lib/packingFl
 
 /** Store wall from the owner's 3PGS design, shared by 3PGS and RGS: orders on the left, stock on the right. */
 export const TONE: Record<StoreRowTone, string> = { ready: "#1F6B45", part: "#8F5200", late: "#A82E27", wait: "#2F6283", plain: "#4C443E" };
+const TONE_COLOUR = new Map<string, string>(Object.entries(TONE));
 const ROWS = 9;
 const PAGE_MS = 15_000;
 const GRID = "grid grid-cols-[60px_230px_1fr_200px_160px_330px] items-center gap-3 px-4";
@@ -58,7 +59,7 @@ export function StoreWallCard({ title, line, status, tone, note }: { title: stri
   return (
     <div className="mb-2.5 rounded-lg bg-white px-4 py-2.5">
       <p className="truncate text-[22px] font-semibold">{title}</p><p className="text-[19px] font-medium">{line}</p>
-      {status && <p className="text-[16px] font-semibold" style={{ color: TONE[tone] }}>{status}{note ? <span className="font-medium text-[#4C443E]">, {note}</span> : null}</p>}
+      {status && <p className="text-[16px] font-semibold" style={{ color: TONE_COLOUR.get(tone) }}>{status}{note ? <span className="font-medium text-[#4C443E]">, {note}</span> : null}</p>}
     </div>
   );
 }

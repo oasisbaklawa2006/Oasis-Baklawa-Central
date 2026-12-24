@@ -26,7 +26,7 @@ const PILLS: Record<PillTone, [string, string, FloorIconName]> = {
   pickup: ["#3DF58A", "#00210D", "pickup"],
   none: [INK, "#8FA1A9", "ok"],
 };
-const STATUS: Record<ItemState, [string, string, FloorIconName]> = {
+const STATUS = new Map<string, [string, string, FloorIconName]>(Object.entries({
   new: ["#FFFFFF", "#B00018", "alert"],
   bom_not_sent: ["#FF1F3D", "#FFFFFF", "alert"],
   blocked: ["#000000", "#FFFFFF", "blocked"],
@@ -36,7 +36,7 @@ const STATUS: Record<ItemState, [string, string, FloorIconName]> = {
   making: [INK, "#FFFFFF", "go"],
   ready: ["#FFFFFF", "#00210D", "ok"],
   sent: [INK, "#C5D1D6", "ok"],
-};
+} satisfies Record<ItemState, [string, string, FloorIconName]>));
 
 const CSS = `
 @keyframes pfGlow{from{box-shadow:0 0 0 3px #3DF58A,0 0 14px 3px rgba(61,245,138,.55)}to{box-shadow:0 0 0 6px #3DF58A,0 0 40px 14px rgba(61,245,138,.9)}}
@@ -64,7 +64,7 @@ function Band({ order, item, board, now }: { order: FloorOrder; item: FloorItem;
   const state = itemState(order, item);
   const off = state === "sent";
   const partial = !off && item.made_qty > 0 && itemBalance(item) > 0;
-  const [bg, fg, icon] = STATUS[state];
+  const [bg, fg, icon] = STATUS.get(state) ?? [INK, "#FFFFFF", "alert"];
   const ink = off ? "#FFFFFF" : source.ink;
   const strike = off ? "line-through" : "none";
   return (

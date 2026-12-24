@@ -203,7 +203,8 @@ export async function fetchAllRgsFactoryOrderLines(
 
 type PillTone = "good" | "warn" | "bad" | "plain";
 const PILL: Record<PillTone, string> = { good: "bg-[#DDF0E3] text-[#1B6B41]", warn: "bg-[#FFEEC7] text-[#865200]", bad: "bg-[#FBDDD9] text-[#A3221B]", plain: "bg-[#EEEAE0] text-[#3A352D]" };
-const FILTER_TONE: Record<QueueFilter, PillTone> = { shortages: "bad", production: "warn", receipts: "good", all: "plain" };
+const PILL_CLASS = new Map<string, string>(Object.entries(PILL));
+const QUEUE_FILTERS: [QueueFilter, PillTone][] = [["shortages", "bad"], ["production", "warn"], ["receipts", "good"], ["all", "plain"]];
 const PANEL = "rounded-xl border border-[#E3DCCB] bg-[#FFFEFA] p-5";
 const EYEBROW = "text-xs font-semibold uppercase text-[#8A6414]";
 const QUEUE_GRID = "grid-cols-3 gap-2 px-2 sm:grid-cols-[1.1fr_1.5fr_44px_52px_52px_128px] sm:gap-3";
@@ -328,10 +329,10 @@ export default function ReadyGoodsStore() {
 
   const [acting, setActing] = useState<string | null>(null);
   const [receiptQtyById, setReceiptQtyById] = useState<Record<string, string>>({});
-  const [acceptQtyById, setAcceptQtyById] = useState<Record<string, { accepted: string; rejected: string; hold: string }>>({});
+  const [acceptQtyById, setAcceptQtyById] = useState<Partial<Record<string, { accepted: string; rejected: string; hold: string }>>>({});
   const [pickQtyById, setPickQtyById] = useState<Record<string, string>>({});
-  const [issueById, setIssueById] = useState<Record<string, { qty: string; destinationType: string; destinationRef: string }>>({});
-  const [releaseById, setReleaseById] = useState<Record<string, { qty: string; reason: string }>>({});
+  const [issueById, setIssueById] = useState<Partial<Record<string, { qty: string; destinationType: string; destinationRef: string }>>>({});
+  const [releaseById, setReleaseById] = useState<Partial<Record<string, { qty: string; reason: string }>>>({});
   const [ackQtyById, setAckQtyById] = useState<Record<string, string>>({});
 
   const handleAllocateAndRouteShortage = useCallback(async (row: DemandState) => {
@@ -719,10 +720,6 @@ export default function ReadyGoodsStore() {
   );
 
   const sum = (values: (number | null)[]) => values.reduce<number>((total, value) => total + Number(value ?? 0), 0);
-  const inFilter: Record<QueueFilter, number> = {
-    shortages: states.filter((row) => matchesFilter(row, "shortages")).length, production: states.filter((row) => matchesFilter(row, "production")).length,
-    receipts: states.filter((row) => matchesFilter(row, "receipts")).length, all: states.length,
-  };
   const pendingReceipts = transfers.filter((row) => row.status === "in_transit" || row.status === "received");
   const receiptVariances = pendingReceipts.filter((row) => row.received_qty != null && Number(row.received_qty) !== Number(row.quantity)).length;
   const toPick = reservations.filter((row) => row.reserved_qty > 0 && !isTerminalReservation(row)).length;
@@ -760,9 +757,9 @@ export default function ReadyGoodsStore() {
         <section className={PANEL}>
           <p className={EYEBROW}>Demand control</p>
           <h2 className="text-lg font-semibold" style={{ fontFamily: "inherit" }}>Orders and internal demand</h2>
-          <div className="my-3 flex flex-wrap gap-2">{(["shortages", "production", "receipts", "all"] as const).map((value) => (
+          <div className="my-3 flex flex-wrap gap-2">{QUEUE_FILTERS.map(([value, tone]) => (
             <button key={value} type="button" aria-label={value} aria-pressed={filter === value} onClick={() => { setFilter(value); }}
-              className={`min-h-10 rounded-full px-4 text-sm font-semibold capitalize ${PILL[FILTER_TONE[value]]} ${filter === value ? "ring-2 ring-[#1C1915]" : ""}`}>{value} {inFilter[value]}</button>
+              className={`min-h-10 rounded-full px-4 text-sm font-semibold capitalize ${PILL_CLASS.get(tone) ?? ""} ${filter === value ? "ring-2 ring-[#1C1915]" : ""}`}>{value} {states.filter((row) => matchesFilter(row, value)).length}</button>
           ))}</div>
           <div className={`${QUEUE_GRID} hidden border-b border-[#E3DCCB] pb-2 text-[11px] font-medium text-[#6B6358] sm:grid`}><span>ORDER</span><span>SKU / PRODUCT</span><span>REQ</span><span>READY</span><span>SHORT</span><span>STATE</span></div>
           {filtered.map((row) => {
@@ -895,6 +892,6 @@ function formatQty(value: number) { return Number(value).toLocaleString("en-IN",
 function StatusBadge({ status }: { status: string }) { return <Badge variant={status === "rejected" ? "destructive" : "outline"} className="text-[10px] uppercase">{status.replace(/_/g, " ")}</Badge>; }
 function Detail({ label, value }: { label: string; value: string }) { return <div className="flex items-baseline justify-between gap-4 border-b border-[#E3DCCB] py-3 text-sm"><span className="text-[#6B6358]">{label}</span><b className="text-right font-semibold">{value}</b></div>; }
 function Small({ children }: { children: string }) { return <span className="mr-1 text-xs font-medium text-[#6B6358] sm:hidden">{children}</span>; }
-function Pill({ tone, children }: { tone: PillTone; children: string }) { return <span className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${PILL[tone]}`}>{children}</span>; }
+function Pill({ tone, children }: { tone: PillTone; children: string }) { return <span className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${PILL_CLASS.get(tone) ?? ""}`}>{children}</span>; }
 function Metric({ label, value, note, tone }: { label: string; value: number; note: string; tone: PillTone }) { return <div className={`${PANEL} !p-4`}><p className="text-xs font-medium uppercase text-[#6B6358]">{label}</p><div className="mt-1 flex flex-wrap items-end justify-between gap-2"><b className="text-3xl font-bold tabular-nums">{formatQty(value)}</b><Pill tone={tone}>{note}</Pill></div></div>; }
 function Empty({ text }: { text: string }) { return <p className="py-8 text-center text-sm text-muted-foreground">{text}</p>; }
