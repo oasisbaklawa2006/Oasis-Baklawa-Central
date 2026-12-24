@@ -36,11 +36,15 @@ async function loadHoldEvents() {
       .order("id")
       .range(from, from + PAGE - 1);
   const rows: NonNullable<Awaited<ReturnType<typeof read>>["data"]> = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await read(from);
-    if (error) throw new Error("Finance holds could not be read. Try again.");
-    rows.push(...data);
-    if (data.length < PAGE) return rows;
+  try {
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await read(from);
+      if (error) throw error;
+      rows.push(...data);
+      if (data.length < PAGE) return rows;
+    }
+  } catch {
+    throw new Error("Finance holds could not be read. Try again.");
   }
 }
 
