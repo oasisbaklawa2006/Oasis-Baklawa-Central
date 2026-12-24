@@ -12,17 +12,17 @@ import {
   type OrderAwaitingDeliveryProof,
 } from "@/lib/order-authority/financeExitAuthorityClient";
 
-const REFUSALS: Record<string, string> = {
-  DELIVERY_PROOF_ALREADY_RECORDED: "Someone has already confirmed this delivery.",
-  DELIVERY_PROOF_DISPATCH_BINDING_INVALID: "The delivery time is earlier than the dispatch time.",
-  DELIVERY_PROOF_EVIDENCE_REQUIRED: "Check the delivery time, receiver and proof reference. The time can't be in the future.",
-  DELIVERY_PROOF_FINAL_INVOICE_REQUIRED: "This order has no issued final invoice. Ask Finance to check it first.",
-};
+const REFUSALS = new Map([
+  ["DELIVERY_PROOF_ALREADY_RECORDED", "Someone has already confirmed this delivery."],
+  ["DELIVERY_PROOF_DISPATCH_BINDING_INVALID", "The delivery time is earlier than the dispatch time."],
+  ["DELIVERY_PROOF_EVIDENCE_REQUIRED", "Check the delivery time, receiver and proof reference. The time can't be in the future."],
+  ["DELIVERY_PROOF_FINAL_INVOICE_REQUIRED", "This order has no issued final invoice. Ask Finance to check it first."],
+]);
 
 function refusalText(error: unknown): string {
   const message = error instanceof Error ? error.message : "";
   if (message.startsWith("NOT_AUTHORIZED")) return "Only dispatch managers and admins can confirm a delivery.";
-  return REFUSALS[message] ?? (message || "The delivery was not saved.");
+  return REFUSALS.get(message) ?? (message || "The delivery was not saved.");
 }
 
 function DeliveryForm({

@@ -23,18 +23,18 @@ const MODES: { value: DispatchTransportMode; label: string }[] = [
   { value: "OTHER", label: "Other" },
 ];
 
-const REFUSALS: Record<string, string> = {
-  DISPATCH_PROOF_ALREADY_FROZEN: "Someone has already recorded this dispatch.",
-  DISPATCH_PROOF_EVIDENCE_REQUIRED: "Check the details. The dispatch time can't be in the future.",
-  DISPATCH_PROOF_GATE_LINEAGE_INCOMPLETE: "Some cartons have no gate release on record.",
-  DISPATCH_PROOF_GATE_RELEASE_INCOMPLETE: "Security has not released every carton of this order yet.",
-  FINAL_INVOICE_NOT_FOUND: "This order has no issued final invoice. Ask Finance to check it first.",
-};
+const REFUSALS = new Map([
+  ["DISPATCH_PROOF_ALREADY_FROZEN", "Someone has already recorded this dispatch."],
+  ["DISPATCH_PROOF_EVIDENCE_REQUIRED", "Check the details. The dispatch time can't be in the future."],
+  ["DISPATCH_PROOF_GATE_LINEAGE_INCOMPLETE", "Some cartons have no gate release on record."],
+  ["DISPATCH_PROOF_GATE_RELEASE_INCOMPLETE", "Security has not released every carton of this order yet."],
+  ["FINAL_INVOICE_NOT_FOUND", "This order has no issued final invoice. Ask Finance to check it first."],
+]);
 
 function refusalText(error: unknown): string {
   const message = error instanceof Error ? error.message : "";
   if (message.startsWith("NOT_AUTHORIZED")) return "Only dispatch managers and admins can record a dispatch.";
-  return REFUSALS[message] ?? (message || "The dispatch was not saved.");
+  return REFUSALS.get(message) ?? (message || "The dispatch was not saved.");
 }
 
 const EMPTY = {
@@ -63,18 +63,18 @@ function DispatchForm({
   const [error, setError] = useState<string | null>(null);
 
   const isRoad = transportMode === "ROAD";
-  const fields: { key: keyof typeof EMPTY; label: string; required: boolean; type?: string }[] = [
-    { key: "transporter", label: "Transporter", required: true },
-    { key: "lrAwbBilty", label: "LR, AWB or bilty number", required: true },
-    { key: "vehicleNumber", label: "Vehicle number", required: isRoad || transportMode === "CUSTOMER_PICKUP" },
-    { key: "driverName", label: "Driver name", required: isRoad },
-    { key: "driverPhone", label: "Driver phone", required: isRoad },
-    { key: "trackingReference", label: "Tracking number", required: false },
-    { key: "evidence", label: "Proof reference (gate pass number or photo link)", required: true },
-    { key: "dispatchedAt", label: "Left the gate on", required: true, type: "datetime-local" },
+  const fields: { key: keyof typeof EMPTY; label: string; value: string; required: boolean; type?: string }[] = [
+    { key: "transporter", label: "Transporter", value: values.transporter, required: true },
+    { key: "lrAwbBilty", label: "LR, AWB or bilty number", value: values.lrAwbBilty, required: true },
+    { key: "vehicleNumber", label: "Vehicle number", value: values.vehicleNumber, required: isRoad || transportMode === "CUSTOMER_PICKUP" },
+    { key: "driverName", label: "Driver name", value: values.driverName, required: isRoad },
+    { key: "driverPhone", label: "Driver phone", value: values.driverPhone, required: isRoad },
+    { key: "trackingReference", label: "Tracking number", value: values.trackingReference, required: false },
+    { key: "evidence", label: "Proof reference (gate pass number or photo link)", value: values.evidence, required: true },
+    { key: "dispatchedAt", label: "Left the gate on", value: values.dispatchedAt, required: true, type: "datetime-local" },
   ];
   const evidenceReferences = values.evidence.split(",").map((item) => item.trim()).filter(Boolean);
-  const incomplete = evidenceReferences.length === 0 || fields.some(({ key, required }) => required && !values[key].trim());
+  const incomplete = evidenceReferences.length === 0 || fields.some(({ value, required }) => required && !value.trim());
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -112,17 +112,17 @@ function DispatchForm({
             {MODES.map((mode) => <option key={mode.value} value={mode.value}>{mode.label}</option>)}
           </select>
         </label>
-        {fields.map(({ key, label, required, type }) => (
+        {fields.map(({ key, label, value, required, type }) => (
           <label key={key} className="text-xs">
             {required ? label : `${label} (optional)`}
             <Input
               className="mt-1"
               type={type ?? "text"}
               maxLength={1000}
-              value={values[key]}
+              value={value}
               onChange={(event) => {
-                const { value } = event.target;
-                setValues((current) => ({ ...current, [key]: value }));
+                const next = event.target.value;
+                setValues((current) => ({ ...current, [key]: next }));
               }}
             />
           </label>
