@@ -15,11 +15,26 @@ import {
   RefreshCw,
 } from "lucide-react";
 import TopNavBar from "@/components/TopNavBar";
-import { adjustFactoryStock, UnconfirmedSaveError, type StockAdjustment } from "@/lib/atomicSavesClient";
+import {
+  adjustFactoryStock,
+  createFactoryTask,
+  UnconfirmedSaveError,
+  type FactoryTask,
+  type StockAdjustment,
+} from "@/lib/atomicSavesClient";
 import { assertNotShadowWrite } from "@/lib/exception-governance";
 import { blockLegacyPartialSplitMutation } from "@/lib/order-partial-fulfilment";
 
 const DEPARTMENTS = ["Baklawa", "Chocolate", "Laddu", "Bakery", "Hampers", "Packaging Store"];
+
+/** Production departments that have a factory TV, by Core department code. */
+const TASK_DEPARTMENTS = [
+  { code: "ARABIC_SWEETS", label: "Arabic Sweets" },
+  { code: "CHOCOLATES_CONFECTIONERY", label: "Chocolates & Confectionery" },
+  { code: "FUSION_SWEETS", label: "Fusion Sweets" },
+  { code: "SEASONED_NUTS_MIXES", label: "Seasoned Nuts & Mixes" },
+  { code: "BAKERY", label: "Bakery" },
+] as const;
 
 /** Aligns with FinanceReleaseBoard “Ready” tab — cleared payment, not yet in production. */
 const FINANCE_READY_PAYMENT = ["verified_advance", "on_credit", "paid", "advance_paid"] as const;
@@ -89,6 +104,8 @@ const AdminOperations = () => {
   const [taskProduct, setTaskProduct] = useState("");
   const [taskQty, setTaskQty] = useState<number | "">("");
   const [taskDept, setTaskDept] = useState("");
+  /** A task whose outcome is unknown. It can only be resent unchanged, with its own key. */
+  const [unconfirmedTask, setUnconfirmedTask] = useState<FactoryTask | null>(null);
 
   const fetchOpsData = async (opts?: { silent?: boolean }) => {
     const silent = opts?.silent ?? false;
@@ -229,41 +246,40 @@ const AdminOperations = () => {
   };
 
   const handleCreateTask = async () => {
-    if (!taskProduct || !taskDept || !taskQty) return;
+    if (!unconfirmedTask && (!taskProduct || !taskDept || taskQty === "" || Number(taskQty) <= 0)) {
+      toast.error("Select a product and department, and enter a quantity above zero.");
+      return;
+    }
+    const task = unconfirmedTask ?? {
+      productId: taskProduct,
+      department: taskDept,
+      quantity: Number(taskQty),
+      taskType,
+      idempotencyKey: crypto.randomUUID(),
+    };
     setIsSubmitting(true);
     try {
-      const { data: orderData, error: orderError } = await supabase
-        .from("orders")
-        .insert({
-          status: "in_production",
-          sales_order_value: 0,
-          order_number: `OPS-TASK-${Date.now()}`,
-          order_origin: "central_operations",
-        })
-        .select("id")
-        .single();
-
-      if (orderError) throw orderError;
-
-      const { error: itemError } = await supabase.from("order_items").insert({
-        order_id: orderData.id,
-        product_id: taskProduct,
-        quantity: taskQty,
-        department: taskDept,
-        production_status: "pending",
-        task_type: taskType,
-      });
-
-      if (itemError) throw itemError;
-
-      toast.success("Task beamed to factory TV!", { icon: "🚀" });
+      await createFactoryTask(task);
+      setUnconfirmedTask(null);
+      const department = TASK_DEPARTMENTS.find((d) => d.code === task.department)?.label ?? task.department;
+      toast.success(`Task sent to ${department}. Its TV shows it within 30 seconds.`);
       setIsTaskModalOpen(false);
       setTaskProduct("");
       setTaskQty("");
       setTaskDept("");
-      void fetchOpsData({ silent: true });
     } catch (error) {
-      toast.error("Failed to beam task.");
+      const detail = error instanceof Error ? error.message : "";
+      if (error instanceof UnconfirmedSaveError) {
+        setUnconfirmedTask(task);
+        toast.error("The task could not be confirmed. Send it again to finish. It will not be added twice.", {
+          duration: Infinity,
+        });
+      } else if (unconfirmedTask) {
+        // This refusal does not show whether the first attempt was saved, so the task stays locked.
+        toast.error(`The earlier task is still not confirmed: ${detail}`);
+      } else {
+        toast.error(`Task not sent${detail ? `: ${detail}` : "."}`);
+      }
     }
     setIsSubmitting(false);
   };
@@ -554,6 +570,8 @@ const AdminOperations = () => {
                   <label className="text-xs text-muted-foreground mb-1 block">Priority / Task Type</label>
                   <select
                     value={taskType}
+                    aria-label="Priority / Task Type"
+                    disabled={!!unconfirmedTask}
                     onChange={(e) => setTaskType(e.target.value)}
                     className="w-full p-2.5 rounded-lg border border-border bg-background text-sm font-semibold outline-none"
                   >
@@ -565,6 +583,8 @@ const AdminOperations = () => {
                   <label className="text-xs text-muted-foreground mb-1 block">Product</label>
                   <select
                     value={taskProduct}
+                    aria-label="Product"
+                    disabled={!!unconfirmedTask}
                     onChange={(e) => setTaskProduct(e.target.value)}
                     className="w-full p-2.5 rounded-lg border border-border bg-background text-sm outline-none"
                   >
@@ -583,7 +603,9 @@ const AdminOperations = () => {
                       type="number"
                       min="1"
                       value={taskQty}
-                      onChange={(e) => setTaskQty(Number(e.target.value))}
+                      aria-label="Quantity"
+                      disabled={!!unconfirmedTask}
+                      onChange={(e) => { setTaskQty(e.target.value === "" ? "" : Number(e.target.value)); }}
                       placeholder="0"
                       className="w-full p-2.5 rounded-lg border border-border bg-background text-sm outline-none"
                     />
@@ -592,13 +614,15 @@ const AdminOperations = () => {
                     <label className="text-xs text-muted-foreground mb-1 block">Target Dept.</label>
                     <select
                       value={taskDept}
+                      aria-label="Target Dept."
+                      disabled={!!unconfirmedTask}
                       onChange={(e) => setTaskDept(e.target.value)}
                       className="w-full p-2.5 rounded-lg border border-border bg-background text-sm outline-none"
                     >
                       <option value="">Select...</option>
-                      {DEPARTMENTS.map((d) => (
-                        <option key={d} value={d}>
-                          {d}
+                      {TASK_DEPARTMENTS.map((d) => (
+                        <option key={d.code} value={d.code}>
+                          {d.label}
                         </option>
                       ))}
                     </select>
@@ -617,7 +641,7 @@ const AdminOperations = () => {
                   disabled={isSubmitting}
                   className="flex-1 py-2.5 rounded-lg font-semibold text-background bg-foreground hover:bg-foreground/90 transition-colors text-sm flex items-center justify-center"
                 >
-                  {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : "Beam to TV"}
+                  {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : unconfirmedTask ? "Send again" : "Beam to TV"}
                 </button>
               </div>
             </div>
