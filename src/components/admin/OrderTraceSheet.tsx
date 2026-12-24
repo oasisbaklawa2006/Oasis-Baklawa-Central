@@ -16,6 +16,7 @@ import { deriveFinanceReleaseState, getFinanceReleaseBlockers } from "@/utils/fi
 import { FinanceReleaseChips } from "@/components/admin/FinanceReleaseChips";
 import { OperationalTimeline, type OperationalTimelineFilter } from "@/components/admin/OperationalTimeline";
 import { OrderAmendmentActionsPanel } from "@/components/admin/OrderAmendmentActionsPanel";
+import OrderPriorityOwnerPanel from "@/components/admin/OrderPriorityOwnerPanel";
 import { PartialFulfilmentPanel } from "@/components/admin/PartialFulfilmentPanel";
 import {
   buildOrderOperationalFeedFromTrace,
@@ -88,6 +89,7 @@ function VisibilityChip({ label, active }: { label: string; active: boolean }) {
 export default function OrderTraceSheet({ orderId, open, onOpenChange }: OrderTraceSheetProps) {
   const [timelineFilter, setTimelineFilter] = useState<OperationalTimelineFilter>("all");
   const [loading, setLoading] = useState(false);
+  const [reloadCount, setReloadCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [order, setOrder] = useState<TraceOrderRow | null>(null);
   const [items, setItems] = useState<TraceItemRow[]>([]);
@@ -176,7 +178,7 @@ export default function OrderTraceSheet({ orderId, open, onOpenChange }: OrderTr
     return () => {
       cancelled = true;
     };
-  }, [open, orderId]);
+  }, [open, orderId, reloadCount]);
 
   useEffect(() => {
     if (open) setTimelineFilter("all");
@@ -448,9 +450,11 @@ export default function OrderTraceSheet({ orderId, open, onOpenChange }: OrderTr
 
               <OrderAmendmentActionsPanel
                 orderId={order.id}
-                orderStatus={order.status}
                 orderNumber={order.order_number}
+                onChanged={() => setReloadCount((count) => count + 1)}
               />
+
+              <OrderPriorityOwnerPanel key={order.id} orderId={order.id} />
 
               <PartialFulfilmentPanel orderId={order.id} />
 

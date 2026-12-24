@@ -13,7 +13,7 @@ type RpcClient = {
   rpc<T = unknown>(fn: string, args: Record<string, unknown>): Promise<{ data: T | null; error: RpcError | null }>;
 };
 
-/** Core RPC family required before Point 75 runtime clearance. Absent from Central database.types.ts at main SHA 64a107df. */
+/** Core migration 20261224100200. */
 export const POINT75_CORE_RPC_CONTRACT = {
   getFacts: "get_order_amendment_facts_v1",
   requestAmendment: "request_order_amendment_v1",
@@ -22,11 +22,28 @@ export const POINT75_CORE_RPC_CONTRACT = {
 } as const;
 
 export const POINT75_CORE_PREREQUISITE =
-  "Core (oasis-supabase-core) must deploy governed order amendment/cancellation/substitution RPC family: " +
-  "get_order_amendment_facts_v1, request_order_amendment_v1, request_order_cancellation_v1, request_order_substitution_v1 " +
-  "with commercial-version checks, explicit actor/reason/evidence, immutable before/after audit, idempotent replay, " +
-  "downstream cutoff enforcement (production/packing/dispatch/finance), and compensating actions for post-reservation changes. " +
-  "Central database.types.ts census: ABSENT — fail closed until Core contract is typed and deployed.";
+  "order changes need get_order_amendment_facts_v1 and the request_order_* functions, which are not live in this environment yet.";
+
+/** Core raises these names; staff read the sentences. */
+const CORE_MESSAGES: readonly (readonly [string, string])[] = [
+  ["ORDER_CANCEL_SECOND_PERSON_REQUIRED", "A different admin or super admin must confirm this cancellation."],
+  ["ORDER_CHANGE_ROLE_REQUIRED", "Your role cannot make this change."],
+  ["ORDER_NOT_FOUND", "This order was not found, or it belongs to another salesperson."],
+  ["ORDER_CHANGED_SINCE_LOADED", "The order changed after you opened it. Reload it and check again."],
+  ["ORDER_CHANGE_REASON_REQUIRED", "Give a reason between 3 and 1,000 characters."],
+  ["ORDER_CHANGE_CUSTOMER_APPROVAL_REQUIRED", "Record how the customer approved the different product."],
+  ["ORDER_CHANGE_NOTHING_CHANGED", "That is already the quantity on the order."],
+  ["ORDER_CHANGE_WOULD_EMPTY_ORDER", "This is the last line. Cancel the order instead."],
+  ["ORDER_CHANGE_LINES_INVALID", "Check the line, product and quantity."],
+  ["ORDER_CHANGE_IDEMPOTENCY_CONFLICT", "A different change was already sent with this reference. Reload the order and try again."],
+  ["ORDER_NOT_ACTIVE", "This order is no longer active."],
+  ["ORDER_OWNER_NOT_STAFF", "That person is not active staff."],
+];
+
+/** A known Core refusal as a sentence, or null when the message is not one of Core's own. */
+export function describeOrderChangeError(message: string): string | null {
+  return CORE_MESSAGES.find(([code]) => message.includes(code))?.[1] ?? null;
+}
 
 export class OrderAmendmentAuthorityError extends Error {
   readonly code?: string;
@@ -108,7 +125,7 @@ async function callRpc(fn: string, args: Record<string, unknown>): Promise<unkno
     if (isRpcAbsent(error)) {
       throw new OrderAmendmentAuthorityError(`Core prerequisite blocked: ${POINT75_CORE_PREREQUISITE}`);
     }
-    throw new OrderAmendmentAuthorityError(error);
+    throw new OrderAmendmentAuthorityError({ ...error, message: describeOrderChangeError(error.message) ?? error.message });
   }
   return data;
 }
@@ -143,7 +160,7 @@ function parseFacts(value: unknown): OrderAmendmentFacts {
     orderId: requiredString(facts.order_id, "order_id"),
     orderNumber: requiredString(facts.order_number, "order_number"),
     orderStatus: requiredString(facts.order_status, "order_status"),
-    commercialVersionId: requiredString(facts.commercial_version_id, "commercial_version_id"),
+    commercialVersionId: optionalString(facts.commercial_version_id),
     commercialVersionNumber: requiredNumber(facts.commercial_version_number, "commercial_version_number"),
     frozenSalesOrderValue: requiredNumber(facts.frozen_sales_order_value, "frozen_sales_order_value"),
     financeStatus: optionalString(facts.finance_status),
@@ -154,6 +171,17 @@ function parseFacts(value: unknown): OrderAmendmentFacts {
     cancellationAllowed: requiredBoolean(facts.cancellation_allowed, "cancellation_allowed"),
     substitutionAllowed: requiredBoolean(facts.substitution_allowed, "substitution_allowed"),
     blockers,
+    cancellationRequest: parseCancellationRequest(facts.cancellation_request),
+  };
+}
+
+function parseCancellationRequest(value: unknown): OrderAmendmentFacts["cancellationRequest"] {
+  if (!value || typeof value !== "object") return null;
+  const request = value as Record<string, unknown>;
+  return {
+    requestedBy: requiredString(request.requested_by, "cancellation_request.requested_by"),
+    requestedByName: optionalString(request.requested_by_name),
+    reason: requiredString(request.reason, "cancellation_request.reason"),
   };
 }
 
@@ -173,6 +201,7 @@ function parseChangeResult(value: unknown, operation: string): OrderChangeAuthor
     previousCommercialVersionId: optionalString(result.previous_commercial_version_id) ?? undefined,
     newCommercialVersionId: optionalString(result.new_commercial_version_id) ?? undefined,
     alreadyApplied: result.already_applied === true,
+    pendingApproval: result.pending_approval === true,
     blockers,
   };
 }
@@ -188,7 +217,7 @@ async function sha256Hex(value: string): Promise<string> {
 function normalizeIdentity(identity: string, label: string): string {
   const normalized = identity.trim();
   if (!normalized) throw new OrderAmendmentAuthorityError(`Invalid ${label} for governed order change identity`);
-  return normalized.slice(0, 512);
+  return normalized;
 }
 
 export async function buildOrderChangeIdempotencyKey(

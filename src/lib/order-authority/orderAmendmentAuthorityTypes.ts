@@ -11,7 +11,8 @@ export type OrderAmendmentFacts = {
   orderId: string;
   orderNumber: string;
   orderStatus: string;
-  commercialVersionId: string;
+  /** Null for an order that has no commercial version yet. */
+  commercialVersionId: string | null;
   commercialVersionNumber: number;
   frozenSalesOrderValue: number;
   financeStatus: string | null;
@@ -22,6 +23,8 @@ export type OrderAmendmentFacts = {
   cancellationAllowed: boolean;
   substitutionAllowed: boolean;
   blockers: OrderAmendmentBlocker[];
+  /** Somebody asked to cancel; a different admin must confirm. */
+  cancellationRequest: { requestedBy: string; requestedByName: string | null; reason: string } | null;
 };
 
 export type OrderAmendmentLineChange = {
@@ -32,7 +35,7 @@ export type OrderAmendmentLineChange = {
 
 export type RequestOrderAmendmentInput = {
   orderId: string;
-  commercialVersionId: string;
+  commercialVersionId: string | null;
   expectedOrderStatus: string;
   reason: string;
   evidenceReference: string;
@@ -46,7 +49,7 @@ export type RequestOrderAmendmentInput = {
 
 export type RequestOrderCancellationInput = {
   orderId: string;
-  commercialVersionId: string;
+  commercialVersionId: string | null;
   expectedOrderStatus: string;
   reason: string;
   evidenceReference: string;
@@ -59,7 +62,7 @@ export type RequestOrderCancellationInput = {
 
 export type RequestOrderSubstitutionInput = {
   orderId: string;
-  commercialVersionId: string;
+  commercialVersionId: string | null;
   expectedOrderStatus: string;
   orderItemId: string;
   replacementProductId: string;
@@ -83,5 +86,7 @@ export type OrderChangeAuthorityResult = {
   previousCommercialVersionId?: string;
   newCommercialVersionId?: string;
   alreadyApplied?: boolean;
+  /** The cancellation was recorded and waits for a second person. */
+  pendingApproval?: boolean;
   blockers?: OrderAmendmentBlocker[];
 };

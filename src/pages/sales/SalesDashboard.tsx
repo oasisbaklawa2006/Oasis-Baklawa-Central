@@ -1,3 +1,4 @@
+import ReorderRemindersPanel from "@/components/sales/ReorderRemindersPanel";
 import { useCallback, useEffect, useState, useMemo, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -222,6 +223,8 @@ const SalesDashboard = () => {
             </CardContent>
           </Card>
         </div>
+
+        <ReorderRemindersPanel />
 
         {/* Client Roster */}
         <Card>

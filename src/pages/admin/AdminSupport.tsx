@@ -5,6 +5,9 @@ import { Loader2, CheckCircle2, Clock, User, Star, ChevronDown, ChevronUp, Refre
 import { useAuth } from "@/hooks/useAuth";
 import { Navigate } from "react-router-dom";
 import ComplaintHandoffPanel from "@/components/admin/support/ComplaintHandoffPanel";
+import SupportConversationPanel from "@/components/admin/support/SupportConversationPanel";
+import { defaultCoreRpcClient } from "@/lib/core-contracts/coreRpc";
+import { listTicketsAwaitingReply } from "@/lib/core-contracts/supportConversationContract";
 import AccountDeletionRequests from "@/components/admin/support/AccountDeletionRequests";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -84,6 +87,15 @@ const AdminSupport = () => {
   const [resolving, setResolving] = useState<string | null>(null);
   const [tab, setTab] = useState<"active" | "resolved" | "offenders" | "deletions">("active");
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [awaitingReply, setAwaitingReply] = useState<ReadonlySet<string>>(new Set());
+  const canAnswer = canLinkComplaintReturn(role);
+
+  const refreshAwaitingReply = useCallback(async () => {
+    if (!canAnswer) return;
+    const result = await listTicketsAwaitingReply(defaultCoreRpcClient());
+    // A failed read only hides the badge; each open ticket still shows its own conversation or error.
+    setAwaitingReply(result.ok ? result.value : new Set());
+  }, [canAnswer]);
 
   const fetchAll = useCallback(async () => {
     setLoading(true);
@@ -96,7 +108,14 @@ const AdminSupport = () => {
     setLoading(false);
   }, []);
 
+  /** Refreshes the rows without the page loader, so an open conversation stays on screen. */
+  const fetchTickets = async () => {
+    const { data } = await supabase.from("support_tickets").select("*").order("created_at", { ascending: false });
+    if (data) setTickets(data as Ticket[]);
+  };
+
   useEffect(() => { fetchAll(); }, [fetchAll]);
+  useEffect(() => { void refreshAwaitingReply(); }, [refreshAwaitingReply]);
 
   const closeSupportTicket = async (ticket: Ticket) => {
     if (!canLinkComplaintReturn(role)) return;
@@ -192,6 +211,7 @@ const AdminSupport = () => {
               <Badge className={SLA_COLORS[sla]} variant="secondary">
                 <Clock size={10} className="mr-1" />{sla}
               </Badge>
+              {awaitingReply.has(t.id) && <Badge>Customer waiting for a reply</Badge>}
               {t.commission_blocked && <Badge variant="destructive">₹ BLOCKED</Badge>}
             </div>
             <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
@@ -222,6 +242,15 @@ const AdminSupport = () => {
 
             <p className="text-xs text-muted-foreground">{t.description}</p>
             <p className="break-all text-xs">Support ticket ID · {t.id}</p>
+
+            {canAnswer && (
+              <SupportConversationPanel
+                key={t.id}
+                ticketId={t.id}
+                closed={t.status === "resolved"}
+                onReplied={() => { void refreshAwaitingReply(); void fetchTickets(); }}
+              />
+            )}
 
             {user && canLinkComplaintReturn(role) && (
               <ComplaintHandoffPanel
@@ -293,7 +322,7 @@ const AdminSupport = () => {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-display-h2 text-foreground">Support queue</h1>
-        <button onClick={fetchAll} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-muted text-foreground hover:bg-muted/80 transition-colors">
+        <button onClick={() => { void fetchAll(); void refreshAwaitingReply(); }} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-muted text-foreground hover:bg-muted/80 transition-colors">
           <RefreshCw size={14} /> Refresh
         </button>
       </div>
