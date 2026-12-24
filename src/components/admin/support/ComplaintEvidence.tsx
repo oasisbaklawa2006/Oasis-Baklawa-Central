@@ -51,7 +51,7 @@ function EvidenceItem({ item, number }: { item: ComplaintEvidenceItem; number: n
     <a href={item.url} target="_blank" rel="noopener noreferrer" className="block text-primary underline">
       {item.isPdf
         ? `Open claim document ${number} (PDF)`
-        : <img src={item.url} alt={`Claim photo ${number}`} loading="lazy" onError={() => setFailedUrl(item.url)}
+        : <img src={item.url} alt={`Claim photo ${number}`} loading="lazy" onError={() => { setFailedUrl(item.url); }}
             className="h-32 w-32 rounded-md border object-cover" />}
     </a>
   );
