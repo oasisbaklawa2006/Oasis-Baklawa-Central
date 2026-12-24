@@ -42,6 +42,7 @@ describe("financeAdvanceNotificationBridge", () => {
       orderId: "order-1",
       companyId: "company-1",
       message: "Please upload advance",
+      recipientEmail: "client@example.invalid",
     });
 
     expect(result.transitionCommitted).toBe(true);
@@ -60,6 +61,7 @@ describe("financeAdvanceNotificationBridge", () => {
       orderId: "order-1",
       companyId: "company-1",
       message: "Please upload advance",
+      recipientEmail: "client@example.invalid",
     });
 
     expect(result.alreadyApplied).toBe(true);
@@ -75,6 +77,7 @@ describe("financeAdvanceNotificationBridge", () => {
     const result = await deliverAdvancePaymentRequestNotifications({
       companyId: "company-1",
       message: "retry only notifications",
+      recipientEmail: "client@example.invalid",
     });
 
     expect(result.inAppInserted).toBe(true);
@@ -87,7 +90,17 @@ describe("financeAdvanceNotificationBridge", () => {
     expect(queueMock).toHaveBeenCalledWith({
       eventType: "advance_requested",
       messageBody: "retry only notifications",
+      recipientEmail: "client@example.invalid",
       priority: "high",
     });
+  });
+
+  it("does not queue an email that has no recipient, and does not report that as a failure", async () => {
+    insertMock.mockResolvedValue({ error: null });
+
+    const result = await deliverAdvancePaymentRequestNotifications({ companyId: "company-1", message: "in-app only" });
+
+    expect(queueMock).not.toHaveBeenCalled();
+    expect(result).toEqual({ inAppInserted: true, outboxQueued: false, failures: [] });
   });
 });

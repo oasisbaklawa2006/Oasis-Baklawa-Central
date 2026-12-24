@@ -20,9 +20,10 @@ type Handler = () => Promise<Result>;
 const h = vi.hoisted(() => ({
   handlers: {
     store_requisitions: (() => Promise.resolve({ data: null, error: null })) as () => Promise<{ data: unknown; error: unknown }>,
+    production_jobs: (() => Promise.resolve({ data: [], error: null })) as () => Promise<{ data: unknown; error: unknown }>,
     daily_production_logs: (() => Promise.resolve({ data: null, error: null })) as () => Promise<{ data: unknown; error: unknown }>,
   },
-  calls: { store_requisitions: 0, daily_production_logs: 0 },
+  calls: { store_requisitions: 0, production_jobs: 0, daily_production_logs: 0 },
   orders: [] as unknown[][],
   signals: [] as AbortSignal[],
   pageSizes: [] as number[],
@@ -32,14 +33,15 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("@/integrations/supabase/client", () => {
-  type Table = "store_requisitions" | "daily_production_logs";
+  type Table = "store_requisitions" | "production_jobs" | "daily_production_logs";
   /** Emulates the keyset window the loader applies: rows ordered by id, `id > cursor`, at most `limit` rows. */
   const chain = (table: Table) => {
-    const state: { afterId: string | null; limit: number; count: boolean; eqs: Array<[string, unknown]> } = {
+    const state: { afterId: string | null; limit: number; count: boolean; eqs: Array<[string, unknown]>; ins: Array<[string, unknown[]]> } = {
       afterId: null,
       limit: Number.POSITIVE_INFINITY,
       count: false,
       eqs: [],
+      ins: [],
     };
     const c: Record<string, unknown> = {};
     c.select = (_columns?: string, options?: { count?: string }) => {
@@ -49,6 +51,10 @@ vi.mock("@/integrations/supabase/client", () => {
     c.eq = (column: string, value: unknown) => {
       h.eqs.push([table, column, value]);
       state.eqs.push([column, value]);
+      return c;
+    };
+    c.in = (column: string, values: unknown[]) => {
+      state.ins.push([column, values]);
       return c;
     };
     c.abortSignal = (signal: AbortSignal) => {
@@ -69,14 +75,17 @@ vi.mock("@/integrations/supabase/client", () => {
       return c;
     };
     c.then = (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) => {
-      const handler = table === "store_requisitions" ? h.handlers.store_requisitions : h.handlers.daily_production_logs;
-      return handler()
+      const { store_requisitions, production_jobs, daily_production_logs } = h.handlers;
+      const pending =
+        table === "store_requisitions" ? store_requisitions() : table === "production_jobs" ? production_jobs() : daily_production_logs();
+      return pending
         .then((result) => {
           if (!Array.isArray(result.data)) return result;
           // Predicates are applied like the server would, before the cursor/count/limit. A row that does not carry the
           // column (older fixtures) is not constrained by it; fixtures that declare the column are filtered faithfully.
           const matching = (result.data as Array<{ id: string }>)
             .filter((r) => state.eqs.every(([column, value]) => !Object.prototype.hasOwnProperty.call(r, column) || (r as Record<string, unknown>)[column] === value))
+            .filter((r) => state.ins.every(([column, values]) => values.includes(new Map<string, unknown>(Object.entries(r)).get(column))))
             .filter((r) => state.afterId === null || r.id > state.afterId)
             .sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
           // The API may cap a response below the requested limit (server max-rows); the exact count is still the full match.
@@ -89,7 +98,7 @@ vi.mock("@/integrations/supabase/client", () => {
   return {
     supabase: {
       from: (table: string) => {
-        const known: Table = table === "store_requisitions" ? "store_requisitions" : "daily_production_logs";
+        const known = table as Table;
         h.calls[known] += 1;
         return chain(known);
       },
@@ -129,11 +138,25 @@ const requisition = (id: string, target: string, department: string, createdAt: 
 const goodReqs = (): Handler => async () => ({
   data: [
     requisition("aaaaaaaa-1", "Dispatch", "Arabic Sweets", "2026-11-29T08:00:00Z"),
-    requisition("bbbbbbbb-2", "stock", "Arabic Sweets", "2026-11-29T09:00:00Z"),
     requisition("cccccccc-3", "Dispatch", "Chocolate", "2026-11-29T09:30:00Z"),
   ],
   error: null,
 });
+const job = (id: string, over: Record<string, unknown> = {}) => ({
+  id,
+  order_id: null,
+  product_id: "p-" + id,
+  department: "arabic_sweets",
+  canonical_department: "ARABIC_SWEETS",
+  assigned_qty: 9,
+  produced_qty: 0,
+  status: "pending",
+  created_at: "2026-11-29T09:00:00Z",
+  product: product("Arabic Sweets"),
+  ...over,
+});
+/** One open job without an order: work for stock. */
+const goodJobs = (): Handler => async () => ({ data: [job("bbbbbbbb-2")], error: null });
 const goodLogs = (): Handler => async () => ({ data: [{ id: "log-1", produced_qty: 1200 }, { id: "log-2", produced_qty: 300 }, { id: "log-3", produced_qty: null }], error: null });
 const failing = (): Handler => async () => ({ data: null, error: { message: "network down" } });
 
@@ -150,8 +173,10 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout", "Date"] });
   vi.setSystemTime(new Date("2026-11-29T10:00:00Z"));
   h.handlers.store_requisitions = goodReqs();
+  h.handlers.production_jobs = goodJobs();
   h.handlers.daily_production_logs = goodLogs();
   h.calls.store_requisitions = 0;
+  h.calls.production_jobs = 0;
   h.calls.daily_production_logs = 0;
   h.orders = [];
   h.signals = [];
@@ -171,7 +196,7 @@ describe("AdminDepartment factory floor board", () => {
     render(<AdminDepartment />);
     await settle(0);
 
-    // Arabic Sweets tab by default: one urgent (Dispatch) and one standby (stock); the Chocolate one is filtered out.
+    // Arabic Sweets tab by default: one urgent (requisition) and one standby (job without an order); the Chocolate one is filtered out.
     expect(screen.getByText("URGENT REQUIREMENTS").parentElement?.textContent).toContain("1");
     expect(screen.getByText("STANDBY LOG").parentElement?.textContent).toContain("1");
     expect(screen.getByText("AAAAAAAA")).toBeTruthy();
@@ -181,6 +206,46 @@ describe("AdminDepartment factory floor board", () => {
     expect(screen.getByText(L1500)).toBeTruthy();
     // Rows are read to completion by primary key; the oldest-first display order is applied client-side (test below).
     expect(h.orders).toContainEqual(["store_requisitions", "id", { ascending: true }]);
+  });
+
+  it("lists open production jobs: order work as urgent, stock work as standby, closed jobs not at all", async () => {
+    h.handlers.store_requisitions = async () => ({ data: [], error: null });
+    h.handlers.production_jobs = async () => ({
+      data: [
+        job("aaaaaaaa-1", { order_id: "order-1", status: "in_production", assigned_qty: 20, produced_qty: 5 }),
+        job("bbbbbbbb-2"),
+        job("cccccccc-3", { status: "completed" }),
+        job("dddddddd-4", { department: "chocolate", canonical_department: null, product: null }),
+        job("eeeeeeee-5", { department: "CHOCOLATES_CONFECTIONERY", canonical_department: "CHOCOLATES_CONFECTIONERY" }),
+      ],
+      error: null,
+    });
+    render(<AdminDepartment />);
+    await settle(0);
+
+    expect(screen.getByText("URGENT REQUIREMENTS").parentElement?.textContent).toBe("URGENT REQUIREMENTS1");
+    expect(screen.getByText("STANDBY LOG").parentElement?.textContent).toBe("STANDBY LOG1");
+    expect(screen.getByText("AAAAAAAA")).toBeTruthy();
+    expect(screen.getByText("5 / 20")).toBeTruthy();
+    expect(screen.getByText("BBBBBBBB")).toBeTruthy();
+    expect(screen.queryByText("CCCCCCCC")).toBeNull();
+
+    act(() => {
+      screen.getByText("Chocolate").click();
+    });
+    expect(screen.getByText("DDDDDDDD")).toBeTruthy();
+    expect(screen.getByText("EEEEEEEE")).toBeTruthy();
+    expect(screen.queryByText("BBBBBBBB")).toBeNull();
+  });
+
+  it("does not present unreadable production jobs as an empty queue", async () => {
+    h.handlers.store_requisitions = async () => ({ data: [], error: null });
+    h.handlers.production_jobs = failing();
+    render(<AdminDepartment />);
+    await settle(0);
+    expect(screen.getAllByText("Production jobs could not be loaded.")).toHaveLength(2);
+    expect(screen.queryByText("No standby production tasks.")).toBeNull();
+    expect(screen.getByRole("status").textContent).toContain("unavailable: production jobs");
   });
 
   it("lists the oldest requisition first, whatever order the server pages return", async () => {
@@ -679,6 +744,7 @@ describe("AdminDepartment factory floor board", () => {
         ],
         error: null,
       });
+      h.handlers.production_jobs = async () => ({ data: [], error: null });
       h.handlers.daily_production_logs = async () => ({
         data: [
           { id: "d1-a", log_date: "2026-11-28", produced_qty: 900 },

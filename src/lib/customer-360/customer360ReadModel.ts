@@ -6,7 +6,7 @@ import {
   mapClientInteractionLedgerRows,
 } from "@/lib/crm-communication-history/crmCommunicationHistoryTypes";
 import { getWalletBalance } from "@/lib/order-authority/creditWalletAuthorityClient";
-import { parseCrmLiteTickets } from "@/lib/crm-lite/parseCrmLiteTickets";
+import { attachTicketOrders, parseCrmLiteTickets } from "@/lib/crm-lite/parseCrmLiteTickets";
 import {
   buildCustomerHealthReadModel,
   buildFinanceExposureFromProfile,
@@ -177,9 +177,7 @@ export async function fetchCustomer360ReadModel(
       ? { data: [] as unknown[], error: null }
       : await supabase
           .from("support_tickets")
-          .select(
-            "id, order_id, issue_type, status, created_at, order:orders(company_id, order_number)",
-          )
+          .select("id, order_id, issue_type, status, created_at")
           .in("order_id", orderIds)
           .order("created_at", { ascending: false })
           .limit(25);
@@ -247,7 +245,9 @@ export async function fetchCustomer360ReadModel(
         })),
       };
 
-  const parsedTickets = parseCrmLiteTickets(ticketsRes.data ?? []);
+  const parsedTickets = parseCrmLiteTickets(
+    attachTicketOrders(ticketsRes.data ?? [], ordersRes.data ?? [], companyId),
+  );
   const ticketsSlice: Customer360Slice<Customer360TicketSummary[]> = ticketsRes.error
     ? {
         availability: "error",

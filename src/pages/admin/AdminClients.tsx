@@ -350,16 +350,17 @@ const AdminClients = () => {
       return;
     }
     setRequestingInfo(app.id);
-    const { error } = await supabase
+    const result = await supabase
       .from("b2b_applications")
       .update({
         requested_info_at: new Date().toISOString(),
         requested_info_note: note,
         admin_notes: notes[app.id] || null,
       } as unknown as Parameters<ReturnType<typeof supabase.from>["update"]>[0])
-      .eq("id", app.id);
+      .eq("id", app.id)
+      .select("id");
 
-    if (!error) {
+    if (!result.error && result.data?.length) {
       toast.success("Information request logged. Application remains pending.");
       setSheetOpen(false);
       await refreshAfterPipelineMutation();
@@ -379,10 +380,6 @@ const AdminClients = () => {
       toast.error("No contact email available");
       return;
     }
-    if (app.id.startsWith("d")) {
-      toast.success(`Portal invite sent to ${app.contact_email} (demo)`);
-      return;
-    }
     setInviteSending(app.id);
 
     const { error } = await supabase.from("portal_access_invites").insert({
@@ -390,15 +387,14 @@ const AdminClients = () => {
       invite_email: app.contact_email,
       notes: `Portal access invite for ${app.business_name}`,
       status: "pending",
-      sent_at: new Date().toISOString(),
     });
 
     if (!error) {
-      toast.success(`Portal invite sent to ${app.contact_email}`);
+      toast.success(`Portal invite recorded for ${app.contact_email}. No email is sent, so share the app link with them yourself.`);
       const { data } = await supabase.from("portal_access_invites").select("*");
       setInvites((data as unknown as PortalInvite[]) ?? []);
     } else {
-      toast.error("Failed to send portal invite.");
+      toast.error(`Portal invite not recorded: ${error.message}`);
     }
     setInviteSending(null);
   };
@@ -1014,7 +1010,7 @@ const PortalInviteSection = ({ app, invite, onSendInvite, sending }: PortalInvit
       className="border-primary/30 text-primary hover:bg-primary/5"
     >
       {sending ? <Loader2 size={14} className="animate-spin mr-1.5" /> : <Send size={14} className="mr-1.5" />}
-      {invite?.status === "pending" ? "Invite Already Sent" : "Send Portal Access Invite"}
+      {invite?.status === "pending" ? "Invite Already Recorded" : "Record Portal Access Invite"}
     </Button>
   </div>
 );

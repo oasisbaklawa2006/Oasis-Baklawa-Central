@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { fetchCanonicalDepartmentQueueItems } from "../canonicalDepartmentQueueReader";
+import {
+  fetchCanonicalDepartmentQueueItems,
+  OPEN_ASSEMBLY_STATUSES,
+  OPEN_DISPATCH_STATUSES,
+  OPEN_PROCUREMENT_STATUSES,
+  OPEN_PRODUCTION_STATUSES,
+} from "../canonicalDepartmentQueueReader";
+import { DEPARTMENT_QUEUE_ROUTING } from "../departmentQueueRoutingContract";
 
 function makeChain(finalData: unknown[] = [], error: { message: string } | null = null) {
   const chain = {
@@ -102,4 +109,14 @@ describe("fetchCanonicalDepartmentQueueItems (Point86)", () => {
     );
   });
 
+  // Status names from the Core table check constraints. A name outside these lists matches no row.
+  it.each([
+    ["production", OPEN_PRODUCTION_STATUSES, ["pending", "accepted", "rejected", "in_production", "paused", "completed", "transferred"]],
+    ["assembly", OPEN_ASSEMBLY_STATUSES, ["planned", "partially_reserved", "materials_reserved", "issued", "in_progress", "qc_pending", "accepted", "partially_accepted", "rejected", "reconciliation_pending", "job_completed", "job_closed", "cancelled"]],
+    ["dispatch", OPEN_DISPATCH_STATUSES, ["draft", "awaiting_products", "receiving", "verification_hold", "under_cartonisation", "packing_list_generated", "finance_check", "pi_generated", "payment_hold", "commercially_released", "transport_confirmed", "ready_to_load", "loaded", "dispatched", "delivery_exception", "delivered", "closed", "cancelled"]],
+    ["third_party", OPEN_PROCUREMENT_STATUSES, ["open", "vendor_assigned", "partially_received", "received", "cancelled"]],
+  ])("every Core %s status is either open or closed on the board", (laneKey, open, coreStatuses) => {
+    const closed = DEPARTMENT_QUEUE_ROUTING.find((lane) => lane.laneKey === laneKey)!.terminalStatuses;
+    expect([...open, ...closed].sort()).toEqual([...coreStatuses].sort());
+  });
 });

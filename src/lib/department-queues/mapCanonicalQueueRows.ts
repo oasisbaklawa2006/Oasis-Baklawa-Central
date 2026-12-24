@@ -53,7 +53,6 @@ type ProcurementRequirementRow = {
   requirement_number: string;
   sku: string;
   status: string;
-  priority: string | null;
   expected_at: string | null;
   created_at: string | null;
   updated_at: string | null;
@@ -231,7 +230,7 @@ export function mapProcurementRequirementsToQueueItems(
         escalationLevel: "none",
         blockerCode: null,
         blockerSummary: null,
-        priority: row.priority ?? "normal",
+        priority: "normal",
         slaDueAt: row.expected_at,
         createdAt: row.created_at ?? new Date(0).toISOString(),
         updatedAt: row.updated_at ?? row.created_at ?? new Date(0).toISOString(),

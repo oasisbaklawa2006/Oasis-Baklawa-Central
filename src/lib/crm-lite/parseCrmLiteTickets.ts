@@ -16,6 +16,25 @@ function parseTicketOrderJoin(value: unknown): TicketOrderJoin | null {
   };
 }
 
+type TicketOrder = { id: string; order_number?: string | null; company_id?: string | null };
+
+/**
+ * support_tickets.order_id is plain text with no foreign key, so PostgREST refuses an
+ * `order:orders(...)` embed on it. Attach the orders the caller has already read instead.
+ */
+export function attachTicketOrders(rows: unknown, orders: TicketOrder[], companyId?: string): unknown[] {
+  if (!Array.isArray(rows)) return [];
+  const byId = new Map(orders.map((order) => [order.id, order]));
+  return rows.map((row) => {
+    const order = byId.get((row as { order_id?: string } | null)?.order_id ?? "");
+    if (!order) return row;
+    return {
+      ...(row as object),
+      order: { company_id: order.company_id ?? companyId ?? null, order_number: order.order_number ?? null },
+    };
+  });
+}
+
 /** Normalizes Supabase nested `order:orders(...)` rows for CRM-lite ticket lenses. */
 export function parseCrmLiteTickets(rows: unknown): CrmLiteTicket[] {
   if (!Array.isArray(rows)) return [];

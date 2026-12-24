@@ -36,9 +36,9 @@ describe("Point 80 finance hold/release surface guard", () => {
     expect(releaseBoard).not.toContain("finance_review_evidence");
   });
 
-  it("AdminFinance restore_order_financials remains a legacy repair path outside Point 80 canonical control", () => {
+  it("AdminFinance does not offer restore_order_financials, which Core refuses to signed-in users", () => {
     const page = source("src/pages/admin/AdminFinance.tsx");
-    expect(page).toContain('supabase.rpc("restore_order_financials"');
+    expect(page).not.toContain("restore_order_financials");
     expect(page).not.toContain("executeFinanceControlWrite");
   });
 

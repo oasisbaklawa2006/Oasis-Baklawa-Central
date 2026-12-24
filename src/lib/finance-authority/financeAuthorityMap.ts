@@ -102,7 +102,6 @@ export const FINANCE_CANONICAL_SURFACES: readonly FinanceSurfaceDefinition[] = [
       "request_credit_authority_v1",
       "decide_credit_request_v1",
       "confirm_prepaid_order_awaiting_advance_v1",
-      "restore_order_financials",
     ],
     unavailableCapabilities: [
       "commission_payouts direct insert (no Core RPC)",

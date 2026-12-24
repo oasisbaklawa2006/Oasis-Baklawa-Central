@@ -16,6 +16,7 @@ import {
   probeStockFinalizationTables,
 } from "./supabaseStockFinalizationStore";
 import { createSupabaseReservationService } from "@/lib/inventory-reservations/supabaseReservationRepository";
+import { DIRECT_STOCK_WRITES_OPEN } from "@/lib/inventory-reservations/directStockWrites";
 import type { ReservationService } from "@/lib/inventory-reservations/reservationService";
 import { isStockFinalizationDemoPermitted } from "@/lib/integration-contracts";
 
@@ -123,6 +124,6 @@ export async function createStockFinalizationBundle(
         : undefined,
     }),
     persistenceMode: "supabase",
-    canExecuteWrites: true,
+    canExecuteWrites: DIRECT_STOCK_WRITES_OPEN,
   };
 }

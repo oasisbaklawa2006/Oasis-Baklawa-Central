@@ -34,12 +34,11 @@ export default function ReservationBoard() {
         </Badge>
       </header>
       <p className="text-sm text-muted-foreground">
-        Create governed <strong>inventory_reservations</strong> for dispatched orders, then complete physical
-        consumption on{" "}
-        <a href="/admin/stock-finalization" className="underline">
-          Stock finalization
+        Check stock and reservations for dispatched orders. New reservations are made in{" "}
+        <a href="/admin/ready-goods" className="underline">
+          Ready Goods
         </a>
-        . All reservation writes use the Phase 4A service — no direct table inserts from this UI.
+        .
       </p>
 
       <ReservationGovernancePanel />
