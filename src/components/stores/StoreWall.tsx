@@ -14,8 +14,8 @@ export function StoreWall({ title, clock, meta, notice, rows, empty, sideTitle, 
 }) {
   const [page, setPage] = useState(0);
   useEffect(() => {
-    const timer = window.setInterval(() => setPage((p) => p + 1), PAGE_MS);
-    return () => window.clearInterval(timer);
+    const timer = window.setInterval(() => { setPage((p) => p + 1); }, PAGE_MS);
+    return () => { window.clearInterval(timer); };
   }, []);
   const pages = Math.max(1, Math.ceil(rows.length / ROWS));
   const current = page % pages;

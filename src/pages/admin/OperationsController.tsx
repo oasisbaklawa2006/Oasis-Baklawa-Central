@@ -130,9 +130,9 @@ const OperationsController = () => {
     setUrgentCount(0);
     setLastGoodAt(null);
     setLoading(true);
-    fetchJobs();
-    const interval = setInterval(fetchJobs, 15000);
-    return () => clearInterval(interval);
+    void fetchJobs();
+    const interval = setInterval(() => { void fetchJobs(); }, 15000);
+    return () => { clearInterval(interval); };
   }, [fetchJobs, myDepartment]);
 
   const pendingCount = jobs.filter((j) => j.status === "pending").length;
@@ -190,7 +190,7 @@ const OperationsController = () => {
               <select
                 aria-label="Department"
                 value={myDepartment}
-                onChange={(e) => setMyDepartment(e.target.value)}
+                onChange={(e) => { setMyDepartment(e.target.value); }}
                 className="min-h-11 max-w-[150px] rounded-lg border border-white/30 bg-[#353024] px-2 text-sm font-semibold text-white"
               >
                 {DEPARTMENTS.map((d) => (
@@ -208,7 +208,7 @@ const OperationsController = () => {
             const Icon = tab.icon;
             const active = activeTab === tab.key;
             return (
-              <button key={tab.key} type="button" aria-current={active ? "page" : undefined} onClick={() => setActiveTab(tab.key)}
+              <button key={tab.key} type="button" aria-current={active ? "page" : undefined} onClick={() => { setActiveTab(tab.key); }}
                 className={`flex min-h-12 items-center justify-center gap-1.5 rounded-xl text-[15px] font-semibold ${active ? "bg-[#1B1915] text-white" : "text-[#5D564B]"}`}>
                 <Icon size={16} aria-hidden="true" className="hidden sm:block" />
                 {tab.label}
@@ -231,10 +231,10 @@ const OperationsController = () => {
       {/* Content */}
       <div className="mx-auto max-w-3xl p-4">
         {activeTab === "intake" && (
-          <JobIntakeTab jobs={jobs} userId={user?.id} onRefresh={fetchJobs} />
+          <JobIntakeTab jobs={jobs} userId={user?.id} onRefresh={() => { void fetchJobs(); }} />
         )}
         {activeTab === "execution" && (
-          <JobExecutionTab jobs={jobs} userId={user?.id} department={myDepartment} onRefresh={fetchJobs} />
+          <JobExecutionTab jobs={jobs} userId={user?.id} department={myDepartment} onRefresh={() => { void fetchJobs(); }} />
         )}
         {activeTab === "quick_entry" && (
           <QuickEntryTab department={myDepartment} departmentLabel={deptLabel} userId={user?.id} />

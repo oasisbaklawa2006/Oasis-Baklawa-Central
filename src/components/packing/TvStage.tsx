@@ -7,9 +7,9 @@ export function TvStage({ children, className = "", style }: { children: ReactNo
   const read = () => Math.min(window.innerWidth / STAGE.width, window.innerHeight / STAGE.height);
   const [scale, setScale] = useState(read);
   useEffect(() => {
-    const update = () => setScale(read());
+    const update = () => { setScale(read()); };
     window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
+    return () => { window.removeEventListener("resize", update); };
   }, []);
   return (
     <div className="flex h-screen w-screen items-center justify-center overflow-hidden bg-black">

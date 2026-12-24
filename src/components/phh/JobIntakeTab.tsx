@@ -105,14 +105,14 @@ export default function JobIntakeTab({ jobs, userId, onRefresh }: Props) {
 
             <div className="flex gap-2 mt-3 pt-3 border-t border-[#EEEAE0]">
               <button
-                onClick={() => handleAccept(job.id)}
+                onClick={() => { void handleAccept(job.id); }}
                 disabled={acting === job.id}
                 className="flex-1 py-3 rounded-xl bg-emerald-600 text-white font-semibold text-xs uppercase  active:scale-95 flex items-center justify-center gap-1.5"
               >
                 {acting === job.id ? <Loader2 size={14} className="animate-spin" /> : <><CheckCircle2 size={14} /> Accept Job</>}
               </button>
               <button
-                onClick={() => setRejectJobId(job.id)}
+                onClick={() => { setRejectJobId(job.id); }}
                 className="py-3 px-4 rounded-xl bg-red-50 text-red-600 font-semibold text-xs uppercase  active:scale-95 border border-red-200"
               >
                 <XCircle size={14} />
@@ -140,7 +140,7 @@ export default function JobIntakeTab({ jobs, userId, onRefresh }: Props) {
               <h3 className="font-semibold text-lg text-[#1C1915]">Reject Job</h3>
               <textarea
                 value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value)}
+                onChange={(e) => { setRejectReason(e.target.value); }}
                 placeholder="Reason for rejection (required)..."
                 className="w-full border border-[#E3DCCB] rounded-xl p-3 text-sm min-h-[100px] outline-none focus:border-red-400"
               />
@@ -148,7 +148,7 @@ export default function JobIntakeTab({ jobs, userId, onRefresh }: Props) {
                 <button onClick={() => { setRejectJobId(null); setRejectReason(""); }} className="flex-1 py-3 rounded-xl bg-[#F1EDE3] text-[#5D564B] font-bold text-sm">
                   Cancel
                 </button>
-                <button onClick={handleReject} disabled={!!acting} className="flex-1 py-3 rounded-xl bg-red-600 text-white font-semibold text-sm active:scale-95">
+                <button onClick={() => { void handleReject(); }} disabled={!!acting} className="flex-1 py-3 rounded-xl bg-red-600 text-white font-semibold text-sm active:scale-95">
                   {acting ? <Loader2 size={14} className="animate-spin mx-auto" /> : "Confirm Reject"}
                 </button>
               </div>

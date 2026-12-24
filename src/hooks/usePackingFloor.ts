@@ -58,7 +58,7 @@ export function usePackingFloor() {
   useEffect(() => {
     void refresh();
     const poll = window.setInterval(() => void refresh(), FLOOR_POLL_MS);
-    const tick = window.setInterval(() => setNow(Date.now() + skew.current), 1_000);
+    const tick = window.setInterval(() => { setNow(Date.now() + skew.current); }, 1_000);
     // The buzzer repeats until somebody accepts the new order.
     const remind = window.setInterval(() => {
       if (last.current && hasUnacceptedOrder(last.current.board)) buzzer.play("order");
@@ -71,7 +71,7 @@ export function usePackingFloor() {
     };
   }, [refresh, buzzer]);
 
-  useEffect(() => () => buzzer.close(), [buzzer]);
+  useEffect(() => () => { buzzer.close(); }, [buzzer]);
 
   const toggleSound = useCallback(async (on: boolean) => {
     if (!on) {

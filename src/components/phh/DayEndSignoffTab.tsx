@@ -149,7 +149,7 @@ export default function DayEndSignoffTab({ department, userId }: Props) {
         </p>
         <textarea
           value={exceptionNotes}
-          onChange={(e) => setExceptionNotes(e.target.value)}
+          onChange={(e) => { setExceptionNotes(e.target.value); }}
           placeholder="Exception notes (optional)..."
           className="w-full border border-[#E3DCCB] rounded-xl p-3 text-sm min-h-[80px] outline-none focus:border-emerald-500"
         />
@@ -199,7 +199,7 @@ export default function DayEndSignoffTab({ department, userId }: Props) {
 
       {!showCorrection ? (
         <button
-          onClick={() => setShowCorrection(true)}
+          onClick={() => { setShowCorrection(true); }}
           className="w-full py-2 rounded-xl bg-[#F1EDE3] text-[#5D564B] font-bold text-xs uppercase  active:scale-95"
         >
           Submit a correction
@@ -211,12 +211,12 @@ export default function DayEndSignoffTab({ department, userId }: Props) {
           </p>
           <textarea
             value={correctionNotes}
-            onChange={(e) => setCorrectionNotes(e.target.value)}
+            onChange={(e) => { setCorrectionNotes(e.target.value); }}
             placeholder="Why is this being corrected?"
             className="w-full border border-[#E3DCCB] rounded-xl p-3 text-sm min-h-[70px] outline-none focus:border-amber-500"
           />
           <div className="flex gap-2">
-            <button onClick={() => setShowCorrection(false)} className="flex-1 py-2.5 rounded-xl bg-white border border-[#E3DCCB] font-bold text-xs">Cancel</button>
+            <button onClick={() => { setShowCorrection(false); }} className="flex-1 py-2.5 rounded-xl bg-white border border-[#E3DCCB] font-bold text-xs">Cancel</button>
             <button
               onClick={() => void submit(correctionNotes, current.id)}
               disabled={submitting || !correctionNotes.trim() || !userId}

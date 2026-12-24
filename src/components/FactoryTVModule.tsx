@@ -206,8 +206,8 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
   }, [tvGroup, departmentFilter, deviceSession]);
 
   useEffect(() => {
-    fetchJobs();
-    const interval = setInterval(fetchJobs, REFRESH_INTERVAL);
+    void fetchJobs();
+    const interval = setInterval(() => { void fetchJobs(); }, REFRESH_INTERVAL);
     return () => {
       clearInterval(interval);
       activeRead.current?.abort();

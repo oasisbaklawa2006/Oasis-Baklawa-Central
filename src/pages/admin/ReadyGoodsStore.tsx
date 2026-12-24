@@ -620,7 +620,7 @@ export default function ReadyGoodsStore() {
             <div className="mt-2 flex items-center gap-2">
               <Input type="number" step="0.001" placeholder="Received qty" className="h-8 w-32 text-xs"
                 value={receiptQtyById[transfer.id] ?? ""}
-                onChange={(e) => setReceiptQtyById((prev) => ({ ...prev, [transfer.id]: e.target.value }))} />
+                onChange={(e) => { setReceiptQtyById((prev) => ({ ...prev, [transfer.id]: e.target.value })); }} />
               <Button size="sm" variant="outline" disabled={custodyLocked || acting === transfer.id} onClick={() => void handleRecordReceipt(transfer)}>
                 {acting === transfer.id ? "Working…" : "Record receipt"}
               </Button>
@@ -630,13 +630,13 @@ export default function ReadyGoodsStore() {
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <Input type="number" step="0.001" placeholder="Accepted" className="h-8 w-24 text-xs"
                 value={acceptQtyById[transfer.id]?.accepted ?? ""}
-                onChange={(e) => setAcceptQtyById((prev) => ({ ...prev, [transfer.id]: { accepted: e.target.value, rejected: prev[transfer.id]?.rejected ?? "0", hold: prev[transfer.id]?.hold ?? "0" } }))} />
+                onChange={(e) => { setAcceptQtyById((prev) => ({ ...prev, [transfer.id]: { accepted: e.target.value, rejected: prev[transfer.id]?.rejected ?? "0", hold: prev[transfer.id]?.hold ?? "0" } })); }} />
               <Input type="number" step="0.001" placeholder="Rejected" className="h-8 w-24 text-xs"
                 value={acceptQtyById[transfer.id]?.rejected ?? ""}
-                onChange={(e) => setAcceptQtyById((prev) => ({ ...prev, [transfer.id]: { accepted: prev[transfer.id]?.accepted ?? "0", rejected: e.target.value, hold: prev[transfer.id]?.hold ?? "0" } }))} />
+                onChange={(e) => { setAcceptQtyById((prev) => ({ ...prev, [transfer.id]: { accepted: prev[transfer.id]?.accepted ?? "0", rejected: e.target.value, hold: prev[transfer.id]?.hold ?? "0" } })); }} />
               <Input type="number" step="0.001" placeholder="Hold" className="h-8 w-24 text-xs"
                 value={acceptQtyById[transfer.id]?.hold ?? ""}
-                onChange={(e) => setAcceptQtyById((prev) => ({ ...prev, [transfer.id]: { accepted: prev[transfer.id]?.accepted ?? "0", rejected: prev[transfer.id]?.rejected ?? "0", hold: e.target.value } }))} />
+                onChange={(e) => { setAcceptQtyById((prev) => ({ ...prev, [transfer.id]: { accepted: prev[transfer.id]?.accepted ?? "0", rejected: prev[transfer.id]?.rejected ?? "0", hold: e.target.value } })); }} />
               <Button size="sm" disabled={custodyLocked || acting === transfer.id} onClick={() => void handleAcceptReceipt(transfer)}>
                 {acting === transfer.id ? "Working…" : "Accept into RGS stock"}
               </Button>
@@ -660,30 +660,30 @@ export default function ReadyGoodsStore() {
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <Input type="number" step="0.001" placeholder="Pick qty" className="h-8 w-28 text-xs"
                 value={pickQtyById[reservation.id] ?? ""}
-                onChange={(e) => setPickQtyById((prev) => ({ ...prev, [reservation.id]: e.target.value }))} />
+                onChange={(e) => { setPickQtyById((prev) => ({ ...prev, [reservation.id]: e.target.value })); }} />
               <Button size="sm" variant="outline" disabled={custodyLocked || acting === reservation.id} onClick={() => void handlePickReservation(reservation)}>
                 {acting === reservation.id ? "Working…" : "Record pick"}
               </Button>
               <Input type="number" step="0.001" placeholder="Issue qty" className="h-8 w-28 text-xs"
                 value={issueById[reservation.id]?.qty ?? ""}
-                onChange={(e) => setIssueById((prev) => ({ ...prev, [reservation.id]: { qty: e.target.value, destinationType: prev[reservation.id]?.destinationType ?? "b2b", destinationRef: prev[reservation.id]?.destinationRef ?? "" } }))} />
+                onChange={(e) => { setIssueById((prev) => ({ ...prev, [reservation.id]: { qty: e.target.value, destinationType: prev[reservation.id]?.destinationType ?? "b2b", destinationRef: prev[reservation.id]?.destinationRef ?? "" } })); }} />
               <Select value={issueById[reservation.id]?.destinationType ?? "b2b"}
-                onValueChange={(value) => setIssueById((prev) => ({ ...prev, [reservation.id]: { qty: prev[reservation.id]?.qty ?? "", destinationType: value, destinationRef: prev[reservation.id]?.destinationRef ?? "" } }))}>
+                onValueChange={(value) => { setIssueById((prev) => ({ ...prev, [reservation.id]: { qty: prev[reservation.id]?.qty ?? "", destinationType: value, destinationRef: prev[reservation.id]?.destinationRef ?? "" } })); }}>
                 <SelectTrigger className="h-8 w-28 text-xs"><SelectValue /></SelectTrigger>
                 <SelectContent>{destinationTypes.map((type) => <SelectItem key={type} value={type} className="uppercase">{type}</SelectItem>)}</SelectContent>
               </Select>
               <Input placeholder="Destination ref" className="h-8 w-32 text-xs"
                 value={issueById[reservation.id]?.destinationRef ?? ""}
-                onChange={(e) => setIssueById((prev) => ({ ...prev, [reservation.id]: { qty: prev[reservation.id]?.qty ?? "", destinationType: prev[reservation.id]?.destinationType ?? "b2b", destinationRef: e.target.value } }))} />
+                onChange={(e) => { setIssueById((prev) => ({ ...prev, [reservation.id]: { qty: prev[reservation.id]?.qty ?? "", destinationType: prev[reservation.id]?.destinationType ?? "b2b", destinationRef: e.target.value } })); }} />
               <Button size="sm" disabled={custodyLocked || acting === reservation.id} onClick={() => void handleIssueStock(reservation)}>
                 {acting === reservation.id ? "Working…" : "Issue stock"}
               </Button>
               <Input type="number" step="0.001" placeholder="Release qty" className="h-8 w-28 text-xs"
                 value={releaseById[reservation.id]?.qty ?? ""}
-                onChange={(e) => setReleaseById((prev) => ({ ...prev, [reservation.id]: { qty: e.target.value, reason: prev[reservation.id]?.reason ?? "" } }))} />
+                onChange={(e) => { setReleaseById((prev) => ({ ...prev, [reservation.id]: { qty: e.target.value, reason: prev[reservation.id]?.reason ?? "" } })); }} />
               <Input placeholder="Reason (e.g. order_cancelled)" className="h-8 w-44 text-xs"
                 value={releaseById[reservation.id]?.reason ?? ""}
-                onChange={(e) => setReleaseById((prev) => ({ ...prev, [reservation.id]: { qty: prev[reservation.id]?.qty ?? "", reason: e.target.value } }))} />
+                onChange={(e) => { setReleaseById((prev) => ({ ...prev, [reservation.id]: { qty: prev[reservation.id]?.qty ?? "", reason: e.target.value } })); }} />
               <Button size="sm" variant="destructive" disabled={custodyLocked || acting === reservation.id} onClick={() => void handleReleaseReservation(reservation)}>
                 {acting === reservation.id ? "Working…" : "Release"}
               </Button>
@@ -709,7 +709,7 @@ export default function ReadyGoodsStore() {
             <div className="mt-2 flex items-center gap-2">
               <Input type="number" step="0.001" placeholder={`Ack qty (${issue.issued_qty})`} className="h-8 w-32 text-xs"
                 value={ackQtyById[issue.id] ?? ""}
-                onChange={(e) => setAckQtyById((prev) => ({ ...prev, [issue.id]: e.target.value }))} />
+                onChange={(e) => { setAckQtyById((prev) => ({ ...prev, [issue.id]: e.target.value })); }} />
               <Button size="sm" disabled={custodyLocked || acting === issue.id} onClick={() => void handleAcknowledgeIssue(issue)}>
                 {acting === issue.id ? "Working…" : "Acknowledge handover"}
               </Button>
@@ -761,7 +761,7 @@ export default function ReadyGoodsStore() {
           <p className={EYEBROW}>Demand control</p>
           <h2 className="text-lg font-semibold" style={{ fontFamily: "inherit" }}>Orders and internal demand</h2>
           <div className="my-3 flex flex-wrap gap-2">{(["shortages", "production", "receipts", "all"] as const).map((value) => (
-            <button key={value} type="button" aria-label={value} aria-pressed={filter === value} onClick={() => setFilter(value)}
+            <button key={value} type="button" aria-label={value} aria-pressed={filter === value} onClick={() => { setFilter(value); }}
               className={`min-h-10 rounded-full px-4 text-sm font-semibold capitalize ${PILL[FILTER_TONE[value]]} ${filter === value ? "ring-2 ring-[#1C1915]" : ""}`}>{value} {inFilter[value]}</button>
           ))}</div>
           <div className={`${QUEUE_GRID} hidden border-b border-[#E3DCCB] pb-2 text-[11px] font-medium text-[#6B6358] sm:grid`}><span>ORDER</span><span>SKU / PRODUCT</span><span>REQ</span><span>READY</span><span>SHORT</span><span>STATE</span></div>
@@ -769,7 +769,7 @@ export default function ReadyGoodsStore() {
             const [label, tone] = demandState(row);
             const packs = row.conversion?.conversion_status === "CONFIRMED" ? formatQty(row.conversion.primary_pack_count) : "?";
             return (
-              <button key={row.id} type="button" onClick={() => setSelectedId(row.id)} aria-pressed={selectedId === row.id}
+              <button key={row.id} type="button" onClick={() => { setSelectedId(row.id); }} aria-pressed={selectedId === row.id}
                 className={`${QUEUE_GRID} grid w-full items-center border-b border-[#E3DCCB] py-3.5 text-left text-sm ${selectedId === row.id ? "bg-[#FFF4E6]" : "hover:bg-[#FBF6EA]"}`}>
                 <span className="order-3 col-span-3 min-w-0 sm:order-none sm:col-span-1"><b className="block text-xs font-semibold">SO#{shortRef(row.order_id)}</b><span className="block truncate text-xs text-[#6B6358]">{row.order?.company?.business_name ?? "Customer"}</span></span>
                 <span className="col-span-2 min-w-0 sm:col-span-1"><b className="block truncate font-semibold">{row.sku}</b><span className="block truncate text-xs text-[#6B6358]">{row.product?.name ?? row.sku}</span>

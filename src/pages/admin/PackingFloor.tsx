@@ -39,7 +39,7 @@ const FIELD = "min-h-12 w-full rounded-md border-2 border-[#8FA1A9] bg-white px-
 function Photo({ src, name, size }: { src: string | null; name: string; size: number }) {
   const [failed, setFailed] = useState<string | null>(null);
   return src && failed !== src
-    ? <img src={src} alt={name} loading="lazy" onError={() => setFailed(src)} className="shrink-0 rounded object-cover" style={{ width: size, height: size }} />
+    ? <img src={src} alt={name} loading="lazy" onError={() => { setFailed(src); }} className="shrink-0 rounded object-cover" style={{ width: size, height: size }} />
     : <div className="flex shrink-0 items-center justify-center rounded bg-[#E4EAEC] text-[#51646E]" style={{ width: size, height: size }}><FloorIcon name="box" size={size / 2} weight={1.6} /></div>;
 }
 
@@ -106,12 +106,12 @@ function OrderCard({ order, board, now, selected, onOpen }: { order: FloorOrder;
 }
 
 function Quantity({ value, onChange, label }: { value: string; onChange: (value: string) => void; label: string }) {
-  const step = (by: number) => onChange(formatQty(Math.max(0, (Number(value) || 0) + by)));
+  const step = (by: number) => { onChange(formatQty(Math.max(0, (Number(value) || 0) + by))); };
   return (
     <div className="flex gap-2">
-      <button type="button" className={`${PLAIN} w-14 text-2xl`} aria-label="One less" onClick={() => step(-1)}>−</button>
-      <input className={`${FIELD} text-center text-xl font-semibold`} inputMode="decimal" aria-label={label} value={value} onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, ""))} />
-      <button type="button" className={`${PLAIN} w-14 text-2xl`} aria-label="One more" onClick={() => step(1)}>+</button>
+      <button type="button" className={`${PLAIN} w-14 text-2xl`} aria-label="One less" onClick={() => { step(-1); }}>−</button>
+      <input className={`${FIELD} text-center text-xl font-semibold`} inputMode="decimal" aria-label={label} value={value} onChange={(e) => { onChange(e.target.value.replace(/[^\d.]/g, "")); }} />
+      <button type="button" className={`${PLAIN} w-14 text-2xl`} aria-label="One more" onClick={() => { step(1); }}>+</button>
     </div>
   );
 }
@@ -167,9 +167,10 @@ function ItemWork({ order, item, board, now, run, busy }: { order: FloorOrder; i
             return <button key={lot.id} type="button" disabled={busy} className={`${BUTTON} bg-[#FFE08A] text-[#241600]`} onClick={() => void run({ action: "use_extra", itemId, args: { extra_id: lot.id, quantity: use } }, `${formatQty(use)} used from extra stock`)}>Use {formatQty(use)} from extra stock{lot.location ? `, ${lot.location}` : ""}</button>;
           })}
 
-          <form className="rounded-lg bg-[#EAF1FC] p-3" onSubmit={async (event) => {
+          <form className="rounded-lg bg-[#EAF1FC] p-3" onSubmit={(event) => {
             event.preventDefault();
-            if (await run({ action: "made", itemId, args: { quantity: Number(made) } }, over > 0 ? `Saved. ${formatQty(over)} went to extra stock` : "Saved")) setMade(formatQty(Math.max(0, balance - Number(made))));
+            void run({ action: "made", itemId, args: { quantity: Number(made) } }, over > 0 ? `Saved. ${formatQty(over)} went to extra stock` : "Saved")
+              .then((saved) => { if (saved) setMade(formatQty(Math.max(0, balance - Number(made)))); });
           }}>
             <p className="mb-2 font-semibold">How many did you just make? / मात्रा</p>
             <Quantity value={made} onChange={setMade} label={`Quantity made of ${item.name}`} />
@@ -188,15 +189,15 @@ function ItemWork({ order, item, board, now, run, busy }: { order: FloorOrder; i
             </select>
           </label>
           <form className="flex items-end gap-2" onSubmit={(event) => { event.preventDefault(); void run({ action: "set_item", itemId, args: { customisation } }, "Customisation saved"); }}>
-            <label className="flex-1 text-[15px] font-semibold">Customisation<input className={`${FIELD} mt-1 font-normal`} maxLength={300} value={customisation} onChange={(e) => setCustomisation(e.target.value)} placeholder="Ribbon, label, message" /></label>
+            <label className="flex-1 text-[15px] font-semibold">Customisation<input className={`${FIELD} mt-1 font-normal`} maxLength={300} value={customisation} onChange={(e) => { setCustomisation(e.target.value); }} placeholder="Ribbon, label, message" /></label>
             <button type="submit" disabled={busy || customisation === (item.customisation ?? "")} className={PLAIN}>Save</button>
           </form>
           {item.made_qty > 0 && !fixing && <button type="button" className="justify-self-start py-2 text-[15px] underline" onClick={() => { setCorrect(formatQty(item.made_qty)); setFixing(true); }}>Correct a wrong count</button>}
           {fixing && (
-            <form className="rounded-lg bg-[#F1F4F5] p-3" onSubmit={async (event) => { event.preventDefault(); if (await run({ action: "correct_made", itemId, args: { quantity: Number(correct) } }, "Count corrected")) setFixing(false); }}>
+            <form className="rounded-lg bg-[#F1F4F5] p-3" onSubmit={(event) => { event.preventDefault(); void run({ action: "correct_made", itemId, args: { quantity: Number(correct) } }, "Count corrected").then((saved) => { if (saved) setFixing(false); }); }}>
               <p className="mb-2 font-semibold">Total made for this order</p>
               <Quantity value={correct} onChange={setCorrect} label={`Correct total made of ${item.name}`} />
-              <div className="mt-2 flex gap-2"><button type="submit" disabled={busy || correct === ""} className={PRIMARY}>Save total</button><button type="button" className={PLAIN} onClick={() => setFixing(false)}>Cancel</button></div>
+              <div className="mt-2 flex gap-2"><button type="submit" disabled={busy || correct === ""} className={PRIMARY}>Save total</button><button type="button" className={PLAIN} onClick={() => { setFixing(false); }}>Cancel</button></div>
             </form>
           )}
         </div>
@@ -208,7 +209,9 @@ function ItemWork({ order, item, board, now, run, busy }: { order: FloorOrder; i
 function requestText(request: StoreRequest, now: number): string {
   switch (request.status) {
     case "requested": return `asked ${formatDuration(now - Date.parse(request.requested_at))} ago, no reply`;
-    case "promised": return Date.parse(request.promised_at!) < now ? `promised ${factoryTime(request.promised_at!)}, late` : `promised for ${factoryTime(request.promised_at!)}`;
+    case "promised":
+      if (!request.promised_at) return "promised, no time given";
+      return Date.parse(request.promised_at) < now ? `promised ${factoryTime(request.promised_at)}, late` : `promised for ${factoryTime(request.promised_at)}`;
     case "ready": return "ready, pick it up";
     case "unavailable": return `not available${request.note ? `, ${request.note}` : ""}`;
     case "collected": return "received";
@@ -224,6 +227,9 @@ function OrderDetail({ order, board, now, run, busy, onClose }: { order: FloorOr
   const [due, setDue] = useState(() => toLocalInput(order.due_at));
   const unsent = order.items.filter((i) => !i.bom_sent_at && i.sent_qty < i.quantity);
   const orderId = order.id;
+  const sendAll = async () => {
+    for (const item of unsent) if (!(await run({ action: "send_bom", itemId: item.id }, `BOM sent for ${item.name}`))) break;
+  };
   return (
     <div className="bg-white">
       <div className="sticky top-0 z-10 flex min-h-14 items-center justify-between gap-2 px-4 text-lg font-semibold uppercase" style={{ background: source.from, color: source.ink }}>
@@ -236,7 +242,7 @@ function OrderDetail({ order, board, now, run, busy, onClose }: { order: FloorOr
         {board.can.floor && !order.closed_at && (
           <div className="grid gap-3 pb-4">
             {!order.accepted_at && <button type="button" disabled={busy} className={PRIMARY} onClick={() => void run({ action: "accept", orderId }, "Order accepted")}>Accept order</button>}
-            {unsent.length > 1 && <button type="button" disabled={busy} className={PRIMARY} onClick={async () => { for (const item of unsent) if (!(await run({ action: "send_bom", itemId: item.id }, `BOM sent for ${item.name}`))) break; }}>Send BOM for all {unsent.length} products</button>}
+            {unsent.length > 1 && <button type="button" disabled={busy} className={PRIMARY} onClick={() => { void sendAll(); }}>Send BOM for all {unsent.length} products</button>}
             <details className="rounded-lg bg-[#F1F4F5] p-3">
               <summary className="min-h-8 cursor-pointer font-semibold">Source, dispatch time and priority</summary>
               <div className="mt-2 grid gap-3">
@@ -244,7 +250,7 @@ function OrderDetail({ order, board, now, run, busy, onClose }: { order: FloorOr
                   <select className={`${FIELD} mt-1 font-normal`} disabled={busy} value={order.source} onChange={(e) => void run({ action: "set_order", orderId, args: { source: e.target.value } }, "Source saved")}>{SOURCE_KEYS.map((key) => <option key={key} value={key}>{SOURCES[key].label}</option>)}</select>
                 </label>
                 <form className="flex items-end gap-2" onSubmit={(event) => { event.preventDefault(); void run({ action: "set_order", orderId, args: { at: fromLocalInput(due) } }, "Dispatch time saved"); }}>
-                  <label className="min-w-0 flex-1 text-[15px] font-semibold">Dispatch by<input type="datetime-local" className={`${FIELD} mt-1 font-normal`} value={due} onChange={(e) => setDue(e.target.value)} /></label>
+                  <label className="min-w-0 flex-1 text-[15px] font-semibold">Dispatch by<input type="datetime-local" className={`${FIELD} mt-1 font-normal`} value={due} onChange={(e) => { setDue(e.target.value); }} /></label>
                   <button type="submit" disabled={busy || !due} className={PLAIN}>Save</button>
                 </form>
                 <button type="button" disabled={busy} className={PLAIN} onClick={() => void run({ action: "set_order", orderId, args: { priority: !order.priority } }, order.priority ? "Priority removed" : "Marked as priority")}>{order.priority ? "Remove priority" : "Mark as priority"}</button>
@@ -279,8 +285,8 @@ function StoreRow({ order, item, request, board, now, run, busy }: { order: Floo
           <div className="grid grid-cols-3 gap-2">{[15, 30, 60].map((minutes) => <button key={minutes} type="button" disabled={busy} className={`${PLAIN} whitespace-nowrap px-0 text-[15px]`} onClick={() => reply("promised", new Date(now + minutes * 60_000).toISOString())}>In {minutes} min</button>)}</div>
           <details><summary className="min-h-10 cursor-pointer py-2 text-[15px] underline">Another time, or not available</summary>
             <div className="grid gap-2">
-              <div className="flex gap-2"><input type="datetime-local" aria-label="Ready at" className={FIELD} value={time} onChange={(e) => setTime(e.target.value)} /><button type="button" disabled={busy || !time} className={PLAIN} onClick={() => reply("promised", fromLocalInput(time))}>Promise</button></div>
-              <input className={FIELD} maxLength={300} aria-label="Note for Packing" placeholder="Note for Packing" value={note} onChange={(e) => setNote(e.target.value)} />
+              <div className="flex gap-2"><input type="datetime-local" aria-label="Ready at" className={FIELD} value={time} onChange={(e) => { setTime(e.target.value); }} /><button type="button" disabled={busy || !time} className={PLAIN} onClick={() => reply("promised", fromLocalInput(time))}>Promise</button></div>
+              <input className={FIELD} maxLength={300} aria-label="Note for Packing" placeholder="Note for Packing" value={note} onChange={(e) => { setNote(e.target.value); }} />
               <button type="button" disabled={busy} className={`${BUTTON} bg-[#101A1E] text-white`} onClick={() => reply("unavailable")}>Not available</button>
             </div>
           </details>
@@ -391,7 +397,7 @@ export default function PackingFloor() {
             <div className="grid gap-2">
               <h2 className="text-xl font-semibold" style={{ fontFamily: "inherit" }}>Do these in order</h2>
               {jobs.map((job, index) => (
-                <button key={job.key} type="button" onClick={() => setOpenId(job.order.id)} className="flex items-center gap-3 rounded-lg border-l-8 bg-white p-3 text-left" style={{ borderColor: SOURCES[job.order.source].from }}>
+                <button key={job.key} type="button" onClick={() => { setOpenId(job.order.id); }} className="flex items-center gap-3 rounded-lg border-l-8 bg-white p-3 text-left" style={{ borderColor: SOURCES[job.order.source].from }}>
                   <b className="w-7 shrink-0 text-center text-xl font-semibold">{index + 1}</b><Photo src={job.item.image_url} name={job.item.name} size={52} />
                   <span className="min-w-0 flex-1"><b className="block text-lg font-semibold">{job.text}</b><span className="block">{formatQty(itemBalance(job.item) || job.item.made_qty - job.item.sent_qty)} {job.item.name}, {job.order.order_number}</span></span>
                   <span className="shrink-0 text-right text-sm">{orderTiming(job.order, now, board.emergency_minutes).left}</span>
@@ -404,13 +410,13 @@ export default function PackingFloor() {
           {tab === "orders" && (
             <>
               <div className="mb-3 flex gap-2 overflow-x-auto pb-1">
-                {FLOOR_FILTERS.map((f) => <button key={f.key} type="button" aria-pressed={filter === f.key} onClick={() => setFilter(f.key)} className={`min-h-11 shrink-0 rounded-md border-2 px-3 font-semibold ${filter === f.key ? "border-[#101A1E] bg-[#101A1E] text-white" : "border-[#C5D1D6] bg-white"}`}>{f.label} {board.orders.filter((o) => matchesFilter(o, f.key, now, board.emergency_minutes)).length}</button>)}
+                {FLOOR_FILTERS.map((f) => <button key={f.key} type="button" aria-pressed={filter === f.key} onClick={() => { setFilter(f.key); }} className={`min-h-11 shrink-0 rounded-md border-2 px-3 font-semibold ${filter === f.key ? "border-[#101A1E] bg-[#101A1E] text-white" : "border-[#C5D1D6] bg-white"}`}>{f.label} {board.orders.filter((o) => matchesFilter(o, f.key, now, board.emergency_minutes)).length}</button>)}
               </div>
-              <div className={`grid gap-4 md:grid-cols-2 ${detail ? "" : "xl:grid-cols-3"}`}>{orders.map((order) => <OrderCard key={order.id} order={order} board={board} now={now} selected={order.id === openId} onOpen={() => setOpenId(order.id)} />)}</div>
+              <div className={`grid gap-4 md:grid-cols-2 ${detail ? "" : "xl:grid-cols-3"}`}>{orders.map((order) => <OrderCard key={order.id} order={order} board={board} now={now} selected={order.id === openId} onOpen={() => { setOpenId(order.id); }} />)}</div>
               {!orders.length && <Empty>No orders in this view.</Empty>}
               {board.can.floor && (
-                <form className="mt-5 flex max-w-md items-end gap-2" onSubmit={async (event: FormEvent) => { event.preventDefault(); if (await run({ action: "add_order", args: { order_number: number.trim() } }, "Order added")) setNumber(""); }}>
-                  <label className="flex-1 text-[15px] font-semibold">Order missing? Add it by number<input className={`${FIELD} mt-1 font-normal`} value={number} onChange={(e) => setNumber(e.target.value)} /></label>
+                <form className="mt-5 flex max-w-md items-end gap-2" onSubmit={(event: FormEvent) => { event.preventDefault(); void run({ action: "add_order", args: { order_number: number.trim() } }, "Order added").then((saved) => { if (saved) setNumber(""); }); }}>
+                  <label className="flex-1 text-[15px] font-semibold">Order missing? Add it by number<input className={`${FIELD} mt-1 font-normal`} value={number} onChange={(e) => { setNumber(e.target.value); }} /></label>
                   <button type="submit" disabled={busy || !number.trim()} className={PLAIN}>Add</button>
                 </form>
               )}
@@ -460,7 +466,7 @@ export default function PackingFloor() {
         </main>
         {detail && (
           <aside aria-label={`Order ${detail.order_number}`} className="fixed inset-0 z-30 overflow-y-auto bg-white lg:sticky lg:inset-auto lg:top-16 lg:z-0 lg:h-[calc(100vh-4rem)] lg:w-[420px] lg:shrink-0 lg:border-l-2 lg:border-[#C5D1D6]">
-            <OrderDetail key={detail.id} order={detail} board={board} now={now} run={run} busy={busy} onClose={() => setOpenId(null)} />
+            <OrderDetail key={detail.id} order={detail} board={board} now={now} run={run} busy={busy} onClose={() => { setOpenId(null); }} />
           </aside>
         )}
       </div>

@@ -51,7 +51,7 @@ function Photo({ src, name, size }: { src: string | null; name: string; size: nu
   return (
     <div className="shrink-0 bg-white p-1" style={{ width: size, height: size, boxShadow: "0 2px 5px rgba(0,0,0,.45)" }}>
       {src && failed !== src ? (
-        <img src={src} alt={name} loading="lazy" className="h-full w-full object-cover" onError={() => setFailed(src)} />
+        <img src={src} alt={name} loading="lazy" className="h-full w-full object-cover" onError={() => { setFailed(src); }} />
       ) : (
         <div className="flex h-full w-full items-center justify-center bg-[#E4EAEC] text-[#51646E]"><FloorIcon name="box" size={size / 2} weight={1.6} /></div>
       )}
@@ -142,7 +142,7 @@ function SlipCard({ slip, board, now }: { slip: Slip; board: FloorBoard; now: nu
           <div className="flex items-center gap-2 text-[38px] font-bold" style={{ color: order.closed_reason === "cancelled" ? "#FF9AA4" : "#3DF58A" }}>
             <FloorIcon name={order.closed_reason === "cancelled" ? "cross" : "ok"} size={36} weight={3.4} />{order.closed_reason === "cancelled" ? "CANCELLED" : "COMPLETED"}
           </div>
-          <div className="text-[20px] font-medium">{order.closed_reason === "cancelled" ? "Stop work, return the material" : `Closed at ${factoryTime(order.closed_at!)}`}</div>
+          <div className="text-[20px] font-medium">{order.closed_reason === "cancelled" ? "Stop work, return the material" : `Closed${order.closed_at ? ` at ${factoryTime(order.closed_at)}` : ""}`}</div>
         </div>
       )}
     </article>
@@ -168,7 +168,7 @@ export default function PackingTV() {
   useEffect(() => { void toggleSound(true); }, [toggleSound]);
   useEffect(() => {
     const timer = window.setInterval(() => { if (Date.now() > heldUntil) setPage((p) => p + 1); }, PAGE_MS);
-    return () => window.clearInterval(timer);
+    return () => { window.clearInterval(timer); };
   }, [heldUntil]);
 
   const columns = useMemo(() => {
@@ -227,9 +227,9 @@ export default function PackingTV() {
 
         <div className="flex min-h-0 flex-1">
           <main className="grid w-[1500px] grid-cols-4 gap-4 py-2.5 pl-3 pr-4">
-            {columns.slice(current * COLUMNS, current * COLUMNS + COLUMNS).map((column, index) => (
+            {board && columns.slice(current * COLUMNS, current * COLUMNS + COLUMNS).map((column, index) => (
               <div key={index} className="flex min-w-0 flex-col gap-3">
-                {column.map((slip) => <SlipCard key={`${slip.order.id}:${slip.part}`} slip={slip} board={board!} now={now} />)}
+                {column.map((slip) => <SlipCard key={`${slip.order.id}:${slip.part}`} slip={slip} board={board} now={now} />)}
               </div>
             ))}
             {board && !columns.length && <p className="col-span-4 self-center text-center text-[34px] font-medium text-[#C5D1D6]">{filter === "all" ? "No orders on the board. New orders appear here by themselves." : "No orders in this view."}</p>}
@@ -251,10 +251,10 @@ export default function PackingTV() {
 
         <footer className="flex h-20 shrink-0 bg-[#1B2429]">
           <ToolButton icon={soundOn ? "sound" : "mute"} label={soundOn ? "Buzzer on" : "Buzzer off"} active={soundOn} onClick={() => void toggleSound(!soundOn).then((on) => { if (on) play("ready"); })} />
-          <ToolButton icon="back" label="Previous" onClick={() => flip(current - 1)} />
-          <ToolButton icon="pages" label={`${current + 1} of ${pages}`} onClick={() => flip(0)} />
-          <ToolButton icon="next" label="Next" onClick={() => flip(current + 1)} />
-          <ToolButton icon="list" label={totals ? "Extra stock" : "Item totals"} active={totals} onClick={() => setTotals(!totals)} />
+          <ToolButton icon="back" label="Previous" onClick={() => { flip(current - 1); }} />
+          <ToolButton icon="pages" label={`${current + 1} of ${pages}`} onClick={() => { flip(0); }} />
+          <ToolButton icon="next" label="Next" onClick={() => { flip(current + 1); }} />
+          <ToolButton icon="list" label={totals ? "Extra stock" : "Item totals"} active={totals} onClick={() => { setTotals(!totals); }} />
           {board?.tables.map((table) => {
             const order = board.orders.find((o) => o.items.some((i) => i.id === table.order_item_id));
             const item = order?.items.find((i) => i.id === table.order_item_id);

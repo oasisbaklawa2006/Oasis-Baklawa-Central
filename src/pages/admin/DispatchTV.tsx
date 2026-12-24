@@ -88,15 +88,15 @@ export default function DispatchTV() {
   }, []);
 
   useEffect(() => {
-    fetchData();
+    void fetchData();
   }, [fetchData]);
 
   useEffect(() => {
     const interval = setInterval(() => {
-      fetchData();
+      void fetchData();
       setNow(new Date());
     }, REFRESH_MS);
-    return () => clearInterval(interval);
+    return () => { clearInterval(interval); };
   }, [fetchData]);
 
   // Same finance-release semantics as AdminPackingDispatch.tsx: canReleaseOrderToDispatch / getFinanceReleaseBlockers.

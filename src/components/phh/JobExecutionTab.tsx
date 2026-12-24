@@ -268,7 +268,7 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
     return (
       <div className="space-y-4">
         {/* Back */}
-        <button onClick={() => setSelectedJob(null)} className="text-sm font-bold text-[#6B6358] flex items-center gap-1">
+        <button onClick={() => { setSelectedJob(null); }} className="text-sm font-bold text-[#6B6358] flex items-center gap-1">
           ← Back to Active Jobs
         </button>
 
@@ -307,7 +307,7 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
           </div>
           {stageIdx < STAGE_ORDER.length - 1 && selectedJob.status === "in_production" && (
             <button
-              onClick={() => handleAdvanceStage(selectedJob)}
+              onClick={() => { void handleAdvanceStage(selectedJob); }}
               disabled={!!acting}
               className="w-full mt-3 py-2.5 rounded-xl bg-[#1B1915] text-white font-bold text-xs uppercase  active:scale-95 flex items-center justify-center gap-1"
             >
@@ -319,7 +319,7 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
         {/* Start / Pause / Resume */}
         {selectedJob.status === "accepted" && (
           <button
-            onClick={() => handleStart(selectedJob)}
+            onClick={() => { void handleStart(selectedJob); }}
             disabled={!!acting}
             className="w-full py-4 rounded-2xl bg-blue-600 text-white font-semibold text-sm uppercase  active:scale-95 flex items-center justify-center gap-2"
           >
@@ -339,7 +339,7 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
 
         {selectedJob.status === "paused" && (
           <button
-            onClick={() => handleResume(selectedJob)}
+            onClick={() => { void handleResume(selectedJob); }}
             disabled={!!acting}
             className="w-full py-3 rounded-xl bg-emerald-600 text-white font-semibold text-xs uppercase  active:scale-95 flex items-center justify-center gap-2"
           >
@@ -353,17 +353,17 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
             <p className="text-xs font-semibold uppercase  text-[#6B6358]">Completion Data</p>
             <div>
               <label className="text-xs font-bold text-[#6B6358] uppercase">Produced Qty</label>
-              <input type="number" value={producedQty} onChange={(e) => setProducedQty(e.target.value)} placeholder="0"
+              <input type="number" value={producedQty} onChange={(e) => { setProducedQty(e.target.value); }} placeholder="0"
                 className="w-full border border-[#E3DCCB] rounded-xl p-3 text-lg font-semibold outline-none focus:border-emerald-500 mt-1" />
             </div>
             <div>
               <label className="text-xs font-bold text-[#6B6358] uppercase">Wasted Qty</label>
-              <input type="number" value={wastedQty} onChange={(e) => setWastedQty(e.target.value)} placeholder="0"
+              <input type="number" value={wastedQty} onChange={(e) => { setWastedQty(e.target.value); }} placeholder="0"
                 className="w-full border border-[#E3DCCB] rounded-xl p-3 text-lg font-semibold outline-none focus:border-red-400 mt-1" />
             </div>
             <div>
               <label className="text-xs font-bold text-[#6B6358] uppercase">Net Weight / Unit (kg)</label>
-              <input type="number" step="0.01" value={netWeight} onChange={(e) => setNetWeight(e.target.value)} placeholder="0.00"
+              <input type="number" step="0.01" value={netWeight} onChange={(e) => { setNetWeight(e.target.value); }} placeholder="0.00"
                 className="w-full border border-[#E3DCCB] rounded-xl p-3 text-lg font-semibold outline-none focus:border-blue-400 mt-1" />
             </div>
             {executionFields.length > 0 && (
@@ -376,7 +376,7 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
                       type={field.type}
                       value={executionMetadata[field.key] ?? ""}
                       placeholder={field.placeholder}
-                      onChange={(e) => setExecutionMetadata((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                      onChange={(e) => { setExecutionMetadata((prev) => ({ ...prev, [field.key]: e.target.value })); }}
                       className="w-full border border-[#E3DCCB] rounded-lg p-2 text-sm outline-none focus:border-emerald-500 mt-1"
                     />
                   </div>
@@ -389,7 +389,7 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
               </p>
             )}
             <button
-              onClick={() => handleComplete(selectedJob)}
+              onClick={() => { void handleComplete(selectedJob); }}
               disabled={!!acting}
               className="w-full py-4 rounded-2xl bg-emerald-700 text-white font-semibold text-sm uppercase  active:scale-95 flex items-center justify-center gap-2 shadow-lg"
             >
@@ -408,12 +408,12 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
                 <p className="text-sm text-[#3A352D]">{issue.comment}</p>
                 <textarea
                   value={resolutionNotesById[issue.id] ?? ""}
-                  onChange={(e) => setResolutionNotesById((prev) => ({ ...prev, [issue.id]: e.target.value }))}
+                  onChange={(e) => { setResolutionNotesById((prev) => ({ ...prev, [issue.id]: e.target.value })); }}
                   placeholder="Resolution notes (what fixed it)..."
                   className="w-full border border-[#E3DCCB] rounded-lg p-2 text-sm min-h-[60px] outline-none focus:border-emerald-500"
                 />
                 <button
-                  onClick={() => handleResolveIssue(issue)}
+                  onClick={() => { void handleResolveIssue(issue); }}
                   disabled={!!acting}
                   className="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-xs uppercase  active:scale-95 flex items-center justify-center gap-1"
                 >
@@ -426,7 +426,7 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
 
         {/* Report Issue */}
         <button
-          onClick={() => setShowIssueModal(true)}
+          onClick={() => { setShowIssueModal(true); }}
           disabled={!!acting}
           className="w-full py-3 rounded-xl bg-red-50 text-red-600 font-semibold text-xs uppercase  border border-red-200 active:scale-95 flex items-center justify-center gap-2"
         >
@@ -445,16 +445,16 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
                     { val: "material_shortage", label: "📦 Material Shortage" },
                     { val: "other", label: "📝 Other" },
                   ].map((r) => (
-                    <button key={r.val} onClick={() => setPauseReason(r.val)}
+                    <button key={r.val} onClick={() => { setPauseReason(r.val); }}
                       className={`py-3 px-4 rounded-xl text-sm font-bold text-left border-2 ${pauseReason === r.val ? "border-amber-500 bg-amber-50" : "border-[#E3DCCB]"}`}>
                       {r.label}
                     </button>
                   ))}
                 </div>
-                <textarea value={pauseComment} onChange={(e) => setPauseComment(e.target.value)} placeholder="Additional notes..." className="w-full border border-[#E3DCCB] rounded-xl p-3 text-sm min-h-[80px] outline-none" />
+                <textarea value={pauseComment} onChange={(e) => { setPauseComment(e.target.value); }} placeholder="Additional notes..." className="w-full border border-[#E3DCCB] rounded-xl p-3 text-sm min-h-[80px] outline-none" />
                 <div className="flex gap-2">
-                  <button onClick={() => setShowPauseModal(false)} className="flex-1 py-3 rounded-xl bg-[#F1EDE3] font-bold text-sm">Cancel</button>
-                  <button onClick={handlePause} disabled={!pauseReason || !!acting} className="flex-1 py-3 rounded-xl bg-[#FFEEC7] text-[#7A4B00] font-semibold text-sm active:scale-95">Confirm Pause</button>
+                  <button onClick={() => { setShowPauseModal(false); }} className="flex-1 py-3 rounded-xl bg-[#F1EDE3] font-bold text-sm">Cancel</button>
+                  <button onClick={() => { void handlePause(); }} disabled={!pauseReason || !!acting} className="flex-1 py-3 rounded-xl bg-[#FFEEC7] text-[#7A4B00] font-semibold text-sm active:scale-95">Confirm Pause</button>
                 </div>
               </motion.div>
             </motion.div>
@@ -469,16 +469,16 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
                 <h3 className="font-semibold text-lg text-red-600">Report Issue</h3>
                 <div className="flex gap-2">
                   {["material", "machine", "delay"].map((t) => (
-                    <button key={t} onClick={() => setIssueType(t)}
+                    <button key={t} onClick={() => { setIssueType(t); }}
                       className={`flex-1 py-2.5 rounded-xl text-xs font-semibold uppercase border-2 ${issueType === t ? "border-red-500 bg-red-50 text-red-600" : "border-[#E3DCCB] text-[#6B6358]"}`}>
                       {t}
                     </button>
                   ))}
                 </div>
-                <textarea value={issueComment} onChange={(e) => setIssueComment(e.target.value)} placeholder="Describe the issue..." className="w-full border border-[#E3DCCB] rounded-xl p-3 text-sm min-h-[100px] outline-none" />
+                <textarea value={issueComment} onChange={(e) => { setIssueComment(e.target.value); }} placeholder="Describe the issue..." className="w-full border border-[#E3DCCB] rounded-xl p-3 text-sm min-h-[100px] outline-none" />
                 <div className="flex gap-2">
-                  <button onClick={() => setShowIssueModal(false)} className="flex-1 py-3 rounded-xl bg-[#F1EDE3] font-bold text-sm">Cancel</button>
-                  <button onClick={handleReportIssue} disabled={!!acting} className="flex-1 py-3 rounded-xl bg-red-600 text-white font-semibold text-sm active:scale-95 flex items-center justify-center gap-1">
+                  <button onClick={() => { setShowIssueModal(false); }} className="flex-1 py-3 rounded-xl bg-[#F1EDE3] font-bold text-sm">Cancel</button>
+                  <button onClick={() => { void handleReportIssue(); }} disabled={!!acting} className="flex-1 py-3 rounded-xl bg-red-600 text-white font-semibold text-sm active:scale-95 flex items-center justify-center gap-1">
                     {acting ? <Loader2 size={14} className="animate-spin" /> : "Submit Issue"}
                   </button>
                 </div>
@@ -503,7 +503,7 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
             key={job.id}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            onClick={() => setSelectedJob(job)}
+            onClick={() => { setSelectedJob(job); }}
             role="button"
             tabIndex={0}
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelectedJob(job); } }}

@@ -120,10 +120,10 @@ export default function ReadyGoodsTV() {
     setLoading(false);
   }, [deviceSession]);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
+  useEffect(() => { void fetchData(); }, [fetchData]);
   useEffect(() => {
-    const interval = setInterval(() => { fetchData(); setNow(new Date()); }, 30000);
-    return () => clearInterval(interval);
+    const interval = setInterval(() => { void fetchData(); setNow(new Date()); }, 30000);
+    return () => { clearInterval(interval); };
   }, [fetchData]);
 
   const readyItems = items.filter(i => i.production_status === "completed");

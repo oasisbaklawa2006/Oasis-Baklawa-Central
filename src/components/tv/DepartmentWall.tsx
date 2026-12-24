@@ -30,8 +30,8 @@ export function DepartmentWall({ title, subtitle, clock, updated, stale, alert, 
 }) {
   const [tick, setTick] = useState(0);
   useEffect(() => {
-    const timer = window.setInterval(() => setTick((t) => t + 1), PAGE_MS);
-    return () => window.clearInterval(timer);
+    const timer = window.setInterval(() => { setTick((t) => t + 1); }, PAGE_MS);
+    return () => { window.clearInterval(timer); };
   }, []);
   const left = page(cards, CARDS, tick);
   const right = page(rows, ROWS, tick);

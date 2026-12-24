@@ -41,7 +41,7 @@ export default function QuickEntryTab({ department, departmentLabel, userId }: P
       }
       setLoading(false);
     };
-    load();
+    void load();
   }, [department]);
 
   const adjust = (id: string, delta: number, type: "qty" | "waste") => {
@@ -153,7 +153,7 @@ export default function QuickEntryTab({ department, departmentLabel, userId }: P
                   {[10, 25, 50].map((n) => (
                     <button
                       key={n}
-                      onClick={() => adjust(product.id, n, "qty")}
+                      onClick={() => { adjust(product.id, n, "qty"); }}
                       className="flex-1 py-1.5 rounded-lg bg-emerald-100 text-emerald-700 font-semibold text-xs active:scale-95 active:bg-emerald-200 transition-all"
                     >
                       +{n}
@@ -162,21 +162,21 @@ export default function QuickEntryTab({ department, departmentLabel, userId }: P
                 </div>
 
                 <div className="flex items-center bg-[#F7F5EF] rounded-lg border border-[#E3DCCB] h-9 mb-1.5">
-                  <button onClick={() => adjust(product.id, -5, "qty")} className="w-9 h-full flex items-center justify-center text-[#6B6358] font-semibold active:bg-[#E3DCCB] rounded-l-lg text-sm">-</button>
+                  <button onClick={() => { adjust(product.id, -5, "qty"); }} className="w-9 h-full flex items-center justify-center text-[#6B6358] font-semibold active:bg-[#E3DCCB] rounded-l-lg text-sm">-</button>
                   <input
                     type="number"
                     value={qty || ""}
-                    onChange={(e) => setExact(product.id, parseInt(e.target.value) || 0, "qty")}
+                    onChange={(e) => { setExact(product.id, parseInt(e.target.value) || 0, "qty"); }}
                     className="font-semibold text-sm flex-1 text-center text-[#1C1915] bg-transparent outline-none w-0"
                     placeholder="0"
                   />
-                  <button onClick={() => adjust(product.id, 5, "qty")} className="w-9 h-full flex items-center justify-center text-[#3A352D] font-semibold active:bg-[#E3DCCB] rounded-r-lg text-sm">+</button>
+                  <button onClick={() => { adjust(product.id, 5, "qty"); }} className="w-9 h-full flex items-center justify-center text-[#3A352D] font-semibold active:bg-[#E3DCCB] rounded-r-lg text-sm">+</button>
                 </div>
 
                 <div className="flex items-center bg-red-50 rounded-lg border border-red-200 h-7">
-                  <button onClick={() => adjust(product.id, -1, "waste")} className="w-7 h-full flex items-center justify-center text-red-400 font-semibold active:bg-red-100 rounded-l-lg text-xs">-</button>
+                  <button onClick={() => { adjust(product.id, -1, "waste"); }} className="w-7 h-full flex items-center justify-center text-red-400 font-semibold active:bg-red-100 rounded-l-lg text-xs">-</button>
                   <span className={`font-semibold text-xs flex-1 text-center ${waste > 0 ? "text-red-600" : "text-[#6B6358]"}`}>🗑 {waste}</span>
-                  <button onClick={() => adjust(product.id, 1, "waste")} className="w-7 h-full flex items-center justify-center text-red-500 font-semibold active:bg-red-100 rounded-r-lg text-xs">+</button>
+                  <button onClick={() => { adjust(product.id, 1, "waste"); }} className="w-7 h-full flex items-center justify-center text-red-500 font-semibold active:bg-red-100 rounded-r-lg text-xs">+</button>
                 </div>
               </div>
             </div>
@@ -187,7 +187,7 @@ export default function QuickEntryTab({ department, departmentLabel, userId }: P
       {hasEntries && (
         <div className="fixed bottom-0 left-0 right-0 p-4 bg-white border-t border-[#E3DCCB] shadow-[0_-10px_40px_rgba(0,0,0,0.05)] pb-safe z-10">
           <button
-            onClick={handleSubmit}
+            onClick={() => { void handleSubmit(); }}
             disabled={submitting}
             className="w-full py-4 rounded-xl bg-emerald-600 text-white font-semibold text-sm uppercase  active:scale-95 shadow-lg shadow-emerald-600/20 flex justify-center items-center gap-2"
           >
