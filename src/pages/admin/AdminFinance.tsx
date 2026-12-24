@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { releaseOrderToManufacturing } from "@/lib/order-authority/orderAuthorityClient";
@@ -19,6 +19,7 @@ import {
   resolvePaymentBinding,
   verifyPayment,
 } from "@/lib/order-authority/paymentAuthorityClient";
+import { settleInwardAdvice, settleOrderReturn, UnconfirmedSaveError } from "@/lib/atomicSavesClient";
 import { toast } from "sonner";
 import {
   Loader2,
@@ -60,9 +61,7 @@ import {
   buildCreditRequestIdentity,
   buildCreditWalletCorrelationId,
   buildCreditWalletIdempotencyKey,
-  buildWalletIdentity,
   decideCreditRequest,
-  recordWalletEntry,
   requestCredit,
   resolveCreditBinding,
 } from "@/lib/order-authority/creditWalletAuthorityClient";
@@ -222,18 +221,6 @@ const AdminFinance = () => {
   const [scrutinySettlement, setScrutinySettlement] = useState("");
   const [scrutinySaving, setScrutinySaving] = useState(false);
 
-  // Amounts credited in this session. The wallet write is idempotent per amount, so a
-  // retry after a partial failure must not use a different amount.
-  const creditedAmounts = useRef(new Map<string, number>());
-  const assertCreditAmountUnchanged = (reference: string, amount: number) => {
-    const credited = creditedAmounts.current.get(reference);
-    if (credited !== undefined && credited !== amount) {
-      throw new Error(
-        `₹${credited.toLocaleString("en-IN")} was already credited for this return. Retry with the same amount.`,
-      );
-    }
-  };
-
   // Commission Payouts State
   const [salesExecPayouts, setSalesExecPayouts] = useState<SalesExecPayout[]>([]);
   const [payoutActing, setPayoutActing] = useState<string | null>(null);
@@ -359,90 +346,11 @@ const AdminFinance = () => {
 
     setScrutinySaving(true);
     try {
-      const expectedVal = scrutinyTarget.expected_value || 0;
-      const lossAmount = expectedVal - settlementVal;
-
-      assertCreditAmountUnchanged(`inward-advice:${scrutinyTarget.id}`, settlementVal);
-
-      // Prove this record can be written before any money moves.
-      const prepared = await supabase
-        .from("inward_material_advice")
-        .update({
-          fault_attribution: scrutinyFault,
-          fault_department: scrutinyFault === "Manufacturing Defect" ? scrutinyDept : null,
-        })
-        .eq("id", scrutinyTarget.id)
-        .eq("status", "at_gate")
-        .select("id");
-      if (prepared.error || !prepared.data?.length) {
-        throw new Error("This return could not be updated, so no further wallet credit was attempted.");
-      }
-
-      let resultingWalletBalance: number | null = null;
-      if (settlementVal > 0) {
-        if (!scrutinyTarget.company_id || !user?.id) throw new Error("Authenticated actor and company are required for wallet settlement");
-        const identity = buildWalletIdentity({
-          companyId: scrutinyTarget.company_id,
-          direction: "credit",
-          amount: settlementVal,
-          currency: "INR",
-          sourceChannel: "CENTRAL_FINANCE",
-          sourceReference: `inward-advice:${scrutinyTarget.id}`,
-          reason: "Inward material advice settlement",
-        });
-        const wallet = await recordWalletEntry({
-          companyId: scrutinyTarget.company_id,
-          direction: "credit",
-          amount: settlementVal,
-          currency: "INR",
-          sourceChannel: "CENTRAL_FINANCE",
-          sourceReference: `inward-advice:${scrutinyTarget.id}`,
-          reason: "Inward material advice settlement",
-          correlationId: await buildCreditWalletCorrelationId("wallet", identity),
-          idempotencyKey: await buildCreditWalletIdempotencyKey("wallet", identity),
-          actorId: user.id,
-        });
-        resultingWalletBalance = wallet.balance;
-        creditedAmounts.current.set(`inward-advice:${scrutinyTarget.id}`, settlementVal);
-      }
-
-      // 1. Update inward_material_advice
-      const settled = await supabase
-        .from("inward_material_advice")
-        .update({
-          status: "settled",
-          fault_attribution: scrutinyFault,
-          fault_department: scrutinyFault === "Manufacturing Defect" ? scrutinyDept : null,
-          settlement_value: settlementVal,
-          settled_by: user?.id || null,
-          settled_at: new Date().toISOString(),
-        })
-        .eq("id", scrutinyTarget.id)
-        .select("id");
-      if (settled.error || !settled.data?.length) {
-        throw new Error(
-          settlementVal > 0
-            ? `₹${settlementVal.toLocaleString("en-IN")} was credited to the wallet, but the return was not marked settled. Retry with the same amount only.`
-            : "The return was not marked settled.",
-        );
-      }
-
-      // 3. Audit log
-      const { error: auditError } = await supabase.from("audit_logs").insert({
-        module_name: "finance",
-        action_type: "return_settlement_executed",
-        entity_name: "inward_material_advice",
-        entity_id: scrutinyTarget.id,
-        actor_id: user?.id || null,
-        new_value: {
-          company: scrutinyTarget.company_name,
-          expected_value: expectedVal,
-          settlement_value: settlementVal,
-          loss: lossAmount > 0 ? lossAmount : 0,
-          fault_attribution: scrutinyFault,
-          fault_department: scrutinyFault === "Manufacturing Defect" ? scrutinyDept : null,
-          resulting_wallet_balance: resultingWalletBalance,
-        },
+      await settleInwardAdvice({
+        adviceId: scrutinyTarget.id,
+        settlementValue: settlementVal,
+        fault: scrutinyFault,
+        department: scrutinyFault === "Manufacturing Defect" ? scrutinyDept : null,
       });
 
       // Template-driven wallet credited notification
@@ -496,14 +404,20 @@ const AdminFinance = () => {
           : "Return settled with no wallet credit.",
         { icon: "💰" },
       );
-      if (auditError) toast.warning("The return was settled, but the audit entry was not saved.");
       setScrutinyTarget(null);
       setScrutinyFault("");
       setScrutinyDept("");
       setScrutinySettlement("");
       fetchScrutiny();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Settlement failed.");
+      if (err instanceof UnconfirmedSaveError) {
+        toast.error("The settlement could not be confirmed. Execute it again with the same details. The wallet will not be credited twice.", {
+          duration: Infinity,
+        });
+        void fetchScrutiny();
+      } else {
+        toast.error(err instanceof Error ? err.message : "Settlement failed.");
+      }
     }
     setScrutinySaving(false);
   };
@@ -895,82 +809,18 @@ const AdminFinance = () => {
     }
     setActing(ret.id);
     try {
-      const companyId = ret.order?.company_id;
-      const productValue = (ret.product?.base_price || 0) * ret.quantity_returned;
-      const lossAmount = productValue - creditValue;
-
-      if (!companyId || !ret.order_id || !user?.id) {
-        throw new Error("A governed order/PI/commercial-version binding and authenticated actor are required before wallet credit.");
-      }
-      assertCreditAmountUnchanged(`order-return:${ret.id}`, creditValue);
-      const binding = await resolveCreditBinding(ret.order_id);
-
-      // Prove this record can be written before any money moves.
-      const prepared = await supabase
-        .from("order_returns")
-        .update({ original_value: productValue, admin_approval: true })
-        .eq("id", ret.id)
-        .eq("status", ret.status)
-        .select("id");
-      if (prepared.error || !prepared.data?.length) {
-        throw new Error("This return could not be updated, so no further wallet credit was attempted.");
-      }
-      const identity = buildWalletIdentity({
-        companyId,
-        direction: "credit",
-        amount: creditValue,
-        currency: "INR",
-        orderId: ret.order_id,
-        proformaInvoiceId: binding.piId,
-        commercialVersionId: binding.commercialVersionId,
-        sourceChannel: "CENTRAL_FINANCE",
-        sourceReference: `order-return:${ret.id}`,
-        reason: "Approved order return wallet credit",
-      });
-      const wallet = await recordWalletEntry({
-        companyId, direction: "credit", amount: creditValue, currency: "INR",
-        orderId: ret.order_id, proformaInvoiceId: binding.piId, commercialVersionId: binding.commercialVersionId,
-        sourceChannel: "CENTRAL_FINANCE", sourceReference: `order-return:${ret.id}`,
-        reason: "Approved order return wallet credit",
-        correlationId: await buildCreditWalletCorrelationId("wallet", identity),
-        idempotencyKey: await buildCreditWalletIdempotencyKey("wallet", identity), actorId: user.id,
-      });
-
-      creditedAmounts.current.set(`order-return:${ret.id}`, creditValue);
-
-      // Close the return record. "credited" is the terminal status Core allows.
-      const closed = await supabase
-        .from("order_returns")
-        .update({ final_credit_value: creditValue, status: "credited" })
-        .eq("id", ret.id)
-        .select("id");
-      if (closed.error || !closed.data?.length) {
-        throw new Error(
-          `₹${creditValue.toLocaleString("en-IN")} was credited to the wallet, but the return was not closed. Retry with the same amount only.`,
-        );
-      }
-
-      // Audit log
-      const { error: auditError } = await supabase.from("audit_logs").insert({
-        module_name: "finance",
-        action_type: "wallet_credit_executed",
-        entity_name: "order_returns",
-        entity_id: ret.id,
-        actor_id: user?.id || null,
-        new_value: {
-          credit_value: creditValue,
-          loss_amount: lossAmount > 0 ? lossAmount : 0,
-          company_id: companyId,
-          product_id: ret.product_id,
-          resulting_wallet_balance: wallet.balance,
-        },
-      });
-
+      await settleOrderReturn(ret.id, creditValue);
       toast.success(`₹${creditValue.toLocaleString("en-IN")} credited to wallet.`, { icon: "💰" });
-      if (auditError) toast.warning("The return was credited, but the audit entry was not saved.");
       fetchReturns();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Governed wallet credit failed.");
+      if (err instanceof UnconfirmedSaveError) {
+        toast.error("The credit could not be confirmed. If the return is still listed, execute it again with the same amount. The wallet will not be credited twice.", {
+          duration: Infinity,
+        });
+        void fetchReturns();
+      } else {
+        toast.error(err instanceof Error ? err.message : "Governed wallet credit failed.");
+      }
     }
     setActing(null);
   };
