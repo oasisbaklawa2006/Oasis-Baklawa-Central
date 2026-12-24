@@ -55,10 +55,10 @@ function DraftAliasCells({ draft }: { draft: Extract<CatalogueDraftView, { kind:
   );
 }
 
-type ProductLabels = Record<string, { name: string; sku: string | null }>;
+type ProductLabels = ReadonlyMap<string, { name: string; sku: string | null }>;
 
 function ProductCell({ productId, products }: { productId: string | null; products: ProductLabels }) {
-  const product = productId ? products[productId] : undefined;
+  const product = productId ? products.get(productId) : undefined;
   if (!product) {
     return <TableCell className="font-mono text-xs">{productId ?? "—"}</TableCell>;
   }
@@ -141,10 +141,10 @@ async function loadProductLabels(drafts: CatalogueDraftView[]): Promise<ProductL
   for (const draft of drafts) {
     if ((draft.kind === "pricing" || draft.kind === "moq") && draft.product_id) ids.add(draft.product_id);
   }
-  if (ids.size === 0) return {};
+  if (ids.size === 0) return new Map();
   const { data, error } = await supabase.from("products").select("id, name, sku").in("id", [...ids]);
-  if (error || !data) return {};
-  return Object.fromEntries(data.map((row) => [row.id, { name: row.name, sku: row.sku }]));
+  if (error || !data) return new Map();
+  return new Map(data.map((row) => [row.id, { name: row.name, sku: row.sku }]));
 }
 
 export default function ApprovalInbox() {
@@ -153,7 +153,7 @@ export default function ApprovalInbox() {
   const [aliasDrafts, setAliasDrafts] = useState<CatalogueDraftView[]>([]);
   const [pricingDrafts, setPricingDrafts] = useState<CatalogueDraftView[]>([]);
   const [moqDrafts, setMoqDrafts] = useState<CatalogueDraftView[]>([]);
-  const [products, setProducts] = useState<ProductLabels>({});
+  const [products, setProducts] = useState<ProductLabels>(new Map());
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("Does not meet catalogue standards");
