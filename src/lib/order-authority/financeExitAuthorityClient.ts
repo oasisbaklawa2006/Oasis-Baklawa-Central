@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { requestOrderStatusNotice } from "./orderStatusNotice";
 
 type RpcError = { message: string; code?: string; details?: string };
 
@@ -246,4 +247,58 @@ export async function recordDispatchProof(input: {
     p_correlation_id: identityIds.correlationId, p_idempotency_key: identityIds.idempotencyKey, p_actor_id: normalized.actorId,
   });
   return row(governed(data, error, "recordDispatchProof"), "recordDispatchProof");
+}
+
+/** Dispatch-owned, permanent record that an order reached the customer. One per order. */
+export async function recordDeliveryProof(input: {
+  orderId: string;
+  deliveredAt: string;
+  receivedBy: string;
+  evidenceReferences: string[];
+  actorId: string;
+}): Promise<{ alreadyRecorded: boolean }> {
+  const orderId = required(input.orderId, "order id");
+  const deliveredAt = required(input.deliveredAt, "delivery time");
+  const receivedBy = required(input.receivedBy, "receiver");
+  const actorId = required(input.actorId, "actor id");
+  const evidenceReferences = input.evidenceReferences.map((reference) => required(reference, "delivery evidence reference"));
+  if (evidenceReferences.length === 0) throw new FinanceExitAuthorityError("delivery evidence is required");
+  const identityIds = await ids("delivery-proof", [orderId, deliveredAt, receivedBy, evidenceReferences, actorId]);
+  const { data, error } = await supabase.rpc("record_delivery_proof_v1", {
+    p_order_id: orderId, p_delivered_at: deliveredAt, p_recipient_reference: receivedBy,
+    p_evidence_references: evidenceReferences,
+    p_correlation_id: identityIds.correlationId, p_idempotency_key: identityIds.idempotencyKey, p_actor_id: actorId,
+  });
+  const alreadyRecorded = row(governed(data, error, "recordDeliveryProof"), "recordDeliveryProof").already_recorded === true;
+  void requestOrderStatusNotice(orderId, "order_delivered", { already_applied: alreadyRecorded });
+  return { alreadyRecorded };
+}
+
+export type OrderAwaitingDeliveryProof = {
+  orderId: string;
+  orderNumber: string | null;
+  dispatchedAt: string;
+  transporter: string | null;
+  lrAwbBilty: string | null;
+};
+
+/** Orders with a recorded gate exit and no delivery proof, oldest first. */
+export async function listOrdersAwaitingDeliveryProof(): Promise<OrderAwaitingDeliveryProof[]> {
+  const { data, error } = await supabase
+    .from("dispatch_proof_packets")
+    .select("order_id, dispatched_at, transport_snapshot, orders(order_number), delivery_proofs(id)")
+    .is("delivery_proofs", null)
+    .order("dispatched_at", { ascending: true })
+    .limit(100);
+  if (error) throw new FinanceExitAuthorityError(error);
+  return data.map((packet) => {
+    const transport = packet.transport_snapshot as Record<string, unknown>;
+    return {
+      orderId: packet.order_id,
+      orderNumber: packet.orders?.order_number ?? null,
+      dispatchedAt: packet.dispatched_at,
+      transporter: optionalString(transport.transporter),
+      lrAwbBilty: optionalString(transport.lr_awb_bilty),
+    };
+  });
 }

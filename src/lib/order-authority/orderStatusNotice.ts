@@ -1,7 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { AuthorityRpcResult } from "./orderAuthorityClient";
 
-export type OrderStatusNotice = "order_confirmed" | "order_dispatched";
+export type OrderStatusNotice = "order_confirmed" | "order_dispatched" | "order_delivered";
 
 /**
  * Asks Core to consider the customer's WhatsApp notice for a completed order
@@ -12,7 +12,7 @@ export type OrderStatusNotice = "order_confirmed" | "order_dispatched";
 export async function requestOrderStatusNotice(
   orderId: string,
   notice: OrderStatusNotice,
-  result: AuthorityRpcResult,
+  result: Pick<AuthorityRpcResult, "already_applied">,
 ): Promise<void> {
   // A replayed step is not a new event.
   if (result.already_applied) return;
