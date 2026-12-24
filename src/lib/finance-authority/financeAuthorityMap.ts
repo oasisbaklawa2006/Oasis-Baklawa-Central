@@ -97,7 +97,8 @@ export const FINANCE_CANONICAL_SURFACES: readonly FinanceSurfaceDefinition[] = [
     coreRpcs: [
       "record_order_payment_proof_v1",
       "verify_order_payment_v1",
-      "record_wallet_entry_v1",
+      "settle_order_return_v1",
+      "settle_inward_advice_v1",
       "request_credit_authority_v1",
       "decide_credit_request_v1",
       "confirm_prepaid_order_awaiting_advance_v1",
