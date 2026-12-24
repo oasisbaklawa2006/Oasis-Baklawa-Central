@@ -605,7 +605,7 @@ const AdminOperations = () => {
                       value={taskQty}
                       aria-label="Quantity"
                       disabled={!!unconfirmedTask}
-                      onChange={(e) => setTaskQty(e.target.value === "" ? "" : Number(e.target.value))}
+                      onChange={(e) => { setTaskQty(e.target.value === "" ? "" : Number(e.target.value)); }}
                       placeholder="0"
                       className="w-full p-2.5 rounded-lg border border-border bg-background text-sm outline-none"
                     />
