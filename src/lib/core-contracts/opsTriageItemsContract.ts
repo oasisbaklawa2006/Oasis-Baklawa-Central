@@ -18,7 +18,7 @@ export const TRIAGE_ITEMS_MAX_PAGES = 10;
 
 export interface CoreTriageItem {
   itemId: string;
-  /** Opaque producer identity from Core. Display it as given; do not map it to a domain or severity. */
+  /** Producer identity from Core. Only the kinds in opsTriageProducerContract.ts may be named; display any other as given. */
   sourceKey: string;
   ownerId: string;
   hardStop: boolean;

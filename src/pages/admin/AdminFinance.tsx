@@ -850,7 +850,7 @@ const AdminFinance = () => {
         dispatchId: tallyExportDispatchId || undefined,
       });
       if ("error" in tallyResult) {
-        toast.error(tallyResult.error);
+        toast.error([tallyResult.error, ...(tallyResult.warnings ?? [])].join(" "));
         return;
       }
       for (const w of tallyResult.warnings) {
@@ -1480,7 +1480,7 @@ const AdminFinance = () => {
                     <div className="mt-4 flex gap-2 items-start rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
                       <AlertTriangle size={18} className="shrink-0 mt-0.5 text-amber-600" />
                       <p>
-                        <span className="font-bold">No final invoice URL on this order.</span> Export is still allowed — reconcile line totals with your signed tax invoice before posting to Tally.
+                        <span className="font-bold">No signed final invoice file on this order.</span> Only lines with an issued final invoice are exported — check the totals against your signed tax invoice before posting to Tally.
                       </p>
                     </div>
                   )}

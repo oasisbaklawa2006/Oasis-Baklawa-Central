@@ -7,7 +7,7 @@ export const POINT74_CORE_PREREQUISITES = {
   staffSalesOrderCommercialFactsV1: "staff_sales_order_commercial_facts_v1",
 } as const;
 
-export type OrderPriorityBand = "panic" | "standard" | "unknown";
+export type OrderPriorityBand = "panic" | "urgent" | "standard" | "unknown";
 
 export type OrderPriorityProvenance = "orders_dispatch_urgency";
 
