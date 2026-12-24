@@ -119,11 +119,11 @@ function ReminderRow({ reminder, busy, onUpdate }: RowProps) {
       <div className="flex flex-wrap items-center gap-2">
         <Input aria-label={`Note for ${reminder.companyName}`} placeholder="Note (optional)" className="h-9 max-w-xs" maxLength={1000}
           value={note} disabled={busy} onChange={(event) => { setNote(event.target.value); }} />
-        <Button type="button" size="sm" disabled={busy} onClick={() => act("contacted")}>Mark contacted</Button>
+        <Button type="button" size="sm" disabled={busy} onClick={() => { act("contacted"); }}>Mark contacted</Button>
         <Input type="date" aria-label={`Snooze ${reminder.companyName} until`} className="h-9 w-40" value={snoozeDate}
           disabled={busy} onChange={(event) => { setSnoozeDate(event.target.value); }} />
-        <Button type="button" size="sm" variant="outline" disabled={busy || !snoozeDate} onClick={() => act("snoozed")}>Snooze</Button>
-        <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => act("dismissed")}>Dismiss</Button>
+        <Button type="button" size="sm" variant="outline" disabled={busy || !snoozeDate} onClick={() => { act("snoozed"); }}>Snooze</Button>
+        <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => { act("dismissed"); }}>Dismiss</Button>
       </div>
     </li>
   );

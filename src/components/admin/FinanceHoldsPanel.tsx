@@ -221,8 +221,8 @@ function HoldItem({ hold, own, disabled, run }: HoldItemProps) {
             ? <Button type="button" size="sm" disabled={blocked} onClick={release}>Release hold</Button>
             : (
               <>
-                <Button type="button" size="sm" disabled={blocked} onClick={() => decide(true)}>Approve hold</Button>
-                <Button type="button" size="sm" variant="outline" disabled={blocked} onClick={() => decide(false)}>Reject</Button>
+                <Button type="button" size="sm" disabled={blocked} onClick={() => { decide(true); }}>Approve hold</Button>
+                <Button type="button" size="sm" variant="outline" disabled={blocked} onClick={() => { decide(false); }}>Reject</Button>
               </>
             )}
         </div>
