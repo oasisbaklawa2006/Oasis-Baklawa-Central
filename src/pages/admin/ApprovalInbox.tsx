@@ -55,33 +55,96 @@ function DraftAliasCells({ draft }: { draft: Extract<CatalogueDraftView, { kind:
   );
 }
 
-function DraftPricingCells({ draft }: { draft: Extract<CatalogueDraftView, { kind: "pricing" }> }) {
+type ProductLabels = Record<string, { name: string; sku: string | null }>;
+
+function ProductCell({ productId, products }: { productId: string | null; products: ProductLabels }) {
+  const product = productId ? products[productId] : undefined;
+  if (!product) {
+    return <TableCell className="font-mono text-xs">{productId ?? "—"}</TableCell>;
+  }
+  return (
+    <TableCell>
+      <div>{product.name}</div>
+      <div className="font-mono text-xs text-muted-foreground">{product.sku}</div>
+    </TableCell>
+  );
+}
+
+function priceText(draft: Extract<CatalogueDraftView, { kind: "pricing" }>): string {
+  if (draft.calculated_price == null) return "—";
+  const amount = `${draft.calculated_price} ${draft.currency ?? "INR"}`;
+  return draft.uom ? `${amount} per ${draft.uom}` : `${amount}, no unit`;
+}
+
+function gstText(draft: Extract<CatalogueDraftView, { kind: "pricing" }>): string {
+  if (draft.gst_rate == null) return "GST not set";
+  return `${draft.gst_rate}% GST ${draft.tax_inclusive ? "included" : "extra"}`;
+}
+
+function DraftPricingCells({
+  draft,
+  products,
+}: {
+  draft: Extract<CatalogueDraftView, { kind: "pricing" }>;
+  products: ProductLabels;
+}) {
   return (
     <>
-      <TableCell className="font-mono text-xs">{draft.product_id ?? "—"}</TableCell>
+      <ProductCell productId={draft.product_id} products={products} />
       <TableCell>{draft.price_channel ?? "—"}</TableCell>
       <TableCell>{draft.price_type ?? "—"}</TableCell>
       <TableCell>
-        {draft.calculated_price != null ? `${draft.calculated_price} ${draft.currency ?? "INR"}` : "—"}
+        <div>{priceText(draft)}</div>
+        <div className="text-xs text-muted-foreground">{gstText(draft)}</div>
+        {draft.valid_from && <div className="text-xs text-muted-foreground">{`From ${draft.valid_from}`}</div>}
+        {draft.valid_until && <div className="text-xs text-muted-foreground">{`Until ${draft.valid_until}`}</div>}
       </TableCell>
     </>
   );
 }
 
-function DraftMoqCells({ draft }: { draft: Extract<CatalogueDraftView, { kind: "moq" }> }) {
+function moqText(draft: Extract<CatalogueDraftView, { kind: "moq" }>): string {
+  if (draft.moq_applicable === false) return "Disabled";
+  if (draft.moq_value == null) return "—";
+  return `${draft.moq_value} ${draft.moq_uom ?? ""}`.trim();
+}
+
+function DraftMoqCells({
+  draft,
+  products,
+}: {
+  draft: Extract<CatalogueDraftView, { kind: "moq" }>;
+  products: ProductLabels;
+}) {
   return (
     <>
-      <TableCell className="font-mono text-xs">{draft.product_id ?? "—"}</TableCell>
+      <ProductCell productId={draft.product_id} products={products} />
       <TableCell>{draft.channel ?? "—"}</TableCell>
       <TableCell>
-        {draft.moq_applicable === false
-          ? "Disabled"
-          : draft.moq_value != null
-            ? `${draft.moq_value} ${draft.moq_uom ?? ""}`
-            : "—"}
+        <div>{moqText(draft)}</div>
+        {draft.increment_value != null && (
+          <div className="text-xs text-muted-foreground">
+            {`In steps of ${draft.increment_value} ${draft.increment_uom ?? draft.moq_uom ?? ""}`.trim()}
+          </div>
+        )}
+        {draft.min_carton_qty != null && (
+          <div className="text-xs text-muted-foreground">{`Full cartons of ${draft.min_carton_qty} only`}</div>
+        )}
       </TableCell>
     </>
   );
+}
+
+/** Names are a reading aid: if they cannot be loaded the inbox still works and shows product IDs. */
+async function loadProductLabels(drafts: CatalogueDraftView[]): Promise<ProductLabels> {
+  const ids = new Set<string>();
+  for (const draft of drafts) {
+    if ((draft.kind === "pricing" || draft.kind === "moq") && draft.product_id) ids.add(draft.product_id);
+  }
+  if (ids.size === 0) return {};
+  const { data, error } = await supabase.from("products").select("id, name, sku").in("id", [...ids]);
+  if (error || !data) return {};
+  return Object.fromEntries(data.map((row) => [row.id, { name: row.name, sku: row.sku }]));
 }
 
 export default function ApprovalInbox() {
@@ -90,6 +153,7 @@ export default function ApprovalInbox() {
   const [aliasDrafts, setAliasDrafts] = useState<CatalogueDraftView[]>([]);
   const [pricingDrafts, setPricingDrafts] = useState<CatalogueDraftView[]>([]);
   const [moqDrafts, setMoqDrafts] = useState<CatalogueDraftView[]>([]);
+  const [products, setProducts] = useState<ProductLabels>({});
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("Does not meet catalogue standards");
@@ -103,6 +167,7 @@ export default function ApprovalInbox() {
         approval.listPendingPricingDrafts(),
         approval.listPendingMoqDrafts(),
       ]);
+      setProducts(await loadProductLabels([...pricing, ...moq]));
       setTagDrafts(tags);
       setAliasDrafts(aliases);
       setPricingDrafts(pricing);
@@ -200,7 +265,7 @@ export default function ApprovalInbox() {
             )}
             {kind === "pricing" && (
               <>
-                <TableHead>product_id</TableHead>
+                <TableHead>Product</TableHead>
                 <TableHead>channel</TableHead>
                 <TableHead>price_type</TableHead>
                 <TableHead>price</TableHead>
@@ -208,7 +273,7 @@ export default function ApprovalInbox() {
             )}
             {kind === "moq" && (
               <>
-                <TableHead>product_id</TableHead>
+                <TableHead>Product</TableHead>
                 <TableHead>channel</TableHead>
                 <TableHead>moq</TableHead>
               </>
@@ -225,8 +290,8 @@ export default function ApprovalInbox() {
               </TableCell>
               {draft.kind === "tag" && <DraftTagCells draft={draft} />}
               {draft.kind === "alias" && <DraftAliasCells draft={draft} />}
-              {draft.kind === "pricing" && <DraftPricingCells draft={draft} />}
-              {draft.kind === "moq" && <DraftMoqCells draft={draft} />}
+              {draft.kind === "pricing" && <DraftPricingCells draft={draft} products={products} />}
+              {draft.kind === "moq" && <DraftMoqCells draft={draft} products={products} />}
               <TableCell className="text-xs text-muted-foreground">
                 {draft.submitted_at
                   ? new Date(draft.submitted_at).toLocaleString()

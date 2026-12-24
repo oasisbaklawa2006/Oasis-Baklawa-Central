@@ -1,0 +1,86 @@
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const state = vi.hoisted(() => ({
+  drafts: {} as Record<string, unknown[]>,
+  products: { data: [] as unknown[] | null, error: null as { message: string } | null },
+}));
+
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    from: (table: string) => ({
+      select: () => ({
+        eq: () => ({ order: async () => ({ data: state.drafts[table] ?? [], error: null }) }),
+        in: async () => state.products,
+      }),
+    }),
+    rpc: vi.fn(),
+  },
+}));
+
+import ApprovalInbox from "../ApprovalInbox";
+
+const draft = (id: string, payload: Record<string, unknown>) => ({
+  id,
+  operation: "create",
+  status: "pending_approval",
+  submitted_at: null,
+  target_record_id: null,
+  payload,
+});
+
+async function openTab(name: RegExp) {
+  render(<ApprovalInbox />);
+  fireEvent.mouseDown(await screen.findByRole("tab", { name }), { button: 0 });
+  return within(await screen.findByRole("tabpanel"));
+}
+
+afterEach(() => {
+  cleanup();
+  state.drafts = {};
+  state.products = { data: [], error: null };
+});
+
+describe("ApprovalInbox price and MOQ review", () => {
+  it("shows the product, selling unit and GST a price approval will make live", async () => {
+    state.products = { data: [{ id: "p-1", name: "Sample Box", sku: "SKU-1" }], error: null };
+    state.drafts.catalogue_pricing_drafts = [
+      draft("d1", {
+        product_id: "p-1", price_channel: "b2b", price_type: "fixed_price", calculated_price: 450,
+        currency: "INR", uom: "box", gst_rate: 5, tax_inclusive: false, valid_from: "2027-01-01",
+      }),
+    ];
+    const panel = await openTab(/pricing drafts/i);
+    expect(await panel.findByText("Sample Box")).toBeTruthy();
+    expect(panel.getByText("SKU-1")).toBeTruthy();
+    expect(panel.getByText("450 INR per box")).toBeTruthy();
+    expect(panel.getByText("5% GST extra")).toBeTruthy();
+    expect(panel.getByText("From 2027-01-01")).toBeTruthy();
+  });
+
+  it("shows the order step and the full-carton rule of an MOQ", async () => {
+    state.products = { data: [{ id: "p-1", name: "Sample Box", sku: "SKU-1" }], error: null };
+    state.drafts.catalogue_moq_drafts = [
+      draft("d2", {
+        product_id: "p-1", channel: "b2b", moq_applicable: true, moq_value: 12, moq_uom: "box",
+        increment_value: 12, increment_uom: "box", min_carton_qty: 12,
+      }),
+    ];
+    const panel = await openTab(/moq drafts/i);
+    expect(await panel.findByText("Sample Box")).toBeTruthy();
+    expect(panel.getByText("12 box")).toBeTruthy();
+    expect(panel.getByText("In steps of 12 box")).toBeTruthy();
+    expect(panel.getByText("Full cartons of 12 only")).toBeTruthy();
+  });
+
+  it("keeps the drafts and the product ID when names cannot be loaded", async () => {
+    state.products = { data: null, error: { message: "down" } };
+    state.drafts.catalogue_pricing_drafts = [
+      draft("d3", { product_id: "p-9", price_channel: "b2b", price_type: "fixed_price", calculated_price: 10 }),
+    ];
+    const panel = await openTab(/pricing drafts/i);
+    expect(await panel.findByText("p-9")).toBeTruthy();
+    expect(panel.getByText("10 INR, no unit")).toBeTruthy();
+    expect(panel.getByText("GST not set")).toBeTruthy();
+  });
+});
