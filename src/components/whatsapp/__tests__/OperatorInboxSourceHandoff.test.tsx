@@ -101,7 +101,7 @@ describe("governed Operator Inbox source handoff", () => {
     });
 
     render(<MemoryRouter><OperatorInboxSourceHandoff /></MemoryRouter>);
-    fireEvent.click(screen.getByText("Find a conversation without a department task"));
+    fireEvent.click(screen.getByText("Find a conversation that is not in this list"));
     fireEvent.change(screen.getByRole("textbox", { name: "Exact provider message ID" }), {
       target: { value: "wamid.test.123" },
     });
@@ -126,7 +126,7 @@ describe("governed Operator Inbox source handoff", () => {
     vi.mocked(supabase.from).mockReturnValue(query as unknown as ReturnType<typeof supabase.from>);
 
     render(<MemoryRouter><OperatorInboxSourceHandoff /></MemoryRouter>);
-    fireEvent.click(screen.getByText("Find a conversation without a department task"));
+    fireEvent.click(screen.getByText("Find a conversation that is not in this list"));
     const sourceInput = screen.getByRole("textbox", { name: "Exact provider message ID" });
     fireEvent.change(sourceInput, { target: { value: "wamid.source-a" } });
     fireEvent.click(screen.getByRole("button", { name: "Find packets" }));

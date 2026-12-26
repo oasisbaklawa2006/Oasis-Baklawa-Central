@@ -120,7 +120,7 @@ export function localOnlyAiSuggestionPreview(messages: Message[]): {
     headline = "Likely support / quality";
     bullets.push("Keywords suggest an issue or complaint.");
   } else {
-    bullets.push("No strong keyword bucket matched — use Classify Intent for a real model suggestion.");
+    bullets.push("No strong keyword bucket matched — use Suggest topic for an AI suggestion.");
   }
 
   bullets.push("Preview is computed in-browser only; nothing is saved.");
@@ -472,4 +472,25 @@ export function operatorInboxPacketPreviewSummary(packet: {
   }
   if (typeof sc === "string" && sc.trim()) return sc.trim().slice(0, 80);
   return `${packet.fragment_count} messages`;
+}
+const POTENTIAL_ORDER_STEPS: Record<string, string> = {
+  HUMAN_INTERPRETATION: "read the message yourself, the AI could not settle it",
+  TRIAGE_INTAKE: "check whether this is an order",
+  CLARIFY_DELIVERY_ADDRESS: "ask for the delivery address",
+};
+
+/** Plain words for a potential order's next action. Unknown codes are shown in lower case, never hidden. */
+export function potentialOrderNextStep(code: string): string {
+  return POTENTIAL_ORDER_STEPS[code] ?? code.replace(/_/g, " ").toLowerCase();
+}
+
+/** The sender's name, or the number when WhatsApp gave none. */
+export function conversationTitle(packet: { customer_name?: string | null; phone_number?: string | null }): string {
+  const name = packet.customer_name?.trim();
+  return name && name !== "Unknown" ? name : packet.phone_number || "Unknown sender";
+}
+
+/** "27 Dec, 2:03 pm" in the viewer's own time zone. */
+export function shortDateTime(iso: string): string {
+  return new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 }

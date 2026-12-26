@@ -1,6 +1,7 @@
 // src/components/WhatsAppInbox.tsx
 // TOOL 1: Raw WhatsApp Inbox — Display stitched packets as conversations
 
+import { withOperatorLines, type OperatorOrderLine } from "@/lib/wa-governance/operatorOrderLines";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -31,6 +32,9 @@ import {
   type LocalIntentTone,
   type PacketAgeBucket,
   type PacketHealth,
+  conversationTitle,
+  potentialOrderNextStep,
+  shortDateTime,
 } from "@/components/whatsapp/operatorInboxUtils";
 import {
   EMPTY_INBOX_BULK_FILTERS,
@@ -80,7 +84,6 @@ import {
 import {
   OperatorInboxCustomerActivitySummary,
   OperatorInboxFailedMessagesReadOnlyPanel,
-  OperatorInboxGovernanceBar,
   OperatorInboxIntentDot,
   OperatorInboxLocalAiPreviewPanel,
   OperatorInboxLocalDraftPreview,
@@ -101,7 +104,7 @@ import { OperatorInboxSenderIdentityPanel } from "@/components/whatsapp/Operator
 import { useOperatorInboxSenderIdentity } from "@/components/whatsapp/useOperatorInboxSenderIdentity";
 import { OperatorInboxClientResolutionPanel } from "@/components/whatsapp/OperatorInboxClientResolutionPanel";
 import { useOperatorInboxClientResolution } from "@/components/whatsapp/useOperatorInboxClientResolution";
-import { OperatorInboxProductResolutionPanel } from "@/components/whatsapp/OperatorInboxProductResolutionPanel";
+import { OperatorInboxMessageWork, OperatorInboxProductResolutionPanel } from "@/components/whatsapp/OperatorInboxProductResolutionPanel";
 import { useOperatorInboxProductResolution } from "@/components/whatsapp/useOperatorInboxProductResolution";
 import { OperatorInboxQuantityResolutionPanel } from "@/components/whatsapp/OperatorInboxQuantityResolutionPanel";
 import { useOperatorInboxQuantityResolution } from "@/components/whatsapp/useOperatorInboxQuantityResolution";
@@ -194,8 +197,6 @@ export function WhatsAppInbox() {
   const [governedContextError, setGovernedContextError] = useState<string | null>(null);
   const replyIdempotencyRef = useRef<{ signature: string; key: string } | null>(null);
   const [replySending, setReplySending] = useState(false);
-  const composerRef = useRef<HTMLDivElement | null>(null);
-  const [composerHeight, setComposerHeight] = useState(0);
   const [replyFeedback, setReplyFeedback] = useState<{ packetId: string; tone: "success" | "pending" | "error"; message: string } | null>(null);
   const [classifyLoading, setClassifyLoading] = useState(false);
   const [routeLoading, setRouteLoading] = useState(false);
@@ -264,7 +265,13 @@ export function WhatsAppInbox() {
 
   const extractedLineCount =
     draftOrderExtractionState.status === "idle" ? 0 : draftOrderExtractionState.draft.lineItems.length;
-  const showOrderTools = orderToolsVisible(extractedLineCount, orderToolsOpened);
+  // Opened from the work queue: one conversation, with its own way back. The list would only take its room.
+  const openedFromQueue = Boolean(deepLinkPacketId && selectedPacket?.id.toLowerCase() === deepLinkPacketId);
+  const aiReadLineCount =
+    productResolutionState.status === "ready"
+      ? productResolutionState.result.aiInterpretation?.conclusion?.order_lines.length ?? 0
+      : 0;
+  const showOrderTools = !isNarrow || orderToolsVisible(extractedLineCount, orderToolsOpened);
   useEffect(() => {
     setOrderToolsOpened(false);
   }, [selectedPacket?.id]);
@@ -287,13 +294,21 @@ export function WhatsAppInbox() {
   );
 
   const handleDraftOrderLineQuantitiesReset = useCallback(() => {
+    setAddedLines(null);
     setDraftOrderLineQuantities({});
   }, []);
 
+  // Lines typed by staff belong to one conversation. They are saved with the order draft, not before it.
+  const [addedLines, setAddedLines] = useState<{ packetId: string; lines: OperatorOrderLine[] } | null>(null);
+  const orderDraftWithAddedLines = useMemo(() => {
+    if (draftOrderExtractionState.status !== "ready") return null;
+    const lines = addedLines && addedLines.packetId === selectedPacket?.id ? addedLines.lines : [];
+    return withOperatorLines(draftOrderExtractionState.draft, lines);
+  }, [addedLines, draftOrderExtractionState, selectedPacket?.id]);
+
   const salesOrderDraftHook = useOperatorInboxSalesOrderDraft({
     packetId: selectedPacket?.id ?? null,
-    extracted:
-      draftOrderExtractionState.status === "ready" ? draftOrderExtractionState.draft : null,
+    extracted: orderDraftWithAddedLines,
     operatorLineQuantities: draftOrderLineQuantities,
     user,
     enabled: Boolean(selectedPacket?.id),
@@ -419,25 +434,6 @@ export function WhatsAppInbox() {
   useEffect(() => {
     replyTextRef.current = replyText;
   }, [replyText]);
-
-  /**
-   * Measures the composer's real rendered height (including governed-action
-   * and feedback banners, which grow/shrink it) so the message/context scroll
-   * area can reserve exactly that much space. A hard-coded padding value would
-   * go stale the moment a banner appears and let the sticky composer overlay
-   * the last visible message/context card on narrow viewports.
-   */
-  const hasSelectedPacket = Boolean(selectedPacket);
-  useEffect(() => {
-    const node = composerRef.current;
-    if (!node || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (entry) setComposerHeight(entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height);
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [hasSelectedPacket]);
 
   useEffect(() => {
     setIntentResult(null);
@@ -1337,9 +1333,14 @@ export function WhatsAppInbox() {
         so they never dominate the top of the operator screen, while staying
         one click away for supervisors/audit.
       */}
-      <details className="border-b border-amber-100 bg-amber-50/60 px-4 py-1.5 text-xs text-amber-900">
+      <details
+        className={cn(
+          "border-b border-amber-100 bg-amber-50/60 px-4 py-1.5 text-xs text-amber-900",
+          isNarrow && selectedPacket && "hidden",
+        )}
+      >
         <summary className="cursor-pointer font-medium outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-1">
-          Governance queues (WA‑1 / WA‑3 / WA‑4)
+          Orders and files waiting across the inbox
         </summary>
         <div className="mt-1.5 -mx-4 space-y-0">
           <Wa1PotentialOrderQueueStrip />
@@ -1362,7 +1363,7 @@ export function WhatsAppInbox() {
           conversation prioritizes the thread, with an explicit Back to inbox
           action below. Desktop/tablet keeps both zones visible side by side.
         */}
-        {!isNarrow || !selectedPacket ? (
+        {!openedFromQueue && (!isNarrow || !selectedPacket) ? (
         <div
           className={cn(
             "flex min-h-0 flex-col overflow-hidden border-gray-300 bg-white lg:border-r",
@@ -1856,20 +1857,19 @@ export function WhatsAppInbox() {
             id="operator-inbox-detail-region"
             className="flex min-h-0 min-w-0 flex-1 flex-col bg-white lg:min-h-0"
             role="region"
-            aria-label="Selected WhatsApp packet"
+            aria-label="Selected WhatsApp conversation"
             tabIndex={-1}
           >
             <div className="sticky top-0 z-20 shrink-0 max-h-[min(42dvh,22rem)] overflow-y-auto overscroll-y-contain border-b border-gray-200 bg-white/95 shadow-sm backdrop-blur-sm supports-[backdrop-filter]:backdrop-blur-sm lg:max-h-none">
-              <OperatorInboxGovernanceBar />
               <OperatorInboxRefreshingBanner isRefreshing={isRefreshing} refreshError={refreshError} />
-              <div className="border-t border-green-100 bg-green-50 p-4">
-                {isNarrow ? (
+              <div className="border-t border-green-100 bg-green-50 px-4 py-2 lg:p-4">
+                {isNarrow && !openedFromQueue ? (
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
                     data-operator-inbox-back-to-list
-                    className="mb-2 -ml-2 h-10 px-2 text-gray-800 lg:hidden"
+                    className="mb-1 -ml-2 h-10 px-2 text-gray-800 lg:hidden"
                     onClick={() => {
                       // Real list -> conversation back navigation: unmount the
                       // conversation and remount the (now full-height) list, do
@@ -1884,7 +1884,7 @@ export function WhatsAppInbox() {
                 ) : null}
                 {taskBanner ? (
                   <div
-                    className="mb-2 flex flex-wrap items-center gap-2 rounded-md border border-green-600 bg-green-600 px-3 py-1.5 text-sm font-semibold text-white"
+                    className="mb-2 flex flex-wrap items-center gap-x-2 rounded-md border border-green-600 bg-green-600 px-3 py-1 text-xs font-semibold text-white lg:text-sm"
                     role="status"
                     data-operator-inbox-task-banner
                   >
@@ -1895,8 +1895,7 @@ export function WhatsAppInbox() {
                 ) : null}
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <p className="text-xs font-medium uppercase tracking-wide text-green-900/80">Contact / sender</p>
-                    <h3 className="text-lg font-bold text-gray-900">{selectedPacket.customer_name}</h3>
+                    <h3 className="text-lg font-bold text-gray-900">{conversationTitle(selectedPacket)}</h3>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {selectedHeaderIntent ? (
@@ -1912,18 +1911,18 @@ export function WhatsAppInbox() {
                   title="Company or profile name comes from whatsapp_contacts only (no order join in this view)."
                 >
                   WhatsApp: {selectedPacket.phone_number}
-                  {selectedPacket.wa_contact_id ? (
-                    <span className="text-xs text-gray-500"> · WA id: {selectedPacket.wa_contact_id}</span>
-                  ) : null}
                 </p>
-                <p className="mt-2 text-sm font-medium text-gray-800" data-operator-inbox-plain-state>
+                <p className="mt-1 text-sm font-medium text-gray-800 lg:mt-2" data-operator-inbox-plain-state>
                   {packetPlainStatus(selectedThread).label}
                 </p>
-                <details className="mt-2 text-xs text-gray-600" data-operator-inbox-diagnostics>
+                <details className="mt-1 text-xs text-gray-600 lg:mt-2" data-operator-inbox-diagnostics>
                   <summary className="cursor-pointer font-medium text-gray-700 outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2">
-                    Diagnostics
+                    Technical details
                   </summary>
-                  <div className="mt-2">
+                  <div className="mt-2 space-y-1.5">
+                    {selectedPacket.wa_contact_id ? (
+                      <p className="text-gray-500">WA id: {selectedPacket.wa_contact_id}</p>
+                    ) : null}
                     <OperatorInboxPacketBadges
                       packetStatus={selectedPacket.status}
                       fragmentCount={selectedPacket.fragment_count}
@@ -1935,17 +1934,18 @@ export function WhatsAppInbox() {
             </div>
 
             <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-              <div className="flex min-h-0 min-w-0 flex-1 flex-col border-gray-200 lg:border-r">
+              {/* On a phone the open tools take the conversation's place, instead of sharing a strip below it. */}
+              <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col border-gray-200 lg:border-r", showOrderTools && insightsAsideExpanded && "max-lg:hidden")}>
                 <details
                   data-operator-inbox-edge-suggestions
                   className="shrink-0 border-b border-gray-200 bg-white px-4 py-2"
                   open={Boolean(intentResult || routeResult || suggestionsError)}
                 >
                   <summary className="cursor-pointer text-xs font-semibold text-gray-700 outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2">
-                    AI suggestions (on demand)
+                    Ask AI what this is about
                   </summary>
                   <p className="mb-2 mt-2 text-xs font-medium text-gray-500">
-                    Edge suggestions (on demand — not saved until governance allows persistence)
+                    These are suggestions only. Nothing is saved or sent.
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <button
@@ -1953,20 +1953,20 @@ export function WhatsAppInbox() {
                       onClick={() => void handleClassifyIntent()}
                       disabled={classifyLoading || routeLoading}
                       aria-busy={classifyLoading}
-                      aria-label={classifyLoading ? "Classifying intent, please wait" : "Classify intent with Edge suggestion"}
+                      aria-label={classifyLoading ? "Checking the message, please wait" : "Suggest what the message is about"}
                       className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-800 outline-none hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2"
                     >
-                      {classifyLoading ? "Classifying…" : "Classify Intent"}
+                      {classifyLoading ? "Checking…" : "Suggest topic"}
                     </button>
                     <button
                       type="button"
                       onClick={() => void handleSuggestRoute()}
                       disabled={classifyLoading || routeLoading}
                       aria-busy={routeLoading}
-                      aria-label={routeLoading ? "Suggesting route, please wait" : "Suggest routing with Edge function"}
+                      aria-label={routeLoading ? "Choosing a team, please wait" : "Suggest which team should handle this"}
                       className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-800 outline-none hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2"
                     >
-                      {routeLoading ? "Suggesting…" : "Suggest Route"}
+                      {routeLoading ? "Checking…" : "Suggest team"}
                     </button>
                   </div>
                   {suggestionsError ? (
@@ -1976,7 +1976,7 @@ export function WhatsAppInbox() {
                   ) : null}
                   {intentResult ? (
                     <div className="mt-3 rounded-md border border-gray-200 bg-gray-50 p-3 text-sm text-gray-800">
-                      <p className="font-semibold text-gray-900">Intent (Edge suggestion)</p>
+                      <p className="font-semibold text-gray-900">Suggested topic</p>
                       <p className="mt-1">
                         <span className="text-gray-500">Type:</span> {intentResult.intent_type}
                       </p>
@@ -1997,7 +1997,7 @@ export function WhatsAppInbox() {
                   ) : null}
                   {routeResult ? (
                     <div className="mt-3 rounded-md border border-gray-200 bg-gray-50 p-3 text-sm text-gray-800">
-                      <p className="font-semibold text-gray-900">Route (Edge suggestion)</p>
+                      <p className="font-semibold text-gray-900">Suggested team</p>
                       <p className="mt-1">
                         <span className="text-gray-500">Team:</span> {routeResult.assigned_to_team}
                       </p>
@@ -2021,7 +2021,6 @@ export function WhatsAppInbox() {
 
                 <div
                   className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-y-contain scroll-pt-2 scroll-pb-3 p-4"
-                  style={isNarrow && composerHeight > 0 ? { paddingBottom: composerHeight + 16 } : undefined}
                 >
                   {selectedThread.length > 0 ? (
                     groupMessagesByDayWithGapMarkers(selectedThread).map((group) => (
@@ -2135,19 +2134,18 @@ export function WhatsAppInbox() {
                     ))
                   ) : (
                     <p className="text-center text-gray-500" role="status">
-                      No messages in this packet
+                      No messages in this conversation
                     </p>
                   )}
                 </div>
 
                 <div
-                  ref={composerRef}
                   data-operator-inbox-reply-composer
-                  className="sticky bottom-0 z-10 shrink-0 border-t border-gray-200 bg-gray-50 p-4"
+                  className="sticky bottom-0 z-10 shrink-0 border-t border-gray-200 bg-gray-50 p-3 lg:p-4"
                 >
                   {governedContextError ? (
                     <div className="mb-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-950" role="alert">
-                      Governed reply disabled: {governedContextError}
+                      Replies are off because this conversation did not load fully. Refresh and try again. ({governedContextError})
                     </div>
                   ) : null}
                   <OperatorInboxReplyPolicyNotice
@@ -2166,15 +2164,12 @@ export function WhatsAppInbox() {
                   ) : null}
                   {selectedPotentialOrder ? (
                     <div className="mb-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
-                      <p className="font-semibold">Governed action: {selectedPotentialOrder.next_action.replace(/_/g, " ")}</p>
+                      <p className="font-semibold">Next step: {potentialOrderNextStep(selectedPotentialOrder.next_action)}</p>
                       <p>
-                        {selectedPotentialOrder.state.replace(/_/g, " ")} · {selectedPotentialOrder.queue}
-                        {selectedPotentialOrder.owner_id ? " · assigned" : " · explicitly unassigned"}
-                      </p>
-                      <p className="mt-1">
-                        Next action due: {selectedPotentialOrder.next_action_due_at
-                          ? new Date(selectedPotentialOrder.next_action_due_at).toLocaleString()
-                          : "not scheduled"}
+                        {selectedPotentialOrder.owner_id ? "Assigned" : "Nobody is assigned"}
+                        {selectedPotentialOrder.next_action_due_at
+                          ? ` · due ${shortDateTime(selectedPotentialOrder.next_action_due_at)}`
+                          : " · no due time"}
                       </p>
                     </div>
                   ) : null}
@@ -2190,15 +2185,15 @@ export function WhatsAppInbox() {
                         }
                       }}
                       placeholder={governedContextError
-                        ? "Reply disabled until governed context is available"
+                        ? "Replies are off until the conversation loads"
                         : replyBlock
                           ? "Replies are off for this customer right now"
                         : whatsappAuthority.has("wa.reply.send")
-                          ? "Type governed clarification…"
-                          : "Reply requires wa.reply.send permission"}
+                          ? "Type a reply…"
+                          : "You do not have permission to reply"}
                       disabled={replySending || Boolean(replyBlock) || Boolean(governedContextError) || !whatsappAuthority.has("wa.reply.send")}
                       aria-label="Operator reply message draft"
-                      className="flex-1 rounded-full border border-gray-300 bg-white px-4 py-2 focus:border-green-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2 disabled:bg-gray-100"
+                      className="min-w-0 flex-1 rounded-full border border-gray-300 bg-white px-4 py-2 focus:border-green-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2 disabled:bg-gray-100"
                     />
                     <button
                       type="button"
@@ -2237,7 +2232,7 @@ export function WhatsAppInbox() {
                       setOrderToolsOpened(true);
                     }}
                   >
-                    Open order tools (no order lines found in this conversation)
+                    Customer, tasks and order
                   </Button>
                 </div>
               ) : !insightsAsideExpanded ? (
@@ -2252,28 +2247,28 @@ export function WhatsAppInbox() {
                       setInsightsAsideExpanded(true);
                     }}
                   >
-                    Show Order Intelligence
+                    Customer, tasks and order
                   </Button>
                 </div>
               ) : (
                 <aside
                   data-operator-inbox-local-insights
                   tabIndex={-1}
-                  className="max-h-[45vh] w-full shrink-0 overflow-y-auto overscroll-y-contain border-t border-gray-200 bg-slate-50/60 p-4 outline-none lg:sticky lg:top-0 lg:z-10 lg:max-h-[min(100dvh,100%)] lg:w-80 lg:self-start lg:overflow-y-auto lg:overscroll-y-contain lg:border-l lg:border-t-0"
+                  className="min-h-0 w-full flex-1 overflow-y-auto overscroll-y-contain border-t border-gray-200 bg-slate-50/60 p-4 outline-none lg:sticky lg:top-0 lg:z-10 lg:max-h-[min(100dvh,100%)] lg:w-[26rem] lg:flex-none lg:self-start lg:overflow-y-auto lg:overscroll-y-contain lg:border-l lg:border-t-0"
                 >
                   <div className="mb-3 flex items-center justify-between gap-2">
-                    <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600">Order Intelligence</h3>
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600">Customer, tasks and order</h3>
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="h-8 shrink-0 px-2 text-[10px] text-slate-600"
+                      className="h-9 shrink-0 px-2 text-xs text-slate-700"
                       onClick={() => {
                         setInsightsAsideExpanded(false);
                         setInsightsAsideUserCollapsed(true);
                       }}
                     >
-                      Hide
+                      {isNarrow ? "Back to chat" : "Hide"}
                     </Button>
                   </div>
                   <div className="space-y-4">
@@ -2284,8 +2279,24 @@ export function WhatsAppInbox() {
                       disclosed below via <details> so they never block reading
                       or replying.
                     */}
+                    <OperatorInboxMessageWork state={productResolutionState} requestKey={productResolutionRequestKey} />
                     <OperatorInboxDraftOrderPanel
-                      state={draftOrderExtractionState}
+                      aiLineCount={aiReadLineCount}
+                      state={
+                        salesOrderDraftHook.extracted
+                          ? { status: "ready", requestKey: salesOrderDraftHook.extracted.extractionRequestKey, draft: salesOrderDraftHook.extracted }
+                          : draftOrderExtractionState
+                      }
+                      onAddLine={
+                        salesOrderDraftHook.canAddLines && whatsappAuthority.has("wa.draft.manage")
+                          ? (line) => {
+                              setAddedLines((current) => ({
+                                packetId: selectedPacket.id,
+                                lines: [...(current?.packetId === selectedPacket.id ? current.lines : []), line],
+                              }));
+                            }
+                          : undefined
+                      }
                       requestKey={draftOrderExtractionRequestKey}
                       packetId={selectedPacket.id}
                       lineQuantities={draftOrderLineQuantities}
@@ -2298,9 +2309,7 @@ export function WhatsAppInbox() {
                     />
                     <OperatorInboxSalesOrderDraftSection
                       extracted={
-                        draftOrderExtractionState.status === "ready"
-                          ? draftOrderExtractionState.draft
-                          : null
+                        salesOrderDraftHook.extracted
                       }
                       draftHook={salesOrderDraftHook}
                       extractionReady={draftOrderExtractionState.status === "ready"}
@@ -2313,7 +2322,7 @@ export function WhatsAppInbox() {
                       className="rounded-lg border border-gray-200 bg-white/70 p-3"
                     >
                       <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wide text-gray-600 outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2">
-                        Confidence &amp; provenance details
+                        How the customer and products were matched
                       </summary>
                       <div className="mt-3 space-y-3">
                         <OperatorInboxSenderIdentityPanel state={senderIdentityState} />
@@ -2334,7 +2343,7 @@ export function WhatsAppInbox() {
 
                     <details className="rounded-lg border border-gray-200 bg-white/70 p-3">
                       <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wide text-gray-600 outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2">
-                        Observability, audit &amp; diagnostics
+                        Technical history
                       </summary>
                       <div className="mt-3 space-y-4">
                         <OperatorInboxOperationalContextPanel packet={selectedPacket} events={selectedOperationalEvents} />
@@ -2364,15 +2373,15 @@ export function WhatsAppInbox() {
                         id="operator-inbox-local-note-heading"
                         className="text-xs font-semibold uppercase tracking-wide text-amber-950"
                       >
-                        Local packet note
+                        Private note
                       </h4>
                       <p className="mt-1 text-[11px] font-medium leading-snug text-amber-950">
-                        Local note only — not sent or saved to server.
+                        Kept on this device only. Nobody else sees it.
                       </p>
                       <Textarea
                         value={packetNotes[selectedPacket.id]?.text ?? ""}
                         onChange={(e) => handlePacketNoteChange(selectedPacket.id, e.target.value)}
-                        placeholder="Private reminder for this packet…"
+                        placeholder="Reminder for yourself…"
                         className="mt-2 min-h-[72px] text-xs"
                         aria-label={`Local private note for packet ${selectedPacket.id}`}
                       />
@@ -2385,7 +2394,7 @@ export function WhatsAppInbox() {
                         disabled={!(packetNotes[selectedPacket.id]?.text ?? "").trim()}
                         aria-label="Clear local note for this packet"
                       >
-                        Clear local note
+                        Clear note
                       </Button>
                     </section>
                   </div>

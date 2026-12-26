@@ -13,7 +13,7 @@ const REPO_ROOT = join(import.meta.dirname, "../../../..");
 describe("operator inbox narrow list -> conversation flow", () => {
   it("the packet list panel does not render once a packet is selected on narrow layouts", () => {
     const inbox = readRepoSource(REPO_ROOT, WHATSAPP_INBOX_INVOKE_SCAN_FILE);
-    expect(inbox).toContain("{!isNarrow || !selectedPacket ? (");
+    expect(inbox).toContain("(!isNarrow || !selectedPacket) ? (");
   });
 
   it("the conversation/detail panel only renders when a packet is selected, or on wide layouts as an empty state", () => {

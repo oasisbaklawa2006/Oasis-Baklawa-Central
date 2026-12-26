@@ -68,6 +68,8 @@ export interface SalesOrderDraftRow {
   review_notes: string | null;
   rejection_reason: string | null;
   promoted_order_id: string | null;
+  /** The WhatsApp order this draft belongs to. Older drafts have none. */
+  potential_order_id?: string | null;
   created_by: string | null;
   updated_by: string | null;
   created_at: string;

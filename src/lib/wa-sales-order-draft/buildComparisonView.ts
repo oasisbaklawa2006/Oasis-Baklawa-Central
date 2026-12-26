@@ -39,8 +39,8 @@ export function buildSalesOrderDraftComparisonView(
   });
 
   const clientName = draft.company_name ?? "Unknown client";
-  const aiSummary = `${clientName} · ${aiLines.length} line(s) · readiness ${draft.readiness_overall_score}%`;
-  const operatorSummary = `${clientName} · ${lines.length} line(s) · operator-adjusted quantities`;
+  const aiSummary = `${clientName} · ${aiLines.length} ${aiLines.length === 1 ? "product" : "products"}`;
+  const operatorSummary = `${clientName} · ${lines.length} ${lines.length === 1 ? "product" : "products"}`;
 
   return {
     originalWhatsAppExcerpt: excerpt(draft.original_whatsapp_text),

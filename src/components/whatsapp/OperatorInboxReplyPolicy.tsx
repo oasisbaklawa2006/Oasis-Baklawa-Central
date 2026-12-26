@@ -1,3 +1,4 @@
+import { shortDateTime } from "./operatorInboxUtils";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -88,7 +89,7 @@ export function OperatorInboxReplyPolicyNotice({
           {block
             ? replyBlockText(block)
             : policy.windowExpiresAt
-              ? `You can reply until ${new Date(policy.windowExpiresAt).toLocaleString()}.`
+              ? `You can reply until ${shortDateTime(policy.windowExpiresAt)}.`
               : "You can reply."}
         </p>
         {canChange && !open ? (

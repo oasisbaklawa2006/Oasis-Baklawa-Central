@@ -1,6 +1,5 @@
 import { memo, useCallback, useEffect, useId, useState } from "react";
-import { FileText, Loader2, Pencil, ShieldCheck, XCircle } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { FileText, Loader2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -14,16 +13,19 @@ import type { ExtractedDraftOrder } from "@/lib/wa-governance/draftOrderExtracti
 import {
   clearDraftOrderLocalEdits,
   getDraftOrderLocalEdits,
-  setDraftOrderLocalDecision,
 } from "./operatorInboxDraftOrderLocalState";
+import type { OperatorOrderLine } from "@/lib/wa-governance/operatorOrderLines";
+import { OperatorInboxAddOrderLine } from "./OperatorInboxAddOrderLine";
 import type { OperatorInboxDraftOrderExtractionState } from "./useOperatorInboxDraftOrderExtraction";
 
 const LOCAL_WORKFLOW_HINT =
-  "Local workflow only — Approve/Reject/Edit does not create Sales Orders, deduct inventory, or post finance entries.";
+  "Built from the words in the message. It does not create Sales Orders. Check every line, then save it below.";
 
 export const OperatorInboxDraftOrderPanel = memo(function OperatorInboxDraftOrderPanel({
   state,
   requestKey = null,
+  aiLineCount = 0,
+  onAddLine,
   packetId,
   lineQuantities,
   onLineQuantityChange,
@@ -32,6 +34,10 @@ export const OperatorInboxDraftOrderPanel = memo(function OperatorInboxDraftOrde
 }: {
   state: OperatorInboxDraftOrderExtractionState;
   requestKey?: string | null;
+  /** Products the AI found in the same message. More than the lines here means something is missing. */
+  aiLineCount?: number;
+  /** Present while the order draft is not saved yet and the viewer may save one. */
+  onAddLine?: (line: OperatorOrderLine) => void;
   packetId: string;
   lineQuantities: Record<number, number>;
   onLineQuantityChange: (lineIndex: number, quantity: number) => void;
@@ -75,10 +81,10 @@ export const OperatorInboxDraftOrderPanel = memo(function OperatorInboxDraftOrde
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <h4 id={headingId} className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-teal-950">
           <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden />
-          Draft order extraction
+          Order as read
         </h4>
         <span className="text-[11px] font-normal normal-case text-teal-800/80">
-          · read-only · not persisted to orders
+          · read-only · not persisted
         </span>
       </div>
 
@@ -87,13 +93,20 @@ export const OperatorInboxDraftOrderPanel = memo(function OperatorInboxDraftOrde
       {state.status === "loading" ? (
         <div className="mt-3 flex items-center gap-2 text-sm text-teal-900">
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-          Waiting for WA-04A / WA-05A / WA-06A resolution…
+          Reading the message…
         </div>
       ) : null}
 
       {state.status === "error" ? (
         <p className="mt-2 text-sm text-amber-900" role="alert">
-          Upstream resolution error: {state.message}
+          Could not read everything: {state.message}
+        </p>
+      ) : null}
+
+      {state.status === "ready" && aiLineCount > draft.lineItems.length ? (
+        <p className="mt-2 rounded border border-red-200 bg-red-50 px-2 py-1.5 text-xs font-medium text-red-900" role="alert">
+          The AI found {aiLineCount} products in this message but only {draft.lineItems.length} is on this order.
+          {onAddLine ? " Add the missing ones below before you save." : " Reject this draft and save a new one with every product."}
         </p>
       ) : null}
 
@@ -112,6 +125,8 @@ export const OperatorInboxDraftOrderPanel = memo(function OperatorInboxDraftOrde
         />
       )}
 
+      {state.status !== "loading" && onAddLine ? <OperatorInboxAddOrderLine onAdd={onAddLine} /> : null}
+
       {state.status !== "loading" ? (
       <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-teal-200/80 pt-3">
         <Button
@@ -124,33 +139,7 @@ export const OperatorInboxDraftOrderPanel = memo(function OperatorInboxDraftOrde
           aria-pressed={editMode}
         >
           <Pencil className="mr-1 h-3 w-3" aria-hidden />
-          {editMode ? "Done editing" : "Edit (local)"}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant={localEdits.decision === "approved" ? "default" : "outline"}
-          className="h-8 text-xs border-emerald-300 text-emerald-900 hover:bg-emerald-50"
-          onClick={() => {
-            setDraftOrderLocalDecision(packetId, "approved");
-            refreshLocal();
-          }}
-        >
-          <ShieldCheck className="mr-1 h-3 w-3" aria-hidden />
-          Approve (local)
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant={localEdits.decision === "rejected" ? "destructive" : "outline"}
-          className="h-8 text-xs"
-          onClick={() => {
-            setDraftOrderLocalDecision(packetId, "rejected");
-            refreshLocal();
-          }}
-        >
-          <XCircle className="mr-1 h-3 w-3" aria-hidden />
-          Reject (local)
+          {editMode ? "Done editing" : "Change quantities"}
         </Button>
         <Button
           type="button"
@@ -164,13 +153,8 @@ export const OperatorInboxDraftOrderPanel = memo(function OperatorInboxDraftOrde
             refreshLocal();
           }}
         >
-          Reset local
+          Undo changes
         </Button>
-        {localEdits.decision !== "pending" ? (
-          <Badge variant="outline" className="font-normal capitalize">
-            Local decision: {localEdits.decision}
-          </Badge>
-        ) : null}
         {quantityEditsLocked ? (
           <p className="w-full text-[11px] text-teal-900/80">
             Quantity edits are locked while the sales order draft is under review or approved.
@@ -213,41 +197,13 @@ function DraftOrderBody({
 
       <div className="grid gap-2 sm:grid-cols-2">
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-teal-800/80">Client (WA-04A)</p>
+          <p className="text-xs font-medium uppercase tracking-wide text-teal-800/80">Customer</p>
           <p>{summary.clientLabel}</p>
           {draft.client.ownerName ? (
             <p className="text-xs text-teal-800/70">Owner: {draft.client.ownerName}</p>
           ) : null}
         </div>
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-teal-800/80">Governance slots</p>
-          <p className="text-xs">
-            Creator: {draft.governance.orderCreatorName ?? "—"} · Handler:{" "}
-            {draft.governance.orderHandlerName ?? "—"}
-          </p>
-        </div>
       </div>
-
-      {draft.readiness.dimensions.length > 0 ? (
-        <div>
-          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-teal-800/80">
-            Order readiness scoring
-          </p>
-          <ul className="space-y-1.5">
-            {draft.readiness.dimensions.map((dimension) => (
-              <li key={dimension.dimension} className="rounded border border-teal-100 bg-white/70 px-2 py-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-medium">{draftOrderDimensionLabel(dimension.dimension)}</span>
-                  <span className="text-xs text-teal-800/80">
-                    {dimension.score}% · {draftOrderReadinessBandLabel(dimension.score)} · {dimension.status}
-                  </span>
-                </div>
-                <p className="mt-0.5 text-[11px] text-teal-900/80">{dimension.explanation}</p>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
 
       {draft.lineItems.length > 0 ? (
         <div>
@@ -288,14 +244,14 @@ function DraftOrderBody({
                         <span>{line.normalizedUnit ?? line.rawUnit ?? "unit"}</span>
                       </label>
                     ) : quantityPending ? (
-                      <span className="text-amber-800">Qty pending clarification (not confirmed)</span>
+                      <span className="text-amber-800">Quantity not clear</span>
                     ) : (
                       <span>
                         Qty {displayQty} {line.normalizedUnit ?? line.rawUnit ?? "unit"}
                       </span>
                     )}
                     <span className="text-teal-800/70">
-                      conf {line.productConfidence ?? "—"}% / {line.quantityConfidence}%
+                      {line.productConfidence ?? "—"}% sure of the product, {line.quantityConfidence}% of the quantity
                     </span>
                   </div>
                   {line.originalTextSpan ? (
@@ -312,20 +268,43 @@ function DraftOrderBody({
           </ul>
         </div>
       ) : (
-        <p className="text-xs text-teal-900/80">No product lines extracted yet.</p>
+        <p className="text-xs text-teal-900/80">No products read from this message.</p>
       )}
 
       <div>
-        <p className="mb-1 text-xs font-medium uppercase tracking-wide text-teal-800/80">Original text (excerpt)</p>
+        <p className="mb-1 text-xs font-medium uppercase tracking-wide text-teal-800/80">Message</p>
         <p className="max-h-24 overflow-y-auto rounded border border-teal-100 bg-white/60 p-2 text-[11px] whitespace-pre-wrap">
           {draft.sourceText.slice(0, 600) || "(empty)"}
           {draft.sourceText.length > 600 ? "…" : ""}
         </p>
       </div>
 
+      <details className="text-xs">
+        <summary className="cursor-pointer font-medium text-teal-900">How this was worked out</summary>
+        <div className="mt-2 space-y-3">
+      {draft.readiness.dimensions.length > 0 ? (
+        <div>
+          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-teal-800/80">
+            What is complete
+          </p>
+          <ul className="space-y-1.5">
+            {draft.readiness.dimensions.map((dimension) => (
+              <li key={dimension.dimension} className="rounded border border-teal-100 bg-white/70 px-2 py-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-medium">{draftOrderDimensionLabel(dimension.dimension)}</span>
+                  <span className="text-xs text-teal-800/80">
+                    {dimension.score}% · {draftOrderReadinessBandLabel(dimension.score)} · {dimension.status}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[11px] text-teal-900/80">{dimension.explanation}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {draft.conversionSummary.length > 0 ? (
         <div>
-          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-teal-800/80">Conversion explanation</p>
+          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-teal-800/80">Units</p>
           <ul className="list-inside list-disc space-y-0.5 text-[11px] text-teal-900/85">
             {draft.conversionSummary.map((line) => (
               <li key={line}>{line}</li>
@@ -336,7 +315,7 @@ function DraftOrderBody({
 
       {draft.governance.preservationNotes.length > 0 ? (
         <div>
-          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-teal-800/80">Governance preservation</p>
+          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-teal-800/80">Notes</p>
           <ul className="list-inside list-disc space-y-0.5 text-[11px] text-teal-900/85">
             {draft.governance.preservationNotes.map((note) => (
               <li key={note}>{note}</li>
@@ -344,6 +323,8 @@ function DraftOrderBody({
           </ul>
         </div>
       ) : null}
+        </div>
+      </details>
     </div>
   );
 }

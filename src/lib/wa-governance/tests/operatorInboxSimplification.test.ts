@@ -26,7 +26,7 @@ describe("operator inbox simplification keeps every capability reachable", () =>
 
   it("suggestion metadata stays available behind a Technical details disclosure", () => {
     const src = inbox();
-    expect(src.match(/Technical details/g)?.length).toBe(2);
+    expect(src.match(/Technical details/g)?.length).toBe(3);
     expect(src).toContain("JSON.stringify(intentResult.metadata ?? {})");
     expect(src).toContain("JSON.stringify(routeResult.metadata ?? {})");
   });
@@ -48,7 +48,7 @@ describe("operator inbox simplification keeps every capability reachable", () =>
   it("governed reply gating is untouched", () => {
     const src = inbox();
     expect(src).toContain('whatsappAuthority.has("wa.reply.send")');
-    expect(src).toContain("Governed reply disabled: {governedContextError}");
+    expect(src).toContain("Replies are off because this conversation did not load fully. Refresh and try again. ({governedContextError})");
     expect(src).toContain("void handleSendReply()");
   });
 });
