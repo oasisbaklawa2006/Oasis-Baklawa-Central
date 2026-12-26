@@ -840,7 +840,7 @@ const AdminFinance = () => {
 
   useEffect(() => {
     void supabase.auth.mfa.getAuthenticatorAssuranceLevel()
-      .then(({ data }) => setAuthenticatorReady(data?.currentLevel === "aal2"));
+      .then(({ data }) => { setAuthenticatorReady(data?.currentLevel === "aal2"); });
   }, []);
   const invoicingQueue = valuedOrders.filter((o) => o.status === "packed_ready" || o.status === "awaiting_final_payment");
   const tallyEligibleOrders = useMemo(
@@ -1023,7 +1023,7 @@ const AdminFinance = () => {
                       actorId={user?.id ?? ""}
                       stage={financeStages[order.id]}
                       onChanged={() => void fetchOrders()}
-                      onRecordAdvance={() => setFinancialEntry({
+                      onRecordAdvance={() => { setFinancialEntry({
                         orderId: order.id,
                         orderLabel: formatSalesOrderLabel(order),
                         companyName: order.company?.business_name || "Unknown",
@@ -1032,7 +1032,7 @@ const AdminFinance = () => {
                         paymentMode: "",
                         utrReference: "",
                         receiptUrl: order.payment_receipt_url || null,
-                      })}
+                      }); }}
                     />
                     <div className="mt-2 flex gap-2 flex-wrap">
                       <button

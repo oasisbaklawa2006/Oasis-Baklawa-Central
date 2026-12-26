@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Loader2, RefreshCw, ShieldAlert } from "lucide-react";
+import { useTextByKey } from "@/hooks/useTextByKey";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -84,16 +85,16 @@ export function OperatorInboxCommercialLayers({
   const [proposalRequested, setProposalRequested] = useState("");
   const [proposalValue, setProposalValue] = useState("");
   const [proposalReason, setProposalReason] = useState("");
-  const [decisionReason, setDecisionReason] = useState<Record<string,string>>({});
-  const [decisionAuthority, setDecisionAuthority] = useState<Record<string,string>>({});
-  const [decisionMessageId, setDecisionMessageId] = useState<Record<string,string>>({});
+  const decisionReason = useTextByKey();
+  const decisionAuthority = useTextByKey();
+  const decisionMessageId = useTextByKey();
 
   const [handoffTeam, setHandoffTeam] = useState("OPERATIONS");
   const [handoffReason, setHandoffReason] = useState("");
   const [handoffOpenWork, setHandoffOpenWork] = useState("");
 
-  const [reviewEvidenceReference, setReviewEvidenceReference] = useState<Record<string,string>>({});
-  const [reviewDecisionBasis, setReviewDecisionBasis] = useState<Record<string,string>>({});
+  const reviewEvidenceReference = useTextByKey();
+  const reviewDecisionBasis = useTextByKey();
 
   const load = async () => {
     if (!caseId) return;
@@ -323,10 +324,10 @@ export function OperatorInboxCommercialLayers({
               )}
 
               <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                <Input value={originalLabel} onChange={(event) => editOriginalField(setOriginalLabel)(event.target.value)} placeholder="Name" />
+                <Input value={originalLabel} onChange={(event) => { editOriginalField(setOriginalLabel)(event.target.value); }} placeholder="Name" />
                 <Input value={originalPhone} onChange={(event) => editOriginalField(setOriginalPhone)(event.target.value)} placeholder="Phone (optional)" />
               </div>
-              <Input className="mt-2" value={originalEvidence} onChange={(event) => setOriginalEvidence(event.target.value)} placeholder="How you know: called back, forwarded from…" />
+              <Input className="mt-2" value={originalEvidence} onChange={(event) => { setOriginalEvidence(event.target.value); }} placeholder="How you know: called back, forwarded from…" />
 
               <Button type="button" size="sm" className="mt-2" disabled={!mayTriage || busy !== null || !originalMethod || !originalLabel.trim() || !originalEvidence.trim() || (originalPartyType !== "UNKNOWN" && !originalPartyId.trim())}
                 onClick={() => void run("original-communicator", () => confirmWhatsAppOriginalCommunicator(supabase, {
@@ -350,10 +351,10 @@ export function OperatorInboxCommercialLayers({
               <option value="">The whole order</option>
               {(layers?.interpretations ?? []).map((item) => <option key={text(item,"id")} value={text(item,"id")}>{[numberText(item,"quantity"), text(item,"unit")].filter(Boolean).join(" ") || "A line with no quantity"}</option>)}
             </select>
-            <Textarea value={proposalRequested} onChange={(event) => setProposalRequested(event.target.value)} placeholder="They asked for, e.g. 3 kg" />
-            <Textarea value={proposalValue} onChange={(event) => setProposalValue(event.target.value)} placeholder="We suggest, e.g. 5 kg" />
+            <Textarea value={proposalRequested} onChange={(event) => { setProposalRequested(event.target.value); }} placeholder="They asked for, e.g. 3 kg" />
+            <Textarea value={proposalValue} onChange={(event) => { setProposalValue(event.target.value); }} placeholder="We suggest, e.g. 5 kg" />
           </div>
-          <Input className="mt-2" value={proposalReason} onChange={(event) => setProposalReason(event.target.value)} placeholder="Why do we suggest this?" />
+          <Input className="mt-2" value={proposalReason} onChange={(event) => { setProposalReason(event.target.value); }} placeholder="Why do we suggest this?" />
           <Button type="button" size="sm" className="mt-2" disabled={!mayDraft || busy !== null || !proposalReason.trim() || !proposalRequested.trim() || !proposalValue.trim()}
             onClick={() => void run("proposal-create", () => proposeWhatsAppCaseChange(supabase, {
               caseId, interpretationId: proposalInterpretationId || null, changeType: proposalType,
@@ -368,19 +369,19 @@ export function OperatorInboxCommercialLayers({
               <div key={changeId} className="mt-3 rounded border border-amber-200 bg-amber-50 p-2">
                 <p className="font-semibold text-amber-950">{human(text(item,"change_type"))} · needs approval</p>
                 <p className="mt-1 text-amber-900">{text(item,"reason")}</p>
-                <Input className="mt-2" value={decisionReason[changeId] ?? ""} onChange={(event) => setDecisionReason((current) => ({...current,[changeId]:event.target.value}))} placeholder="Why?" />
-                <Input className="mt-2" value={decisionAuthority[changeId] ?? ""} onChange={(event) => setDecisionAuthority((current) => ({...current,[changeId]:event.target.value}))} placeholder="Who allowed this? (only if the customer did not confirm)" />
-                <select className="mt-2 h-9 w-full rounded border border-input bg-background px-2" value={decisionMessageId[changeId] ?? ""} onChange={(event) => setDecisionMessageId((current) => ({...current,[changeId]:event.target.value}))}>
+                <Input className="mt-2" value={decisionReason.get(changeId)} onChange={(event) => { decisionReason.set(changeId, event.target.value); }} placeholder="Why?" />
+                <Input className="mt-2" value={decisionAuthority.get(changeId)} onChange={(event) => { decisionAuthority.set(changeId, event.target.value); }} placeholder="Who allowed this? (only if the customer did not confirm)" />
+                <select className="mt-2 h-9 w-full rounded border border-input bg-background px-2" value={decisionMessageId.get(changeId)} onChange={(event) => { decisionMessageId.set(changeId, event.target.value); }}>
                   <option value="">Message where the customer agreed</option>
                   {eligibleMessages.map((message) => <option key={message.id} value={message.id}>{message.packet_sequence ?? "?"}. {(message.content ?? `[${message.message_type ?? "media"}]`).slice(0,90)}</option>)}
                 </select>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <Button type="button" size="sm" variant="outline" disabled={!mayDraft || busy !== null || !(decisionReason[changeId] ?? "").trim() || !(decisionAuthority[changeId] ?? "").trim()}
-                    onClick={() => void run(`proposal-operator-${changeId}`, () => decideWhatsAppCaseProposedChange(supabase, { changeId, decision:"OPERATOR_APPROVED", authorityReference:decisionAuthority[changeId], reason:decisionReason[changeId], idempotencyKey:newWhatsAppCaseCommercialActionKey("proposal-operator",caseId) }), "Approved.")}>Approve without the customer</Button>
-                  <Button type="button" size="sm" disabled={!mayDraft || busy !== null || !(decisionReason[changeId] ?? "").trim() || !(decisionMessageId[changeId] ?? "")}
-                    onClick={() => void run(`proposal-customer-${changeId}`, () => decideWhatsAppCaseProposedChange(supabase, { changeId, decision:"CUSTOMER_APPROVED", sourceMessageId:decisionMessageId[changeId], reason:decisionReason[changeId], idempotencyKey:newWhatsAppCaseCommercialActionKey("proposal-customer",caseId) }), "Customer agreed. Saved.")}>Customer confirmed</Button>
-                  <Button type="button" size="sm" variant="destructive" disabled={!mayDraft || busy !== null || !(decisionReason[changeId] ?? "").trim()}
-                    onClick={() => void run(`proposal-reject-${changeId}`, () => decideWhatsAppCaseProposedChange(supabase, { changeId, decision:"REJECTED", reason:decisionReason[changeId], idempotencyKey:newWhatsAppCaseCommercialActionKey("proposal-reject",caseId) }), "Rejected.")}>Reject</Button>
+                  <Button type="button" size="sm" variant="outline" disabled={!mayDraft || busy !== null || !decisionReason.get(changeId).trim() || !decisionAuthority.get(changeId).trim()}
+                    onClick={() => void run(`proposal-operator-${changeId}`, () => decideWhatsAppCaseProposedChange(supabase, { changeId, decision:"OPERATOR_APPROVED", authorityReference:decisionAuthority.get(changeId), reason:decisionReason.get(changeId), idempotencyKey:newWhatsAppCaseCommercialActionKey("proposal-operator",caseId) }), "Approved.")}>Approve without the customer</Button>
+                  <Button type="button" size="sm" disabled={!mayDraft || busy !== null || !decisionReason.get(changeId).trim() || !decisionMessageId.get(changeId)}
+                    onClick={() => void run(`proposal-customer-${changeId}`, () => decideWhatsAppCaseProposedChange(supabase, { changeId, decision:"CUSTOMER_APPROVED", sourceMessageId:decisionMessageId.get(changeId), reason:decisionReason.get(changeId), idempotencyKey:newWhatsAppCaseCommercialActionKey("proposal-customer",caseId) }), "Customer agreed. Saved.")}>Customer confirmed</Button>
+                  <Button type="button" size="sm" variant="destructive" disabled={!mayDraft || busy !== null || !decisionReason.get(changeId).trim()}
+                    onClick={() => void run(`proposal-reject-${changeId}`, () => decideWhatsAppCaseProposedChange(supabase, { changeId, decision:"REJECTED", reason:decisionReason.get(changeId), idempotencyKey:newWhatsAppCaseCommercialActionKey("proposal-reject",caseId) }), "Rejected.")}>Reject</Button>
                 </div>
               </div>
             );
@@ -397,10 +398,10 @@ export function OperatorInboxCommercialLayers({
               return (
                 <div key={decisionId} className="mb-3 rounded border border-amber-200 bg-white p-2">
                   <p className="whitespace-pre-wrap text-slate-700">{text(item,"message_body")}</p>
-                  <Input className="mt-2" value={reviewEvidenceReference[decisionId] ?? ""} onChange={(event) => setReviewEvidenceReference((current) => ({...current,[decisionId]:event.target.value}))} placeholder="What did you check? Price list, finance, stock, dispatch plan" />
-                  <Textarea className="mt-2" value={reviewDecisionBasis[decisionId] ?? ""} onChange={(event) => setReviewDecisionBasis((current) => ({...current,[decisionId]:event.target.value}))} placeholder="Why is this reply correct?" />
-                  <Button type="button" size="sm" className="mt-2" disabled={!mayReply || busy !== null || !(reviewEvidenceReference[decisionId] ?? "").trim() || !(reviewDecisionBasis[decisionId] ?? "").trim()}
-                    onClick={() => void run(`reviewed-reply-${decisionId}`, () => releaseReviewedWhatsAppCaseReply(supabase, { outboundDecisionId:decisionId, evidenceReference:reviewEvidenceReference[decisionId], decisionBasis:reviewDecisionBasis[decisionId], idempotencyKey:newWhatsAppCaseCommercialActionKey("reviewed-reply",caseId) }), "Reply is on its way.")}>Send reply</Button>
+                  <Input className="mt-2" value={reviewEvidenceReference.get(decisionId)} onChange={(event) => { reviewEvidenceReference.set(decisionId, event.target.value); }} placeholder="What did you check? Price list, finance, stock, dispatch plan" />
+                  <Textarea className="mt-2" value={reviewDecisionBasis.get(decisionId)} onChange={(event) => { reviewDecisionBasis.set(decisionId, event.target.value); }} placeholder="Why is this reply correct?" />
+                  <Button type="button" size="sm" className="mt-2" disabled={!mayReply || busy !== null || !reviewEvidenceReference.get(decisionId).trim() || !reviewDecisionBasis.get(decisionId).trim()}
+                    onClick={() => void run(`reviewed-reply-${decisionId}`, () => releaseReviewedWhatsAppCaseReply(supabase, { outboundDecisionId:decisionId, evidenceReference:reviewEvidenceReference.get(decisionId), decisionBasis:reviewDecisionBasis.get(decisionId), idempotencyKey:newWhatsAppCaseCommercialActionKey("reviewed-reply",caseId) }), "Reply is on its way.")}>Send reply</Button>
                   {!mayDisclose ? <p className="mt-1 text-[11px] text-amber-800">Prices and balances also need a manager signed in with the authenticator code.</p> : null}
                 </div>
               );
@@ -416,8 +417,8 @@ export function OperatorInboxCommercialLayers({
           <select className="h-9 w-full rounded border border-input bg-background px-2" value={handoffTeam} onChange={(event) => setHandoffTeam(event.target.value)}>
             {TEAMS.map((team) => <option key={team} value={team}>{human(team)}</option>)}
           </select>
-          <Input className="mt-2" value={handoffReason} onChange={(event) => setHandoffReason(event.target.value)} placeholder="Why are you taking over?" />
-          <Textarea className="mt-2" value={handoffOpenWork} onChange={(event) => setHandoffOpenWork(event.target.value)} placeholder="What is still open? e.g. finance to confirm the payment" />
+          <Input className="mt-2" value={handoffReason} onChange={(event) => { setHandoffReason(event.target.value); }} placeholder="Why are you taking over?" />
+          <Textarea className="mt-2" value={handoffOpenWork} onChange={(event) => { setHandoffOpenWork(event.target.value); }} placeholder="What is still open? e.g. finance to confirm the payment" />
           <Button type="button" size="sm" className="mt-2" disabled={!mayAssign || busy !== null || !snapshot.communicationCase?.accountable_owner_id || !handoffReason.trim() || !handoffOpenWork.trim()}
             onClick={() => void run("handoff", () => acceptWhatsAppCaseHandoff(supabase, { caseId, toTeam:handoffTeam, reason:handoffReason, openWorkSnapshot:plainValue(handoffOpenWork,"pending"), idempotencyKey:newWhatsAppCaseCommercialActionKey("handoff",caseId) }), "You now own this message.")}>Take over</Button>
         </div>

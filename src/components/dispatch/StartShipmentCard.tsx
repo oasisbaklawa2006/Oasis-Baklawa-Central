@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { useTextByKey } from "@/hooks/useTextByKey";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -26,8 +27,8 @@ interface ShippableOrder {
   order_number: string | null;
   company_id: string | null;
   company: { business_name: string } | null;
-  order_items: { id: string; quantity: number; actual_packed_qty: number | null; product: { name: string } | null }[];
-  consignments: { status: string; lines: { order_item_id: string; selected_qty: number }[] }[];
+  order_items: { id: string; quantity: number; actual_packed_qty: number | null; product: { name: string } | null }[] | null;
+  consignments: { status: string; lines: { order_item_id: string; selected_qty: number }[] }[] | null;
 }
 
 interface CreatedConsignment { id: string; consignment_number: string }
@@ -41,7 +42,7 @@ export function StartShipmentCard({ initialOrderId, onCreated }: {
   const [error, setError] = useState<string | null>(null);
   const [orderId, setOrderId] = useState(initialOrderId ?? "");
   const [mode, setMode] = useState<string>(DISPATCH_MODES[0][0]);
-  const [quantities, setQuantities] = useState<Record<string, string>>({});
+  const quantities = useTextByKey();
   const [creating, setCreating] = useState(false);
   const [correlationId, setCorrelationId] = useState(() => crypto.randomUUID());
 
@@ -86,7 +87,7 @@ export function StartShipmentCard({ initialOrderId, onCreated }: {
       toast.error("Choose an order first.");
       return;
     }
-    const lines = selected.lines.map(({ item, left }) => ({ item, left, quantity: Number(quantities[item.id] ?? left) }));
+    const lines = selected.lines.map(({ item, left }) => ({ item, left, quantity: Number(quantities.get(item.id, String(left))) }));
     const wrong = lines.find(({ quantity, left }) => !Number.isFinite(quantity) || quantity < 0 || quantity > left);
     if (wrong) {
       toast.error(`${wrong.item.product?.name ?? "Item"}: enter 0 to ${wrong.left}.`);
@@ -108,7 +109,7 @@ export function StartShipmentCard({ initialOrderId, onCreated }: {
       if (rpcError) throw new Error(coreErrorText(rpcError, "Could not start the shipment."));
       toast.success(`Shipment ${data?.consignment_number ?? ""} started. Ready Goods can hand over the goods.`);
       setCorrelationId(crypto.randomUUID());
-      setQuantities({});
+      quantities.clear();
       setOrderId("");
       await Promise.all([load(), onCreated(data?.id ?? "")]);
     } catch (cause) {
@@ -132,7 +133,7 @@ export function StartShipmentCard({ initialOrderId, onCreated }: {
           <>
             <div className="space-y-1">
               <Label htmlFor="shipment-order">Order</Label>
-              <Select value={selected ? orderId : ""} onValueChange={(value) => { setOrderId(value); setQuantities({}); }}>
+              <Select value={selected ? orderId : ""} onValueChange={(value) => { setOrderId(value); quantities.clear(); }}>
                 <SelectTrigger id="shipment-order" className="h-11"><SelectValue placeholder="Choose an order" /></SelectTrigger>
                 <SelectContent>
                   {open.map(({ order }) => (
@@ -167,8 +168,8 @@ export function StartShipmentCard({ initialOrderId, onCreated }: {
                       min="0"
                       max={left}
                       className="h-11 w-24 shrink-0"
-                      value={quantities[item.id] ?? String(left)}
-                      onChange={(event) => { setQuantities((current) => ({ ...current, [item.id]: event.target.value })); }}
+                      value={quantities.get(item.id, String(left))}
+                      onChange={(event) => { quantities.set(item.id, event.target.value); }}
                     />
                   </li>
                 ))}

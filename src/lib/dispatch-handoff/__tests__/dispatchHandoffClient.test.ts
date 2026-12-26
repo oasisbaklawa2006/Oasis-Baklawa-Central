@@ -5,7 +5,7 @@ vi.mock("@/lib/dispatchGovernedRpc", () => ({
   dispatchGovernedRpc: { rpc: h.rpc },
   dispatchDb: {
     from: (table: string) => {
-      const result = Promise.resolve({ data: h.rows[table] ?? [], error: null });
+      const result = Promise.resolve({ data: new Map(Object.entries(h.rows)).get(table) ?? [], error: null });
       const query = Object.assign(result, { select: () => query, eq: () => query, order: () => query, limit: () => query });
       return query;
     },

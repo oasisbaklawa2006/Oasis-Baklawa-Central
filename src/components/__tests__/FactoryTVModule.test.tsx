@@ -69,7 +69,7 @@ describe("FactoryTVModule", () => {
 
     render(<FactoryTVModule category="Arabic Sweets" departmentFilter="Arabic Sweets" title="Arabic Sweets Line" />);
 
-    await waitFor(() => expect(screen.getByText("Oasis Rings", { selector: "article *" })).toBeInTheDocument());
+    await waitFor(() => { expect(screen.getByText("Oasis Rings", { selector: "article *" })).toBeInTheDocument(); });
     expect(screen.queryByText("No Open Production Jobs")).not.toBeInTheDocument();
     expect(productionJobsFilters.canonicalDepartment).toBe("ARABIC_SWEETS");
     expect(productionJobsFilters.statuses).toEqual(["pending", "accepted", "in_production", "paused"]);
@@ -107,7 +107,7 @@ describe("FactoryTVModule", () => {
       <FactoryTVModule category="Arabic Sweets" departmentFilter="Arabic Sweets" title="Arabic Sweets Line" />,
     );
 
-    await waitFor(() => expect(screen.getByText("Read Only SKU", { selector: "article *" })).toBeInTheDocument());
+    await waitFor(() => { expect(screen.getByText("Read Only SKU", { selector: "article *" })).toBeInTheDocument(); });
     expect(screen.queryByText("RO-1")).toBeNull();
     expect(screen.getByText("Nothing made yet • not accepted yet")).toBeInTheDocument();
     expect(container.querySelector("button")).toBeNull();

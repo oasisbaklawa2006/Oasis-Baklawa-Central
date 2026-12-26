@@ -134,18 +134,14 @@ const AdminPackingDispatch = () => {
     );
   }
 
-  const queues: Record<TabKey, QueueOrder[]> = {
-    packing: orders.filter((order) => PACKING_STATUSES.includes(order.status)),
-    finance: orders.filter((order) => FINANCE_STATUSES.includes(order.status)),
-    loading: orders.filter((order) => LOADING_STATUSES.includes(order.status)),
-  };
+  const inStatus = (statuses: string[]) => orders.filter((order) => statuses.includes(order.status));
   const tabs = [
-    { key: "packing" as const, label: "To pack", icon: PackageCheck, empty: "No orders are in production right now." },
-    { key: "finance" as const, label: "Packed", icon: IndianRupee, empty: "No packed orders are waiting for the shipment or for Finance." },
-    { key: "loading" as const, label: "Ready to load", icon: Truck, empty: "Finance has not cleared any order for loading." },
+    { key: "packing" as const, orders: inStatus(PACKING_STATUSES), label: "To pack", icon: PackageCheck, empty: "No orders are in production right now." },
+    { key: "finance" as const, orders: inStatus(FINANCE_STATUSES), label: "Packed", icon: IndianRupee, empty: "No packed orders are waiting for the shipment or for Finance." },
+    { key: "loading" as const, orders: inStatus(LOADING_STATUSES), label: "Ready to load", icon: Truck, empty: "Finance has not cleared any order for loading." },
   ];
   const active = tabs.find((entry) => entry.key === tab) ?? tabs[0];
-  const shown = queues[tab];
+  const shown = active.orders;
 
   return (
     <div className="mx-auto min-w-0 max-w-5xl space-y-5 px-2 sm:px-0">
@@ -175,7 +171,7 @@ const AdminPackingDispatch = () => {
               tab === entry.key ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/70"
             }`}
           >
-            <entry.icon size={16} aria-hidden />{entry.label} ({queues[entry.key].length})
+            <entry.icon size={16} aria-hidden />{entry.label} ({entry.orders.length})
           </button>
         ))}
       </div>

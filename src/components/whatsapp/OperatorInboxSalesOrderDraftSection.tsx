@@ -268,7 +268,7 @@ export const OperatorInboxSalesOrderDraftSection = memo(function OperatorInboxSa
                       bundle={bundle}
                       checked={approvalChecked}
                       disabled={!canManageDraft || actionPending}
-                      onCheckedChange={(next) => setCheckedVersion(next ? draftVersion : null)}
+                      onCheckedChange={(next) => { setCheckedVersion(next ? draftVersion : null); }}
                     />
                   ) : null}
                   {!canPromoteDraft ? (

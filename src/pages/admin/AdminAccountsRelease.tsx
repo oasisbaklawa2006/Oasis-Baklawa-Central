@@ -80,11 +80,11 @@ const STEPS = [
   { label: "Clearance", keys: ["clearance", "release"] },
 ];
 
-const PAYMENT_INSTRUCTIONS: Record<FinalPaymentPiPaymentAction, string> = {
-  BANK_TRANSFER: "Please transfer the balance to our bank account and share the reference number.",
-  PAY_NOW: "Please pay the balance with the payment link.",
-  CONTACT_FINANCE: "Please contact our accounts team to settle the balance.",
-};
+const PAYMENT_OPTIONS: { action: FinalPaymentPiPaymentAction; label: string; instructions: string }[] = [
+  { action: "BANK_TRANSFER", label: "Bank transfer", instructions: "Please transfer the balance to our bank account and share the reference number." },
+  { action: "PAY_NOW", label: "Payment link", instructions: "Please pay the balance with the payment link." },
+  { action: "CONTACT_FINANCE", label: "Contact our accounts team", instructions: "Please contact our accounts team to settle the balance." },
+];
 
 function StepCard({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
   return (
@@ -123,7 +123,7 @@ const AdminAccountsRelease = () => {
   const [finalPaymentDocumentReference, setFinalPaymentDocumentReference] = useState("");
   const [finalPaymentAction, setFinalPaymentAction] = useState<FinalPaymentPiPaymentAction>("BANK_TRANSFER");
   const [finalPaymentLink, setFinalPaymentLink] = useState("");
-  const [finalPaymentInstructions, setFinalPaymentInstructions] = useState(PAYMENT_INSTRUCTIONS.BANK_TRANSFER);
+  const [finalPaymentInstructions, setFinalPaymentInstructions] = useState(PAYMENT_OPTIONS[0].instructions);
 
   const [invoiceNumber, setInvoiceNumber] = useState("");
   const [invoiceDate, setInvoiceDate] = useState(localCalendarDate);
@@ -362,14 +362,13 @@ const AdminAccountsRelease = () => {
                         className="h-10 w-full rounded-md border bg-background px-3 text-sm"
                         value={finalPaymentAction}
                         onChange={(event) => {
-                          const action = event.target.value as FinalPaymentPiPaymentAction;
-                          setFinalPaymentAction(action);
-                          setFinalPaymentInstructions(PAYMENT_INSTRUCTIONS[action]);
+                          const option = PAYMENT_OPTIONS.find(({ action }) => action === event.target.value);
+                          if (!option) return;
+                          setFinalPaymentAction(option.action);
+                          setFinalPaymentInstructions(option.instructions);
                         }}
                       >
-                        <option value="BANK_TRANSFER">Bank transfer</option>
-                        <option value="PAY_NOW">Payment link</option>
-                        <option value="CONTACT_FINANCE">Contact our accounts team</option>
+                        {PAYMENT_OPTIONS.map(({ action, label }) => <option key={action} value={action}>{label}</option>)}
                       </select>
                     </div>
                     {finalPaymentAction === "PAY_NOW" ? (

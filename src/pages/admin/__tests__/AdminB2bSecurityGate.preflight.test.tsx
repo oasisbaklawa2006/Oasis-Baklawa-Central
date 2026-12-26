@@ -71,8 +71,7 @@ describe("AdminB2bSecurityGate dispatch-proof preflight", () => {
       });
       fireEvent.click(button);
 
-      await waitFor(() =>
-        expect(toastError).toHaveBeenCalledWith("Scan a carton first."),
+      await waitFor(() => { expect(toastError).toHaveBeenCalledWith("Scan a carton first."); },
       );
       expect(recordDispatchProof).not.toHaveBeenCalled();
       expect(getFinanceExitFacts).not.toHaveBeenCalled();

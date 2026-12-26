@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { useTextByKey } from "@/hooks/useTextByKey";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -15,15 +16,15 @@ export function ReceiveHandoffCard({ consignment, handoff, onReceived }: {
   handoff: Handoff;
   onReceived: () => Promise<unknown>;
 }) {
-  const [received, setReceived] = useState<Record<string, string>>({});
-  const [rejected, setRejected] = useState<Record<string, string>>({});
+  const received = useTextByKey();
+  const rejected = useTextByKey();
   const [working, setWorking] = useState(false);
 
   const submit = async () => {
     const counts = handoff.lines.map((line) => ({
       line,
-      received: Number(received[line.id] ?? line.declared_qty),
-      rejected: Number(rejected[line.id] ?? 0),
+      received: Number(received.get(line.id, String(line.declared_qty))),
+      rejected: Number(rejected.get(line.id, "0")),
     }));
     const wrong = counts.find(({ line, received: got, rejected: refused }) =>
       !Number.isFinite(got) || !Number.isFinite(refused) || got < 0 || refused < 0 || refused > got || got > Number(line.declared_qty));
@@ -61,13 +62,13 @@ export function ReceiveHandoffCard({ consignment, handoff, onReceived }: {
             <div className="flex gap-2">
               <label className="text-xs text-muted-foreground">Received
                 <Input type="number" inputMode="decimal" min="0" max={line.declared_qty} className="mt-1 h-11 w-24"
-                  value={received[line.id] ?? String(line.declared_qty)}
-                  onChange={(event) => { setReceived((current) => ({ ...current, [line.id]: event.target.value })); }} />
+                  value={received.get(line.id, String(line.declared_qty))}
+                  onChange={(event) => { received.set(line.id, event.target.value); }} />
               </label>
               <label className="text-xs text-muted-foreground">Damaged
                 <Input type="number" inputMode="decimal" min="0" className="mt-1 h-11 w-24"
-                  value={rejected[line.id] ?? "0"}
-                  onChange={(event) => { setRejected((current) => ({ ...current, [line.id]: event.target.value })); }} />
+                  value={rejected.get(line.id, "0")}
+                  onChange={(event) => { rejected.set(line.id, event.target.value); }} />
               </label>
             </div>
           </li>

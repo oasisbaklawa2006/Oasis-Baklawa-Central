@@ -5,7 +5,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: h.rpc,
     from: (table: string) => {
-      const query = Object.assign(Promise.resolve({ data: h.rows[table] ?? [], error: null }), { select: () => query, in: () => query, order: () => query });
+      const query = Object.assign(Promise.resolve({ data: new Map(Object.entries(h.rows)).get(table) ?? [], error: null }), { select: () => query, in: () => query, order: () => query });
       return query;
     },
   },

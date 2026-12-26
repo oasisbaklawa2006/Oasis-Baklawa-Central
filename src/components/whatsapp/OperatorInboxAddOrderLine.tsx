@@ -79,7 +79,7 @@ export function OperatorInboxAddOrderLine({ onAdd }: { onAdd: (line: OperatorOrd
               <button
                 type="button"
                 className="min-h-10 w-full px-2 py-1.5 text-left hover:bg-teal-50 focus-visible:bg-teal-50 focus-visible:outline-none"
-                onClick={() => setProduct(hit)}
+                onClick={() => { setProduct(hit); }}
               >
                 {hit.name}
                 {hit.sku ? <span className="block text-[11px] text-teal-800/70">{hit.sku}</span> : null}
@@ -101,13 +101,13 @@ export function OperatorInboxAddOrderLine({ onAdd }: { onAdd: (line: OperatorOrd
           value={quantity}
           placeholder="Quantity"
           aria-label="Quantity"
-          onChange={(event) => setQuantity(event.target.value)}
+          onChange={(event) => { setQuantity(event.target.value); }}
         />
         <select
           className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm"
           value={unit}
           aria-label="Unit"
-          onChange={(event) => setUnit(event.target.value)}
+          onChange={(event) => { setUnit(event.target.value); }}
         >
           {OPERATOR_LINE_UNITS.map((item) => (
             <option key={item.value} value={item.value}>{item.label}</option>

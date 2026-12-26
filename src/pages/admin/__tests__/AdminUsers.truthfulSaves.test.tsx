@@ -100,7 +100,7 @@ describe("AdminUsers reports only confirmed changes", () => {
         ? { data: { role: "packing_supervisor" } }
         : { data: reads[call.table] ?? [] });
     fireEvent.click(screen.getByRole("switch"));
-    await waitFor(() => expect(h.db.client.rpc).toHaveBeenCalledWith("set_staff_role_v1", expect.objectContaining({ p_role: "packing_supervisor" })));
+    await waitFor(() => { expect(h.db.client.rpc).toHaveBeenCalledWith("set_staff_role_v1", expect.objectContaining({ p_role: "packing_supervisor" })); });
     expect(screen.getByRole("switch")).toBeDisabled();
     expect(screen.getAllByDisplayValue("Store In-charge")[0]).toBeDisabled();
 

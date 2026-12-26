@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useTextByKey } from "@/hooks/useTextByKey";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { claimWhatsAppCaseTask, completeWhatsAppCaseTask, newCaseActionIdempotencyKey } from "@/lib/wa-governance/caseDecisionDesk";
 
-const text = (row: Record<string, unknown>, key: string) => (typeof row[key] === "string" ? (row[key] as string) : "");
+const text = (value: unknown) => (typeof value === "string" ? value : "");
 const label = (value: string) => value.replace(/_/g, " ").toLowerCase().replace(/^\S/, (letter) => letter.toUpperCase());
 
 /** Core writes this for every message that is not an order. Staff need the plain version. */
@@ -28,21 +28,21 @@ export function OperatorInboxCaseTasks({
   onRun: (name: string, operation: () => Promise<unknown>, success: string) => Promise<void>;
 }) {
   const { user } = useAuth();
-  const [notes, setNotes] = useState<Record<string, string>>({});
+  const notes = useTextByKey();
   if (!tasks.length) return <p className="text-slate-500">No open tasks.</p>;
   return (
     <div className="space-y-2">
       <p className="font-semibold">Open tasks</p>
       {tasks.map((task) => {
-        const id = text(task, "id");
-        const owner = text(task, "assigned_user_id");
-        const note = (notes[id] ?? "").trim();
+        const id = text(task.id);
+        const owner = text(task.assigned_user_id);
+        const note = notes.get(id).trim();
         return (
           <div key={id} className="rounded border border-slate-200 p-2">
             <p className="font-medium">
-              {label(text(task, "department"))} · {!owner ? "Nobody has it yet" : owner === user?.id ? "You have it" : "Someone else has it"}
+              {label(text(task.department))} · {!owner ? "Nobody has it yet" : owner === user?.id ? "You have it" : "Someone else has it"}
             </p>
-            <p className="mt-1 text-slate-600">{taskInstructions(text(task, "instructions"))}</p>
+            <p className="mt-1 text-slate-600">{taskInstructions(text(task.instructions))}</p>
             {!owner ? (
               <Button
                 type="button"
@@ -65,8 +65,8 @@ export function OperatorInboxCaseTasks({
                   className="mt-2"
                   aria-label="What was done?"
                   placeholder="What was done?"
-                  value={notes[id] ?? ""}
-                  onChange={(event) => setNotes((current) => ({ ...current, [id]: event.target.value }))}
+                  value={notes.get(id)}
+                  onChange={(event) => { notes.set(id, event.target.value); }}
                 />
                 <Button
                   type="button"

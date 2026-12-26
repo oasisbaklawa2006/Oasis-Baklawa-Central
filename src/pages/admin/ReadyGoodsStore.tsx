@@ -602,14 +602,14 @@ export default function ReadyGoodsStore() {
   const batchByOrderItem = useMemo(() => {
     const lineByReservation = new Map(reservations.map((reservation) =>
       [reservation.id, reservation.demand_reference?.replace(/^order_item:/, "") ?? ""]));
-    const batches: Record<string, string | null> = {};
+    const batches = new Map<string, string | null>();
     for (const transfer of transfers) {
       if (!Number(transfer.accepted_qty)) continue;
       const job = jobs.find((candidate) => candidate.id === transfer.job_id);
       const lineId = job?.order_item_id ?? (job?.reservation_id ? lineByReservation.get(job.reservation_id) : undefined);
-      if (lineId) batches[lineId] = transfer.batch_number;
+      if (lineId) batches.set(lineId, transfer.batch_number);
     }
-    return batches;
+    return Object.fromEntries(batches);
   }, [reservations, transfers, jobs]);
 
   const matchesFilter = (row: DemandState, queue: QueueFilter) => {

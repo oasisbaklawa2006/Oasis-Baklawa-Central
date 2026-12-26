@@ -2,8 +2,6 @@ import { supabase } from "@/integrations/supabase/client";
 import type { SalesOrderDraftBundle } from "./types";
 
 /** What Core needs resolved before a message may become an order. Address and payment terms can follow later. */
-const CONFIRMED_ORDER_FIELDS = ["client_identity", "product", "quantity", "unit_packaging", "moq_carton"] as const;
-
 type Wa3ConfirmClient = {
   from(table: "whatsapp_potential_orders"): {
     select(columns: string): {
@@ -36,20 +34,21 @@ export async function confirmSalesOrderDraftDetails(bundle: SalesOrderDraftBundl
     quantity: line.operator_quantity ?? line.normalized_quantity ?? line.raw_quantity,
     unit: line.normalized_unit ?? line.raw_unit,
   }));
-  const values: Record<(typeof CONFIRMED_ORDER_FIELDS)[number], unknown> = {
+  // Everything Core asks a person to confirm before a WhatsApp draft may become an order.
+  const confirmed = {
     client_identity: { company_id: bundle.draft.company_id },
     product: { product_ids: lines.map((line) => line.product_id) },
     quantity: { lines },
     unit_packaging: { units: lines.map((line) => line.unit) },
     moq_carton: { checked_by_approver: true, lines },
   };
-  for (const field of CONFIRMED_ORDER_FIELDS) {
+  for (const [field, value] of Object.entries(confirmed)) {
     const { error: confirmError } = await client.rpc("record_whatsapp_order_field_evidence", {
       p_potential_order_id: potentialOrderId,
       p_field_key: field,
       p_source_message_id: potential.source_message_id,
       p_evidence_key: `draft-approval:${bundle.draft.id}:${field}`,
-      p_candidate_value: values[field],
+      p_candidate_value: value,
       p_extraction_state: "operator_confirmation",
       p_metadata: { sales_order_draft_id: bundle.draft.id },
     });

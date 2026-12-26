@@ -80,7 +80,7 @@ export function OperatorInboxApprovalCheck({
           className="mt-0.5 h-4 w-4 shrink-0"
           checked={checked}
           disabled={disabled}
-          onChange={(event) => onCheckedChange(event.target.checked)}
+          onChange={(event) => { onCheckedChange(event.target.checked); }}
         />
         <span>I checked the customer, products, quantities, packs and minimums.</span>
       </label>

@@ -473,15 +473,15 @@ export function operatorInboxPacketPreviewSummary(packet: {
   if (typeof sc === "string" && sc.trim()) return sc.trim().slice(0, 80);
   return `${packet.fragment_count} messages`;
 }
-const POTENTIAL_ORDER_STEPS: Record<string, string> = {
-  HUMAN_INTERPRETATION: "read the message yourself, the AI could not settle it",
-  TRIAGE_INTAKE: "check whether this is an order",
-  CLARIFY_DELIVERY_ADDRESS: "ask for the delivery address",
-};
+const POTENTIAL_ORDER_STEPS = new Map([
+  ["HUMAN_INTERPRETATION", "read the message yourself, the AI could not settle it"],
+  ["TRIAGE_INTAKE", "check whether this is an order"],
+  ["CLARIFY_DELIVERY_ADDRESS", "ask for the delivery address"],
+]);
 
 /** Plain words for a potential order's next action. Unknown codes are shown in lower case, never hidden. */
 export function potentialOrderNextStep(code: string): string {
-  return POTENTIAL_ORDER_STEPS[code] ?? code.replace(/_/g, " ").toLowerCase();
+  return POTENTIAL_ORDER_STEPS.get(code) ?? code.replace(/_/g, " ").toLowerCase();
 }
 
 /** The sender's name, or the number when WhatsApp gave none. */
