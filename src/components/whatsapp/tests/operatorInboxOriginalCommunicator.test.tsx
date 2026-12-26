@@ -103,7 +103,7 @@ async function renderLayers(identities: Record<string, unknown>[]) {
 }
 
 async function openOriginalCommunicatorPanel() {
-  const summary = screen.getByText("Original human communicator");
+  const summary = screen.getByText("Who really wrote this (for forwarded messages)");
   fireEvent.click(summary);
 }
 
@@ -124,7 +124,7 @@ describe("OperatorInboxCommercialLayers — ORIGINAL_COMMUNICATOR confirmation (
     expect(screen.queryByDisplayValue("+919800000001")).not.toBeInTheDocument();
 
     // No verification method is defaulted; the operator must choose one.
-    const methodSelect = screen.getByDisplayValue("Select verification method…") as HTMLSelectElement;
+    const methodSelect = screen.getByDisplayValue("How do you know?") as HTMLSelectElement;
     expect(methodSelect.value).toBe("");
   });
 
@@ -132,13 +132,13 @@ describe("OperatorInboxCommercialLayers — ORIGINAL_COMMUNICATOR confirmation (
     await renderLayers([forwardingSenderIdentity]);
     await openOriginalCommunicatorPanel();
 
-    fireEvent.click(screen.getByText("Same person sent this directly (requires evidence below)"));
+    fireEvent.click(screen.getByText("The sender wrote it themselves"));
     expect(screen.getByDisplayValue("Dispatch Employee")).toBeInTheDocument();
 
-    const confirmButton = screen.getByText("Confirm original communicator");
+    const confirmButton = screen.getByText("Confirm writer");
     expect(confirmButton).toBeDisabled(); // evidence not yet typed
 
-    fireEvent.change(screen.getByPlaceholderText(/Evidence: direct message/), {
+    fireEvent.change(screen.getByPlaceholderText(/How you know:/), {
       target: { value: "Operator read the WhatsApp text directly from this number." },
     });
     await waitFor(() => expect(confirmButton).not.toBeDisabled());
@@ -169,7 +169,7 @@ describe("OperatorInboxCommercialLayers — ORIGINAL_COMMUNICATOR confirmation (
     await openOriginalCommunicatorPanel();
 
     fireEvent.change(screen.getByDisplayValue("Contact"), { target: { value: "UNKNOWN" } });
-    expect(screen.getByText(/UNKNOWN does not satisfy the separate commercial-customer verification gate/)).toBeInTheDocument();
+    expect(screen.getByText(/You still need to verify the customer/)).toBeInTheDocument();
     expect(screen.queryByPlaceholderText("Search name / phone…")).not.toBeInTheDocument();
   });
 
@@ -178,9 +178,9 @@ describe("OperatorInboxCommercialLayers — ORIGINAL_COMMUNICATOR confirmation (
     await renderLayers([forwardingSenderIdentity]);
     await openOriginalCommunicatorPanel();
 
-    fireEvent.change(screen.getByPlaceholderText("Original communicator name / label"), { target: { value: "Someone" } });
-    fireEvent.change(screen.getByPlaceholderText(/Evidence: direct message/), { target: { value: "Some evidence" } });
-    expect(screen.getByText("Confirm original communicator")).toBeDisabled();
+    fireEvent.change(screen.getByPlaceholderText("Name"), { target: { value: "Someone" } });
+    fireEvent.change(screen.getByPlaceholderText(/How you know:/), { target: { value: "Some evidence" } });
+    expect(screen.getByText("Confirm writer")).toBeDisabled();
   });
 
   it("shows the real confirmed identity and does not render the form once already confirmed", async () => {
@@ -190,7 +190,7 @@ describe("OperatorInboxCommercialLayers — ORIGINAL_COMMUNICATOR confirmation (
     ]);
     await openOriginalCommunicatorPanel();
 
-    expect(screen.getByText(/Confirmed separately: Confirmed Customer Contact/)).toBeInTheDocument();
-    expect(screen.queryByText("Confirm original communicator")).not.toBeInTheDocument();
+    expect(screen.getByText(/Confirmed: Confirmed Customer Contact/)).toBeInTheDocument();
+    expect(screen.queryByText("Confirm writer")).not.toBeInTheDocument();
   });
 });

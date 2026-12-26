@@ -87,22 +87,15 @@ describe("WhatsApp template replies", () => {
   });
 });
 
-describe("WhatsApp mobile composer reserves its real height in the message scroll area", () => {
-  it("measures the composer with a ResizeObserver instead of assuming a fixed height", () => {
-    const inbox = readInboxSource();
-    expect(inbox).toContain("const composerRef = useRef<HTMLDivElement | null>(null);");
-    expect(inbox).toContain("const [composerHeight, setComposerHeight] = useState(0);");
-    expect(inbox).toContain("new ResizeObserver((entries) => {");
-    const composerIndex = inbox.indexOf("data-operator-inbox-reply-composer");
-    const composerOpening = inbox.slice(inbox.lastIndexOf("<div", composerIndex), composerIndex + 220);
-    expect(composerOpening).toContain("ref={composerRef}");
-  });
-
-  it("the message/context scroll area's bottom spacing tracks the measured composer height, not a hard-coded value", () => {
+describe("WhatsApp reply composer never covers the messages", () => {
+  it("sits after the scroll area in the same column, so no height has to be reserved inside it", () => {
     const inbox = readInboxSource();
     const scrollAreaIndex = inbox.indexOf('className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-y-contain scroll-pt-2 scroll-pb-3 p-4"');
+    const composerIndex = inbox.indexOf("data-operator-inbox-reply-composer");
     expect(scrollAreaIndex).toBeGreaterThan(-1);
-    const scrollAreaOpening = inbox.slice(scrollAreaIndex, scrollAreaIndex + 300);
-    expect(scrollAreaOpening).toContain("style={isNarrow && composerHeight > 0 ? { paddingBottom: composerHeight + 16 } : undefined}");
+    expect(composerIndex).toBeGreaterThan(scrollAreaIndex);
+    expect(inbox.slice(composerIndex, composerIndex + 120)).toContain("shrink-0");
+    // Padding here cannot shrink: on a phone it left no room for the messages and pushed the composer over the order tools.
+    expect(inbox.slice(scrollAreaIndex, scrollAreaIndex + 200)).not.toContain("paddingBottom");
   });
 });

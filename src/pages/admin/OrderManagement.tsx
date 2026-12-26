@@ -1,5 +1,9 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { useAuth } from "@/hooks/useAuth";
+import { normalizeRole } from "@/lib/roleNormalization";
+import { coreErrorText } from "@/lib/coreErrorText";
+import { statusWords } from "@/lib/statusWords";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useScopedRealtimeSubscription } from "@/hooks/useScopedRealtimeSubscription";
@@ -29,6 +33,8 @@ import {
 
 const STATUS_FLOW = [
   { status: "submitted", label: "Order Placed", action: "Confirm Order", next: "confirmed", color: "bg-amber-100 text-amber-800 border-amber-200" },
+  { status: "awaiting_advance", label: "Awaiting advance", action: null, next: null, color: "bg-amber-100 text-amber-800 border-amber-200" },
+  { status: "awaiting_payment", label: "Awaiting payment", action: null, next: null, color: "bg-amber-100 text-amber-800 border-amber-200" },
   { status: "confirmed", label: "Confirmed", action: "Send to Factory", next: "in_production", color: "bg-blue-100 text-blue-800 border-blue-200" },
   { status: "manufacturing", label: "Manufacturing", action: "Mark Assembled", next: "assembled", color: "bg-indigo-100 text-indigo-800 border-indigo-200" },
   { status: "in_production", label: "Manufacturing", action: "Mark Assembled", next: "assembled", color: "bg-indigo-100 text-indigo-800 border-indigo-200" },
@@ -42,7 +48,33 @@ const STATUS_FLOW = [
   { status: "cancelled", label: "Cancelled", action: null, next: null, color: "bg-red-100 text-red-800 border-red-200" },
 ];
 
-const getStatusInfo = (status: string) => STATUS_FLOW.find(s => s.status === status) || { label: status, action: null, next: null, color: "bg-muted text-muted-foreground border-border" };
+/** Who moves the order on from here, for the steps this screen does not perform itself. */
+const HANDLED_ELSEWHERE: Record<string, { label: string; to: string }> = {
+  submitted: { label: "Sales or operations confirms", to: "/admin/central-pool" },
+  awaiting_advance: { label: "Finance: take the advance", to: "/admin/finance" },
+  awaiting_payment: { label: "Finance: take the payment", to: "/admin/finance" },
+  confirmed: { label: "Finance: release", to: "/admin/finance" },
+  manufacturing: { label: "Factory is making it", to: "/operations-controller" },
+  in_production: { label: "Factory is making it", to: "/operations-controller" },
+  assembled: { label: "Packing", to: "/packing-floor" },
+  packing: { label: "Packing", to: "/packing-floor" },
+  packed_ready: { label: "Dispatch: pack cartons", to: "/admin/dispatch-mgmt" },
+  awaiting_final_payment: { label: "Finance: invoice and release", to: "/admin/accounts-release" },
+  cleared_for_dispatch: { label: "Gate: scan out", to: "/admin/dispatch-mgmt" },
+  dispatched: { label: "On its way", to: "/admin/dispatch-mgmt" },
+};
+
+const CONFIRM_ROLES = new Set(["SALES_EXECUTIVE", "SALES_EXEC", "OPERATIONS_MANAGER", "ADMIN", "SUPER_ADMIN", "OWNER"]);
+const FINANCE_RELEASE_ROLES = new Set(["FINANCE_HEAD", "FINANCE_EXEC", "ADMIN", "SUPER_ADMIN", "OWNER"]);
+
+/** Mirrors Core's assert_order_transition_role, so nobody is offered a button Core will refuse. */
+function roleCanAct(role: string | null, status: string): boolean {
+  if (status === "submitted") return CONFIRM_ROLES.has(role ?? "");
+  if (status === "confirmed") return FINANCE_RELEASE_ROLES.has(role ?? "");
+  return true;
+}
+
+const getStatusInfo = (status: string) => STATUS_FLOW.find(s => s.status === status) || { label: statusWords(status), action: null, next: null, color: "bg-muted text-muted-foreground border-border" };
 
 /** Sidebar links slice STATUS_FLOW into two queues: shop-floor work vs pack / finance / dispatch handoff (same statuses as the linear flow, no new values). */
 const PIPELINE_VIEW_PRODUCTION_STATUSES = new Set([
@@ -97,6 +129,7 @@ type PackingReqRow = {
 
 const OrderManagement = () => {
   const [searchParams] = useSearchParams();
+  const currentRole = normalizeRole(useAuth().role);
   const pipelineView = parsePipelineViewParam(searchParams.get("view"));
 
   const [orders, setOrders] = useState<OrderRow[]>([]);
@@ -233,7 +266,7 @@ const OrderManagement = () => {
         fetchOrders();
         return;
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Dispatch clearance denied");
+        toast.error(coreErrorText(err, "Dispatch clearance denied"));
         setActionLoading(null);
         return;
       }
@@ -247,7 +280,7 @@ const OrderManagement = () => {
         fetchOrders();
         return;
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Packed ready transition denied");
+        toast.error(coreErrorText(err, "Packed ready transition denied"));
         setActionLoading(null);
         return;
       }
@@ -287,7 +320,7 @@ const OrderManagement = () => {
         fetchOrders();
         return;
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Production release denied");
+        toast.error(coreErrorText(err, "Production release denied"));
         setActionLoading(null);
         return;
       }
@@ -309,15 +342,12 @@ const OrderManagement = () => {
         // WhatsApp recipient authorization. Do not send or imply a queue.
         // Governed Core command identity, consent, templates and retry proof
         // are prerequisites to reintroducing a notification.
-        toast.warning(
-          "WhatsApp not sent: recipient authorization and protected sending are pending.",
-        );
-        toast.success("Order confirmed — awaiting advance payment");
+        toast.success("Order confirmed. Finance now sends the proforma and takes the advance. No WhatsApp was sent.");
         setActionLoading(null);
         fetchOrders();
         return;
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Order confirmation denied");
+        toast.error(coreErrorText(err, "Order confirmation denied"));
         setActionLoading(null);
         return;
       }
@@ -331,7 +361,7 @@ const OrderManagement = () => {
         fetchOrders();
         return;
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Production release denied");
+        toast.error(coreErrorText(err, "Production release denied"));
         setActionLoading(null);
         return;
       }
@@ -373,17 +403,17 @@ const OrderManagement = () => {
 
       <OrderLocatorPanel onOpenTrace={(id) => setTraceOrderId(id)} />
 
-      <div className="bg-card border border-border rounded-xl overflow-hidden">
+      <div className="bg-card border border-border rounded-xl overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/50">
-              <th className="text-left px-4 py-3 font-medium text-muted-foreground">Order ID</th>
+              <th className="text-left px-4 py-3 font-medium text-muted-foreground">Order</th>
               <th className="text-left px-4 py-3 font-medium text-muted-foreground">Customer</th>
               <th className="text-right px-4 py-3 font-medium text-muted-foreground">Value</th>
               <th className="text-center px-4 py-3 font-medium text-muted-foreground">Status</th>
-              <th className="text-left px-4 py-3 font-medium text-muted-foreground min-w-[220px]">Finance release</th>
-              <th className="text-center px-4 py-3 font-medium text-muted-foreground">Packed ready gate</th>
-              <th className="text-center px-4 py-3 font-medium text-muted-foreground">Action</th>
+              <th className="text-left px-4 py-3 font-medium text-muted-foreground min-w-[220px]">Finance</th>
+              <th className="text-center px-4 py-3 font-medium text-muted-foreground">Packing check</th>
+              <th className="text-center px-4 py-3 font-medium text-muted-foreground">Next step</th>
               <th className="text-center px-4 py-3 font-medium text-muted-foreground">Details</th>
             </tr>
           </thead>
@@ -454,22 +484,28 @@ const OrderManagement = () => {
                     )}
                   </td>
                   <td className="px-4 py-3 text-center">
-                    {info.action && info.next ? (
+                    {info.action && info.next && !actionUnavailable && roleCanAct(currentRole, order.status) ? (
                       <Button
                         size="sm"
                         variant="default"
                         disabled={
                           actionLoading === order.id
                           || packingGateBlocked
-                          || actionUnavailable
                         }
-                        title={actionUnavailable ? actionDisabledReason : undefined}
                         onClick={(e) => { e.stopPropagation(); handleAction(order.id, info.next!); }}
                         className="text-xs gap-1"
                       >
                         {actionLoading === order.id ? <Loader2 size={12} className="animate-spin" /> : <ChevronRight size={12} />}
                         {info.action}
                       </Button>
+                    ) : HANDLED_ELSEWHERE[order.status] ? (
+                      <Link
+                        to={HANDLED_ELSEWHERE[order.status].to}
+                        title={actionDisabledReason || undefined}
+                        className="text-xs font-medium text-primary underline-offset-2 hover:underline"
+                      >
+                        {HANDLED_ELSEWHERE[order.status].label}
+                      </Link>
                     ) : (
                       <span className="text-xs text-muted-foreground">—</span>
                     )}

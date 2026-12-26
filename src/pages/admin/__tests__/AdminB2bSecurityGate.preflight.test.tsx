@@ -7,7 +7,7 @@ const recordDispatchProof = vi.fn();
 const getFinanceExitFacts = vi.fn();
 
 vi.mock("sonner", () => ({ toast: { success: (...a: unknown[]) => toastSuccess(...a), error: (...a: unknown[]) => toastError(...a) } }));
-vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "11111111-1111-4111-8111-111111111111" } }) }));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "11111111-1111-4111-8111-111111111111" }, role: "ADMIN" }) }));
 vi.mock("@/lib/order-authority/gateExitAuthorityClient", () => ({
   recordB2bDispatchGateScan: vi.fn(),
   releaseB2bCartonAtDispatchGate: vi.fn(),
@@ -63,16 +63,15 @@ describe("AdminB2bSecurityGate dispatch-proof preflight", () => {
       const scanner = screen.getByTestId("macro-security-gate-scanner");
       fireEvent.change(scanner, { target: { value: "CARTON-1" } });
       fireEvent.submit(scanner.closest("form")!);
-      const button = (await screen.findByRole("button", { name: /Freeze dispatch proof/i })) as HTMLButtonElement;
+      const button = (await screen.findByRole("button", { name: /Save departure/i })) as HTMLButtonElement;
       await waitFor(() => expect(button.disabled).toBe(false));
 
-      fireEvent.change(screen.getByPlaceholderText("Gate/departure evidence refs, comma separated"), {
-        target: { value: "gate-photo-1" },
+      fireEvent.change(screen.getByLabelText("Photo of the loaded vehicle or LR"), {
+        target: { files: [new File(["x"], "gate.png", { type: "image/png" })] },
       });
       fireEvent.click(button);
 
-      await waitFor(() =>
-        expect(toastError).toHaveBeenCalledWith("Scan a governed B2B carton before freezing proof"),
+      await waitFor(() => { expect(toastError).toHaveBeenCalledWith("Scan a carton first."); },
       );
       expect(recordDispatchProof).not.toHaveBeenCalled();
       expect(getFinanceExitFacts).not.toHaveBeenCalled();

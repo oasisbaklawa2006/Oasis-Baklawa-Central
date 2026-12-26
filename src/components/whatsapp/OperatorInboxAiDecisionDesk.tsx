@@ -147,7 +147,7 @@ export function OperatorInboxAiDecisionDesk({
         idempotencyKey: key,
       });
       if (activePacketIdRef.current !== targetPacketId) return;
-      setFeedback("AI routing accepted by authorised operator. Accountability and department tasks are now governed.");
+      setFeedback("Saved. The team now has this task.");
       await reload(targetPacketId);
     } catch (caught) {
       if (activePacketIdRef.current === targetPacketId) {
@@ -162,7 +162,7 @@ export function OperatorInboxAiDecisionDesk({
     if (!conclusion?.draft_reply) return;
     try {
       await navigator.clipboard.writeText(conclusion.draft_reply);
-      setFeedback("AI draft copied. Copying does not send or approve the reply.");
+      setFeedback("Copied. Nothing was sent.");
     } catch {
       setError("Could not copy the AI draft on this device.");
     }
@@ -174,13 +174,13 @@ export function OperatorInboxAiDecisionDesk({
         <div className="flex items-center gap-2">
           <BrainCircuit className="h-4 w-4 text-slate-700" aria-hidden />
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-800">Exception desk</p>
-            <p className="text-[11px] text-slate-500">Core decides clear orders. Operators handle only what is blocked, unclear, or sensitive.</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-800">Work on this message</p>
+            <p className="text-[11px] text-slate-500">Verify the customer, then reply, ask for help or complete the task.</p>
           </div>
         </div>
         {interpretation.source ? (
           <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-slate-600">
-            {interpretation.source === "server" ? "server AI" : "historical fallback"}
+            {interpretation.source === "server" ? "AI read this" : "Older reading"}
           </span>
         ) : null}
       </div>
@@ -188,22 +188,22 @@ export function OperatorInboxAiDecisionDesk({
       {loading ? (
         <div className="mt-3 flex items-center gap-2 text-xs text-slate-600">
           <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-          Loading governed case state…
+          Loading…
         </div>
       ) : null}
 
       {communicationCase ? (
-        <div className="mt-3 grid gap-2 text-xs sm:grid-cols-3">
+        <div className="mt-3 grid gap-2 text-xs grid-cols-3">
           <div className="rounded border border-slate-200 bg-white p-2">
             <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Case</span>
             <p className="mt-0.5 font-medium text-slate-800">{humanLabel(communicationCase.case_type)}</p>
           </div>
           <div className="rounded border border-slate-200 bg-white p-2">
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Case state</span>
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Status</span>
             <p className="mt-0.5 font-medium text-slate-800">{humanLabel(communicationCase.status)}</p>
           </div>
           <div className="rounded border border-slate-200 bg-white p-2">
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Accountability</span>
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Team</span>
             <p className="mt-0.5 font-medium text-slate-800">
               {autonomy?.decision?.outcome === "AUTO_ELIGIBLE"
                 ? narrative.queueLabel
@@ -215,33 +215,35 @@ export function OperatorInboxAiDecisionDesk({
         </div>
       ) : !loading ? (
         <div className="mt-3 rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
-          No governed communication case is available for this packet yet. The packet remains evidence; do not infer that a business action has been approved.
+          No case has been opened for this conversation yet. You can still reply below the messages.
         </div>
       ) : null}
 
-      <div className="mt-3 grid gap-2 sm:grid-cols-2">
-        <div className="rounded border border-slate-200 bg-white p-2.5">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Who</p>
-          <p className="mt-1 text-xs font-medium text-slate-800">{narrative.who}</p>
+      {autonomy && (autonomy.decision || autonomy.readState === "FAILED") ? (
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <div className="rounded border border-slate-200 bg-white p-2.5">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Who</p>
+            <p className="mt-1 text-xs font-medium text-slate-800">{narrative.who}</p>
+          </div>
+          <div className="rounded border border-slate-200 bg-white p-2.5">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">What they want</p>
+            <p className="mt-1 text-xs font-medium text-slate-800">{narrative.whatTheyWant}</p>
+          </div>
+          <div className="rounded border border-slate-200 bg-white p-2.5">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">What AI understood</p>
+            <p className="mt-1 text-xs font-medium text-slate-800">{narrative.whatAiUnderstood}</p>
+            <p className="mt-1 text-[11px] text-slate-500">Check it against the message.</p>
+          </div>
+          <div className="rounded border border-slate-200 bg-white p-2.5">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">What is unclear</p>
+            <p className="mt-1 text-xs font-medium text-slate-800">{narrative.whatIsBlocked}</p>
+          </div>
+          <div className="rounded border border-emerald-200 bg-emerald-50 p-2.5 sm:col-span-2">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-800">What happens next</p>
+            <p className="mt-1 text-xs font-medium text-emerald-950">{narrative.whatHappensNext}</p>
+          </div>
         </div>
-        <div className="rounded border border-slate-200 bg-white p-2.5">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">What they want</p>
-          <p className="mt-1 text-xs font-medium text-slate-800">{narrative.whatTheyWant}</p>
-        </div>
-        <div className="rounded border border-slate-200 bg-white p-2.5">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">What AI understood</p>
-          <p className="mt-1 text-xs font-medium text-slate-800">{narrative.whatAiUnderstood}</p>
-          <p className="mt-1 text-[11px] text-slate-500">Advisory only until Core validates it.</p>
-        </div>
-        <div className="rounded border border-slate-200 bg-white p-2.5">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">What is unclear / blocked</p>
-          <p className="mt-1 text-xs font-medium text-slate-800">{narrative.whatIsBlocked}</p>
-        </div>
-        <div className="rounded border border-emerald-200 bg-emerald-50 p-2.5 sm:col-span-2">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-800">What happens next</p>
-          <p className="mt-1 text-xs font-medium text-emerald-950">{narrative.whatHappensNext}</p>
-        </div>
-      </div>
+      ) : null}
 
       {conclusion ? (
         <>
@@ -249,29 +251,29 @@ export function OperatorInboxAiDecisionDesk({
             <div className="rounded border border-slate-200 bg-white p-2.5">
               <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
                 <Route className="h-3.5 w-3.5" aria-hidden />
-                AI routing recommendation
+                Suggested team
               </div>
               <p className="mt-1 text-xs font-medium text-slate-800">
-                Accountable: {humanLabel(conclusion.primary_department)}
+                {humanLabel(conclusion.primary_department)}
               </p>
               <p className="mt-1 text-[11px] text-slate-600">
-                Contributors: {contributorDepartments.length ? contributorDepartments.map(humanLabel).join(", ") : "None proposed"}
+                {contributorDepartments.length ? `Also: ${contributorDepartments.map(humanLabel).join(", ")}` : "No other team needed"}
               </p>
             </div>
             <div className="rounded border border-slate-200 bg-white p-2.5">
               <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
-                Reply readiness
+                Before replying
               </div>
               <p className="mt-1 text-xs font-medium text-slate-800">{humanLabel(conclusion.reply_clearance)}</p>
-              <p className="mt-1 text-[11px] text-slate-600">No clearance value sends a message automatically in the current B2B phase.</p>
+              <p className="mt-1 text-[11px] text-slate-600">Nothing is sent until you send it.</p>
             </div>
           </div>
 
           {conclusion.draft_reply ? (
             <div className="mt-3 rounded border border-slate-200 bg-white p-2.5">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">AI draft reply · not sent</p>
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Suggested reply · not sent</p>
                 <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={copyDraft}>
                   <Clipboard className="mr-1 h-3.5 w-3.5" aria-hidden />
                   Copy
@@ -283,10 +285,10 @@ export function OperatorInboxAiDecisionDesk({
 
           {!isAssigned && communicationCase && showAcceptRouting ? (
             <div className="mt-3 rounded border border-slate-200 bg-white p-3">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Human decision — accept / modify AI routing</p>
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Which team should handle this?</p>
               <div className="mt-2 grid gap-2 sm:grid-cols-2">
                 <label className="text-xs text-slate-700">
-                  Accountable department
+                  Team
                   <select
                     className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                     value={team}
@@ -300,7 +302,7 @@ export function OperatorInboxAiDecisionDesk({
                   </select>
                 </label>
                 <label className="text-xs text-slate-700">
-                  Action due at
+                  Due
                   <input
                     type="datetime-local"
                     className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
@@ -327,24 +329,16 @@ export function OperatorInboxAiDecisionDesk({
                   onClick={acceptRouting}
                 >
                   {saving ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden /> : <CheckCircle2 className="mr-1.5 h-4 w-4" aria-hidden />}
-                  Accept routing & own case
+                  Give to this team
                 </Button>
                 {!mayAcceptRouting && !authority.loading ? (
-                  <span className="text-[11px] text-amber-800">Triage + assignment permission required.</span>
+                  <span className="text-[11px] text-amber-800">You do not have permission to assign.</span>
                 ) : null}
-                <span className="text-[11px] text-slate-500">No due time is invented by AI; the operator must set it.</span>
+                <span className="text-[11px] text-slate-500">Set the due time yourself.</span>
               </div>
             </div>
           ) : null}
         </>
-      ) : null}
-
-      {snapshot && communicationCase ? (
-        <OperatorInboxCommercialLayers
-          packetId={packetId}
-          snapshot={snapshot}
-          onReload={() => reload(packetId)}
-        />
       ) : null}
 
       {snapshot && communicationCase ? (
@@ -361,6 +355,14 @@ export function OperatorInboxAiDecisionDesk({
           snapshot={snapshot}
           aiDraftReply={conclusion?.draft_reply ?? ""}
           showAiConclusionDecision={showHumanAiDecision}
+          onReload={() => reload(packetId)}
+        />
+      ) : null}
+
+      {snapshot && communicationCase ? (
+        <OperatorInboxCommercialLayers
+          packetId={packetId}
+          snapshot={snapshot}
           onReload={() => reload(packetId)}
         />
       ) : null}

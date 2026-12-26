@@ -8,6 +8,8 @@ interface Props {
   triage: MyTriageItemsController;
   /** Actor-scoped server snoozes (Core #680), keyed by triage item id. Never applied to hard stops. */
   snoozedUntilByItemId?: ReadonlyMap<string, string>;
+  /** Order numbers and customer names, keyed by source key. */
+  names?: ReadonlyMap<string, string>;
 }
 
 const EMPTY_SNOOZES: ReadonlyMap<string, string> = new Map();
@@ -47,7 +49,7 @@ function formatUntil(iso: string): string {
  * Core supplies a source key and a hard-stop flag. A key of a kind Core documents is named and linked to where that work
  * is handled; any other key is shown as given. This panel does not infer a severity, title or age, and an empty queue is never presented as proof that every domain is clear.
  */
-export default function CoreTriageQueue({ triage, snoozedUntilByItemId = EMPTY_SNOOZES }: Props) {
+export default function CoreTriageQueue({ triage, snoozedUntilByItemId = EMPTY_SNOOZES, names = EMPTY_SNOOZES }: Props) {
   const { status, items, truncated, stale } = triage;
   // Snooze expiry is judged against the clock at render time, and a timer re-renders at the next expiry, so an expired
   // snooze never lingers until the next read. Hard stops are never snoozed.
@@ -72,13 +74,13 @@ export default function CoreTriageQueue({ triage, snoozedUntilByItemId = EMPTY_S
       data-testid="core-triage-queue"
     >
       <h2 id="core-triage-queue-heading" className="text-sm font-semibold">
-        Core triage queue
+        Late or urgent work for you
       </h2>
-      <p className="mt-1 text-xs text-muted-foreground">Unresolved items assigned to you by Core producers.</p>
+      <p className="mt-1 text-xs text-muted-foreground">Orders, messages, tickets and deliveries that are late or need help, and are yours.</p>
 
       {status === "loading" && (
         <p role="status" className="mt-3 text-xs text-muted-foreground" data-testid="core-triage-loading">
-          Loading Core triage items…
+          Loading…
         </p>
       )}
 
@@ -99,13 +101,12 @@ export default function CoreTriageQueue({ triage, snoozedUntilByItemId = EMPTY_S
         <>
           {items.length === 0 ? (
             <p className="mt-3 text-xs text-muted-foreground" data-testid="core-triage-empty">
-              No unresolved Core triage items are assigned to you. This does not prove that other operational domains are
-              clear.
+              Nothing late or urgent is assigned to you. Work without an owner is not shown here.
             </p>
           ) : (
             <>
               <p className="mt-3 text-xs font-medium" data-testid="core-triage-summary">
-                {items.length}{truncated ? "+" : ""} unresolved · {hardStops} hard stop{hardStops === 1 ? "" : "s"}
+                {items.length}{truncated ? "+" : ""} to do · {hardStops} urgent
               </p>
               <ul className="mt-2 space-y-2">
                 {items.map((item) => {
@@ -121,7 +122,7 @@ export default function CoreTriageQueue({ triage, snoozedUntilByItemId = EMPTY_S
                       <span className="break-all">
                         {source ? (
                           <Link to={source.to} className="font-medium underline-offset-2 hover:underline">
-                            {source.label} {source.reference}
+                            {source.label} {names.get(item.sourceKey) ?? source.reference}
                           </Link>
                         ) : (
                           <>
@@ -132,14 +133,14 @@ export default function CoreTriageQueue({ triage, snoozedUntilByItemId = EMPTY_S
                       </span>
                       {item.hardStop ? (
                         <span className="font-semibold text-destructive" data-testid="core-triage-hard-stop">
-                          Hard stop · cannot be snoozed
+                          Urgent
                         </span>
                       ) : snoozedUntil ? (
                         <span className="text-muted-foreground" data-testid="core-triage-snoozed">
                           Snoozed until {formatUntil(snoozedUntil)}
                         </span>
                       ) : (
-                        <span className="text-muted-foreground">Open</span>
+                        <span className="text-muted-foreground">To do</span>
                       )}
                     </li>
                   );

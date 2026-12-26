@@ -44,7 +44,7 @@ describe("planGovernedUpload", () => {
     });
     expect(plan.bucket).toBe("receipts");
     expect(plan.visibility).toBe("private");
-    expect(plan.storageKey).toMatch(/^packing-proof\/order-1\/\d+-[0-9a-f-]+\.jpg$/);
+    expect(plan.storageKey).toMatch(/^actor-1\/packing-proof\/order-1\/\d+-[0-9a-f-]+\.jpg$/);
     expect(plan.storageKey).not.toContain("evil");
   });
 

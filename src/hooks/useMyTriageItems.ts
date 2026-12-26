@@ -14,6 +14,8 @@ export interface MyTriageItemsController {
   truncated: boolean;
   /** True when `items` is the last confirmed list shown during a transient read error. */
   stale: boolean;
+  /** Reads the list again now. */
+  reload: () => Promise<void>;
 }
 
 /**
@@ -85,6 +87,6 @@ export function useMyTriageItems(
   }, [active, reload]);
 
   // On the render where the owner changed in place, the effect has not yet cleared the previous actor's state.
-  if (loadedFor !== ownerId) return { status: "loading", items: [], truncated: false, stale: false };
-  return { status, items, truncated, stale: status === "read_error" && items.length > 0 };
+  if (loadedFor !== ownerId) return { status: "loading", items: [], truncated: false, stale: false, reload };
+  return { status, items, truncated, stale: status === "read_error" && items.length > 0, reload };
 }

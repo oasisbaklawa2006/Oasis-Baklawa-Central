@@ -26,9 +26,9 @@ export function Wa3ClarificationQueueStrip() {
   return (
     <section aria-label="WhatsApp clarification accountability" className="border-b border-sky-200 bg-sky-50 px-4 py-2 text-xs text-sky-950">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <strong className="flex items-center gap-1"><HelpCircle className="h-3.5 w-3.5" /> WA‑3 Clarifications</strong>
-        {error ? <span role="alert">Clarification queue unavailable—commercial readiness is unknown.</span> : !summary ? <span>Loading clarification accountability…</span> : <>
-          <span>Unresolved fields {summary.unresolved}</span><span>Conflicts {summary.conflicting}</span><span>Open questions {summary.open_questions}</span><span>Overdue {summary.overdue}</span>
+        <strong className="flex items-center gap-1"><HelpCircle className="h-3.5 w-3.5" /> Questions to customers</strong>
+        {error ? <span role="alert">Could not load. Customers may be waiting for a question.</span> : !summary ? <span>Loading…</span> : <>
+          <span>Missing details {summary.unresolved}</span><span>Conflicts {summary.conflicting}</span><span>Open questions {summary.open_questions}</span><span>Overdue {summary.overdue}</span>
         </>}
       </div>
     </section>

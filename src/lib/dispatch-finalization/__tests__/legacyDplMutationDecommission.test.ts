@@ -45,7 +45,10 @@ describe("FACT-C3 legacy carton/DPL mutation decommission", () => {
   });
 
   it("DispatchManagement is wired to the full governed FACT-C1/FACT-C2 RPC chain", () => {
-    const src = readDispatchManagement();
+    // The page starts shipments through its own card.
+    const card = readFileSync(join(ROOT, "components/dispatch/StartShipmentCard.tsx"), "utf8");
+    expect(readDispatchManagement()).toContain("<StartShipmentCard");
+    const src = readDispatchManagement() + card;
     for (const rpc of [
       "create_b2b_dispatch_consignment",
       "open_b2b_dispatch_carton",
@@ -85,7 +88,7 @@ describe("FACT-C3 legacy carton/DPL mutation decommission", () => {
     ]) {
       expect(packing).not.toMatch(forbidden);
     }
-    expect(packing).toContain("blockLegacyB2bCartonDplMutation");
+    expect(packing).toContain("B2B_DISPATCH_MANAGEMENT_ROUTE");
 
     const finance = readAdminAccountsRelease();
     for (const forbidden of [
@@ -98,7 +101,7 @@ describe("FACT-C3 legacy carton/DPL mutation decommission", () => {
       expect(finance).not.toMatch(forbidden);
     }
     expect(finance).toContain("receiveSubmittedB2bDpls");
-    expect(finance).toContain("Accept submitted DPLs");
+    expect(finance).toContain("Packing list accepted.");
     expect(finance).not.toContain("blockLegacyB2bCartonDplMutation");
   });
 });

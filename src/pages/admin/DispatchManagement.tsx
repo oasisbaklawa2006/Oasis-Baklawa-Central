@@ -7,6 +7,7 @@ import {
   ScanLine,
   ShieldAlert,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { dispatchDb, dispatchGovernedRpc } from "@/lib/dispatchGovernedRpc";
@@ -29,6 +30,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import AdminPackingDispatch from "@/pages/admin/AdminPackingDispatch";
+import { useAuth } from "@/hooks/useAuth";
+import { normalizeRole } from "@/lib/roleNormalization";
+import { ReceiveHandoffCard } from "@/components/dispatch/ReceiveHandoffCard";
+import { StartShipmentCard } from "@/components/dispatch/StartShipmentCard";
+import { coreErrorText } from "@/lib/coreErrorText";
+import { loadOpenConsignments, receivableHandoffs, type OpenConsignment } from "@/lib/dispatch-handoff/dispatchHandoffClient";
 import { evaluatePackingContracts } from "@/lib/packing-carton-dpl";
 
 /**
@@ -117,16 +125,6 @@ type DplVersionRow = {
   correlation_id: string;
 };
 
-const DISPATCH_MODES = [
-  "road_transporter",
-  "courier",
-  "air",
-  "train",
-  "direct_special_delivery",
-  "customer_pickup",
-  "approved_special",
-] as const;
-
 const LOCKED_CARTON_STATUSES = new Set([
   "locked",
   "finance_check_open",
@@ -136,6 +134,19 @@ const LOCKED_CARTON_STATUSES = new Set([
   "loaded",
   "handed_over",
 ]);
+
+const READY_TO_LOAD_FROM = new Set(["locked", "finance_check_open", "verified", "labelled"]);
+
+/** Core's states in the words the floor uses. */
+const STATUS_WORDS = new Map<string, string>([
+  ["under_cartonisation", "Being packed"],
+  ["finance_check_open", "With Finance"],
+  ["submitted_to_finance", "Sent to Finance"],
+  ["not_requested", "Not asked yet"],
+  ["handed_over", "Left the gate"],
+]);
+const statusWords = (status: string): string =>
+  STATUS_WORDS.get(status) ?? status.replace(/_/g, " ").replace(/^./, (first) => first.toUpperCase());
 
 /** Dropdown of governed consignments; selecting one drives all downstream carton/DPL panels below. */
 function ConsignmentSelect({
@@ -152,7 +163,7 @@ function ConsignmentSelect({
   return (
     <Select value={value} onValueChange={onValueChange}>
       <SelectTrigger id={id}>
-        <SelectValue placeholder="Select a consignment" />
+        <SelectValue placeholder="Choose a shipment" />
       </SelectTrigger>
       <SelectContent>
         {rows.map((row) => (
@@ -171,21 +182,21 @@ function ConsignmentSelect({
  * generation and supersession, and Finance submission. This is the sole screen authorized to
  * mutate B2B carton, packing-list, and packed-quantity state (see `blockLegacyB2bCartonDplMutation`).
  */
+/** Packing staff confirm packed orders here; cartons and shipments are the dispatch team's, and Core refuses them to packing. */
 export default function DispatchManagement() {
+  const role = normalizeRole(useAuth().role);
+  return role === "PACKING_SUPERVISOR" ? <AdminPackingDispatch /> : <ShipmentDesk />;
+}
+
+function ShipmentDesk() {
   const [rows, setRows] = useState<ShipmentExecutionRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Consignment creation
-  const [orderId, setOrderId] = useState("");
-  const [dispatchMode, setDispatchMode] = useState<string>(DISPATCH_MODES[0]);
-  const [orderItemId, setOrderItemId] = useState("");
-  const [selectedQty, setSelectedQty] = useState("");
-  const [creating, setCreating] = useState(false);
-  const [createCorrelationId, setCreateCorrelationId] = useState(() => crypto.randomUUID());
-
   // Working consignment (the one being packed / whose DPL is being managed)
   const [workingConsignmentId, setWorkingConsignmentId] = useState("");
+  const [initialOrderId] = useState(() => new URLSearchParams(window.location.search).get("order"));
+  const [handoffs, setHandoffs] = useState<OpenConsignment[]>([]);
   const [cartons, setCartons] = useState<CartonRow[]>([]);
   const [consignmentLines, setConsignmentLines] = useState<ConsignmentLineRow[]>([]);
   const [dplVersions, setDplVersions] = useState<DplVersionRow[]>([]);
@@ -216,6 +227,7 @@ export default function DispatchManagement() {
   const [evidenceCorrelationId, setEvidenceCorrelationId] = useState(() => crypto.randomUUID());
 
   const [locking, setLocking] = useState(false);
+  const [markingReady, setMarkingReady] = useState(false);
   const [lockCorrelationId, setLockCorrelationId] = useState(() => crypto.randomUUID());
 
   // DPL actions
@@ -254,6 +266,23 @@ export default function DispatchManagement() {
   useEffect(() => {
     fetchRows().catch(() => {});
   }, [fetchRows]);
+
+  const loadHandoffs = useCallback(async () => {
+    try {
+      setHandoffs(await loadOpenConsignments());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load the goods handed over.");
+    }
+  }, []);
+  useEffect(() => { void loadHandoffs(); }, [loadHandoffs]);
+
+  // Opened from an order: go straight to its latest shipment when there is one.
+  useEffect(() => {
+    if (!initialOrderId || workingConsignmentId) return;
+    const match = rows.find((row) => row.order_id === initialOrderId);
+    if (match) setWorkingConsignmentId(match.consignment_id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the first load may choose for the user
+  }, [rows, initialOrderId]);
 
   const workingRequestIdRef = useRef(0);
   const refreshWorkingConsignment = useCallback(async (consignmentId: string) => {
@@ -385,8 +414,12 @@ export default function DispatchManagement() {
     refreshCartonDetail(selectedCartonId).catch(() => {});
   }, [selectedCartonId, refreshCartonDetail]);
 
+  const workingHandoffs = handoffs.find((row) => row.id === workingConsignmentId) ?? null;
+  const selectedCartonLocked = LOCKED_CARTON_STATUSES.has(cartons.find((carton) => carton.id === selectedCartonId)?.status ?? "");
+  const productNames = new Map((workingHandoffs?.lines ?? []).map((line) => [line.product_code, line.product?.name ?? line.product_code]));
   const selectedCarton = cartons.find((c) => c.id === selectedCartonId) ?? null;
   const currentDplVersion = dplVersions.find((v) => v.status !== "superseded") ?? null;
+  const sentToFinance = Boolean(currentDplVersion && currentDplVersion.status !== "generated");
   const supersededVersions = dplVersions.filter((v) => v.status === "superseded");
   const packingContracts = useMemo(() => {
     if (!workingConsignmentId || cartons.length === 0) return null;
@@ -418,51 +451,13 @@ export default function DispatchManagement() {
     [],
   );
 
-  const handleCreateConsignment = async () => {
-    const trimmedOrderId = orderId.trim();
-    const trimmedOrderItemId = orderItemId.trim();
-    const qty = Number(selectedQty);
-    if (!trimmedOrderId || !trimmedOrderItemId) {
-      toast.error("Order ID and order item ID are required.");
-      return;
-    }
-    if (!Number.isFinite(qty) || qty <= 0) {
-      toast.error("Selected quantity must be a positive number.");
-      return;
-    }
-    setCreating(true);
-    try {
-      const { error: rpcError } = await dispatchGovernedRpc.rpc("create_b2b_dispatch_consignment", {
-        p_order_id: trimmedOrderId,
-        p_dispatch_mode: dispatchMode,
-        p_lines: [{ order_item_id: trimmedOrderItemId, selected_qty: qty }],
-        p_correlation_id: createCorrelationId,
-      });
-      if (rpcError) throw new Error(rpcError.message);
-      if (
-        !(await confirmAuthoritativeRefresh(
-          () => fetchRows(),
-          "Consignment created, but the consignment list could not be refreshed. Reload and verify before retrying.",
-        ))
-      ) {
-        return;
-      }
-      toast.success("Governed dispatch consignment created.");
-      setOrderId("");
-      setOrderItemId("");
-      setSelectedQty("");
-      setCreateCorrelationId(crypto.randomUUID());
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to create the consignment.");
-    } finally {
-      setCreating(false);
-    }
-  };
+  const workingNumber = rows.find((row) => row.consignment_id === workingConsignmentId)?.consignment_number ?? "";
+  const nextCartonCode = workingNumber ? `${workingNumber}-C${String(cartons.length + 1).padStart(2, "0")}` : "";
 
   const handleOpenCarton = async () => {
-    const trimmedCartonCode = cartonCode.trim();
+    const trimmedCartonCode = cartonCode.trim() || nextCartonCode;
     if (!workingConsignmentId || !trimmedCartonCode) {
-      toast.error("Select a consignment and enter a carton code.");
+      toast.error("Choose a shipment first.");
       return;
     }
     setOpeningCarton(true);
@@ -471,7 +466,7 @@ export default function DispatchManagement() {
         p_consignment_id: workingConsignmentId,
         p_carton_code: trimmedCartonCode,
       });
-      if (rpcError) throw new Error(rpcError.message);
+      if (rpcError) throw new Error(coreErrorText(rpcError));
       if (
         !(await confirmAuthoritativeRefresh(
           () => Promise.all([fetchRows(), refreshWorkingConsignment(workingConsignmentId)]),
@@ -487,6 +482,21 @@ export default function DispatchManagement() {
     } finally {
       setOpeningCarton(false);
     }
+  };
+
+  /** Choosing the item fills in its batch and what is still to pack; both stay editable. */
+  const chooseScanLine = (lineId: string) => {
+    setScanLineId(lineId);
+    const line = consignmentLines.find((row) => row.id === lineId);
+    if (!line) return;
+    const packed = consignmentCartonItems
+      .filter((item) => item.consignment_line_id === lineId)
+      .reduce((total, item) => total + Number(item.quantity), 0);
+    const left = Number(line.accepted_ready_qty) - packed;
+    setScanQuantity(left > 0 ? String(left) : "");
+    const batch = workingHandoffs?.handoffs.flatMap((handoff) => handoff.lines)
+      .find((handoffLine) => handoffLine.product_code === line.product_code && handoffLine.batch_lot)?.batch_lot;
+    if (batch) setScanBatchLot(batch);
   };
 
   const handleScan = async () => {
@@ -518,7 +528,7 @@ export default function DispatchManagement() {
           p_correlation_id: scanCorrelationId,
         },
       );
-      if (rpcError) throw new Error(rpcError.message);
+      if (rpcError) throw new Error(coreErrorText(rpcError));
       if (data?.scan_result === "verified") {
         toast.success(`Scan verified: ${barcode}`);
       } else {
@@ -566,12 +576,11 @@ export default function DispatchManagement() {
       "image/jpeg": "jpg",
       "image/png": "png",
       "image/webp": "webp",
-      "image/heic": "heic",
     };
     if (evidencePhoto) {
       const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
       if (!(evidencePhoto.type in ALLOWED_PHOTO_TYPES)) {
-        toast.error("Carton photo must be a JPEG, PNG, WEBP or HEIC image.");
+        toast.error("Carton photo must be a JPEG, PNG or WEBP image.");
         return;
       }
       if (evidencePhoto.size > MAX_PHOTO_BYTES) {
@@ -608,7 +617,7 @@ export default function DispatchManagement() {
         p_open_photo_ref: photoRef,
         p_correlation_id: evidenceCorrelationId,
       });
-      if (rpcError) throw new Error(rpcError.message);
+      if (rpcError) throw new Error(coreErrorText(rpcError));
       // The evidence RPC succeeded, so any uploaded photo is now referenced
       // by the governed record -- do not delete it even if the refresh
       // below fails.
@@ -650,7 +659,7 @@ export default function DispatchManagement() {
         p_expected_version: selectedCarton.current_version,
         p_correlation_id: lockCorrelationId,
       });
-      if (rpcError) throw new Error(rpcError.message);
+      if (rpcError) throw new Error(coreErrorText(rpcError));
       if (
         !(await confirmAuthoritativeRefresh(
           () => Promise.all([fetchRows(), refreshWorkingConsignment(workingConsignmentId), refreshCartonDetail(selectedCarton.id)]),
@@ -668,6 +677,32 @@ export default function DispatchManagement() {
     }
   };
 
+  const handleReadyToLoad = async () => {
+    if (!selectedCarton) return;
+    setMarkingReady(true);
+    try {
+      const { error: rpcError } = await dispatchGovernedRpc.rpc("mark_b2b_dispatch_carton_ready_to_load_v1", {
+        p_carton_id: selectedCarton.id,
+        p_expected_version: selectedCarton.current_version,
+        p_correlation_id: `ready-to-load:${selectedCarton.id}:${selectedCarton.current_version}`,
+      });
+      if (rpcError) throw new Error(coreErrorText(rpcError, "Could not mark the carton ready to load."));
+      if (
+        !(await confirmAuthoritativeRefresh(
+          () => Promise.all([fetchRows(), refreshWorkingConsignment(workingConsignmentId)]),
+          "The carton is ready to load, but this page could not refresh. Reload it.",
+        ))
+      ) {
+        return;
+      }
+      toast.success(`Carton ${selectedCarton.carton_code} is ready to load.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not mark the carton ready to load.");
+    } finally {
+      setMarkingReady(false);
+    }
+  };
+
   const handleCreateDpl = async () => {
     if (!workingConsignmentId) {
       toast.error("Select a consignment first.");
@@ -679,7 +714,7 @@ export default function DispatchManagement() {
         p_consignment_id: workingConsignmentId,
         p_correlation_id: dplCreateCorrelationId,
       });
-      if (rpcError) throw new Error(rpcError.message);
+      if (rpcError) throw new Error(coreErrorText(rpcError));
       if (
         !(await confirmAuthoritativeRefresh(
           () => Promise.all([fetchRows(), refreshWorkingConsignment(workingConsignmentId)]),
@@ -715,7 +750,7 @@ export default function DispatchManagement() {
         p_reason: reason,
         p_correlation_id: supersedeCorrelationId,
       });
-      if (rpcError) throw new Error(rpcError.message);
+      if (rpcError) throw new Error(coreErrorText(rpcError));
       if (
         !(await confirmAuthoritativeRefresh(
           () => Promise.all([fetchRows(), refreshWorkingConsignment(workingConsignmentId)]),
@@ -746,7 +781,7 @@ export default function DispatchManagement() {
         p_version_id: currentDplVersion.id,
         p_correlation_id: dplSubmitCorrelationId,
       });
-      if (rpcError) throw new Error(rpcError.message);
+      if (rpcError) throw new Error(coreErrorText(rpcError));
       if (
         !(await confirmAuthoritativeRefresh(
           () => Promise.all([fetchRows(), refreshWorkingConsignment(workingConsignmentId)]),
@@ -770,11 +805,8 @@ export default function DispatchManagement() {
         <div className="flex flex-wrap items-center gap-2">
           <PackageCheck className="h-7 w-7 text-primary" aria-hidden />
           <h1 className="text-xl font-bold tracking-tight">Dispatch</h1>
-          <Badge variant="outline" className="text-[10px] uppercase">
-            Governed carton &amp; DPL authority
-          </Badge>
         </div>
-        <Button type="button" variant="outline" size="sm" onClick={() => fetchRows().catch(() => {})} disabled={loading}>
+        <Button type="button" variant="outline" size="sm" onClick={() => { void loadHandoffs(); fetchRows().catch(() => {}); }} disabled={loading}>
           <RefreshCw className={`mr-1 h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden />
           Refresh
         </Button>
@@ -782,70 +814,24 @@ export default function DispatchManagement() {
 
       {error ? <p className="text-xs text-destructive">{error}</p> : null}
 
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm">Start a governed consignment</CardTitle>
-          <CardDescription className="text-xs">
-            Calls <code>create_b2b_dispatch_consignment</code>. Requires an existing order with a company and an
-            order item on it.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1">
-            <Label htmlFor="dispatch-order-id">Order ID</Label>
-            <Input id="dispatch-order-id" value={orderId} onChange={(e) => setOrderId(e.target.value)} placeholder="uuid" />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="dispatch-dispatch-mode">Dispatch mode</Label>
-            <Select value={dispatchMode} onValueChange={setDispatchMode}>
-              <SelectTrigger id="dispatch-dispatch-mode">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {DISPATCH_MODES.map((mode) => (
-                  <SelectItem key={mode} value={mode}>
-                    {mode}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="dispatch-order-item-id">Order item ID</Label>
-            <Input
-              id="dispatch-order-item-id"
-              value={orderItemId}
-              onChange={(e) => setOrderItemId(e.target.value)}
-              placeholder="uuid"
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="dispatch-selected-qty">Selected quantity</Label>
-            <Input
-              id="dispatch-selected-qty"
-              type="number"
-              min="0"
-              value={selectedQty}
-              onChange={(e) => setSelectedQty(e.target.value)}
-            />
-          </div>
-          <Button type="button" className="sm:col-span-2" disabled={creating} onClick={() => void handleCreateConsignment()}>
-            {creating ? "Creating…" : "Create consignment"}
-          </Button>
-        </CardContent>
-      </Card>
+      <StartShipmentCard
+        initialOrderId={initialOrderId}
+        onCreated={async (consignmentId) => {
+          await Promise.all([fetchRows(), loadHandoffs()]);
+          if (consignmentId) setWorkingConsignmentId(consignmentId);
+        }}
+      />
 
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-sm">Governed consignments</CardTitle>
+          <CardTitle className="text-base">Shipments</CardTitle>
           <CardDescription className="text-xs">
-            Select a consignment below to open cartons, scan contents, capture evidence, lock cartons and manage its
-            packing list.
+            Choose a shipment to receive its goods, pack the cartons and send the packing list to Finance.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="space-y-1 sm:max-w-xs">
-            <Label htmlFor="dispatch-working-consignment">Working consignment</Label>
+            <Label htmlFor="dispatch-working-consignment">Shipment being packed</Label>
             <ConsignmentSelect
               id="dispatch-working-consignment"
               rows={rows}
@@ -854,19 +840,19 @@ export default function DispatchManagement() {
             />
           </div>
           {!loading && rows.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No governed consignments yet.</p>
+            <p className="text-sm text-muted-foreground">No shipments yet.</p>
           ) : (
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Consignment</TableHead>
+                    <TableHead>Shipment</TableHead>
                     <TableHead>Order</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Cartons</TableHead>
-                    <TableHead>Selected / Packed / Dispatched</TableHead>
+                    <TableHead>To send / packed / sent</TableHead>
                     <TableHead>Finance</TableHead>
-                    <TableHead>Exceptions</TableHead>
+                    <TableHead>Problems</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -877,14 +863,14 @@ export default function DispatchManagement() {
                     >
                       <TableCell className="text-xs">{row.consignment_number}</TableCell>
                       <TableCell className="text-xs">{row.order_number}</TableCell>
-                      <TableCell className="text-xs">{row.consignment_status}</TableCell>
+                      <TableCell className="text-xs">{statusWords(row.consignment_status)}</TableCell>
                       <TableCell className="text-xs">{row.carton_count}</TableCell>
                       <TableCell className="text-xs">
                         {row.selected_qty} / {row.packed_qty} / {row.dispatched_qty}
                       </TableCell>
                       <TableCell className="text-xs">
                         <Badge variant={row.finance_status === "CLEARED" ? "default" : "outline"}>
-                          {row.finance_status}
+                          {row.finance_status === "CLEARED" ? "Cleared" : "Not cleared"}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-xs">{row.open_exception_count}</TableCell>
@@ -899,12 +885,38 @@ export default function DispatchManagement() {
 
       {workingConsignmentId ? (
         <>
+          {rows.find((row) => row.consignment_id === workingConsignmentId)?.consignment_status === "dispatched" ? (
+            <p role="status" className="rounded-xl border p-4 text-sm">
+              Every carton has left the gate.{" "}
+              <Link to="/admin/dispatch-finalization" className="font-medium text-primary underline underline-offset-4">Record the departure</Link>
+            </p>
+          ) : null}
+          {workingHandoffs ? (
+            receivableHandoffs(workingHandoffs).length > 0 ? (
+              <Card>
+                <CardHeader className="pb-2"><CardTitle className="text-base">Goods to receive</CardTitle></CardHeader>
+                <CardContent className="space-y-3">
+                  {receivableHandoffs(workingHandoffs).map((handoff) => (
+                    <ReceiveHandoffCard
+                      key={handoff.id}
+                      consignment={workingHandoffs}
+                      handoff={handoff}
+                      onReceived={() => Promise.all([loadHandoffs(), fetchRows(), refreshWorkingConsignment(workingConsignmentId)])}
+                    />
+                  ))}
+                </CardContent>
+              </Card>
+            ) : workingHandoffs.lines.some((line) => Number(line.accepted_ready_qty) < Number(line.selected_qty)) ? (
+              <p role="status" className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+                Waiting for Ready Goods to hand over {workingHandoffs.lines.some((line) => Number(line.accepted_ready_qty) > 0) ? "the rest of the goods" : "the goods"}.
+              </p>
+            ) : null
+          ) : null}
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Cartons</CardTitle>
+              <CardTitle className="text-base">Cartons</CardTitle>
               <CardDescription className="text-xs">
-                Calls <code>open_b2b_dispatch_carton</code>. Select a carton row to scan contents, capture evidence
-                and lock it.
+                Open a carton, then select it to scan what goes in, weigh it, photograph it and lock it.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -915,7 +927,7 @@ export default function DispatchManagement() {
                     id="dispatch-carton-code"
                     value={cartonCode}
                     onChange={(e) => setCartonCode(e.target.value)}
-                    placeholder="e.g. CTN-0001"
+                    placeholder={nextCartonCode}
                   />
                 </div>
                 <Button type="button" disabled={openingCarton || workingLoading} onClick={() => void handleOpenCarton()}>
@@ -926,7 +938,7 @@ export default function DispatchManagement() {
               {workingLoading ? (
                 <p className="text-xs text-muted-foreground">Loading cartons…</p>
               ) : cartons.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No cartons opened yet for this consignment.</p>
+                <p className="text-xs text-muted-foreground">No cartons opened yet.</p>
               ) : (
                 <div className="overflow-x-auto">
                   <Table>
@@ -945,7 +957,7 @@ export default function DispatchManagement() {
                           <TableCell className="text-xs">{carton.carton_code}</TableCell>
                           <TableCell className="text-xs">
                             <Badge variant={LOCKED_CARTON_STATUSES.has(carton.status) ? "default" : "outline"}>
-                              {carton.status}
+                              {statusWords(carton.status)}
                             </Badge>
                           </TableCell>
                           <TableCell className="text-xs">
@@ -971,27 +983,28 @@ export default function DispatchManagement() {
           {selectedCarton ? (
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm">
-                  Carton {selectedCarton.carton_code} -- {selectedCarton.status}
+                <CardTitle className="text-base">
+                  Carton {selectedCarton.carton_code}: {statusWords(selectedCarton.status).toLowerCase()}
                 </CardTitle>
-                <CardDescription className="text-xs">
-                  Scan contents, capture net/gross weight and a photo, then lock once evidence is complete.
-                </CardDescription>
+                {selectedCartonLocked ? null : (
+                  <CardDescription className="text-xs">Scan what goes in, add the weight and a photo, then lock it.</CardDescription>
+                )}
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-2 rounded-lg border p-3">
-                  <p className="text-xs font-semibold">Scan a product</p>
+                  {selectedCartonLocked ? null : <>
+                  <p className="text-sm font-semibold">Scan a product</p>
                   <div className="grid gap-2 sm:grid-cols-2">
                     <div className="space-y-1">
-                      <Label htmlFor="dispatch-scan-line">Consignment line</Label>
-                      <Select value={scanLineId} onValueChange={setScanLineId}>
+                      <Label htmlFor="dispatch-scan-line">Item</Label>
+                      <Select value={scanLineId} onValueChange={chooseScanLine}>
                         <SelectTrigger id="dispatch-scan-line">
                           <SelectValue placeholder="Select the product being packed" />
                         </SelectTrigger>
                         <SelectContent>
                           {consignmentLines.map((line) => (
                             <SelectItem key={line.id} value={line.id}>
-                              {line.product_code} ({line.packed_qty}/{line.accepted_ready_qty} {line.uom})
+                              {productNames.get(line.product_code) ?? line.product_code} ({line.packed_qty} of {line.accepted_ready_qty} packed)
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -1026,15 +1039,16 @@ export default function DispatchManagement() {
                     <ScanLine className="mr-1 h-4 w-4" aria-hidden />
                     {scanning ? "Scanning…" : "Record scan"}
                   </Button>
+                  </>}
 
-                  {scanEvents.length > 0 ? (
+                  {scanEvents.length > 0 && !selectedCartonLocked ? (
                     <div className="mt-2 space-y-1">
-                      <p className="text-[11px] font-semibold text-muted-foreground">Recent scans</p>
+                      <p className="text-xs font-semibold text-muted-foreground">Recent scans</p>
                       {scanEvents.map((evt) => (
-                        <div key={evt.id} className="flex items-center justify-between text-[11px]">
+                        <div key={evt.id} className="flex items-center justify-between text-xs">
                           <span className="font-mono">{evt.barcode_value}</span>
                           <Badge variant={evt.scan_result === "verified" ? "default" : "destructive"} className="text-[10px]">
-                            {evt.scan_result}
+                            {evt.scan_result === "verified" ? "OK" : evt.scan_result}
                             {evt.reason ? `: ${evt.reason}` : ""}
                           </Badge>
                         </div>
@@ -1044,11 +1058,11 @@ export default function DispatchManagement() {
 
                   {cartonItems.length > 0 ? (
                     <div className="mt-2 space-y-1">
-                      <p className="text-[11px] font-semibold text-muted-foreground">Carton contents</p>
+                      <p className="text-xs font-semibold text-muted-foreground">Carton contents</p>
                       {cartonItems.map((item) => (
-                        <div key={item.id} className="flex justify-between text-[11px]">
+                        <div key={item.id} className="flex justify-between text-xs">
                           <span>
-                            {item.product_code} ({item.batch_lot})
+                            {productNames.get(item.product_code) ?? item.product_code} (batch {item.batch_lot})
                           </span>
                           <span className="font-mono">{item.quantity}</span>
                         </div>
@@ -1057,15 +1071,16 @@ export default function DispatchManagement() {
                   ) : null}
                 </div>
 
+                {selectedCartonLocked ? null : (
                 <div className="space-y-2 rounded-lg border p-3">
-                  <p className="text-xs font-semibold">Evidence</p>
+                  <p className="text-sm font-semibold">Weight and photo</p>
                   <div className="grid gap-2 sm:grid-cols-2">
                     <div className="space-y-1">
-                      <Label htmlFor="dispatch-net-weight">Net weight</Label>
+                      <Label htmlFor="dispatch-net-weight">Net weight (kg)</Label>
                       <Input id="dispatch-net-weight" type="number" min="0" value={netWeight} onChange={(e) => setNetWeight(e.target.value)} />
                     </div>
                     <div className="space-y-1">
-                      <Label htmlFor="dispatch-gross-weight">Gross weight</Label>
+                      <Label htmlFor="dispatch-gross-weight">Gross weight (kg)</Label>
                       <Input
                         id="dispatch-gross-weight"
                         type="number"
@@ -1080,18 +1095,19 @@ export default function DispatchManagement() {
                     <Input
                       id="dispatch-evidence-photo"
                       type="file"
-                      accept="image/*"
+                      accept="image/jpeg,image/png,image/webp"
                       capture="environment"
                       onChange={(e) => setEvidencePhoto(e.target.files?.[0] ?? null)}
                     />
                     {selectedCarton.open_photo_ref ? (
-                      <p className="text-[11px] text-muted-foreground">A photo is already on file for this carton.</p>
+                      <p className="text-xs text-muted-foreground">A photo is already on file for this carton.</p>
                     ) : null}
                   </div>
                   <Button type="button" disabled={recordingEvidence} onClick={() => void handleRecordEvidence()}>
-                    {recordingEvidence ? "Recording…" : "Record evidence"}
+                    {recordingEvidence ? "Saving…" : "Save weight and photo"}
                   </Button>
                 </div>
+                )}
 
                 <Button
                   type="button"
@@ -1106,24 +1122,32 @@ export default function DispatchManagement() {
                       ? "Locking…"
                       : "Lock carton"}
                 </Button>
+                {READY_TO_LOAD_FROM.has(selectedCarton.status) ? (
+                  <div>
+                    <Button type="button" variant="outline" className="min-h-11 w-full" disabled={markingReady} onClick={() => void handleReadyToLoad()}>
+                      {markingReady ? "Saving…" : "Ready to load"}
+                    </Button>
+                    <p className="mt-1 text-xs text-muted-foreground">Works once Finance has issued the final invoice, the e-way bill and the dispatch clearance.</p>
+                  </div>
+                ) : null}
               </CardContent>
             </Card>
           ) : null}
 
-          {packingContracts && workingConsignmentId ? (
+          {packingContracts && workingConsignmentId && !sentToFinance ? (
             <Card data-testid="macro-packing-contract-truth">
               <CardHeader className="pb-2">
                 <CardTitle className="flex items-center gap-2 text-sm">
                   <ShieldAlert className="h-4 w-4 text-amber-600" aria-hidden />
-                  Carton / DPL contract truth
+                  Before you send the packing list
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Read-only packing contract evaluation before DPL generation or Finance submission.
+                  Checked against the scanned cartons.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-2 text-xs">
                 {packingContracts.allOk ? (
-                  <p className="text-emerald-700">All carton uniqueness, quantity conservation and DPL chain checks pass.</p>
+                  <p className="text-emerald-700">Cartons, quantities and packing list agree.</p>
                 ) : (
                   <ul className="list-disc space-y-1 pl-4 text-destructive">
                     {[
@@ -1137,7 +1161,7 @@ export default function DispatchManagement() {
                 )}
                 {!packingContracts.financeHandoff.eligible ? (
                   <p className="text-amber-800">
-                    Finance handoff blockers: {packingContracts.financeHandoff.blockers.join("; ")}
+                    Still needed before Finance: {packingContracts.financeHandoff.blockers.join("; ")}
                   </p>
                 ) : null}
               </CardContent>
@@ -1146,11 +1170,9 @@ export default function DispatchManagement() {
 
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Dispatch Packing List</CardTitle>
+              <CardTitle className="text-base">Packing list</CardTitle>
               <CardDescription className="text-xs">
-                Calls <code>create_b2b_dispatch_packing_list</code>, <code>supersede_b2b_dispatch_packing_list</code>{" "}
-                and <code>submit_b2b_dispatch_packing_list_to_finance</code>. All cartons must be locked before a
-                packing list can be generated.
+                Lock every carton first. Finance makes the final invoice from this list.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -1159,20 +1181,21 @@ export default function DispatchManagement() {
                   <div className="flex items-center justify-between">
                     <p className="text-sm font-semibold">Version {currentDplVersion.version_number}</p>
                     <Badge variant={currentDplVersion.status === "submitted_to_finance" ? "default" : "outline"}>
-                      {currentDplVersion.status}
+                      {statusWords(currentDplVersion.status)}
                     </Badge>
                   </div>
-                  <p className="mt-1 text-[11px] text-muted-foreground">
-                    Finance check: {currentDplVersion.finance_check_state}
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Finance check: {statusWords(currentDplVersion.finance_check_state).toLowerCase()}
                     {currentDplVersion.submitted_to_finance_at
-                      ? ` -- submitted ${new Date(currentDplVersion.submitted_to_finance_at).toLocaleString()}`
+                      ? `, sent ${new Date(currentDplVersion.submitted_to_finance_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}`
                       : ""}
                   </p>
                 </div>
               ) : (
-                <p className="text-xs text-muted-foreground">No packing list generated yet for this consignment.</p>
+                <p className="text-xs text-muted-foreground">No packing list yet for this shipment.</p>
               )}
 
+              {sentToFinance ? null : (
               <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"
@@ -1187,30 +1210,31 @@ export default function DispatchManagement() {
                   disabled={submittingDpl || !currentDplVersion || currentDplVersion.status !== "generated"}
                   onClick={() => void handleSubmitDpl()}
                 >
-                  {submittingDpl ? "Submitting…" : "Submit to Finance"}
+                  {submittingDpl ? "Sending…" : "Send to Finance"}
                 </Button>
               </div>
+              )}
 
-              {currentDplVersion ? (
+              {currentDplVersion && currentDplVersion.finance_check_state !== "verified" ? (
                 <div className="space-y-2 rounded-lg border p-3">
-                  <p className="text-xs font-semibold">Correct this version</p>
+                  <p className="text-xs font-semibold">Something wrong on this list?</p>
                   <Textarea
                     placeholder="Reason for correction (required)"
                     value={supersedeReason}
                     onChange={(e) => setSupersedeReason(e.target.value)}
                   />
                   <Button type="button" variant="outline" disabled={superseding} onClick={() => void handleSupersedeDpl()}>
-                    {superseding ? "Correcting…" : "Supersede with a corrected version"}
+                    {superseding ? "Correcting…" : "Replace with a corrected list"}
                   </Button>
                 </div>
               ) : null}
 
               {supersededVersions.length > 0 ? (
                 <div className="space-y-1">
-                  <p className="text-[11px] font-semibold text-muted-foreground">Superseded history</p>
+                  <p className="text-xs font-semibold text-muted-foreground">Earlier versions</p>
                   {supersededVersions.map((version) => (
-                    <div key={version.id} className="flex items-center justify-between text-[11px]">
-                      <span>Version {version.version_number} -- superseded</span>
+                    <div key={version.id} className="flex items-center justify-between text-xs">
+                      <span>Version {version.version_number}, replaced</span>
                       {supersessionReasons.get(version.id) ? (
                         <span className="text-muted-foreground">Reason: {supersessionReasons.get(version.id)}</span>
                       ) : null}
@@ -1224,8 +1248,8 @@ export default function DispatchManagement() {
       ) : (
         <Card className="border-dashed">
           <CardContent className="flex items-center gap-2 py-6 text-xs text-muted-foreground">
-            <ShieldAlert className="h-4 w-4" aria-hidden />
-            Select a working consignment above to manage cartons and its packing list.
+            <PackageCheck className="h-4 w-4" aria-hidden />
+            Choose a shipment above to pack its cartons.
           </CardContent>
         </Card>
       )}

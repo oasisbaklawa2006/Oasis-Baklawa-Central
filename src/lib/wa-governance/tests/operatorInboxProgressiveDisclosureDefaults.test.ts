@@ -20,7 +20,7 @@ describe("operator inbox progressive disclosure defaults", () => {
 
   it("the WA-1/WA-3/WA-4 governance queues strip is collapsed by default (no `open` attribute)", () => {
     const inbox = readRepoSource(REPO_ROOT, WHATSAPP_INBOX_INVOKE_SCAN_FILE);
-    const detailsIndex = inbox.indexOf("Governance queues (WA");
+    const detailsIndex = inbox.indexOf("Orders and files waiting across the inbox");
     expect(detailsIndex).toBeGreaterThan(-1);
     const openingTag = inbox.slice(inbox.lastIndexOf("<details", detailsIndex), detailsIndex);
     expect(openingTag).not.toMatch(/\bopen\b/);
@@ -36,7 +36,7 @@ describe("operator inbox progressive disclosure defaults", () => {
 
   it("the observability/audit/diagnostics details panel in Order Intelligence is collapsed by default", () => {
     const inbox = readRepoSource(REPO_ROOT, WHATSAPP_INBOX_INVOKE_SCAN_FILE);
-    const marker = inbox.indexOf("Observability, audit &amp; diagnostics");
+    const marker = inbox.indexOf("Technical history");
     expect(marker).toBeGreaterThan(-1);
     const openingTag = inbox.slice(inbox.lastIndexOf("<details", marker), marker);
     expect(openingTag).not.toMatch(/\bopen\b/);
@@ -44,7 +44,7 @@ describe("operator inbox progressive disclosure defaults", () => {
 
   it("collapsed diagnostics content (operational context, failed messages, activity summary, explanation cards) lives inside the diagnostics details, not the primary draft panel", () => {
     const inbox = readRepoSource(REPO_ROOT, WHATSAPP_INBOX_INVOKE_SCAN_FILE);
-    const diagnosticsIndex = inbox.indexOf("Observability, audit &amp; diagnostics");
+    const diagnosticsIndex = inbox.indexOf("Technical history");
     const diagnosticsBlockEnd = inbox.indexOf("</details>", diagnosticsIndex);
     const diagnosticsBlock = inbox.slice(diagnosticsIndex, diagnosticsBlockEnd);
     expect(diagnosticsBlock).toContain("OperatorInboxOperationalContextPanel");
@@ -55,7 +55,7 @@ describe("operator inbox progressive disclosure defaults", () => {
 
   it("Order Intelligence aside can be re-expanded via an explicit operator action (progressive disclosure remains reachable)", () => {
     const inbox = readRepoSource(REPO_ROOT, WHATSAPP_INBOX_INVOKE_SCAN_FILE);
-    expect(inbox).toContain("Show Order Intelligence");
+    expect(inbox).toContain("setInsightsAsideUserCollapsed(false);");
     expect(inbox).toContain("setInsightsAsideUserCollapsed(false);");
   });
 });

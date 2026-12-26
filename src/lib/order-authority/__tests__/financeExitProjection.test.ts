@@ -87,17 +87,17 @@ describe("financeExitStage", () => {
   it("reports final-invoice issuance when the PI revision is settled", () => {
     expect(
       financeExitStage(baseFacts, { ...baseFinalPaymentPi, settled: true, balanceDue: 0 }),
-    ).toBe("Final payment settled — final invoice required");
+    ).toBe("Paid in full. Issue the final invoice");
   });
 
   it("reports settlement pending for an available unsettled PI", () => {
     expect(financeExitStage(baseFacts, baseFinalPaymentPi)).toBe(
-      "Final-payment PI revision issued — settlement pending",
+      "Waiting for the balance payment",
     );
   });
 
   it("reports PI revision required when DPL is received but no PI exists", () => {
-    expect(financeExitStage(baseFacts, null)).toBe("Final-payment PI revision required");
+    expect(financeExitStage(baseFacts, null)).toBe("Ask for the balance");
   });
 });
 

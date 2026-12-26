@@ -7,6 +7,7 @@ import { Loader2, Play, Pause, RotateCcw, Image as ImageIcon, AlertTriangle, Cam
 import { motion, AnimatePresence } from "framer-motion";
 import { ProductionJob, STAGE_ORDER, STAGE_LABELS, PRIORITY_STYLES, DEPARTMENTS } from "./types";
 import { executionFieldsForDepartment } from "./departmentExecutionFields";
+import { formatJobQuantity, jobPackWeightKg, toGramPrecision } from "@/lib/production-lifecycle/jobQuantity";
 
 // Temporary typed boundary for production_issues, pending regenerated
 // project-wide Supabase definitions (same escape-hatch pattern used
@@ -33,10 +34,11 @@ interface Props {
 
 export default function JobExecutionTab({ jobs, userId, department, onRefresh }: Props) {
   const [acting, setActing] = useState<string | null>(null);
-  const [selectedJob, setSelectedJob] = useState<ProductionJob | null>(null);
+  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  // Always the live row: a copy kept from the tap would still offer "Start" after production had started.
+  const selectedJob = jobs.find((j) => j.id === selectedJobId && ["accepted", "in_production", "paused"].includes(j.status)) ?? null;
   const [producedQty, setProducedQty] = useState("");
   const [wastedQty, setWastedQty] = useState("");
-  const [netWeight, setNetWeight] = useState("");
   const [pauseReason, setPauseReason] = useState<string>("");
   const [pauseComment, setPauseComment] = useState("");
   const [showPauseModal, setShowPauseModal] = useState(false);
@@ -48,6 +50,8 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
   const [resolutionNotesById, setResolutionNotesById] = useState<Record<string, string>>({});
 
   const activeJobs = jobs.filter((j) => ["accepted", "in_production", "paused"].includes(j.status));
+  // Declared ready but never sent on, for example when the connection dropped between the two steps.
+  const unsentJobs = jobs.filter((j) => j.status === "completed" && Number(j.produced_qty) > 0);
   const executionFields = executionFieldsForDepartment(department);
   const departmentLabel = DEPARTMENTS.find((d) => d.value === department)?.label ?? department;
 
@@ -67,10 +71,15 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
     setOpenIssues((data ?? []) as OpenIssue[]);
   }, []);
 
+  const openJobId = selectedJob?.id ?? null;
   useEffect(() => {
-    if (!selectedJob) { setOpenIssues([]); return; }
-    void fetchOpenIssues(selectedJob.id);
-  }, [selectedJob, fetchOpenIssues]);
+    // Numbers typed for one job must never carry over to the next.
+    setProducedQty("");
+    setWastedQty("");
+    setExecutionMetadata({});
+    if (!openJobId) { setOpenIssues([]); return; }
+    void fetchOpenIssues(openJobId);
+  }, [openJobId, fetchOpenIssues]);
 
   const handleResolveIssue = async (issue: OpenIssue) => {
     const notes = (resolutionNotesById[issue.id] ?? "").trim();
@@ -154,15 +163,24 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
   };
 
   const handleComplete = async (job: ProductionJob) => {
-    const produced = parseFloat(producedQty) || 0;
+    // Order jobs are counted in sealed packs on the floor and recorded in kilograms, which is what Core keeps.
+    const packKg = jobPackWeightKg(job);
+    const counted = parseFloat(producedQty) || 0;
+    const produced = packKg === null ? counted : toGramPrecision(counted * packKg);
     const wasted = parseFloat(wastedQty) || 0;
 
     if (produced <= 0) {
-      toast.error("Enter produced quantity");
+      toast.error(packKg === null ? "Enter produced quantity" : "Enter how many packs were made");
+      return;
+    }
+    if (packKg !== null && !Number.isInteger(counted)) {
+      toast.error("Enter whole packs only. Ready Goods receives sealed packs.");
       return;
     }
     if (produced + wasted > job.assigned_qty * 1.1) {
-      toast.error(`Produced + Wasted (${produced + wasted}) exceeds assigned qty (${job.assigned_qty}) by >10%`);
+      toast.error(packKg === null
+        ? `Produced + Wasted (${produced + wasted}) exceeds assigned qty (${job.assigned_qty}) by >10%`
+        : `Made plus wasted comes to ${toGramPrecision(produced + wasted)} kg. This job is for ${job.assigned_qty} kg, and the limit is 10% over.`);
       return;
     }
 
@@ -187,6 +205,8 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
       p_batch_number: job.batch_number,
       p_notes: null,
       p_execution_metadata: metadataPayload,
+      // The same entry pressed twice, or retried after a lost answer, is recorded once.
+      p_correlation_id: `output-${job.id}-${produced}-${wasted}`,
     }, job);
     if (outputError) {
       toast.error(outputError.message || "Could not record output");
@@ -217,13 +237,26 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
       return;
     }
 
-    toast.success("✅ Production Completed → Dispatched to RGS (pending physical receipt & acceptance)");
-    setSelectedJob(null);
+    toast.success("Finished and sent to Ready Goods. The store confirms when it receives the packs.");
+    setSelectedJobId(null);
     setProducedQty("");
     setWastedQty("");
-    setNetWeight("");
     setExecutionMetadata({});
     onRefresh();
+    setActing(null);
+  };
+
+  const handleSendUnsent = async (job: ProductionJob) => {
+    setActing(job.id);
+    const { error } = await productionGovernedRpc.dispatchToRgs(
+      { p_job_id: job.id, p_dispatched_qty: job.produced_qty },
+      { ...job, status: "ready" },
+    );
+    if (error) toast.error(error.message || "Could not send to Ready Goods");
+    else {
+      toast.success("Sent to Ready Goods. The store confirms when it receives the packs.");
+      onRefresh();
+    }
     setActing(null);
   };
 
@@ -252,7 +285,7 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
     setActing(null);
   };
 
-  if (activeJobs.length === 0) {
+  if (activeJobs.length === 0 && unsentJobs.length === 0) {
     return (
       <div className="text-center py-16">
         <Play size={48} className="mx-auto text-slate-300 mb-3" />
@@ -266,11 +299,12 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
   if (selectedJob) {
     const stageIdx = STAGE_ORDER.indexOf(selectedJob.stage);
     const pri = PRIORITY_STYLES[selectedJob.priority] || PRIORITY_STYLES.normal;
+    const packKg = jobPackWeightKg(selectedJob);
 
     return (
       <div className="space-y-4">
         {/* Back */}
-        <button onClick={() => { setSelectedJob(null); }} className="text-sm font-bold text-[#6B6358] flex items-center gap-1">
+        <button onClick={() => { setSelectedJobId(null); }} className="text-sm font-bold text-[#6B6358] flex items-center gap-1">
           ← Back to Active Jobs
         </button>
 
@@ -289,9 +323,9 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
               <span className={`text-xs font-semibold uppercase px-3 py-1 rounded-full mt-1 inline-block ${pri.bg} ${pri.text}`}>{pri.label}</span>
             </div>
           </div>
-          <dl className="mt-4 grid grid-cols-3 gap-3">
-            {([["Assigned", String(selectedJob.assigned_qty)], ["Batch", selectedJob.batch_number || "None yet"], ["Stage", STAGE_LABELS[selectedJob.stage] ?? selectedJob.stage]] as const).map(([label, value]) => (
-              <div key={label} className="min-w-0"><dt className="text-sm text-[#6B6358]">{label}</dt><dd className="truncate text-lg font-semibold">{value}</dd></div>
+          <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {([["To make", formatJobQuantity(selectedJob)], ["Batch", selectedJob.batch_number || "None yet"], ["Stage", STAGE_LABELS[selectedJob.stage] ?? selectedJob.stage]] as const).map(([label, value]) => (
+              <div key={label} className={`min-w-0 ${label === "To make" ? "col-span-2 sm:col-span-1" : ""}`}><dt className="text-sm text-[#6B6358]">{label}</dt><dd className="break-words text-lg font-semibold">{value}</dd></div>
             ))}
           </dl>
         </div>
@@ -350,23 +384,19 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
         )}
 
         {/* Data Entry for completion */}
-        {(selectedJob.status === "in_production" || selectedJob.status === "paused") && (
+        {/* Core takes output only while the job is running, so a paused job is resumed first. */}
+        {selectedJob.status === "in_production" && (
           <div className="bg-white rounded-2xl p-4 border border-[#E3DCCB] space-y-3">
             <p className="text-xs font-semibold uppercase  text-[#6B6358]">Completion Data</p>
             <div>
-              <label className="text-xs font-bold text-[#6B6358] uppercase">Produced Qty</label>
-              <input type="number" value={producedQty} onChange={(e) => { setProducedQty(e.target.value); }} placeholder="0"
+              <label className="text-xs font-bold text-[#6B6358] uppercase" htmlFor="job-produced">{packKg === null ? "Produced Qty" : `Packs made (${packKg} kg each)`}</label>
+              <input id="job-produced" type="number" inputMode="decimal" min="0" step={packKg === null ? "any" : "1"} value={producedQty} onChange={(e) => { setProducedQty(e.target.value); }} placeholder="0"
                 className="w-full border border-[#E3DCCB] rounded-xl p-3 text-lg font-semibold outline-none focus:border-emerald-500 mt-1" />
             </div>
             <div>
-              <label className="text-xs font-bold text-[#6B6358] uppercase">Wasted Qty</label>
-              <input type="number" value={wastedQty} onChange={(e) => { setWastedQty(e.target.value); }} placeholder="0"
+              <label className="text-xs font-bold text-[#6B6358] uppercase" htmlFor="job-wasted">{packKg === null ? "Wasted Qty" : "Wasted (kg)"}</label>
+              <input id="job-wasted" type="number" inputMode="decimal" min="0" step="any" value={wastedQty} onChange={(e) => { setWastedQty(e.target.value); }} placeholder="0"
                 className="w-full border border-[#E3DCCB] rounded-xl p-3 text-lg font-semibold outline-none focus:border-red-400 mt-1" />
-            </div>
-            <div>
-              <label className="text-xs font-bold text-[#6B6358] uppercase">Net Weight / Unit (kg)</label>
-              <input type="number" step="0.01" value={netWeight} onChange={(e) => { setNetWeight(e.target.value); }} placeholder="0.00"
-                className="w-full border border-[#E3DCCB] rounded-xl p-3 text-lg font-semibold outline-none focus:border-blue-400 mt-1" />
             </div>
             {executionFields.length > 0 && (
               <div className="space-y-2 rounded-xl bg-[#F7F5EF] p-3">
@@ -387,7 +417,9 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
             )}
             {producedQty && (
               <p className="text-xs font-bold text-[#6B6358]">
-                Validation: {parseFloat(producedQty || "0") + parseFloat(wastedQty || "0")} / {selectedJob.assigned_qty} assigned
+                {packKg === null
+                  ? `Total ${toGramPrecision(parseFloat(producedQty || "0") + parseFloat(wastedQty || "0"))} of ${selectedJob.assigned_qty} assigned`
+                  : `${toGramPrecision(parseFloat(producedQty || "0") * packKg + parseFloat(wastedQty || "0"))} kg used of ${selectedJob.assigned_qty} kg planned`}
               </p>
             )}
             <button
@@ -395,7 +427,7 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
               disabled={!!acting}
               className="w-full py-4 rounded-2xl bg-emerald-700 text-white font-semibold text-sm uppercase  active:scale-95 flex items-center justify-center gap-2 shadow-lg"
             >
-              {acting ? <Loader2 size={16} className="animate-spin" /> : <><Lock size={16} /> Production Completed → Transfer to RGS</>}
+              {acting ? <Loader2 size={16} className="animate-spin" /> : <><Lock size={16} /> Finish and send to Ready Goods</>}
             </button>
           </div>
         )}
@@ -495,6 +527,19 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
   // Job list
   return (
     <div className="space-y-3">
+      {unsentJobs.map((job) => (
+        <div key={job.id} className="rounded-2xl border-l-[6px] border-amber-500 bg-white p-4 shadow-sm">
+          <h4 className="text-sm font-semibold text-[#1C1915]">{job.product?.name}</h4>
+          <p className="mt-1 text-sm text-[#6B6358]">{formatJobQuantity(job, job.produced_qty)} made, not sent to Ready Goods yet.</p>
+          <button
+            onClick={() => { void handleSendUnsent(job); }}
+            disabled={!!acting}
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 py-3 text-sm font-semibold text-white active:scale-95"
+          >
+            {acting === job.id ? <Loader2 size={16} className="animate-spin" /> : <><Send size={16} /> Send to Ready Goods</>}
+          </button>
+        </div>
+      ))}
       {activeJobs.map((job) => {
         const pri = PRIORITY_STYLES[job.priority] || PRIORITY_STYLES.normal;
         const stageIdx = STAGE_ORDER.indexOf(job.stage);
@@ -505,10 +550,10 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
             key={job.id}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            onClick={() => { setSelectedJob(job); }}
+            onClick={() => { setSelectedJobId(job.id); }}
             role="button"
             tabIndex={0}
-            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelectedJob(job); } }}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelectedJobId(job.id); } }}
             className={`bg-white rounded-2xl border-l-[6px] ${pri.border} p-4 shadow-sm active:scale-[0.98] transition-transform cursor-pointer`}
           >
             <div className="flex gap-3 items-center">
@@ -521,7 +566,7 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
               </div>
               <div className="flex-1 min-w-0">
                 <h4 className="font-semibold text-[#1C1915] text-sm truncate">{job.product?.name}</h4>
-                <p className="text-xs text-[#6B6358] font-bold">Batch: {job.batch_number || "—"} • Qty: {job.assigned_qty}</p>
+                <p className="text-xs text-[#6B6358] font-bold">Batch: {job.batch_number || "—"} • To make: {formatJobQuantity(job)}</p>
                 <div className="flex items-center gap-2 mt-1.5">
                   <div className="flex-1 h-1.5 bg-[#F1EDE3] rounded-full">
                     <div className="h-full bg-emerald-500 rounded-full transition-all" style={{ width: `${stagePercent}%` }} />

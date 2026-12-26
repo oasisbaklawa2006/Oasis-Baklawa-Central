@@ -24,16 +24,16 @@ export function Wa4EvidenceQueueStrip() {
   return (
     <section className="border-b border-slate-200 bg-white px-4 py-2" aria-label="Multimessage and media evidence queue">
       <div className="flex flex-wrap items-center gap-3 text-xs text-slate-700">
-        <span className="inline-flex items-center gap-1 font-semibold"><Files className="h-4 w-4" /> WA-4 evidence</span>
+        <span className="inline-flex items-center gap-1 font-semibold"><Files className="h-4 w-4" /> Photos and files</span>
         {loading ? <span className="inline-flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" /> Loading</span> : (
           <>
-            <span>{summary.total} active packets</span>
-            <span>{summary.processing} media processing</span>
-            <span className={summary.humanReview ? "font-semibold text-amber-700" : ""}>{summary.humanReview} human review</span>
-            <span>{summary.ageing} ageing</span>
+            <span>{summary.total} conversations</span>
+            <span>{summary.processing} being read</span>
+            <span className={summary.humanReview ? "font-semibold text-amber-700" : ""}>{summary.humanReview} need a person</span>
+            <span>{summary.ageing} waiting long</span>
           </>
         )}
-        {error && <span className="inline-flex items-center gap-1 font-medium text-red-700"><AlertTriangle className="h-3 w-3" /> Evidence queue unavailable: {error}</span>}
+        {error && <span className="inline-flex items-center gap-1 font-medium text-red-700"><AlertTriangle className="h-3 w-3" /> Could not load: {error}</span>}
       </div>
     </section>
   );

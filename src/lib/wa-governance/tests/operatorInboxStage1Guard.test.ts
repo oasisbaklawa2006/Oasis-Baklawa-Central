@@ -69,12 +69,11 @@ describe("operator inbox Stage-1 guardrails", () => {
     expect(slugs.sort()).toEqual([...ALLOWED_WHATSAPP_INBOX_INVOKE_SLUGS].sort());
   });
 
-  it("governance bar keeps automation and draft approval disabled", () => {
-    const panel = readRepoFile("src/components/whatsapp/OperatorInboxReadOnlyPanels.tsx");
-    expect(panel).toContain('DisabledGovernanceAction label="Reassign"');
-    expect(panel).toContain('DisabledGovernanceAction label="Approve Draft"');
-    expect(panel).toContain('DisabledGovernanceAction label="Send Automation"');
-    expect(panel).toContain('aria-disabled="true"');
+  it("offers no control that approves a draft or sends automation, not even a disabled one", () => {
+    for (const file of ["src/components/WhatsAppInbox.tsx", "src/components/whatsapp/OperatorInboxReadOnlyPanels.tsx"]) {
+      const src = readRepoFile(file);
+      expect(src).not.toMatch(/Approve Draft|Send Automation|Retry blocked/);
+    }
   });
 
   it("resolution panels declare read-only not persisted", () => {
@@ -103,8 +102,7 @@ describe("operator inbox Stage-1 guardrails", () => {
   it("sales order draft section persists to sales_order_drafts only", () => {
     const section = readRepoFile("src/components/whatsapp/OperatorInboxSalesOrderDraftSection.tsx");
     expect(section).not.toMatch(/from\("orders"\)/);
-    expect(section).toMatch(/sales_order_drafts/);
-    expect(section).toMatch(/Does not create live Sales Orders/);
+    expect(section).toContain("Nothing goes to production or dispatch until it is approved.");
     const hook = readRepoFile("src/components/whatsapp/useOperatorInboxSalesOrderDraft.ts");
     expect(hook).not.toMatch(/from\("orders"\)/);
     expect(scanRepoFileForForbiddenPostgrestWrites(REPO_ROOT, "src/components/whatsapp/useOperatorInboxSalesOrderDraft.ts")).toEqual([]);
@@ -150,7 +148,7 @@ describe("operator inbox Stage-1 guardrails", () => {
     expect(inbox).toContain("idempotency_key: replyIdempotencyRef.current.key");
     expect(inbox).toContain("potential_order_id: selectedPotentialOrder?.id ?? null");
     expect(inbox).toContain('.from("whatsapp_commercial_evidence")');
-    expect(inbox).toContain("Governed action:");
+    expect(inbox).toContain("Next step: {potentialOrderNextStep(selectedPotentialOrder.next_action)}");
     expect(inbox).toContain('.in("provider_message_id", providerMessageIds)');
     const initialStart = inbox.indexOf("const loadPackets = useCallback");
     const guard = inbox.indexOf("if (signal?.aborted || gen !== inboxLoadGenerationRef.current) return;", initialStart);

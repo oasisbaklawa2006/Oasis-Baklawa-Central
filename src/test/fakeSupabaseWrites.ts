@@ -51,6 +51,9 @@ export function createFakeDb() {
     writes: (table?: string) => calls.filter((c) => c.op !== "select" && (!table || c.table === table)),
     respondWith: (respond: (call: FakeCall) => FakeResult | undefined) => { state.respond = respond; },
     reset: () => { calls.length = 0; state.respond = () => undefined; },
-    client: { from, rpc: vi.fn(), functions: { invoke: vi.fn() }, auth: { signInWithOtp: vi.fn() } },
+    client: { from, rpc: vi.fn(), functions: { invoke: vi.fn() }, auth: {
+      signInWithOtp: vi.fn(),
+      mfa: { getAuthenticatorAssuranceLevel: () => Promise.resolve({ data: { currentLevel: "aal2", nextLevel: "aal2" }, error: null }) },
+    } },
   };
 }

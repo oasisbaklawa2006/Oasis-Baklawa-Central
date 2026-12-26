@@ -120,7 +120,10 @@ describe("PF-6A Central payment authority contract", () => {
       releaseBoard.indexOf("const runVerifyAction"),
       releaseBoard.indexOf("const pushToFloor"),
     );
-    expect(paymentVerification).toContain("verifyPayment");
+    expect(paymentVerification).toContain("recordVerifiedPayment");
+    const recordAndVerify = source("lib/order-authority/recordVerifiedPayment.ts");
+    expect(recordAndVerify).toContain("verifyPayment");
+    expect(recordAndVerify).not.toMatch(/releaseOrderTo|order_items|production_status|BOM_EXPLOSION/);
     expect(paymentVerification).not.toContain("releaseOrderToManufacturing");
     expect(paymentVerification).not.toContain("order_items");
     expect(paymentVerification).not.toContain("production_status");

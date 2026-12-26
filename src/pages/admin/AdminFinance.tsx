@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { releaseOrderToManufacturing } from "@/lib/order-authority/orderAuthorityClient";
 import { executeGovernedAdvanceRequest } from "@/lib/finance-authority/financeAdvanceNotificationBridge";
 import {
   buildCanonicalFinanceEgressPath,
@@ -10,14 +9,9 @@ import {
   isFinanceCapabilityAvailable,
 } from "@/lib/finance-authority/financeAuthorityMap";
 import {
-  buildPaymentIdempotencyKey,
-  buildPaymentCorrelationId,
-  buildPaymentProofIdentity,
   type PaymentProofIdentityInput,
   getPaymentFacts,
-  recordPaymentProof,
   resolvePaymentBinding,
-  verifyPayment,
 } from "@/lib/order-authority/paymentAuthorityClient";
 import { settleInwardAdvice, settleOrderReturn, UnconfirmedSaveError } from "@/lib/atomicSavesClient";
 import { toast } from "sonner";
@@ -53,9 +47,18 @@ import { exportTallyBridgeV1ToCsv, isOrderReadyForTallyExportV1 } from "@/utils/
 import {
   deriveFinanceReleaseState,
   getAdvanceVerificationGuardMessages,
-  getFinanceReleaseBlockers,
   getShortTermCreditReleaseGuardMessages,
 } from "@/utils/financeReleaseState";
+import { markAdvanceVerified } from "@/lib/order-authority/orderAuthorityClient";
+import { getFinanceOperationsClearanceFacts } from "@/lib/order-authority/financeClearanceAuthorityClient";
+import { OrderFinanceSteps } from "@/components/admin/OrderFinanceSteps";
+import { getOrderFinanceStages, type OrderFinanceStage } from "@/lib/order-authority/proformaAuthorityClient";
+import { canUseAuthenticator } from "@/lib/auth/staffAuthenticatorRoles";
+import { normalizeRole } from "@/lib/roleNormalization";
+import { recordVerifiedPayment } from "@/lib/order-authority/recordVerifiedPayment";
+import { coreErrorText } from "@/lib/coreErrorText";
+import { executeGovernedUpload, resolvePersistedReferenceAccessUrl } from "@/lib/document-storage";
+import { formatSalesOrderLabel } from "@/utils/orderSoLabel";
 import { FinanceReleaseChips } from "@/components/admin/FinanceReleaseChips";
 import {
   buildCreditRequestIdentity,
@@ -68,6 +71,7 @@ import {
 
 interface FinanceOrder {
   id: string;
+  order_number?: string | null;
   status: string;
   payment_status: string | null;
   sales_order_value: number | null;
@@ -153,6 +157,12 @@ interface InwardMaterialItemRow {
 const FAULT_OPTIONS = ["Sales Error", "Manufacturing Defect", "Logistics Damage"];
 const DEPT_OPTIONS = ["Bakery", "Arabic Sweets", "Chocolate", "Dragees", "Fusion", "Nuts", "Packing"];
 
+/** Core lets only these roles confirm an order and ask for its advance. */
+const CAN_CONFIRM_ORDERS = new Set(["SALES_EXECUTIVE", "SALES_EXEC", "OPERATIONS_MANAGER", "ADMIN", "SUPER_ADMIN", "OWNER"]);
+
+/** Statuses in which Finance still decides whether the order may be produced. */
+const BEFORE_PRODUCTION = new Set(["submitted", "confirmed", "awaiting_advance", "awaiting_payment", "manufacturing"]);
+
 const formatPrice = (n: number) => "₹" + n.toLocaleString("en-IN");
 const formatDate = (dateString: string) =>
   new Date(dateString).toLocaleDateString("en-IN", {
@@ -175,6 +185,7 @@ interface SalesExecPayout {
 
 // Financial Entry Form state
 interface FinancialEntryState {
+  orderLabel: string;
   orderId: string;
   companyName: string;
   soValue: number;
@@ -187,7 +198,7 @@ interface FinancialEntryState {
 const PAYMENT_MODES = ["NEFT/RTGS", "UPI", "Cheque", "Cash", "Wire Transfer", "Credit Note"];
 
 const AdminFinance = () => {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
   const [orders, setOrders] = useState<FinanceOrder[]>([]);
   // Policy management must reach companies that have no orders yet, so the picker is not derived from the order queue alone.
   const [policyCompanies, setPolicyCompanies] = useState<{ id: string; name: string }[]>([]);
@@ -222,6 +233,11 @@ const AdminFinance = () => {
   const [scrutinySaving, setScrutinySaving] = useState(false);
 
   // Commission Payouts State
+  const [financeStages, setFinanceStages] = useState<Record<string, OrderFinanceStage>>({});
+  const [stagesError, setStagesError] = useState<string | null>(null);
+  /** null until known, so the notice never flashes for someone already verified. */
+  const [authenticatorReady, setAuthenticatorReady] = useState<boolean | null>(null);
+  const [uploadingReceipt, setUploadingReceipt] = useState(false);
   const [salesExecPayouts, setSalesExecPayouts] = useState<SalesExecPayout[]>([]);
   const [payoutActing, setPayoutActing] = useState<string | null>(null);
   const [payoutAmounts, setPayoutAmounts] = useState<Record<string, string>>({});
@@ -237,7 +253,7 @@ const AdminFinance = () => {
     const { data, error } = await supabase
       .from("orders")
       .select(
-        "id, status, payment_status, sales_order_value, advance_paid, advance_required, created_at, company_id, payment_receipt_url, final_invoice_url, company:companies(business_name)",
+        "id, order_number, status, payment_status, sales_order_value, advance_paid, advance_required, created_at, company_id, payment_receipt_url, final_invoice_url, company:companies(business_name)",
       )
       .order("created_at", { ascending: false });
 
@@ -554,36 +570,40 @@ const AdminFinance = () => {
     };
   }, [tallyExportOrderId]);
 
-  const handleValidatePayment = async (orderId: string) => {
-    setActing(orderId);
+  const attachReceipt = async (file: File) => {
+    if (!financialEntry || !user?.id) return;
+    const { orderId } = financialEntry;
+    setUploadingReceipt(true);
     try {
-      // GUARD: Verify order has a value before proceeding
-      const target = orders.find(o => o.id === orderId);
-      if (!target || (target.sales_order_value ?? 0) <= 0) {
-        toast.error("⛔ Cannot release order with ₹0 value. Check order items.");
-        console.error(`[Finance] ABORT: Tried to validate order ${orderId} with ₹0 value.`);
-        setActing(null);
-        return;
-      }
-      const releaseGuards = getAdvanceVerificationGuardMessages({
-        status: target.status,
-        payment_status: target.payment_status,
-        advance_paid: target.advance_paid,
-        advance_required: target.advance_required,
-        sales_order_value: target.sales_order_value,
-      });
-      if (releaseGuards.length > 0) {
-        toast.error(releaseGuards.join(" "));
-        setActing(null);
-        return;
-      }
-      await releaseOrderToManufacturing(orderId, "verified_advance");
-      toast.success("Advance verified — order moved to Manufacturing.");
-      fetchOrders();
+      const stored = await executeGovernedUpload(
+        supabase,
+        {
+          documentClass: "finance_payment_evidence",
+          file,
+          binding: { orderId },
+          actorUserId: user.id,
+          provenance: "central_admin_ui",
+        },
+        file,
+      );
+      setFinancialEntry((prev) => (prev?.orderId === orderId ? { ...prev, receiptUrl: stored.canonicalRef } : prev));
     } catch (err) {
-      toast.error("Action failed.");
+      toast.error(coreErrorText(err, "The receipt could not be uploaded."));
+    } finally {
+      setUploadingReceipt(false);
     }
-    setActing(null);
+  };
+
+  const openReceipt = async (reference: string) => {
+    // Opened before the await, otherwise browsers treat it as a blocked pop-up.
+    const tab = window.open("", "_blank");
+    try {
+      const url = await resolvePersistedReferenceAccessUrl(supabase, reference);
+      if (tab) tab.location.href = url;
+    } catch (err) {
+      tab?.close();
+      toast.error(coreErrorText(err, "The receipt could not be opened."));
+    }
   };
 
   // Financial Entry Submit
@@ -640,7 +660,7 @@ const AdminFinance = () => {
       }
 
       if (!financialEntry.receiptUrl) {
-        throw new Error("Canonical payment proof requires an uploaded receipt before verification");
+        throw new Error("Attach the receipt or a bank screenshot first.");
       }
       const proofIdentityInput: PaymentProofIdentityInput = {
         orderId: financialEntry.orderId,
@@ -655,30 +675,18 @@ const AdminFinance = () => {
         sourceChannel: "SALES",
         sourceReference: `central:finance-entry:${financialEntry.orderId}`,
       };
-      const proofIdentity = buildPaymentProofIdentity(proofIdentityInput);
-      const correlationId = await buildPaymentCorrelationId("proof", proofIdentity);
-      const proof = await recordPaymentProof({
-        ...proofIdentityInput,
-        correlationId,
-        idempotencyKey: await buildPaymentIdempotencyKey("proof", proofIdentity),
-        actorId: user?.id ?? "",
-      });
-      const verificationCorrelationId = await buildPaymentCorrelationId("verify", proof.paymentId);
-      await verifyPayment({
-        paymentId: proof.paymentId,
-        verifiedAmount: amount,
-        verifiedReference: financialEntry.utrReference.trim() || null,
-        verificationEvidenceReference: financialEntry.receiptUrl,
-        reason: "Finance review",
-        correlationId: verificationCorrelationId,
-        idempotencyKey: await buildPaymentIdempotencyKey("verify", proof.paymentId),
-        actorId: user?.id ?? "",
-      });
+      await recordVerifiedPayment(proofIdentityInput, user?.id ?? "");
 
-      toast.success(`₹${amount.toLocaleString("en-IN")} verified in Core; production release remains a separate governed action.`);
+      const clearance = await getFinanceOperationsClearanceFacts(financialEntry.orderId, binding.piId, binding.commercialVersionId);
+      if (clearance.eligibleForOperationsClearance) await markAdvanceVerified(financialEntry.orderId);
+      toast.success(
+        clearance.eligibleForOperationsClearance
+          ? `₹${amount.toLocaleString("en-IN")} received and verified. Next: release the order to production.`
+          : `₹${amount.toLocaleString("en-IN")} received and verified. The advance is not fully covered yet.`,
+      );
       setFinancialEntry(null);
       fetchOrders();
-    } catch (err) { toast.error(err instanceof Error ? err.message : "Verification failed."); }
+    } catch (err) { toast.error(coreErrorText(err, "The payment was not verified.")); }
     setSavingEntry(false);
   };
 
@@ -734,23 +742,6 @@ const AdminFinance = () => {
       fetchOrders();
     } catch (error) { toast.error(error instanceof Error ? error.message : "Governed credit request failed."); }
     setSavingShortTerm(false);
-  };
-
-  // Fetch DPL data for invoicing modal
-  const generateBarcodeLabel = (orderId: string, companyName: string, boxNum: number, totalBoxes: number, tallyInv: string) => {
-    const consignor = "TCF Chocolates & Gifts Pvt. Ltd.\nWZ-117, Kirti Nagar Industrial Area\nNew Delhi - 110015";
-    const barcodeData = `${orderId.slice(0, 8).toUpperCase()}-${tallyInv || "DRAFT"}`;
-    const label = `Pack [${String(boxNum).padStart(2, "0")}] of [${totalBoxes}]\n\nConsignee: ${companyName}\nConsignor: ${consignor}\n\nBarcode: ${barcodeData}\n\n[TSC TE 244 Format]`;
-    // Open in new window for printing
-    const w = window.open("", "_blank", "width=400,height=600");
-    if (w) {
-      w.document.write(`<html><head><title>Dispatch Label</title><style>body{font-family:monospace;padding:24px;font-size:13px;white-space:pre-wrap}h2{text-align:center;border-bottom:2px solid #000;padding-bottom:8px}.barcode{text-align:center;font-size:18px;font-weight:bold;letter-spacing:3px;border:2px solid #000;padding:12px;margin:16px 0}@media print{button{display:none}}</style></head><body>`);
-      w.document.write(`<h2>DISPATCH LABEL</h2>\n${label.replace(/\n/g, "<br/>")}`);
-      w.document.write(`<div class="barcode">${barcodeData}</div>`);
-      w.document.write(`<button onclick="window.print()" style="width:100%;padding:12px;font-size:14px;font-weight:bold;cursor:pointer;margin-top:16px">🖨️ Print Label</button>`);
-      w.document.write("</body></html>");
-      w.document.close();
-    }
   };
 
   const handleCreditAction = async (req: CreditRequest, action: "approved" | "rejected") => {
@@ -829,8 +820,29 @@ const AdminFinance = () => {
   // Queues — FILTER OUT ₹0 orders so Finance only sees actionable, valued orders
   const valuedOrders = orders.filter((o) => (o.sales_order_value || 0) > 0);
   const zeroValueOrders = orders.filter((o) => (o.sales_order_value || 0) <= 0 && o.status !== "draft");
-  const validationQueue = valuedOrders.filter((o) => o.status === "submitted" || o.payment_status === "awaiting_receipt" || o.payment_status === "unpaid");
-  const invoicingQueue = valuedOrders.filter((o) => o.status === "in_production" || o.status === "packed_ready");
+  const validationQueue = useMemo(
+    () => orders.filter((o) => (o.sales_order_value || 0) > 0 && BEFORE_PRODUCTION.has(o.status)),
+    [orders],
+  );
+
+  useEffect(() => {
+    let current = true;
+    if (activeQueue !== "validation") return;
+    getOrderFinanceStages(validationQueue.map((o) => o.id))
+      .then((stages) => {
+        if (!current) return;
+        setFinanceStages(stages);
+        setStagesError(null);
+      })
+      .catch((error) => { if (current) setStagesError(coreErrorText(error, "The next steps could not be loaded.")); });
+    return () => { current = false; };
+  }, [activeQueue, validationQueue]);
+
+  useEffect(() => {
+    void supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+      .then(({ data }) => { setAuthenticatorReady(data?.currentLevel === "aal2"); });
+  }, []);
+  const invoicingQueue = valuedOrders.filter((o) => o.status === "packed_ready" || o.status === "awaiting_final_payment");
   const tallyEligibleOrders = useMemo(
     () =>
       orders
@@ -890,19 +902,19 @@ const AdminFinance = () => {
       <div className="bg-slate-900 text-white pt-8 pb-16 px-6">
         <div className="max-w-7xl mx-auto flex justify-between items-end mb-8">
           <div>
-            <h1 className="font-display text-3xl font-bold">Finance Control Tower</h1>
-            <p className="text-sm text-slate-400 mt-1">Supporting ops — advance receipts, credit, wallet, returns. Canonical ingress/egress on dedicated boards.</p>
+            <h1 className="font-display text-3xl font-bold">Finance</h1>
+            <p className="text-sm text-slate-400 mt-1">Proformas, advances, credit, returns and commissions.</p>
             <div className="mt-3 flex flex-wrap gap-2 text-xs">
               <RouterLink to={getCanonicalFinanceIngressRoute()} className="rounded-lg bg-[#B8860B]/20 px-3 py-1.5 font-bold text-[#B8860B] hover:bg-[#B8860B]/30">
-                → Finance Release Board (ingress)
+                Payment reviews
               </RouterLink>
               <RouterLink to={getCanonicalFinanceEgressRoute()} className="rounded-lg bg-white/10 px-3 py-1.5 font-bold text-white hover:bg-white/20">
-                → Accounts & Release (egress)
+                Invoices and dispatch release
               </RouterLink>
             </div>
           </div>
           <div className="text-right">
-            <p className="text-xs text-slate-400 uppercase tracking-widest font-bold">Total SO Value</p>
+            <p className="text-xs text-slate-400 uppercase tracking-widest font-bold">Total order value</p>
             <p className="text-2xl font-black text-[#B8860B]">{formatPrice(totalValueToday)}</p>
           </div>
         </div>
@@ -912,9 +924,9 @@ const AdminFinance = () => {
         <div className="max-w-7xl mx-auto min-w-0 px-4 sm:px-6 -mt-6">
         <div className="flex min-h-0 gap-2 overflow-x-auto overscroll-x-contain rounded-2xl border border-slate-200 bg-white p-2 scrollbar-hide pb-[max(0.5rem,env(safe-area-inset-bottom))]">
           {[
-            { id: "validation", label: "Advance Receipts", count: validationQueue.length, icon: Banknote },
+            { id: "validation", label: "Proforma & advance", count: validationQueue.length, icon: Banknote },
             { id: "approvals", label: "Credit Approvals", count: creditRequests.length, icon: ShieldCheck },
-            { id: "invoicing", label: "Post-Pack Invoicing", count: invoicingQueue.length, icon: Calculator },
+            { id: "invoicing", label: "Packed, to invoice", count: invoicingQueue.length, icon: Calculator },
             { id: "returns", label: "Returns Settlement", count: returnRecords.length, icon: RotateCcw },
             { id: "returns_scrutiny", label: "Returns Scrutiny", count: scrutinyRecords.length, icon: ShieldAlert },
             { id: "commission_payouts", label: "Commission Payouts", count: salesExecPayouts.length, icon: IndianRupee },
@@ -970,81 +982,70 @@ const AdminFinance = () => {
         {/* ACTIVE QUEUE RENDERER */}
         <div className="mt-6">
           {/* QUEUE 1: ADVANCE VALIDATION */}
+          {activeQueue === "validation" && authenticatorReady === false && canUseAuthenticator(role) && (
+            <p className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+              Issuing proformas, verifying payments and releasing orders need your authenticator code.{" "}
+              <RouterLink to="/security/mfa" className="font-bold underline">Enter or set up the code</RouterLink>
+            </p>
+          )}
+          {activeQueue === "validation" && stagesError && (
+            <p role="alert" className="mb-4 rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-900">{stagesError}</p>
+          )}
           {activeQueue === "validation" && (
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
               {validationQueue.length === 0 ? (
-                <p className="text-slate-500 font-bold p-4">No receipts pending validation.</p>
+                <p className="text-slate-500 font-bold p-4">No orders are waiting for an advance.</p>
               ) : (
                 validationQueue.map((order) => (
                   <div key={order.id} className="bg-white border-l-4 border-amber-400 rounded-xl p-5 shadow-sm">
                     <div className="flex justify-between items-start border-b border-slate-100 pb-3 mb-3">
                       <div>
-                        <p className="text-xs text-slate-400 font-bold uppercase">SO #{order.id.split("-")[0]}</p>
+                        <p className="text-xs text-slate-500 font-bold">{formatSalesOrderLabel(order)}</p>
                         <p className="font-black text-slate-900 text-lg">{order.company?.business_name}</p>
                       </div>
                     </div>
                     <div className="flex justify-between items-center mb-5">
                       <p className="text-xl font-black text-amber-600">{formatPrice(order.sales_order_value || 0)}</p>
                       <span className="bg-amber-50 text-amber-700 px-2 py-1 rounded text-[10px] font-bold uppercase flex items-center gap-1">
-                        <AlertTriangle size={12} /> Advance Receipt
+                        <AlertTriangle size={12} /> {order.status === "submitted" ? "Not confirmed yet" : "Before production"}
                       </span>
-                    </div>
-                    <div className="mb-3 space-y-1.5">
-                      <FinanceReleaseChips
-                        variant="admin"
-                        state={deriveFinanceReleaseState({
-                          status: order.status,
-                          payment_status: order.payment_status,
-                          advance_paid: order.advance_paid,
-                          advance_required: order.advance_required,
-                          sales_order_value: order.sales_order_value,
-                        })}
-                      />
-                      <p className="text-[10px] leading-snug text-slate-600">
-                        {(getFinanceReleaseBlockers({
-                          status: order.status,
-                          payment_status: order.payment_status,
-                          advance_paid: order.advance_paid,
-                          advance_required: order.advance_required,
-                          sales_order_value: order.sales_order_value,
-                        })
-                          .map((b) => b.message)
-                          .join(" · ") || "No finance blockers — awaiting finance action or customer receipt.")}
-                      </p>
                     </div>
                     {order.payment_receipt_url && (
                       <button
-                        onClick={() => window.open(order.payment_receipt_url!, "_blank")}
+                        onClick={() => void openReceipt(order.payment_receipt_url!)}
                         className="w-full py-2 mb-2 border border-blue-300 text-blue-700 rounded-lg text-xs font-bold hover:bg-blue-50 flex justify-center items-center gap-1"
                       >
                         <FileText size={14} /> View Uploaded Receipt
                       </button>
                     )}
-                    <div className="flex gap-2 flex-wrap">
-                      <button
-                        onClick={() => setFinancialEntry({
-                          orderId: order.id,
-                          companyName: order.company?.business_name || "Unknown",
-                          soValue: order.sales_order_value || 0,
-                          actualAmountReceived: "",
-                          paymentMode: "",
-                          utrReference: "",
-                          receiptUrl: order.payment_receipt_url || null,
-                        })}
-                        className="flex-1 py-2.5 bg-emerald-600 text-white rounded-lg text-xs font-bold hover:bg-emerald-700 flex justify-center items-center gap-1"
-                      >
-                        <ShieldCheck size={14} /> Record Proof & Verify
-                      </button>
+                    <OrderFinanceSteps
+                      orderId={order.id}
+                      actorId={user?.id ?? ""}
+                      stage={financeStages[order.id]}
+                      onChanged={() => void fetchOrders()}
+                      onRecordAdvance={() => { setFinancialEntry({
+                        orderId: order.id,
+                        orderLabel: formatSalesOrderLabel(order),
+                        companyName: order.company?.business_name || "Unknown",
+                        soValue: order.sales_order_value || 0,
+                        actualAmountReceived: "",
+                        paymentMode: "",
+                        utrReference: "",
+                        receiptUrl: order.payment_receipt_url || null,
+                      }); }}
+                    />
+                    <div className="mt-2 flex gap-2 flex-wrap">
                       <button
                         onClick={() => setShortTermTarget(order)}
                         className="flex-1 py-2.5 border border-violet-300 text-violet-700 rounded-lg text-xs font-bold hover:bg-violet-50 flex justify-center items-center gap-1"
                       >
                         <Receipt size={14} /> Short-Term Credit
                       </button>
+                      {CAN_CONFIRM_ORDERS.has(normalizeRole(role) ?? "") && (
                       <button
                         onClick={async () => {
                           setActing(order.id);
-                          const notifMsg = `Action Required: Please upload advance for Order #${order.id.slice(0, 8).toUpperCase()}.`;
+                          const notifMsg = `Action Required: Please upload advance for order ${formatSalesOrderLabel(order)}.`;
                           try {
                             const result = await executeGovernedAdvanceRequest({
                               orderId: order.id,
@@ -1062,14 +1063,15 @@ const AdminFinance = () => {
                             }
                             fetchOrders();
                           } catch (err) {
-                            toast.error(err instanceof Error ? err.message : "Governed advance request failed.");
+                            toast.error(coreErrorText(err, "The payment request was not sent."));
                           }
                           setActing(null);
                         }}
                         className="w-full py-2 border border-slate-200 text-slate-600 rounded-lg text-xs font-bold hover:bg-slate-50 flex justify-center items-center gap-1"
                       >
-                        Request Advance
+                        Ask the customer for the advance
                       </button>
+                      )}
                     </div>
                   </div>
                 ))
@@ -1141,27 +1143,27 @@ const AdminFinance = () => {
             </div>
           )}
 
-          {/* QUEUE 3: POST-PACK INVOICING */}
+          {/* QUEUE 3: PACKED, TO INVOICE */}
           {activeQueue === "invoicing" && (
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
               {invoicingQueue.length === 0 ? (
-                <p className="text-slate-500 font-bold p-4">No orders packed and awaiting invoice.</p>
+                <p className="text-slate-500 font-bold p-4">No packed orders are waiting for an invoice.</p>
               ) : (
                 invoicingQueue.map((order) => (
                   <div key={order.id} className="bg-white border-l-4 border-[#B8860B] rounded-xl p-5 shadow-sm">
                     <div className="flex justify-between items-start border-b border-slate-100 pb-3 mb-3">
                       <div>
-                        <p className="text-xs text-slate-400 font-bold uppercase">SO #{order.id.split("-")[0]}</p>
+                        <p className="text-xs text-slate-400 font-bold uppercase">{order.order_number ?? `SO #${order.id.split("-")[0]}`}</p>
                         <p className="font-black text-slate-900 text-lg">{order.company?.business_name}</p>
                       </div>
                     </div>
                     <div className="flex justify-between items-center mb-5">
                       <div>
-                        <p className="text-[10px] text-slate-500 font-bold uppercase">Packed Value Est.</p>
+                        <p className="text-[10px] text-slate-500 font-bold uppercase">Order value</p>
                         <p className="text-lg font-black text-slate-900">{formatPrice(order.sales_order_value || 0)}</p>
                       </div>
                       <span className="bg-blue-50 text-blue-600 px-2 py-1 rounded text-[10px] font-bold uppercase flex items-center gap-1">
-                        <Package size={12} /> Packed by Ops
+                        <Package size={12} /> Packed
                       </span>
                     </div>
                     <div className="mb-3">
@@ -1181,14 +1183,8 @@ const AdminFinance = () => {
                         to={buildCanonicalFinanceEgressPath(order.id)}
                         className="w-full py-2.5 bg-slate-900 text-white rounded-lg text-xs font-bold hover:bg-black flex justify-center items-center gap-1.5"
                       >
-                        <Calculator size={14} /> Open Accounts & Release
+                        <Calculator size={14} /> Invoice and release
                       </RouterLink>
-                      <button
-                        onClick={() => generateBarcodeLabel(order.id, order.company?.business_name || "Client", 1, 1, "")}
-                        className="w-full py-2 border border-slate-300 text-slate-700 rounded-lg text-xs font-bold hover:bg-slate-50 flex justify-center items-center gap-1.5"
-                      >
-                        🏷️ Print Dispatch Barcodes
-                      </button>
                     </div>
                   </div>
                 ))
@@ -1591,8 +1587,8 @@ const AdminFinance = () => {
             >
               <div className="flex shrink-0 items-center justify-between border-b border-slate-100 p-6">
                 <div>
-                  <h3 className="font-display text-xl font-bold text-slate-900">Financial Entry</h3>
-                  <p className="mt-1 text-sm text-slate-500">SO #{financialEntry.orderId.slice(0, 8)} — {financialEntry.companyName}</p>
+                  <h3 id="financial-entry-title" className="font-display text-xl font-bold text-slate-900">Record advance payment</h3>
+                  <p className="mt-1 text-sm text-slate-500">{financialEntry.orderLabel}, {financialEntry.companyName}</p>
                 </div>
                 <button
                   type="button"
@@ -1635,14 +1631,22 @@ const AdminFinance = () => {
                     placeholder="Bank reference / UTR" />
                 </div>
                 {financialEntry.receiptUrl ? (
-                  <button onClick={() => window.open(financialEntry.receiptUrl!, "_blank")}
+                  <button type="button" onClick={() => void openReceipt(financialEntry.receiptUrl!)}
                     className="w-full py-2.5 border border-blue-300 text-blue-700 rounded-xl text-xs font-bold hover:bg-blue-50 flex justify-center items-center gap-2">
-                    <FileText size={14} /> View Uploaded Receipt
+                    <FileText size={14} /> Receipt attached. View it
                   </button>
                 ) : (
-                  <div className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 py-2.5 text-xs font-bold text-slate-400">
-                    <UploadCloud size={14} /> No receipt uploaded by Sales
-                  </div>
+                  <label className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-400 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 focus-within:ring-2 focus-within:ring-[#B8860B]">
+                    {uploadingReceipt ? <Loader2 size={14} className="animate-spin" /> : <UploadCloud size={14} />}
+                    {uploadingReceipt ? "Uploading…" : "Attach receipt or bank screenshot *"}
+                    <input
+                      type="file"
+                      className="sr-only"
+                      accept="image/jpeg,image/png,image/webp,application/pdf"
+                      disabled={uploadingReceipt}
+                      onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void attachReceipt(file); }}
+                    />
+                  </label>
                 )}
                 </div>
               </div>
@@ -1650,10 +1654,10 @@ const AdminFinance = () => {
                 <button
                   type="button"
                   onClick={handleFinancialEntrySubmit}
-                  disabled={savingEntry}
+                  disabled={savingEntry || uploadingReceipt}
                   className="flex min-h-[3rem] w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-4 font-bold text-white shadow-xl shadow-emerald-600/20 transition-all hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 active:scale-[0.99] disabled:opacity-60"
                 >
-                    {savingEntry ? <Loader2 size={18} className="animate-spin" /> : <><CheckCircle2 size={18} /> Record proof & verify in Core</>}
+                    {savingEntry ? <Loader2 size={18} className="animate-spin" /> : <><CheckCircle2 size={18} /> Save and verify payment</>}
                 </button>
               </div>
             </motion.div>

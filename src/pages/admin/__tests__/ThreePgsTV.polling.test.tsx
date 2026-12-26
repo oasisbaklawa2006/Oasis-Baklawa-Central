@@ -75,7 +75,7 @@ describe("ThreePgsTV initial state", () => {
     render(<ThreePgsTV />);
     await settle(0);
     expect(screen.getByText("Live")).toBeTruthy();
-    expect(screen.getByText("No outstanding governed demand.")).toBeTruthy();
+    expect(screen.getByText("No orders need third-party goods right now.")).toBeTruthy();
     expect(screen.queryByTestId("three-pgs-unavailable")).toBeNull();
     expect(lastSuccess()).not.toBeNull();
   });
@@ -87,7 +87,7 @@ describe("ThreePgsTV initial state", () => {
     expect(screen.getByTestId("three-pgs-unavailable")).toBeTruthy();
     expect(screen.getByText("Unavailable")).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toContain("boom");
-    expect(screen.queryByText("No outstanding governed demand.")).toBeNull();
+    expect(screen.queryByText("No orders need third-party goods right now.")).toBeNull();
     expect(screen.queryByText("Top priority demand")).toBeNull();
     expect(lastSuccess()).toBeNull();
   });
@@ -99,7 +99,7 @@ describe("ThreePgsTV initial state", () => {
     expect(h.signals[0]?.aborted).toBe(true);
     expect(screen.getByTestId("three-pgs-unavailable")).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toMatch(/timed out/i);
-    expect(screen.queryByText("No outstanding governed demand.")).toBeNull();
+    expect(screen.queryByText("No orders need third-party goods right now.")).toBeNull();
 
     h.load = () => ok();
     await settle(REFRESH_MS - DEADLINE_MS);
@@ -123,7 +123,7 @@ describe("ThreePgsTV bounded snapshots", () => {
     await settle(0);
     expect(screen.getByText("Live / bounded")).toBeTruthy();
     expect(screen.getByTestId("three-pgs-read-limit").textContent).toContain("procurement (100)");
-    expect(screen.getByText("No outstanding governed demand.")).toBeTruthy();
+    expect(screen.getByText("No orders need third-party goods right now.")).toBeTruthy();
     expect(screen.queryByText("No demand in the returned subset; additional items may exist.")).toBeNull();
     const stamp = lastSuccess();
 
@@ -138,7 +138,7 @@ describe("ThreePgsTV bounded snapshots", () => {
     await settle(REFRESH_MS);
     expect(screen.getByText("Live")).toBeTruthy();
     expect(screen.queryByTestId("three-pgs-read-limit")).toBeNull();
-    expect(screen.getByText("No outstanding governed demand.")).toBeTruthy();
+    expect(screen.getByText("No orders need third-party goods right now.")).toBeTruthy();
     expect(screen.queryByText("Stale / error")).toBeNull();
     expect(lastSuccess()).not.toBe(stamp);
   });

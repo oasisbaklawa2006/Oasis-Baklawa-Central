@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Loader2, Image as ImageIcon, CheckCircle2, XCircle, AlertTriangle, Flame, Clock } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ProductionJob, PRIORITY_STYLES } from "./types";
+import { formatJobQuantity } from "@/lib/production-lifecycle/jobQuantity";
 
 interface Props {
   jobs: ProductionJob[];
@@ -93,10 +94,10 @@ export default function JobIntakeTab({ jobs, userId, onRefresh }: Props) {
                   {job.product?.sku && <span className="text-xs text-[#6B6358] font-mono">{job.product.sku}</span>}
                 </div>
                 <div className="flex items-center gap-4 mt-2 text-sm">
-                  <span className="font-semibold text-[#1C1915]">Qty: {job.assigned_qty}</span>
+                  <span className="font-semibold text-[#1C1915]">To make: {formatJobQuantity(job)}</span>
                   {job.order_id && (
                     <span className="text-xs text-[#6B6358] font-bold">
-                      SO-{job.order_id.split("-")[0].toUpperCase()}
+                      {job.order?.order_number || `SO-${job.order_id.split("-")[0].toUpperCase()}`}
                     </span>
                   )}
                 </div>

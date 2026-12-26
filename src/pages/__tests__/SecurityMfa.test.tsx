@@ -115,10 +115,10 @@ const consoleText = () => spies.flatMap((s) => s.mock.calls).flat().map((a) => S
 const storageText = () => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage });
 
 describe("SecurityMfa page", () => {
-  it("is unavailable to non-super-admin roles and never calls the MFA API", async () => {
+  it("is unavailable to roles without an authenticator and never calls the MFA API", async () => {
     h.role = "SALES_EXECUTIVE";
     renderPage();
-    expect(await screen.findByText(/limited to authorised super-admin/i)).toBeInTheDocument();
+    expect(await screen.findByText(/limited to admin and finance accounts/i)).toBeInTheDocument();
     expect(h.enrollCalls).toBe(0);
   });
 

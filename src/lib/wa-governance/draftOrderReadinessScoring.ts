@@ -39,7 +39,7 @@ export function scoreClientReadiness(client: ClientResolutionResult | null): Dra
       dimension: "client",
       score: 0,
       status: "missing",
-      explanation: "No client match from WA-04A — clarify company before draft promotion.",
+      explanation: "No customer matched. Verify the customer first.",
     };
   }
   const score = clampScore(client.bestMatch.confidence);
@@ -47,7 +47,7 @@ export function scoreClientReadiness(client: ClientResolutionResult | null): Dra
     dimension: "client",
     score,
     status: dimensionStatus(score),
-    explanation: `WA-04A best match ${client.bestMatch.companyName} at ${client.bestMatch.confidence}% (${client.band}).`,
+    explanation: `Best match ${client.bestMatch.companyName}, ${client.bestMatch.confidence}% sure.`,
   };
 }
 
@@ -57,7 +57,7 @@ export function scoreProductReadiness(product: ProductResolutionResult | null): 
       dimension: "product",
       score: 0,
       status: "missing",
-      explanation: "No product match from WA-05A — SKU/name clarification required.",
+      explanation: "No product matched. Add it below or ask the customer.",
     };
   }
   const score = clampScore(product.bestMatch.confidence);
@@ -65,7 +65,7 @@ export function scoreProductReadiness(product: ProductResolutionResult | null): 
     dimension: "product",
     score,
     status: dimensionStatus(score),
-    explanation: `WA-05A best match ${product.bestMatch.productName} at ${product.bestMatch.confidence}% (${product.band}).`,
+    explanation: `Best match ${product.bestMatch.productName}, ${product.bestMatch.confidence}% sure.`,
   };
 }
 
@@ -77,7 +77,7 @@ export function scoreQuantityReadiness(
       dimension: "quantity",
       score: 0,
       status: "missing",
-      explanation: "WA-06A found no explicit quantity — defaulting to clarification.",
+      explanation: "No quantity in the message.",
     };
   }
   const best = quantity.quantities.reduce((a, b) => (b.confidence > a.confidence ? b : a));
@@ -88,10 +88,14 @@ export function scoreQuantityReadiness(
     dimension: "quantity",
     score,
     status: dimensionStatus(score),
-    explanation: `WA-06A primary quantity ${qtyLabel} ${unitLabel} at ${best.confidence}% (${quantity.band}).`,
+    explanation: `${qtyLabel} ${unitLabel}, ${best.confidence}% sure.`,
   };
 }
 
+/**
+ * Customers rarely write their address or payment terms in an order. When they do not, the detail is "pending": an
+ * authorised approver may still record the order, and Core opens a task for Dispatch or Finance to complete it.
+ */
 export function scoreAddressReadiness(signals: AddressPaymentTextSignals): DraftOrderReadinessDimension {
   let score = 0;
   const parts: string[] = [];
@@ -111,11 +115,11 @@ export function scoreAddressReadiness(signals: AddressPaymentTextSignals): Draft
   return {
     dimension: "address",
     score,
-    status: dimensionStatus(score),
+    status: score > 0 ? dimensionStatus(score) : "pending",
     explanation:
       score > 0
         ? `Message text signals: ${parts.join(", ")}.${signals.addressSnippet ? ` Snippet: "${signals.addressSnippet.slice(0, 80)}…"` : ""}`
-        : "No delivery address or pincode detected in message text.",
+        : "Not in the message. Dispatch gets a task to confirm it.",
   };
 }
 
@@ -138,11 +142,11 @@ export function scorePaymentTermsReadiness(signals: AddressPaymentTextSignals): 
   return {
     dimension: "payment_terms",
     score,
-    status: dimensionStatus(score),
+    status: score > 0 ? dimensionStatus(score) : "pending",
     explanation:
       score > 0
         ? `Message text signals: ${parts.join(", ")}.${signals.paymentTermsSnippet ? ` Detected: "${signals.paymentTermsSnippet}"` : ""}`
-        : "No explicit payment terms in message — defaults to standard advance pending.",
+        : "Not in the message. Finance gets a task to confirm it.",
   };
 }
 
