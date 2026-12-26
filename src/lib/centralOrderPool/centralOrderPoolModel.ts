@@ -32,7 +32,6 @@ const PACKING_STATUSES = new Set([
   "packed_ready",
   "awaiting_final_payment",
   "cleared_for_dispatch",
-  "dispatched",
 ]);
 
 export function centralOrderPoolMetrics(snapshot: CentralOrderPoolSnapshot) {

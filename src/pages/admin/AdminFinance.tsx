@@ -744,23 +744,6 @@ const AdminFinance = () => {
     setSavingShortTerm(false);
   };
 
-  // Fetch DPL data for invoicing modal
-  const generateBarcodeLabel = (orderId: string, companyName: string, boxNum: number, totalBoxes: number, tallyInv: string) => {
-    const consignor = "TCF Chocolates & Gifts Pvt. Ltd.\nWZ-117, Kirti Nagar Industrial Area\nNew Delhi - 110015";
-    const barcodeData = `${orderId.slice(0, 8).toUpperCase()}-${tallyInv || "DRAFT"}`;
-    const label = `Pack [${String(boxNum).padStart(2, "0")}] of [${totalBoxes}]\n\nConsignee: ${companyName}\nConsignor: ${consignor}\n\nBarcode: ${barcodeData}\n\n[TSC TE 244 Format]`;
-    // Open in new window for printing
-    const w = window.open("", "_blank", "width=400,height=600");
-    if (w) {
-      w.document.write(`<html><head><title>Dispatch Label</title><style>body{font-family:monospace;padding:24px;font-size:13px;white-space:pre-wrap}h2{text-align:center;border-bottom:2px solid #000;padding-bottom:8px}.barcode{text-align:center;font-size:18px;font-weight:bold;letter-spacing:3px;border:2px solid #000;padding:12px;margin:16px 0}@media print{button{display:none}}</style></head><body>`);
-      w.document.write(`<h2>DISPATCH LABEL</h2>\n${label.replace(/\n/g, "<br/>")}`);
-      w.document.write(`<div class="barcode">${barcodeData}</div>`);
-      w.document.write(`<button onclick="window.print()" style="width:100%;padding:12px;font-size:14px;font-weight:bold;cursor:pointer;margin-top:16px">🖨️ Print Label</button>`);
-      w.document.write("</body></html>");
-      w.document.close();
-    }
-  };
-
   const handleCreditAction = async (req: CreditRequest, action: "approved" | "rejected") => {
     setActing(req.id);
     try {
@@ -859,7 +842,7 @@ const AdminFinance = () => {
     void supabase.auth.mfa.getAuthenticatorAssuranceLevel()
       .then(({ data }) => setAuthenticatorReady(data?.currentLevel === "aal2"));
   }, []);
-  const invoicingQueue = valuedOrders.filter((o) => o.status === "in_production" || o.status === "packed_ready");
+  const invoicingQueue = valuedOrders.filter((o) => o.status === "packed_ready" || o.status === "awaiting_final_payment");
   const tallyEligibleOrders = useMemo(
     () =>
       orders
@@ -943,7 +926,7 @@ const AdminFinance = () => {
           {[
             { id: "validation", label: "Proforma & advance", count: validationQueue.length, icon: Banknote },
             { id: "approvals", label: "Credit Approvals", count: creditRequests.length, icon: ShieldCheck },
-            { id: "invoicing", label: "Post-Pack Invoicing", count: invoicingQueue.length, icon: Calculator },
+            { id: "invoicing", label: "Packed, to invoice", count: invoicingQueue.length, icon: Calculator },
             { id: "returns", label: "Returns Settlement", count: returnRecords.length, icon: RotateCcw },
             { id: "returns_scrutiny", label: "Returns Scrutiny", count: scrutinyRecords.length, icon: ShieldAlert },
             { id: "commission_payouts", label: "Commission Payouts", count: salesExecPayouts.length, icon: IndianRupee },
@@ -1160,27 +1143,27 @@ const AdminFinance = () => {
             </div>
           )}
 
-          {/* QUEUE 3: POST-PACK INVOICING */}
+          {/* QUEUE 3: PACKED, TO INVOICE */}
           {activeQueue === "invoicing" && (
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
               {invoicingQueue.length === 0 ? (
-                <p className="text-slate-500 font-bold p-4">No orders packed and awaiting invoice.</p>
+                <p className="text-slate-500 font-bold p-4">No packed orders are waiting for an invoice.</p>
               ) : (
                 invoicingQueue.map((order) => (
                   <div key={order.id} className="bg-white border-l-4 border-[#B8860B] rounded-xl p-5 shadow-sm">
                     <div className="flex justify-between items-start border-b border-slate-100 pb-3 mb-3">
                       <div>
-                        <p className="text-xs text-slate-400 font-bold uppercase">SO #{order.id.split("-")[0]}</p>
+                        <p className="text-xs text-slate-400 font-bold uppercase">{order.order_number ?? `SO #${order.id.split("-")[0]}`}</p>
                         <p className="font-black text-slate-900 text-lg">{order.company?.business_name}</p>
                       </div>
                     </div>
                     <div className="flex justify-between items-center mb-5">
                       <div>
-                        <p className="text-[10px] text-slate-500 font-bold uppercase">Packed Value Est.</p>
+                        <p className="text-[10px] text-slate-500 font-bold uppercase">Order value</p>
                         <p className="text-lg font-black text-slate-900">{formatPrice(order.sales_order_value || 0)}</p>
                       </div>
                       <span className="bg-blue-50 text-blue-600 px-2 py-1 rounded text-[10px] font-bold uppercase flex items-center gap-1">
-                        <Package size={12} /> Packed by Ops
+                        <Package size={12} /> Packed
                       </span>
                     </div>
                     <div className="mb-3">
@@ -1200,14 +1183,8 @@ const AdminFinance = () => {
                         to={buildCanonicalFinanceEgressPath(order.id)}
                         className="w-full py-2.5 bg-slate-900 text-white rounded-lg text-xs font-bold hover:bg-black flex justify-center items-center gap-1.5"
                       >
-                        <Calculator size={14} /> Open Accounts & Release
+                        <Calculator size={14} /> Invoice and release
                       </RouterLink>
-                      <button
-                        onClick={() => generateBarcodeLabel(order.id, order.company?.business_name || "Client", 1, 1, "")}
-                        className="w-full py-2 border border-slate-300 text-slate-700 rounded-lg text-xs font-bold hover:bg-slate-50 flex justify-center items-center gap-1.5"
-                      >
-                        🏷️ Print Dispatch Barcodes
-                      </button>
                     </div>
                   </div>
                 ))

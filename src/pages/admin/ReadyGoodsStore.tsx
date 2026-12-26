@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { productionGovernedRpc } from "@/lib/production-lifecycle";
 import { HandToDispatchPanel } from "@/components/dispatch/HandToDispatchPanel";
 import { coverReservationFromStock } from "@/lib/rgs/coverReservation";
+import { productionPriority } from "@/lib/production-lifecycle/productionPriority";
 import { rgsGovernedRpc } from "@/lib/rgsGovernedRpc";
 import { factoryOrderLineReference, isFactoryJobForLine, resolveFactoryLineReservations, isLegacyReservation, isTerminalReservation, isUnresolvedLegacyReservation } from "@/lib/rgs/factoryOrderLineage";
 import { parseRgsConversion, type RgsConversion } from "@/lib/rgs/orderPackConversion";
@@ -39,7 +40,7 @@ type Demand = {
   actual_packed_qty: number | null;
   production_status: string | null;
   department: string | null;
-  order: { id: string; order_number?: string | null; status: string; created_at: string | null; company: { business_name: string } | null } | null;
+  order: { id: string; order_number?: string | null; status: string; created_at: string | null; requested_dispatch_date: string | null; company: { business_name: string } | null } | null;
   product: { id: string; name: string; sku: string | null; production_department: string | null } | null;
 };
 type ProductionJob = {
@@ -128,6 +129,7 @@ type ParentOrderRow = {
   status: string;
   created_at: string | null;
   order_number?: string | null;
+  requested_dispatch_date?: string | null;
   company: { business_name: string } | null;
 };
 type OrderLineRow = Omit<Demand, "order">;
@@ -161,7 +163,7 @@ export async function fetchAllRgsFactoryOrderLines(
     getTimestamp: (row) => row.created_at,
     fetchPage: (request) => applyKeysetWindow(
       db.from("orders")
-        .select("id, order_number, status, created_at, company:companies(business_name)")
+        .select("id, order_number, status, created_at, requested_dispatch_date, company:companies(business_name)")
         .in("status", activeOrderStatuses),
       "created_at",
       request,
@@ -191,7 +193,7 @@ export async function fetchAllRgsFactoryOrderLines(
         throw new Error("Factory intake source changed during pagination; reload required");
       }
       seenLineIds.add(line.id);
-      lines.push({ ...line, order: { id: order.id, order_number: order.order_number ?? null, status: order.status, created_at: order.created_at, company: order.company ?? null } });
+      lines.push({ ...line, order: { id: order.id, order_number: order.order_number ?? null, status: order.status, created_at: order.created_at, requested_dispatch_date: order.requested_dispatch_date ?? null, company: order.company ?? null } });
     }
   }
   return lines.sort((a, b) => {
@@ -393,7 +395,7 @@ export default function ReadyGoodsStore() {
       const shortageResult = await productionGovernedRpc.createShortageDemand({
         p_reservation_id: String(reservation?.id ?? ""),
         p_department: String(department),
-        p_priority: row.order?.status === "approved" ? "normal" : "urgent",
+        p_priority: productionPriority(row.order?.requested_dispatch_date),
       });
       if (shortageResult.error) { toast.error(shortageResult.error.message || "Could not route shortage to production"); return; }
       toast.success(`Reserved what was available; routed ${shortage} short of ${row.sku} to Production`);

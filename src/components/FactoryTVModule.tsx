@@ -278,8 +278,8 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
       title: `${job.order_id ? orderLookup.get(job.order_id)?.order_number || `SO-${job.order_id.slice(0, 8).toUpperCase()}` : `JOB-${job.id.slice(0, 8).toUpperCase()}`} • ${customer ?? (job.order_id ? "Customer order" : "Ready Goods Store")}`,
       item: jobLabel(job, "Unknown Item"),
       quantity: inPacks ? formatJobQuantity(job) : `× ${formatQty(job.assigned_qty ?? 0)}${job.product?.uom ? ` ${job.product.uom.toLowerCase()}` : ""}`,
-      note: `Ready ${count(made)}${inPacks ? " of " : " / "}${count(job.assigned_qty ?? 0)}${short > 0 ? ` • ${count(short)} to make` : ""} • ${job.status.replace(/_/g, " ")}`,
-      aside: hours >= 48 ? `${Math.floor(hours / 24)} days open` : `${hours}h open`,
+      note: `${made > 0 ? `${count(made)} made${short > 0 ? `, ${count(short)} to go` : ""}` : "Nothing made yet"} • ${job.status === "pending" ? "not accepted yet" : job.status.replace(/_/g, " ")}`,
+      aside: hours >= 48 ? `${Math.floor(hours / 24)} days open` : hours < 1 ? "New" : `${hours}h open`,
       data: {
         "data-job-id": job.id, "data-job-short-id": job.id.slice(0, 8).toUpperCase(), "data-job-status": job.status, "data-priority": job.priority,
         "data-canonical-department": tvGroup ?? undefined, "data-assigned-qty": job.assigned_qty, "data-produced-qty": made,
@@ -287,16 +287,20 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
     };
   });
 
-  const bySku = new Map<string, { demand: number; ready: number }>();
+  // Kilograms and packs must never be added up, so an item keeps the unit of its jobs.
+  const bySku = new Map<string, { name: string; unit: string; demand: number; ready: number }>();
   for (const job of jobs) {
-    const sku = job.product?.sku || job.device_sku || "No SKU";
-    const row = bySku.get(sku) ?? { demand: 0, ready: 0 };
-    row.demand += job.assigned_qty ?? 0;
-    row.ready += job.produced_qty ?? 0;
-    bySku.set(sku, row);
+    const pack = jobPackWeightKg(job);
+    const unit = pack === null ? job.product?.uom?.toLowerCase() ?? "" : "packs";
+    const name = jobLabel(job, job.product?.sku ?? "Unknown item");
+    const key = `${job.product?.sku || job.device_sku || name}|${unit}`;
+    const row = bySku.get(key) ?? { name, unit, demand: 0, ready: 0 };
+    row.demand += (job.assigned_qty ?? 0) / (pack ?? 1);
+    row.ready += (job.produced_qty ?? 0) / (pack ?? 1);
+    bySku.set(key, row);
   }
-  const rows: WallRow[] = [...bySku].map(([sku, v]) => ({ sku, ...v, gap: Math.max(0, v.demand - v.ready) })).sort((a, b) => b.gap - a.gap)
-    .map((v) => ({ key: v.sku, cells: [v.sku, formatQty(v.demand), formatQty(v.ready), formatQty(v.gap)], alert: v.gap > 0 }));
+  const rows: WallRow[] = [...bySku].map(([key, v]) => ({ key, ...v, gap: Math.max(0, v.demand - v.ready) })).sort((a, b) => b.gap - a.gap)
+    .map((v) => ({ key: v.key, cells: [v.name, `${formatQty(v.demand)} ${v.unit}`.trim(), formatQty(v.ready), formatQty(v.gap)], alert: v.gap > 0 }));
 
   const paused = jobs.filter((j) => j.status === "paused").length;
   const waiting = jobs.filter((j) => j.status === "pending").length;
@@ -319,8 +323,8 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
       cardsTitle="Orders for this department"
       cards={cards}
       empty={<><p className="text-[34px] font-semibold">No Open Production Jobs</p><p className="mt-2 text-[24px]">All caught up for {title}</p></>}
-      tableTitle="SKU-wise demand summary"
-      columns={["SKU", "DEMAND", "READY", "GAP"]}
+      tableTitle="Totals to make"
+      columns={["ITEM", "NEEDED", "MADE", "TO MAKE"]}
       rows={rows}
       factsTitle="Floor status"
       facts={[

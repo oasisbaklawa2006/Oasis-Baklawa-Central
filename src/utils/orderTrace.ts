@@ -23,6 +23,9 @@ export const ADVANCE_CLEARED_PAYMENT_STATUSES: ReadonlySet<string> = new Set([
   "paid", "short_term_credit", "verified_advance", "advance_paid", "on_credit",
 ]);
 
+/** Core lets an order in here only with Finance's dispatch clearance, which needs the balance paid or credit approved. */
+const FINANCE_CLEARED_STATUSES = new Set(["cleared_for_dispatch", "dispatched", "in_transit", "delivered", "closed"]);
+
 export function deriveFinanceVisibility(order: OrderTraceInputs): FinanceTraceVisibility {
   const advReq = order.advance_required ?? 0;
   const advPaid = order.advance_paid ?? 0;
@@ -34,6 +37,7 @@ export function deriveFinanceVisibility(order: OrderTraceInputs): FinanceTraceVi
   const awaitingAdvance = !cleared && (order.status === "awaiting_advance" || (advReq > 0 && advPaid < advReq));
   const advanceVerified = advReq > 0 && (cleared || advPaid >= advReq);
   const balancePending =
+    !FINANCE_CLEARED_STATUSES.has(order.status) &&
     order.payment_status !== "paid" &&
     total > advPaid &&
     (cleared || advReq === 0 || advPaid >= advReq);

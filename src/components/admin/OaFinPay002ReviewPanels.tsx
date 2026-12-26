@@ -37,7 +37,7 @@ function AcceptedPolicyDetail({orderId,companyId,actorKey}:{orderId:string;compa
       <p>Transfer window: {result.value.transferWindowState==="open"?"Open at last refresh":"Refresh payment instructions"} · {new Date(result.value.transferExpiresAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})}</p>
       <p>Approved production without advance: {result.value.productionWithoutAdvance?"Yes":"No"}</p>
       <p className="text-xs text-muted-foreground">Frozen commercial facts only. Finance and dispatch clearance still required.</p>
-    </div>:<p className="text-sm text-muted-foreground">No OA-FIN-PAY-002 terms are frozen for this order. Existing commercial authority applies.</p>)}
+    </div>:<p className="text-sm text-muted-foreground">This order has no saved advance terms. The usual payment terms apply.</p>)}
   </section>;
 }
 const FINANCE_ROLES=new Set(["FINANCE_HEAD","FINANCE_EXEC","OWNER","ADMIN","SUPER_ADMIN"]);
@@ -57,7 +57,7 @@ function ReviewDetail({companyId,actorKey,refreshSignal}:{companyId:string;actor
     <button type="button" className="text-xs underline" onClick={()=>{setRefresh(n=>n+1);}}>Refresh collection and repayment review</button>
     <section className="space-y-2">
       <h3 className="text-sm font-semibold">Offline collection evidence inbox</h3>
-      <p className="text-xs text-muted-foreground">Declarations are not verified receipts. Cash acceptance, bank matching and cheque realization remain governed separately.</p>
+      <p className="text-xs text-muted-foreground">A declaration is what the customer says they paid. It counts only after Finance checks the cash, bank entry or cheque.</p>
       <ReadStatus result={offline}/>
       {offline.state==="ready"&&(offline.value.length===0?<p className="text-xs text-muted-foreground">No declarations returned by Core.</p>:<div className="max-h-72 overflow-auto space-y-2">
         {offline.value.map(row=><div className="rounded-md border p-2 text-sm space-y-1" key={row.id}>

@@ -96,7 +96,7 @@ export default function AssemblyTV() {
         <Badge className="ml-auto bg-white/20 text-white text-lg px-3">{colItems.length}</Badge>
       </div>
       <div className="flex-1 overflow-y-auto overflow-x-hidden space-y-2 p-2 bg-black/40 rounded-b-xl min-h-[20vh]">
-        {colItems.length === 0 && <p className="text-center text-white/30 text-lg py-8">Empty</p>}
+        {colItems.length === 0 && <p className="text-center text-white/30 text-lg py-8">Nothing here now</p>}
         {colItems.map((item) => {
           const progress = assemblyJobTvProgress(item);
           const qtyLabel = column === "ready"
@@ -113,7 +113,7 @@ export default function AssemblyTV() {
               </div>
               <Progress value={progress.pct} className="h-2 mt-2" />
               <p className="text-white/40 text-xs font-mono mt-1">
-                {item.assembly_job_number} · SO#{item.order_id.slice(0, 8).toUpperCase()}
+                {item.assembly_job_number}
               </p>
             </div>
           );
@@ -133,11 +133,11 @@ export default function AssemblyTV() {
   return (
     <div className="min-h-screen bg-black text-white p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-        <h1 className="text-3xl font-black tracking-tight">🧺 ASSEMBLY LIVE BOARD</h1>
+        <h1 className="text-3xl font-black tracking-tight">ASSEMBLY</h1>
         <span className="text-white/50 text-lg font-mono">{now.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })}</span>
       </div>
       <Badge variant="outline" className="mb-4 border-white/30 text-white/70 text-[10px] uppercase">
-        Read-only · governed b2b_assembly_jobs authority · no mutations
+        This screen is read only
       </Badge>
 
       {error && (

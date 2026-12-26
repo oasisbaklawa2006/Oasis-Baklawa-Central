@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { normalizeRole } from "@/lib/roleNormalization";
 import { coreErrorText } from "@/lib/coreErrorText";
+import { statusWords } from "@/lib/statusWords";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useScopedRealtimeSubscription } from "@/hooks/useScopedRealtimeSubscription";
@@ -72,11 +73,6 @@ function roleCanAct(role: string | null, status: string): boolean {
   if (status === "confirmed") return FINANCE_RELEASE_ROLES.has(role ?? "");
   return true;
 }
-
-const statusWords = (status: string) => {
-  const words = status.replace(/_/g, " ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
-};
 
 const getStatusInfo = (status: string) => STATUS_FLOW.find(s => s.status === status) || { label: statusWords(status), action: null, next: null, color: "bg-muted text-muted-foreground border-border" };
 
