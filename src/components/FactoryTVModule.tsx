@@ -1,3 +1,4 @@
+import { formatJobQuantity, jobPackWeightKg, JOB_RESERVATION_SELECT } from "@/lib/production-lifecycle/jobQuantity";
 import { useEffect, useState, useCallback, useContext, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
@@ -56,6 +57,7 @@ type ProductionJobRow = Pick<
   | "created_at"
 > & {
   product: ProductionJobProduct;
+  reservation?: { order_conversion_v1?: unknown } | null;
   // Present on device-session rows; a device may not read `products`, so Core's named queue supplies these.
   product_id?: string | null;
   device_product_name?: string | null;
@@ -64,6 +66,7 @@ type ProductionJobRow = Pick<
 
 interface OrderLookup {
   id: string;
+  order_number?: string | null;
   company: { business_name: string } | null;
 }
 
@@ -166,7 +169,7 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
       const { data, error: jobsError } = await withSignal(productionJobsDb
         .from("production_jobs")
         .select(
-          "id, order_id, assigned_qty, produced_qty, priority, status, department, created_at, product:products(name, sku, image_url, uom, net_weight_grams, avg_weight_per_pack, category, sub_category, packs_per_master_carton, pcs_per_master_carton, moq)",
+          `id, order_id, assigned_qty, produced_qty, priority, status, department, created_at, product:products(name, sku, image_url, uom, net_weight_grams, avg_weight_per_pack, category, sub_category, packs_per_master_carton, pcs_per_master_carton, moq), ${JOB_RESERVATION_SELECT}`,
         )
         .eq("canonical_department", tvGroup)
         .in("status", OPEN_STATUSES)
@@ -188,7 +191,7 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
       if (orderIds.length > 0) {
         const { data: orderRows, error: orderErr } = await withSignal(supabase
           .from("orders")
-          .select("id, company:companies(business_name)")
+          .select("id, order_number, company:companies(business_name)")
           .in("id", orderIds));
         if (!isLatest()) return;
         if (!orderErr && orderRows) {
@@ -260,6 +263,9 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
     const made = job.produced_qty ?? 0;
     const short = Math.max(0, (job.assigned_qty ?? 0) - made);
     const hours = hoursOpen(job);
+    // An order job counts sealed packs here and keeps kilograms underneath; the unit of an older job is the product's own.
+    const inPacks = jobPackWeightKg(job) !== null;
+    const count = (kg: number) => (inPacks ? formatJobQuantity(job, kg) : formatQty(kg));
     const customer = job.order_id ? orderLookup.get(job.order_id)?.company?.business_name : null;
     const [badge, tone]: [string, WallTone] = isUrgent(job) ? [job.priority === "red" ? "Emergency" : "Urgent", "urgent"]
       : job.status === "paused" ? ["Paused", "urgent"]
@@ -269,10 +275,10 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
       : [job.status === "accepted" ? "Accepted" : "New", "idle"];
     return {
       key: job.id, tone, badge,
-      title: `${job.order_id ? `SO-${job.order_id.slice(0, 8).toUpperCase()}` : `JOB-${job.id.slice(0, 8).toUpperCase()}`} • ${customer ?? (job.order_id ? "Customer order" : "Ready Goods Store")}`,
+      title: `${job.order_id ? orderLookup.get(job.order_id)?.order_number || `SO-${job.order_id.slice(0, 8).toUpperCase()}` : `JOB-${job.id.slice(0, 8).toUpperCase()}`} • ${customer ?? (job.order_id ? "Customer order" : "Ready Goods Store")}`,
       item: jobLabel(job, "Unknown Item"),
-      quantity: `× ${formatQty(job.assigned_qty ?? 0)}${job.product?.uom ? ` ${job.product.uom.toLowerCase()}` : ""}`,
-      note: `Ready ${formatQty(made)} / ${formatQty(job.assigned_qty ?? 0)}${short > 0 ? ` • ${formatQty(short)} to make` : ""} • ${job.status.replace(/_/g, " ")}`,
+      quantity: inPacks ? formatJobQuantity(job) : `× ${formatQty(job.assigned_qty ?? 0)}${job.product?.uom ? ` ${job.product.uom.toLowerCase()}` : ""}`,
+      note: `Ready ${count(made)}${inPacks ? " of " : " / "}${count(job.assigned_qty ?? 0)}${short > 0 ? ` • ${count(short)} to make` : ""} • ${job.status.replace(/_/g, " ")}`,
       aside: hours >= 48 ? `${Math.floor(hours / 24)} days open` : `${hours}h open`,
       data: {
         "data-job-id": job.id, "data-job-short-id": job.id.slice(0, 8).toUpperCase(), "data-job-status": job.status, "data-priority": job.priority,

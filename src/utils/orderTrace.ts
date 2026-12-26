@@ -18,16 +18,25 @@ export interface OrderTraceInputs {
   sales_order_value: number | null;
 }
 
+/** Same list as Core's is_advance_verification_path_cleared. */
+export const ADVANCE_CLEARED_PAYMENT_STATUSES: ReadonlySet<string> = new Set([
+  "paid", "short_term_credit", "verified_advance", "advance_paid", "on_credit",
+]);
+
 export function deriveFinanceVisibility(order: OrderTraceInputs): FinanceTraceVisibility {
   const advReq = order.advance_required ?? 0;
   const advPaid = order.advance_paid ?? 0;
   const total = order.sales_order_value ?? 0;
-  const awaitingAdvance = order.status === "awaiting_advance" || (advReq > 0 && advPaid < advReq);
-  const advanceVerified = advReq > 0 && advPaid >= advReq;
+  // Core records the verified money on the payment itself and only marks the
+  // order's payment_status; orders.advance_paid stays at 0. Reading advance_paid
+  // alone kept showing a paid order as still waiting for its advance.
+  const cleared = ADVANCE_CLEARED_PAYMENT_STATUSES.has((order.payment_status ?? "").trim().toLowerCase());
+  const awaitingAdvance = !cleared && (order.status === "awaiting_advance" || (advReq > 0 && advPaid < advReq));
+  const advanceVerified = advReq > 0 && (cleared || advPaid >= advReq);
   const balancePending =
     order.payment_status !== "paid" &&
     total > advPaid &&
-    (advReq === 0 || advPaid >= advReq);
+    (cleared || advReq === 0 || advPaid >= advReq);
   return {
     awaiting_advance: awaitingAdvance,
     advance_verified: advanceVerified,

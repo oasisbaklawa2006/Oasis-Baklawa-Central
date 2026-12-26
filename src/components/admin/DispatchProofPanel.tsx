@@ -4,6 +4,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { OrderDocumentField } from "@/components/admin/OrderDocumentField";
+import { coreErrorText } from "@/lib/coreErrorText";
+import { releaseOrderToDispatched } from "@/lib/order-authority/orderAuthorityClient";
 import { useAuth } from "@/hooks/useAuth";
 import { canRecordDispatchEvidence } from "@/lib/auth/securityGatePolicy";
 import {
@@ -34,7 +37,7 @@ const REFUSALS = new Map([
 function refusalText(error: unknown): string {
   const message = error instanceof Error ? error.message : "";
   if (message.startsWith("NOT_AUTHORIZED")) return "Only dispatch managers and admins can record a dispatch.";
-  return REFUSALS.get(message) ?? (message || "The dispatch was not saved.");
+  return REFUSALS.get(message) ?? coreErrorText(error, "The dispatch was not saved.");
 }
 
 const EMPTY = {
@@ -48,6 +51,17 @@ const EMPTY = {
   dispatchedAt: "",
 };
 
+/** Moves the order to dispatched. The record above is already saved, so a refusal here only leaves the button. */
+async function markDispatched(order: OrderAwaitingDispatchProof): Promise<void> {
+  const name = order.orderNumber ?? "The order";
+  try {
+    await releaseOrderToDispatched(order.orderId);
+    toast.success(`${name} is dispatched.`);
+  } catch (error) {
+    toast.error(`${name}: the departure is saved, but the order was not marked dispatched. ${coreErrorText(error)}`);
+  }
+}
+
 function DispatchForm({
   order,
   actorId,
@@ -59,6 +73,7 @@ function DispatchForm({
 }) {
   const [values, setValues] = useState(EMPTY);
   const [transportMode, setTransportMode] = useState<DispatchTransportMode>("ROAD");
+  const [photo, setPhoto] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -70,10 +85,10 @@ function DispatchForm({
     { key: "driverName", label: "Driver name", value: values.driverName, required: isRoad },
     { key: "driverPhone", label: "Driver phone", value: values.driverPhone, required: isRoad },
     { key: "trackingReference", label: "Tracking number", value: values.trackingReference, required: false },
-    { key: "evidence", label: "Proof reference (gate pass number or photo link)", value: values.evidence, required: true },
+    { key: "evidence", label: "Gate pass number", value: values.evidence, required: false },
     { key: "dispatchedAt", label: "Left the gate on", value: values.dispatchedAt, required: true, type: "datetime-local" },
   ];
-  const evidenceReferences = values.evidence.split(",").map((item) => item.trim()).filter(Boolean);
+  const evidenceReferences = [values.evidence.trim(), photo].filter(Boolean);
   const incomplete = evidenceReferences.length === 0 || fields.some(({ value, required }) => required && !value.trim());
 
   const save = async (event: FormEvent) => {
@@ -91,18 +106,19 @@ function DispatchForm({
         dispatchedAt: new Date(dispatchedAt).toISOString(),
         actorId,
       });
-      toast.success("Dispatch recorded");
-      onRecorded();
     } catch (caught) {
       setError(refusalText(caught));
       setSaving(false);
+      return;
     }
+    await markDispatched(order);
+    onRecorded();
   };
 
   return (
     <form className="mt-3 space-y-3" onSubmit={(event) => void save(event)}>
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="text-xs">
+        <label className="text-sm">
           Sent by
           <select
             className="mt-1 h-10 w-full rounded-md border border-input bg-background px-2 text-sm"
@@ -113,7 +129,7 @@ function DispatchForm({
           </select>
         </label>
         {fields.map(({ key, label, value, required, type }) => (
-          <label key={key} className="text-xs">
+          <label key={key} className="text-sm">
             {required ? label : `${label} (optional)`}
             <Input
               className="mt-1"
@@ -128,10 +144,13 @@ function DispatchForm({
           </label>
         ))}
       </div>
-      <p className="text-xs text-muted-foreground">This can't be changed after it is saved.</p>
+      <div className="max-w-sm">
+        <OrderDocumentField label="Photo of the loaded vehicle or LR" documentClass="packing_proof" orderId={order.orderId} actorId={actorId} value={photo} onChange={setPhoto} />
+      </div>
+      <p className="text-xs text-muted-foreground">Add a gate pass number or a photo. This can't be changed after it is saved.</p>
       {error ? <p className="text-xs text-destructive" role="alert">{error}</p> : null}
-      <Button type="submit" size="sm" disabled={incomplete || saving}>
-        {saving ? "Saving…" : "Save dispatch"}
+      <Button type="submit" className="min-h-11" disabled={incomplete || saving}>
+        {saving ? "Saving…" : "Save departure"}
       </Button>
     </form>
   );
@@ -163,14 +182,14 @@ export function DispatchProofPanel({ onRecorded }: { onRecorded?: () => void }) 
   return (
     <Card data-dispatch-proof-panel>
       <CardHeader className="pb-2">
-        <CardTitle className="flex items-center gap-2 text-sm">
+        <CardTitle className="flex items-center gap-2 text-base">
           <Truck className="h-4 w-4" aria-hidden />
-          Dispatches to record
+          Orders that left the gate
         </CardTitle>
       </CardHeader>
       <CardContent className="text-sm">
         <p className="mb-2 text-xs text-muted-foreground">
-          Record a dispatch after Security has released every carton. An order needs this before it can be marked dispatched.
+          Record the departure after the gate has scanned every carton out. This marks the order dispatched.
         </p>
         {failed ? (
           <div role="alert" className="flex flex-wrap items-center gap-2 text-destructive">
@@ -180,16 +199,21 @@ export function DispatchProofPanel({ onRecorded }: { onRecorded?: () => void }) 
         ) : orders === null ? (
           <p className="text-muted-foreground">Loading…</p>
         ) : orders.length === 0 ? (
-          <p className="text-muted-foreground">No cleared orders are waiting for a dispatch record.</p>
+          <p className="text-muted-foreground">No order is waiting for a departure record.</p>
         ) : (
           <ul className="divide-y divide-border">
             {orders.map((order) => (
               <li key={order.orderId} className="py-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="font-medium">Order {order.orderNumber ?? order.orderId}</p>
-                  {actorId && openOrderId !== order.orderId ? (
-                    <Button type="button" size="sm" variant="outline" onClick={() => { setOpenOrderId(order.orderId); }}>
-                      Record dispatch
+                  {actorId && order.recorded ? (
+                    <Button type="button" className="min-h-11" onClick={() => { void markDispatched(order).then(() => { void load(); onRecorded?.(); }); }}>
+                      Mark dispatched
+                    </Button>
+                  ) : null}
+                  {actorId && !order.recorded && openOrderId !== order.orderId ? (
+                    <Button type="button" className="min-h-11" onClick={() => { setOpenOrderId(order.orderId); }}>
+                      Record departure
                     </Button>
                   ) : null}
                 </div>

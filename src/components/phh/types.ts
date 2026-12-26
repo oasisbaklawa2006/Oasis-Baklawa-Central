@@ -20,7 +20,8 @@ export interface ProductionJob {
   created_at: string | null;
   updated_at: string | null;
   product?: { name: string; image_url: string | null; sku: string | null } | null;
-  order?: { id: string; created_at: string | null; status: string } | null;
+  order?: { id: string; order_number?: string | null; created_at: string | null; status: string } | null;
+  reservation?: { order_conversion_v1?: unknown } | null;
 }
 
 export interface PauseRecord {

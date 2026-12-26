@@ -274,7 +274,7 @@ export async function recordDeliveryProof(input: {
   return { alreadyRecorded };
 }
 
-export type OrderAwaitingDispatchProof = { orderId: string; orderNumber: string | null };
+export type OrderAwaitingDispatchProof = { orderId: string; orderNumber: string | null; /** The departure is saved but the order is not dispatched yet. */ recorded: boolean };
 
 /** Orders cleared for dispatch with no gate-exit dispatch proof. Core decides whether every carton has passed the gate. */
 export async function listOrdersAwaitingDispatchProof(): Promise<OrderAwaitingDispatchProof[]> {
@@ -282,11 +282,15 @@ export async function listOrdersAwaitingDispatchProof(): Promise<OrderAwaitingDi
     .from("orders")
     .select("id, order_number, dispatch_proof_packets(id)")
     .eq("status", "cleared_for_dispatch")
-    .is("dispatch_proof_packets", null)
     .order("created_at", { ascending: true })
     .limit(100);
   if (error) throw new FinanceExitAuthorityError(error);
-  return data.map((order) => ({ orderId: order.id, orderNumber: order.order_number }));
+  return data.map((order) => ({
+    orderId: order.id,
+    orderNumber: order.order_number,
+    // One packet per order: PostgREST returns it as an object, or null.
+    recorded: Array.isArray(order.dispatch_proof_packets) ? order.dispatch_proof_packets.length > 0 : order.dispatch_proof_packets != null,
+  }));
 }
 
 export type OrderAwaitingDeliveryProof = {

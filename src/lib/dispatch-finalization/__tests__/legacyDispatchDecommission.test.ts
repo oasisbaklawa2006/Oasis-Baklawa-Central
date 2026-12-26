@@ -13,8 +13,9 @@ describe("Phase 4F legacy dispatch decommission", () => {
     const src = readSrc("pages/admin/AdminPackingDispatch.tsx");
     expect(src).not.toMatch(/from\(["']orders["']\)\.update\(\{[^}]*status:\s*["']dispatched["']/);
     expect(src).not.toContain("notifyOrderDispatched");
-    expect(src).toContain("blockLegacyB2bCartonDplMutation");
-    expect(src).toContain("Record partial leg");
+    // The old "record a dispatch leg" dialog could only ever refuse, so it is gone; the page links to the real screen.
+    expect(src).toContain("B2B_DISPATCH_MANAGEMENT_ROUTE");
+    expect(src).not.toContain("Record partial leg");
   });
 
   it("AdminSecurityGate does not set orders.status to dispatched", () => {

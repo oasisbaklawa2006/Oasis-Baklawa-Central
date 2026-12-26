@@ -52,7 +52,7 @@ describe("documentStorageClient", () => {
       file,
     );
     expect(upload).toHaveBeenCalledOnce();
-    expect(ref.canonicalRef).toMatch(/^storage:receipts\/dispatch-carton-evidence\/carton-1\//);
+    expect(ref.canonicalRef).toMatch(/^storage:receipts\/actor-1\/dispatch-carton-evidence\/carton-1\//);
     expect(ref.visibility).toBe("private");
   });
 

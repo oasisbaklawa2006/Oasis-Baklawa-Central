@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, RefreshCw, Truck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { productionGovernedRpc } from "@/lib/production-lifecycle";
+import { HandToDispatchPanel } from "@/components/dispatch/HandToDispatchPanel";
+import { coverReservationFromStock } from "@/lib/rgs/coverReservation";
 import { rgsGovernedRpc } from "@/lib/rgsGovernedRpc";
 import { factoryOrderLineReference, isFactoryJobForLine, resolveFactoryLineReservations, isLegacyReservation, isTerminalReservation, isUnresolvedLegacyReservation } from "@/lib/rgs/factoryOrderLineage";
 import { parseRgsConversion, type RgsConversion } from "@/lib/rgs/orderPackConversion";
@@ -37,7 +39,7 @@ type Demand = {
   actual_packed_qty: number | null;
   production_status: string | null;
   department: string | null;
-  order: { id: string; status: string; created_at: string | null; company: { business_name: string } | null } | null;
+  order: { id: string; order_number?: string | null; status: string; created_at: string | null; company: { business_name: string } | null } | null;
   product: { id: string; name: string; sku: string | null; production_department: string | null } | null;
 };
 type ProductionJob = {
@@ -55,7 +57,7 @@ type ProductionJob = {
   status: string;
   created_at: string | null;
 };
-type Transfer = {
+type Transfer = { sku?: string | null;
   id: string;
   job_id: string;
   product_id: string | null;
@@ -102,6 +104,8 @@ type DemandState = Demand & {
   requestedQty: number;
   conversion: RgsConversion | null;
   availableQty: number;
+  /** Packs of this line not yet held for it, even when free stock could cover them. */
+  unheldQty: number;
   shortageQty: number;
   jobs: ProductionJob[];
   reservations: Reservation[];
@@ -123,6 +127,7 @@ type ParentOrderRow = {
   id: string;
   status: string;
   created_at: string | null;
+  order_number?: string | null;
   company: { business_name: string } | null;
 };
 type OrderLineRow = Omit<Demand, "order">;
@@ -156,7 +161,7 @@ export async function fetchAllRgsFactoryOrderLines(
     getTimestamp: (row) => row.created_at,
     fetchPage: (request) => applyKeysetWindow(
       db.from("orders")
-        .select("id, status, created_at, company:companies(business_name)")
+        .select("id, order_number, status, created_at, company:companies(business_name)")
         .in("status", activeOrderStatuses),
       "created_at",
       request,
@@ -186,7 +191,7 @@ export async function fetchAllRgsFactoryOrderLines(
         throw new Error("Factory intake source changed during pagination; reload required");
       }
       seenLineIds.add(line.id);
-      lines.push({ ...line, order: { id: order.id, status: order.status, created_at: order.created_at, company: order.company ?? null } });
+      lines.push({ ...line, order: { id: order.id, order_number: order.order_number ?? null, status: order.status, created_at: order.created_at, company: order.company ?? null } });
     }
   }
   return lines.sort((a, b) => {
@@ -270,7 +275,7 @@ export default function ReadyGoodsStore() {
           "id, order_item_id, order_id, product_id, department, reservation_id, assigned_qty, produced_qty, batch_number, priority, stage, status, created_at",
           { column: "created_at", get: (row) => row.created_at }).then((data) => ({ data, error: null })),
         loadTableByKeyset<Transfer>(operationsDb, "production_rgs_transfers",
-          "id, job_id, product_id, quantity, declared_qty, received_qty, accepted_qty, rejected_qty, hold_qty, status, batch_number, rgs_notified, created_at",
+          "id, job_id, product_id, sku, quantity, declared_qty, received_qty, accepted_qty, rejected_qty, hold_qty, status, batch_number, rgs_notified, created_at",
           { column: "created_at", get: (row) => row.created_at }).then((data) => ({ data, error: null })),
         loadTableByKeyset<Reservation>(operationsDb, "inventory_reservations",
           "id, order_id, product_id, sku, requested_qty, reserved_qty, fulfilled_qty, released_qty, reservation_status, location_code, demand_reference, created_at",
@@ -366,6 +371,10 @@ export default function ReadyGoodsStore() {
       if (!reservation || typeof reservation.id !== "string" || !reservation.id) {
         throw new Error("Core did not confirm an RGS reservation; shortage routing stopped");
       }
+      // An existing reservation comes back unchanged, so stock that arrived since then is added to it here.
+      const covered = await coverReservationFromStock(reservation.id);
+      if (covered.error) { toast.error(covered.error); return; }
+      if (covered.reservation) Object.assign(reservation, covered.reservation);
       // Core already decrements reserved_qty on release. released_qty is audit
       // history, not additional coverage; subtracting it hides open demand.
       const shortage = calculateOpenRgsReservationShortage(reservation);
@@ -423,12 +432,15 @@ export default function ReadyGoodsStore() {
     setActing(transfer.id);
     try {
       const balanceDb = supabase as unknown as { from: (relation: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
-      const { data: balance } = await balanceDb
+      let balanceQuery = balanceDb
         .from("inventory_stock_balances")
         .select("version")
         .eq("product_id", transfer.product_id)
-        .eq("location_code", "FINISHED_GOODS")
-        .maybeSingle();
+        .eq("location_code", "FINISHED_GOODS");
+      // One product can hold a balance under more than one SKU; Core checks the version of the transfer's own SKU.
+      if (transfer.sku) balanceQuery = balanceQuery.eq("sku", transfer.sku);
+      const { data: balance, error: balanceError } = await balanceQuery.maybeSingle();
+      if (balanceError) { toast.error("Could not read the current stock. Try again."); return; }
       const error = await callGovernedRpc("accept_rgs_production_receipt", {
         p_transfer_id: transfer.id,
         p_accepted_qty: accepted,
@@ -438,11 +450,18 @@ export default function ReadyGoodsStore() {
         p_correlation_id: crypto.randomUUID(),
       });
       if (error) toast.error(error.message || "Could not accept receipt");
-      else { toast.success(`Accepted ${accepted} into RGS stock`); void load(); }
+      else {
+        // Goods made for one order line are held for that line straight away, not left for whoever asks first.
+        const reservationId = jobs.find((job) => job.id === transfer.job_id)?.reservation_id;
+        const covered = accepted > 0 && reservationId ? await coverReservationFromStock(reservationId) : null;
+        const heldForOrder = Number(covered?.reservation?.reserved_qty ?? 0) > 0;
+        toast.success(heldForOrder ? `Accepted ${accepted} and held for the order` : `Accepted ${accepted} into RGS stock`);
+        void load();
+      }
     } finally {
       setActing(null);
     }
-  }, [acceptQtyById, load]);
+  }, [acceptQtyById, jobs, load]);
 
   const handlePickReservation = useCallback(async (reservation: Reservation) => {
     const qty = Number(pickQtyById[reservation.id]);
@@ -551,10 +570,15 @@ export default function ReadyGoodsStore() {
       const remaining = row.product_id ? remainingByProduct.get(row.product_id) ?? 0 : 0;
       const conversion = conversions[row.id] ?? null;
       const packQty = conversion?.conversion_status === "CONFIRMED" ? conversion.primary_pack_count : 0;
-      const allocated = Math.min(Math.floor(remaining), packQty);
-      if (row.product_id) remainingByProduct.set(row.product_id, Math.max(remaining - allocated, 0));
       const attribution = resolveFactoryLineReservations(row, reservations);
       const rowReservations = attribution.matched;
+      // Packs already held for this line are ready for it, although they no longer count as free stock.
+      const held = Math.max(rowReservations.reduce((total, reservation) =>
+        total + Number(reservation.reserved_qty) + Number(reservation.fulfilled_qty), 0) - Number(row.actual_packed_qty ?? 0), 0);
+      const heldForLine = Math.min(held, packQty);
+      const allocated = Math.min(Math.floor(remaining), packQty - heldForLine);
+      const readyQty = heldForLine + allocated;
+      if (row.product_id) remainingByProduct.set(row.product_id, Math.max(remaining - allocated, 0));
       const lineReservationIds = new Set(rowReservations.map((reservation) => reservation.id));
       const rowJobs = jobs.filter((job) => isFactoryJobForLine(job, row.id, lineReservationIds));
       return {
@@ -562,14 +586,29 @@ export default function ReadyGoodsStore() {
         sku: row.product?.sku ?? "SKU not assigned",
         requestedQty,
         conversion,
-        availableQty: allocated,
-        shortageQty: Math.max(packQty - allocated, 0),
+        availableQty: readyQty,
+        unheldQty: Math.max(packQty - heldForLine, 0),
+        shortageQty: Math.max(packQty - readyQty, 0),
         jobs: rowJobs,
         reservations: rowReservations,
         ambiguousLegacyLineage: attribution.ambiguousLegacy,
       };
     });
   }, [availability, demand, jobs, reservations, conversions]);
+
+  // The latest accepted batch made for each order line travels with it to Dispatch.
+  const batchByOrderItem = useMemo(() => {
+    const lineByReservation = new Map(reservations.map((reservation) =>
+      [reservation.id, reservation.demand_reference?.replace(/^order_item:/, "") ?? ""]));
+    const batches: Record<string, string | null> = {};
+    for (const transfer of transfers) {
+      if (!Number(transfer.accepted_qty)) continue;
+      const job = jobs.find((candidate) => candidate.id === transfer.job_id);
+      const lineId = job?.order_item_id ?? (job?.reservation_id ? lineByReservation.get(job.reservation_id) : undefined);
+      if (lineId) batches[lineId] = transfer.batch_number;
+    }
+    return batches;
+  }, [reservations, transfers, jobs]);
 
   const matchesFilter = (row: DemandState, queue: QueueFilter) => {
     if (queue === "shortages") return row.shortageQty > 0 || (row.requestedQty > 0 && row.conversion?.conversion_status !== "CONFIRMED");
@@ -618,26 +657,26 @@ export default function ReadyGoodsStore() {
             </div>
           </div>
           {transfer.status === "in_transit" && (
-            <div className="mt-2 flex items-center gap-2">
-              <Input type="number" step="0.001" placeholder="Received qty" className="h-8 w-32 text-xs"
+            <div className="mt-2 flex items-end gap-2">
+              <label className="text-xs font-medium text-[#6B6358]">Received<Input type="number" step="0.001" min="0" inputMode="decimal" placeholder="Received qty" className="mt-1 h-10 w-32 text-sm"
                 value={receiptQtyById[transfer.id] ?? ""}
-                onChange={(e) => { setReceiptQtyById((prev) => ({ ...prev, [transfer.id]: e.target.value })); }} />
+                onChange={(e) => { setReceiptQtyById((prev) => ({ ...prev, [transfer.id]: e.target.value })); }} /></label>
               <Button size="sm" variant="outline" disabled={custodyLocked || acting === transfer.id} onClick={() => void handleRecordReceipt(transfer)}>
                 {acting === transfer.id ? "Working…" : "Record receipt"}
               </Button>
             </div>
           )}
           {transfer.status === "received" && (
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <Input type="number" step="0.001" placeholder="Accepted" className="h-8 w-24 text-xs"
+            <div className="mt-2 flex flex-wrap items-end gap-2">
+              <label className="text-xs font-medium text-[#6B6358]">Accepted<Input type="number" step="0.001" min="0" inputMode="decimal" placeholder="Accepted" className="mt-1 h-10 w-24 text-sm"
                 value={acceptQtyById[transfer.id]?.accepted ?? ""}
-                onChange={(e) => { setAcceptQtyById((prev) => ({ ...prev, [transfer.id]: { accepted: e.target.value, rejected: prev[transfer.id]?.rejected ?? "0", hold: prev[transfer.id]?.hold ?? "0" } })); }} />
-              <Input type="number" step="0.001" placeholder="Rejected" className="h-8 w-24 text-xs"
+                onChange={(e) => { setAcceptQtyById((prev) => ({ ...prev, [transfer.id]: { accepted: e.target.value, rejected: prev[transfer.id]?.rejected ?? "0", hold: prev[transfer.id]?.hold ?? "0" } })); }} /></label>
+              <label className="text-xs font-medium text-[#6B6358]">Rejected<Input type="number" step="0.001" min="0" inputMode="decimal" placeholder="Rejected" className="mt-1 h-10 w-24 text-sm"
                 value={acceptQtyById[transfer.id]?.rejected ?? ""}
-                onChange={(e) => { setAcceptQtyById((prev) => ({ ...prev, [transfer.id]: { accepted: prev[transfer.id]?.accepted ?? "0", rejected: e.target.value, hold: prev[transfer.id]?.hold ?? "0" } })); }} />
-              <Input type="number" step="0.001" placeholder="Hold" className="h-8 w-24 text-xs"
+                onChange={(e) => { setAcceptQtyById((prev) => ({ ...prev, [transfer.id]: { accepted: prev[transfer.id]?.accepted ?? "0", rejected: e.target.value, hold: prev[transfer.id]?.hold ?? "0" } })); }} /></label>
+              <label className="text-xs font-medium text-[#6B6358]">On hold<Input type="number" step="0.001" min="0" inputMode="decimal" placeholder="Hold" className="mt-1 h-10 w-24 text-sm"
                 value={acceptQtyById[transfer.id]?.hold ?? ""}
-                onChange={(e) => { setAcceptQtyById((prev) => ({ ...prev, [transfer.id]: { accepted: prev[transfer.id]?.accepted ?? "0", rejected: prev[transfer.id]?.rejected ?? "0", hold: e.target.value } })); }} />
+                onChange={(e) => { setAcceptQtyById((prev) => ({ ...prev, [transfer.id]: { accepted: prev[transfer.id]?.accepted ?? "0", rejected: prev[transfer.id]?.rejected ?? "0", hold: e.target.value } })); }} /></label>
               <Button size="sm" disabled={custodyLocked || acting === transfer.id} onClick={() => void handleAcceptReceipt(transfer)}>
                 {acting === transfer.id ? "Working…" : "Accept into RGS stock"}
               </Button>
@@ -753,6 +792,8 @@ export default function ReadyGoodsStore() {
         <Metric label="Pick / issue" value={toPick} note={`${waitingAck} waiting ack`} tone={waitingAck ? "warn" : "good"} />
       </div>
 
+      <HandToDispatchPanel className={PANEL} batchByOrderItem={batchByOrderItem} onHandedOver={() => { void load(); }} />
+
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <section className={PANEL}>
           <p className={EYEBROW}>Demand control</p>
@@ -768,7 +809,7 @@ export default function ReadyGoodsStore() {
             return (
               <button key={row.id} type="button" onClick={() => { setSelectedId(row.id); }} aria-pressed={selectedId === row.id}
                 className={`${QUEUE_GRID} grid w-full items-center border-b border-[#E3DCCB] py-3.5 text-left text-sm ${selectedId === row.id ? "bg-[#FFF4E6]" : "hover:bg-[#FBF6EA]"}`}>
-                <span className="order-3 col-span-3 min-w-0 sm:order-none sm:col-span-1"><b className="block text-xs font-semibold">SO#{shortRef(row.order_id)}</b><span className="block truncate text-xs text-[#6B6358]">{row.order?.company?.business_name ?? "Customer"}</span></span>
+                <span className="order-3 col-span-3 min-w-0 sm:order-none sm:col-span-1"><b className="block text-xs font-semibold">{orderRef(row.order, row.order_id)}</b><span className="block truncate text-xs text-[#6B6358]">{row.order?.company?.business_name ?? "Customer"}</span></span>
                 <span className="col-span-2 min-w-0 sm:col-span-1"><b className="block truncate font-semibold">{row.sku}</b><span className="block truncate text-xs text-[#6B6358]">{row.product?.name ?? row.sku}</span>
                   <span className="block truncate text-xs text-[#6B6358]">{row.requestedQty <= 0 ? "No remaining demand" : `${row.jobs.length} linked production job${row.jobs.length === 1 ? "" : "s"}`}</span></span>
                 <b className="order-4 font-semibold tabular-nums sm:order-none"><Small>Req</Small>{packs}</b><b className="order-5 font-semibold tabular-nums text-[#1F7A4A] sm:order-none"><Small>Ready</Small>{formatQty(row.availableQty)}</b>
@@ -786,7 +827,7 @@ export default function ReadyGoodsStore() {
             {selected ? <div className="space-y-6">
               <div>
                 <h2 className="text-lg font-semibold" style={{ fontFamily: "inherit" }}>{selected.product?.name ?? "No product mapped"}</h2>
-                <div className="mb-2 mt-2 flex flex-wrap gap-2"><Pill tone="plain">{`SO#${shortRef(selected.order_id)}`}</Pill>{selected.shortageQty > 0 && <Pill tone="bad">{`${formatQty(selected.shortageQty)} packs short`}</Pill>}</div>
+                <div className="mb-2 mt-2 flex flex-wrap gap-2"><Pill tone="plain">{orderRef(selected.order, selected.order_id)}</Pill>{selected.shortageQty > 0 && <Pill tone="bad">{`${formatQty(selected.shortageQty)} packs short`}</Pill>}</div>
                 <Detail label="SKU" value={selected.sku} />
                 <Detail label="Commercial Order" value={selected.conversion?.commercial_quantity != null ? `${formatQty(selected.conversion.commercial_quantity)} ${selected.conversion.commercial_uom ?? ""}` : formatQty(selected.requestedQty)} />
                 <Detail label="RGS Packs (Rounded Up)" value={selected.conversion?.primary_pack_count != null ? formatQty(selected.conversion.primary_pack_count) : "Unavailable"} />
@@ -809,9 +850,9 @@ export default function ReadyGoodsStore() {
               <section className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-sm font-semibold">Shortage routing and production correlation</h2>
-                  {selected.requestedQty > 0 && (selected.shortageQty > 0 || selected.conversion?.conversion_status !== "CONFIRMED") && (
+                  {selected.requestedQty > 0 && (selected.shortageQty > 0 || selected.unheldQty > 0 || selected.conversion?.conversion_status !== "CONFIRMED") && (
                     <Button size="sm" disabled={custodyLocked || acting === selected.id || selected.ambiguousLegacyLineage || selected.conversion?.conversion_status !== "CONFIRMED"} onClick={() => void handleAllocateAndRouteShortage(selected)}>
-                      {acting === selected.id ? "Working…" : "Allocate & route shortage"}
+                      {acting === selected.id ? "Working…" : selected.shortageQty > 0 || selected.unheldQty === 0 ? "Allocate & route shortage" : "Hold for this order"}
                     </Button>
                   )}
                 </div>
@@ -887,6 +928,7 @@ export default function ReadyGoodsStore() {
   );
 }
 
+function orderRef(order: { order_number?: string | null } | null | undefined, orderId: string) { return order?.order_number || `SO#${shortRef(orderId)}`; }
 function shortRef(value: string) { return value.slice(0, 8).toUpperCase(); }
 function formatQty(value: number) { return Number(value).toLocaleString("en-IN", { maximumFractionDigits: 3 }); }
 function StatusBadge({ status }: { status: string }) { return <Badge variant={status === "rejected" ? "destructive" : "outline"} className="text-[10px] uppercase">{status.replace(/_/g, " ")}</Badge>; }

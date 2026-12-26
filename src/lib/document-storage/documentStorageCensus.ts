@@ -29,6 +29,18 @@ export const POINT22_STORAGE_CENSUS: readonly DocumentStorageSurface[] = [
     point41Separate: false,
   },
   {
+    id: "central-finance-payment-evidence",
+    repository: "Central",
+    bucket: "receipts",
+    documentClass: "finance_payment_evidence",
+    visibility: "private",
+    centralOwned: true,
+    uploadAuthority: "central_ui",
+    binding: "orderId + actorUserId",
+    risks: [],
+    point41Separate: false,
+  },
+  {
     id: "central-dispatch-carton-evidence",
     repository: "Central",
     bucket: "receipts",

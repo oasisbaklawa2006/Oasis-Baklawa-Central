@@ -1,6 +1,7 @@
 /** Governed document / file-storage classes owned by Central callers. */
 export const DOCUMENT_STORAGE_CLASSES = [
   "payment_receipt",
+  "finance_payment_evidence",
   "packing_proof",
   "dispatch_carton_evidence",
   "product_image",

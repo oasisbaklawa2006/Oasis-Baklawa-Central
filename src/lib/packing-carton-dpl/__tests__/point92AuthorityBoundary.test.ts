@@ -17,6 +17,7 @@ const SRC_FILES: Record<string, string> = {
   "pages/admin/DispatchTV.tsx": join(ROOT, "pages/admin/DispatchTV.tsx"),
   "pages/admin/DispatchManagement.tsx": join(ROOT, "pages/admin/DispatchManagement.tsx"),
   "pages/admin/AdminPackingDispatch.tsx": join(ROOT, "pages/admin/AdminPackingDispatch.tsx"),
+  "components/dispatch/StartShipmentCard.tsx": join(ROOT, "components/dispatch/StartShipmentCard.tsx"),
   "hooks/useCartonExplorer.ts": join(ROOT, "hooks/useCartonExplorer.ts"),
 };
 
@@ -94,7 +95,9 @@ describe("Point92 Central packing/carton/DPL authority boundary", () => {
   });
 
   it("DispatchManagement owns the governed RPC chain exclusively among packing surfaces", () => {
-    const dispatch = readSrc("pages/admin/DispatchManagement.tsx");
+    const page = readSrc("pages/admin/DispatchManagement.tsx");
+    expect(page).toContain("<StartShipmentCard");
+    const dispatch = page + readSrc("components/dispatch/StartShipmentCard.tsx");
     for (const rpc of GOVERNED_PACKING_CARTON_DPL_RPCS) {
       expect(dispatch).toContain(rpc);
     }
@@ -102,9 +105,10 @@ describe("Point92 Central packing/carton/DPL authority boundary", () => {
     expect(cartonExplorer).not.toContain("dispatchGovernedRpc");
   });
 
-  it("legacy AdminPackingDispatch remains fail-closed for carton/DPL mutations", () => {
+  it("AdminPackingDispatch writes no cartons, packing lists or legacy dispatch rows", () => {
     const packing = readSrc("pages/admin/AdminPackingDispatch.tsx");
-    expect(packing).toContain("blockLegacyB2bCartonDplMutation");
+    expect(packing).toContain("B2B_DISPATCH_MANAGEMENT_ROUTE");
+    for (const rpc of GOVERNED_PACKING_CARTON_DPL_RPCS) expect(packing).not.toContain(rpc);
     for (const relation of LEGACY_PACKING_RELATIONS_BLOCKED) {
       assertNoDirectRelationMutation(packing, relation, ["insert"]);
     }
