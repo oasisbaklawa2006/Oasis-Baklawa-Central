@@ -1,7 +1,7 @@
 {
   "authority": "OBJECTIVE_GITHUB_EVIDENCE_ONLY",
   "clearance_warning": "This file MUST NOT autonomously mark ASM stages CLEARED.",
-  "generated_at": "2026-12-26T16:22:05Z",
+  "generated_at": "2026-12-26T20:52:01Z",
   "repositories": {
     "oasisbaklawa2006/Oasis-Baklawa-Central": {
       "access_status": "readable",
@@ -12,7 +12,7 @@
         {
           "base": "main",
           "combined_status": "FAILURE",
-          "draft": true,
+          "draft": false,
           "head": "8d15d45ce3eb8b8b456ab65b8387c8d7819ef2f6",
           "mergeable": "MERGEABLE",
           "number": 770,
@@ -81,6 +81,13 @@
               "type": "check_run"
             },
             {
+              "conclusion": "SKIPPED",
+              "context": "CodeRabbit",
+              "status": "COMPLETED",
+              "target_url": "https://app.coderabbit.ai/change-stack/oasisbaklawa2006/Oasis-Baklawa-Central/pull/770",
+              "type": "check_run"
+            },
+            {
               "conclusion": "SUCCESS",
               "context": "CodeQL",
               "status": "COMPLETED",
@@ -108,7 +115,7 @@
             }
           ],
           "title": "Work one order from proforma to delivery, with honest prices, roles and factory walls",
-          "updated_at": "2026-12-26T15:01:52Z",
+          "updated_at": "2026-12-26T19:30:19Z",
           "url": "https://github.com/oasisbaklawa2006/Oasis-Baklawa-Central/pull/770"
         },
         {
@@ -306,7 +313,7 @@
         {
           "base": "main",
           "combined_status": "FAILURE",
-          "draft": true,
+          "draft": false,
           "head": "ef977f95331c2dbc1aaf151e3e666dec033dc0d0",
           "mergeable": "MERGEABLE",
           "number": 356,
@@ -403,6 +410,13 @@
               "type": "check_run"
             },
             {
+              "conclusion": "SKIPPED",
+              "context": "CodeRabbit",
+              "status": "COMPLETED",
+              "target_url": "https://app.coderabbit.ai/change-stack/oasisbaklawa2006/oasis-ai-studio/pull/356",
+              "type": "check_run"
+            },
+            {
               "context": "--> Linted: JSON",
               "state": "SUCCESS",
               "target_url": "https://github.com/oasisbaklawa2006/oasis-ai-studio/actions/runs/51957492652",
@@ -443,7 +457,7 @@
             }
           ],
           "title": "Make the menu upload work through to the buyer app",
-          "updated_at": "2026-12-26T15:01:58Z",
+          "updated_at": "2026-12-26T19:30:21Z",
           "url": "https://github.com/oasisbaklawa2006/oasis-ai-studio/pull/356"
         },
         {
@@ -913,125 +927,14 @@
       "access_status": "readable",
       "archived": false,
       "default_branch": "main",
-      "open_pr_count": 3,
+      "open_pr_count": 2,
       "open_prs": [
-        {
-          "base": "main",
-          "combined_status": "SUCCESS",
-          "draft": true,
-          "head": "98213ed0a3e5527fc246bc23abc4d28a89cdca09",
-          "mergeable": "MERGEABLE",
-          "number": 772,
-          "status_checks": [
-            {
-              "conclusion": "SUCCESS",
-              "context": "Core merge governance validation",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51964169443/job/160666231109",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SUCCESS",
-              "context": "path-scope",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51964169473/job/160663993558",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SUCCESS",
-              "context": "Migration naming, safety and contract tests",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51964169492/job/160664017391",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SUCCESS",
-              "context": "Enforce oasis-supabase-core repo ownership boundaries",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51964169475/job/160663993621",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SUCCESS",
-              "context": "path-scope",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51964169447/job/160663993400",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SKIPPED",
-              "context": "Re-run Core Merge Governance after a slow dependency concludes",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51964169443/job/160666232216",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SUCCESS",
-              "context": "Static Edge Function governance",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51964169473/job/160664036978",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SUCCESS",
-              "context": "Clean database replay and pgTAP contracts",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51964169492/job/160664595256",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SUCCESS",
-              "context": "verification-primitives",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51964169447/job/160664052476",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SKIPPED",
-              "context": "Provision encrypted preview Edge Runtime env",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51964169473/job/160664079011",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SUCCESS",
-              "context": "handler-contracts",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51964169447/job/160664052475",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SUCCESS",
-              "context": "Preview Edge Runtime readiness",
-              "status": "COMPLETED",
-              "target_url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/actions/runs/51964169473/job/160664078227",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SKIPPED",
-              "context": "Supabase Preview",
-              "status": "COMPLETED",
-              "target_url": "https://supabase.com/dashboard/project/tcxvcatsqqertcnycuop/branches",
-              "type": "check_run"
-            },
-            {
-              "conclusion": "SUCCESS",
-              "context": "Codacy Static Code Analysis",
-              "status": "COMPLETED",
-              "target_url": "https://app.codacy.com/gh/oasisbaklawa2006/oasis-supabase-core/pull-requests/772",
-              "type": "check_run"
-            }
-          ],
-          "title": "feat(db): stock holds, shipment progress, WhatsApp sender matching and order tasks",
-          "updated_at": "2026-12-26T14:59:30Z",
-          "url": "https://github.com/oasisbaklawa2006/oasis-supabase-core/pull/772"
-        },
         {
           "base": "main",
           "combined_status": "FAILURE",
           "draft": true,
           "head": "ca9ba504b5353e2ecc80fae018af3e63b1389211",
-          "mergeable": "MERGEABLE",
+          "mergeable": "UNKNOWN",
           "number": 766,
           "status_checks": [
             {
@@ -1212,7 +1115,7 @@
           "combined_status": "SUCCESS",
           "draft": false,
           "head": "6e092ffe37caf04a180355670572ce900885188a",
-          "mergeable": "CONFLICTING",
+          "mergeable": "UNKNOWN",
           "number": 741,
           "status_checks": [
             {
