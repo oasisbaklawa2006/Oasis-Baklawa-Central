@@ -80,6 +80,12 @@ const STEPS = [
   { label: "Clearance", keys: ["clearance", "release"] },
 ];
 
+/** Each step only opens once these exist, so a gap means that the page is out of date. */
+function known(id: string | null | undefined, what: string): string {
+  if (!id) throw new Error(`The ${what} is missing. Refresh the page and try again.`);
+  return id;
+}
+
 const PAYMENT_OPTIONS: { action: FinalPaymentPiPaymentAction; label: string; instructions: string }[] = [
   { action: "BANK_TRANSFER", label: "Bank transfer", instructions: "Please transfer the balance to our bank account and share the reference number." },
   { action: "PAY_NOW", label: "Payment link", instructions: "Please pay the balance with the payment link." },
@@ -391,9 +397,9 @@ const AdminAccountsRelease = () => {
                     onClick={() => void run("final-payment-pi", "Balance request sent.", async () => {
                       const request = {
                         orderId: selected.id,
-                        piId: facts.piId!,
-                        commercialVersionId: facts.commercialVersionId!,
-                        financeDplReceiptId: facts.financeDplReceiptId!,
+                        piId: known(facts.piId, "proforma"),
+                        commercialVersionId: known(facts.commercialVersionId, "order version"),
+                        financeDplReceiptId: known(facts.financeDplReceiptId, "packing list"),
                         documentReference: finalPaymentDocumentReference.trim(),
                         paymentAction: finalPaymentAction,
                         paymentLink: finalPaymentAction === "PAY_NOW" ? finalPaymentLink.trim() : null,
@@ -452,9 +458,9 @@ const AdminAccountsRelease = () => {
                     }
                     onClick={() => void run("invoice", "Final invoice issued.", () => issueFinalInvoice({
                       orderId: selected.id,
-                      piId: facts.piId!,
-                      commercialVersionId: facts.commercialVersionId!,
-                      financeDplReceiptId: facts.financeDplReceiptId!,
+                      piId: known(facts.piId, "proforma"),
+                      commercialVersionId: known(facts.commercialVersionId, "order version"),
+                      financeDplReceiptId: known(facts.financeDplReceiptId, "packing list"),
                       invoiceNumber,
                       invoiceDate,
                       documentReference: invoiceDocumentReference,
@@ -495,7 +501,7 @@ const AdminAccountsRelease = () => {
                     onClick={() => void run("eway", "E-way bill saved.", async () => {
                       if (!ewayStatus) return;
                       await recordEwayEvidence({
-                        finalInvoiceId: facts.finalInvoiceId!,
+                        finalInvoiceId: known(facts.finalInvoiceId, "final invoice"),
                         status: ewayStatus,
                         ewayBillNumber: ewayStatus === "VALIDATED" ? ewayNumber : null,
                         documentReference: ewayStatus === "VALIDATED" ? ewayDocumentReference : null,
@@ -518,7 +524,7 @@ const AdminAccountsRelease = () => {
                     disabled={!actorId || acting !== null}
                     onClick={() => void run("clearance", "Cleared. The cartons can be loaded.", async () => {
                       await decideFinanceDispatchClearance({
-                        finalInvoiceId: facts.finalInvoiceId!,
+                        finalInvoiceId: known(facts.finalInvoiceId, "final invoice"),
                         decision: "GRANTED",
                         reason: "Final settlement and governed movement evidence verified",
                         evidenceReference: `central-finance-dispatch-review:${selected.id}`,

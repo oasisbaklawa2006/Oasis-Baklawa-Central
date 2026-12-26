@@ -594,12 +594,13 @@ const AdminFinance = () => {
     }
   };
 
-  const openReceipt = async (reference: string) => {
+  const openReceipt = async (reference: string | null | undefined) => {
+    if (!reference) return;
     // Opened before the await, otherwise browsers treat it as a blocked pop-up.
     const tab = window.open("", "_blank");
     try {
       const url = await resolvePersistedReferenceAccessUrl(supabase, reference);
-      if (tab) tab.location.href = url;
+      if (tab) tab.location.replace(url);
     } catch (err) {
       tab?.close();
       toast.error(coreErrorText(err, "The receipt could not be opened."));
@@ -1012,7 +1013,7 @@ const AdminFinance = () => {
                     </div>
                     {order.payment_receipt_url && (
                       <button
-                        onClick={() => void openReceipt(order.payment_receipt_url!)}
+                        onClick={() => void openReceipt(order.payment_receipt_url)}
                         className="w-full py-2 mb-2 border border-blue-300 text-blue-700 rounded-lg text-xs font-bold hover:bg-blue-50 flex justify-center items-center gap-1"
                       >
                         <FileText size={14} /> View Uploaded Receipt
@@ -1631,7 +1632,7 @@ const AdminFinance = () => {
                     placeholder="Bank reference / UTR" />
                 </div>
                 {financialEntry.receiptUrl ? (
-                  <button type="button" onClick={() => void openReceipt(financialEntry.receiptUrl!)}
+                  <button type="button" onClick={() => void openReceipt(financialEntry.receiptUrl)}
                     className="w-full py-2.5 border border-blue-300 text-blue-700 rounded-xl text-xs font-bold hover:bg-blue-50 flex justify-center items-center gap-2">
                     <FileText size={14} /> Receipt attached. View it
                   </button>

@@ -49,20 +49,20 @@ const STATUS_FLOW = [
 ];
 
 /** Who moves the order on from here, for the steps this screen does not perform itself. */
-const HANDLED_ELSEWHERE: Record<string, { label: string; to: string }> = {
-  submitted: { label: "Sales or operations confirms", to: "/admin/central-pool" },
-  awaiting_advance: { label: "Finance: take the advance", to: "/admin/finance" },
-  awaiting_payment: { label: "Finance: take the payment", to: "/admin/finance" },
-  confirmed: { label: "Finance: release", to: "/admin/finance" },
-  manufacturing: { label: "Factory is making it", to: "/operations-controller" },
-  in_production: { label: "Factory is making it", to: "/operations-controller" },
-  assembled: { label: "Packing", to: "/packing-floor" },
-  packing: { label: "Packing", to: "/packing-floor" },
-  packed_ready: { label: "Dispatch: pack cartons", to: "/admin/dispatch-mgmt" },
-  awaiting_final_payment: { label: "Finance: invoice and release", to: "/admin/accounts-release" },
-  cleared_for_dispatch: { label: "Gate: scan out", to: "/admin/dispatch-mgmt" },
-  dispatched: { label: "On its way", to: "/admin/dispatch-mgmt" },
-};
+const HANDLED_ELSEWHERE = new Map([
+  ["submitted", { label: "Sales or operations confirms", to: "/admin/central-pool" }],
+  ["awaiting_advance", { label: "Finance: take the advance", to: "/admin/finance" }],
+  ["awaiting_payment", { label: "Finance: take the payment", to: "/admin/finance" }],
+  ["confirmed", { label: "Finance: release", to: "/admin/finance" }],
+  ["manufacturing", { label: "Factory is making it", to: "/operations-controller" }],
+  ["in_production", { label: "Factory is making it", to: "/operations-controller" }],
+  ["assembled", { label: "Packing", to: "/packing-floor" }],
+  ["packing", { label: "Packing", to: "/packing-floor" }],
+  ["packed_ready", { label: "Dispatch: pack cartons", to: "/admin/dispatch-mgmt" }],
+  ["awaiting_final_payment", { label: "Finance: invoice and release", to: "/admin/accounts-release" }],
+  ["cleared_for_dispatch", { label: "Gate: scan out", to: "/admin/dispatch-mgmt" }],
+  ["dispatched", { label: "On its way", to: "/admin/dispatch-mgmt" }],
+]);
 
 const CONFIRM_ROLES = new Set(["SALES_EXECUTIVE", "SALES_EXEC", "OPERATIONS_MANAGER", "ADMIN", "SUPER_ADMIN", "OWNER"]);
 const FINANCE_RELEASE_ROLES = new Set(["FINANCE_HEAD", "FINANCE_EXEC", "ADMIN", "SUPER_ADMIN", "OWNER"]);
@@ -426,6 +426,7 @@ const OrderManagement = () => {
             )}
             {displayOrders.map((order) => {
               const info = getStatusInfo(order.status);
+              const elsewhere = HANDLED_ELSEWHERE.get(order.status);
               const companyName = order.company?.business_name ?? "—";
               const packingGate = packingBlockersByOrder[order.id];
               const packingGateBlocked =
@@ -498,13 +499,13 @@ const OrderManagement = () => {
                         {actionLoading === order.id ? <Loader2 size={12} className="animate-spin" /> : <ChevronRight size={12} />}
                         {info.action}
                       </Button>
-                    ) : HANDLED_ELSEWHERE[order.status] ? (
+                    ) : elsewhere ? (
                       <Link
-                        to={HANDLED_ELSEWHERE[order.status].to}
+                        to={elsewhere.to}
                         title={actionDisabledReason || undefined}
                         className="text-xs font-medium text-primary underline-offset-2 hover:underline"
                       >
-                        {HANDLED_ELSEWHERE[order.status].label}
+                        {elsewhere.label}
                       </Link>
                     ) : (
                       <span className="text-xs text-muted-foreground">—</span>
