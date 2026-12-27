@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { ArrowLeft } from "lucide-react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import WhatsAppInbox from "@/components/WhatsAppInbox";
@@ -5,6 +6,12 @@ import { OperatorInboxWorkspacePersistenceGate } from "@/components/whatsapp/Ope
 import { WhatsAppWorkQueue } from "@/components/whatsapp/workQueue/WhatsAppWorkQueue";
 import { OperatorInboxSourceHandoff } from "@/components/whatsapp/OperatorInboxSourceHandoff";
 import { useWhatsAppPermissions } from "@/hooks/useWhatsAppPermissions";
+
+/**
+ * What AdminLayout leaves for a page: its header, the padding of <main> and, below lg, the bottom navigation.
+ * A full viewport height here pushes the reply box under the edge of the screen.
+ */
+const SHELL_HEIGHT = "h-[calc(100dvh-10.5rem)] sm:h-[calc(100dvh-11rem)] lg:h-[calc(100dvh-4.75rem)]";
 
 /**
  * /admin/operator-inbox and /admin/whatsapp.
@@ -38,7 +45,7 @@ export default function OperatorInbox() {
   if (packetParam || wantsAll) {
     return (
       <OperatorInboxWorkspacePersistenceGate>
-        <div className="flex h-screen flex-col">
+        <div className={cn("flex flex-col", SHELL_HEIGHT)}>
           <div className="flex h-10 shrink-0 items-center border-b border-ops-border bg-ops-panel px-3">
             <button
               type="button"
@@ -58,7 +65,7 @@ export default function OperatorInbox() {
   }
 
   return (
-    <div className="flex h-screen min-h-0 flex-col">
+    <div className={cn("flex min-h-0 flex-col", SHELL_HEIGHT)}>
       {!wa.loading && wa.has("wa.intake.read") && wa.has("wa.intake.triage") && (
         <OperatorInboxSourceHandoff />
       )}

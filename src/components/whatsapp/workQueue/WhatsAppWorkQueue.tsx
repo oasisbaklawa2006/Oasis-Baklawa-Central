@@ -127,7 +127,7 @@ export function WhatsAppWorkQueue({ onOpenConversation, onOpenAllConversations, 
   const items = useMemo(
     () =>
       snapshot
-        ? buildQueueItems({ tasks: snapshot.tasks, contacts: snapshot.contacts, staff: snapshot.staff, meUserId, now })
+        ? buildQueueItems({ tasks: snapshot.tasks, contacts: snapshot.contacts, companyNames: snapshot.companyNames, staff: snapshot.staff, meUserId, now })
         : [],
     [snapshot, meUserId, now],
   );
@@ -523,7 +523,7 @@ function QueueCard({
         <div className="min-w-0">
           <p className="truncate text-base font-semibold text-ops-espresso">{item.customerLabel}</p>
           {item.phoneNumber && item.customerLabel !== `+${item.phoneNumber.replace(/^\+/, "")}` ? (
-            <p className="text-xs text-ops-olive-grey">+{item.phoneNumber.replace(/^\+/, "")}</p>
+            <p className="text-xs text-ops-olive-grey">{item.senderName ? `${item.senderName} · ` : ""}+{item.phoneNumber.replace(/^\+/, "")}</p>
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">

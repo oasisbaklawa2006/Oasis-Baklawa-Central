@@ -35,7 +35,7 @@ export function DepartmentWall({ title, subtitle, clock, updated, stale, alert, 
   }, []);
   const left = page(cards, CARDS, tick);
   const right = page(rows, ROWS, tick);
-  const grid = { gridTemplateColumns: columns.length > 2 ? "1.6fr 1fr 1fr 1fr" : "1fr 130px" };
+  const grid = { gridTemplateColumns: columns.length > 2 ? "2.4fr 1fr 0.7fr 0.8fr" : "1fr 130px" };
   const heading = "text-[18px] font-semibold uppercase tracking-wide text-[#A9B3C1]";
   const panel = "rounded-xl border border-[#253041] bg-[#141B25]";
   return (
@@ -47,7 +47,7 @@ export function DepartmentWall({ title, subtitle, clock, updated, stale, alert, 
           <div className="text-right"><p className="flex items-center justify-end gap-2 text-[18px] font-medium"><i className="h-3 w-3 rounded-full" style={{ background: stale ? DOT.partial : DOT.ok }} />{updated}</p><p className="text-[34px] font-semibold tabular-nums">{clock}</p></div>
         </header>
         {alert ? (
-          <div role="status" className="flex h-[54px] shrink-0 items-center gap-10 bg-[#5C1219] px-11 text-[20px]"><b className="font-semibold text-[#FFB7BC]">URGENT / BLOCKED</b><span className="truncate font-semibold">{alert}</span></div>
+          <div role="status" className="flex h-[54px] shrink-0 items-center gap-10 bg-[#5C1219] px-11 text-[20px]"><b className="font-semibold text-[#FFB7BC]">NEEDS ATTENTION</b><span className="truncate font-semibold">{alert}</span></div>
         ) : <div className="h-[54px] shrink-0 border-b border-[#1C2531]" />}
         <div className="grid min-h-0 flex-1 grid-cols-[1000px_1fr] gap-[46px] px-11 pb-6 pt-8">
           <section className="flex min-h-0 flex-col">

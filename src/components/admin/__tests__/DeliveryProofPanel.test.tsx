@@ -33,7 +33,7 @@ const open = async () => {
 const fill = () => {
   fireEvent.change(screen.getByLabelText("Delivered on"), { target: { value: "2026-12-22T10:30" } });
   fireEvent.change(screen.getByLabelText("Received by"), { target: { value: " Asha, store manager " } });
-  fireEvent.change(screen.getByLabelText(/Proof reference/), { target: { value: "POD-55, https://example.test/pod.jpg" } });
+  fireEvent.change(screen.getByLabelText("POD number"), { target: { value: " POD-55 " } });
 };
 
 beforeEach(() => {
@@ -57,7 +57,7 @@ describe("DeliveryProofPanel", () => {
       p_order_id: "o1",
       p_delivered_at: new Date("2026-12-22T10:30").toISOString(),
       p_recipient_reference: "Asha, store manager",
-      p_evidence_references: ["POD-55", "https://example.test/pod.jpg"],
+      p_evidence_references: ["POD-55"],
       p_actor_id: "actor-1",
     }));
     expect(invoke).toHaveBeenCalledWith("notify-event", {

@@ -67,6 +67,8 @@ export type WorkQueueItem = {
   caseId: string;
   packetId: string;
   customerLabel: string;
+  /** WhatsApp profile name, only when the heading is the matched customer. */
+  senderName: string | null;
   phoneNumber: string | null;
   identity: WorkQueueIdentity;
   summary: string;
@@ -155,6 +157,8 @@ export function ownerLabelFor(
 export function buildQueueItems(input: {
   tasks: readonly WorkQueueTaskRow[];
   contacts: readonly WorkQueueContact[];
+  /** Matched customer name by company id. Without it the card is headed by the sender. */
+  companyNames?: ReadonlyMap<string, string>;
   staff: readonly WorkQueueStaff[];
   meUserId: string | null;
   now: number;
@@ -172,12 +176,14 @@ export function buildQueueItems(input: {
     const newMessage = reply?.unanswered === true && view !== "completed";
     const phone = contact?.phoneNumber ?? null;
     const name = contact?.customerName?.trim() || null;
+    const company = (caseRow.company_id && input.companyNames?.get(caseRow.company_id)) || null;
     const dueAt = task.due_at ?? caseRow.next_action_due_at;
     items.push({
       taskId: task.id,
       caseId: caseRow.id,
       packetId: caseRow.packet_id,
-      customerLabel: name ?? (phone ? `+${phone.replace(/^\+/, "")}` : "Unknown sender"),
+      customerLabel: company ?? name ?? (phone ? `+${phone.replace(/^\+/, "")}` : "Unknown sender"),
+      senderName: company && name && name !== company ? name : null,
       phoneNumber: phone,
       identity: caseRow.company_id ? "verified" : "unverified",
       summary: oneLine(newMessage ? reply.lastInboundSnippet || task.instructions || "" : task.instructions || "", 180),
@@ -233,6 +239,7 @@ export function applyWorkQueueFilters(items: readonly WorkQueueItem[], filters: 
     if (!needle) return true;
     const haystack = [
       item.customerLabel,
+      item.senderName ?? "",
       item.phoneNumber ?? "",
       item.summary,
       item.nextAction,

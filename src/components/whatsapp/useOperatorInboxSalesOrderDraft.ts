@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
+import { toast } from "sonner";
 import { getDraftOrderLocalEdits, clearDraftOrderLocalEdits } from "@/components/whatsapp/operatorInboxDraftOrderLocalState";
 import type { ExtractedDraftOrder } from "@/lib/wa-governance/draftOrderExtractionTypes";
 import { buildSalesOrderDraftComparisonView } from "@/lib/wa-sales-order-draft/buildComparisonView";
@@ -11,9 +12,11 @@ import {
   submitSalesOrderDraftForReviewWithOperatorSync,
   updateSalesOrderDraftOperatorFinal,
 } from "@/lib/wa-sales-order-draft/salesOrderDraftRepository";
+import { confirmSalesOrderDraftDetails, markPotentialOrderConverted } from "@/lib/wa-sales-order-draft/draftApprovalConfirmation";
 import { resolveOperatorLineQuantities } from "@/lib/wa-sales-order-draft/resolveOperatorLineQuantities";
 import { isTerminalStatus, statusLabel } from "@/lib/wa-sales-order-draft/workflowTransitions";
 import type { SalesOrderDraftBundle } from "@/lib/wa-sales-order-draft/types";
+import { orderDraftErrorText, withSavedLines } from "@/lib/wa-governance/operatorOrderLines";
 import { canTransitionToApproved } from "@/lib/wa-sales-order-draft/readinessValidation";
 
 export type SalesOrderDraftUiState =
@@ -40,7 +43,7 @@ export function useOperatorInboxSalesOrderDraft(args: {
   user: User | null;
   enabled: boolean;
 }) {
-  const { packetId, extracted, operatorLineQuantities, user, enabled } = args;
+  const { packetId, operatorLineQuantities, user, enabled } = args;
   const [state, setState] = useState<SalesOrderDraftUiState>({ status: "idle" });
   const [actionPending, setActionPending] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -100,6 +103,15 @@ export function useOperatorInboxSalesOrderDraft(args: {
     return null;
   }, [state]);
 
+  const extracted = useMemo(
+    () =>
+      // A rejected draft was rejected for its lines, so a new one starts from the message again.
+      args.extracted && currentBundle && currentBundle.draft.status !== "REJECTED"
+        ? withSavedLines(args.extracted, currentBundle.lines)
+        : args.extracted,
+    [args.extracted, currentBundle],
+  );
+
   const comparisonView = useMemo(() => {
     if (!currentBundle) return null;
     return buildSalesOrderDraftComparisonView(currentBundle);
@@ -135,14 +147,14 @@ export function useOperatorInboxSalesOrderDraft(args: {
         setState({ status: "ready", bundle });
       } catch (error) {
         if (!isActivePacketRequest(requestPacketId, requestGeneration)) return;
-        setActionError(error instanceof Error ? error.message : "Action failed.");
+        setActionError(orderDraftErrorText(error instanceof Error ? error.message : "", extracted?.lineItems ?? []));
       } finally {
         if (actionTokenRef.current === actionToken) {
           setActionPending(false);
         }
       }
     },
-    [isActivePacketRequest, packetId],
+    [extracted, isActivePacketRequest, packetId],
   );
 
   const resolveLatestOperatorLineQuantities = useCallback(() => {
@@ -214,14 +226,19 @@ export function useOperatorInboxSalesOrderDraft(args: {
       );
       return;
     }
-    await runAction(() =>
-      approveSalesOrderDraft({
+    await runAction(async () => {
+      await confirmSalesOrderDraftDetails(currentBundle);
+      const approved = await approveSalesOrderDraft({
         draftId: currentBundle.draft.id,
         extracted,
         actor,
         reviewNotes,
-      }),
-    );
+      });
+      if (!(await markPotentialOrderConverted(approved, actor.id))) {
+        toast.warning("The order was created, but this message still shows as waiting. Complete its task by hand.");
+      }
+      return approved;
+    });
   }, [currentBundle, extracted, extractionProjectionStale, runAction, user]);
 
   const rejectDraft = useCallback(
@@ -280,6 +297,8 @@ export function useOperatorInboxSalesOrderDraft(args: {
 
   return {
     state,
+    /** The order as read, with the lines staff added. */
+    extracted,
     comparisonView,
     approvalReadiness,
     extractionProjectionStale,
@@ -292,6 +311,8 @@ export function useOperatorInboxSalesOrderDraft(args: {
     isTerminal,
     isPersistedDraftLoading,
     canShowCreateDraft,
+    /** No draft on file, or the last one was rejected: lines can still be added. */
+    canAddLines: state.status === "ready" && (!currentBundle || currentBundle.draft.status === "REJECTED"),
     reload,
     createDraft,
     submitForReview,

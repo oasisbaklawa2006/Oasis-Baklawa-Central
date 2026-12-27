@@ -87,10 +87,10 @@ function CompanyPolicyDetail({companyId,editable,showWallet,refreshSignal,onRefr
   };
   return <div className="space-y-3" data-testid="oa-fin-pay-002-company-policy">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <p className="text-sm font-semibold">OA-FIN-PAY-002 commercial policy</p>
+      <p className="text-sm font-semibold">Advance and payment policy</p>
       <Button type="button" variant="outline" size="sm" disabled={loading||saving} onClick={()=>{onRefresh();}}>Refresh Core facts</Button>
     </div>
-    {loading&&<p role="status" className="text-sm text-muted-foreground">Loading governed policy…</p>}
+    {loading&&<p role="status" className="text-sm text-muted-foreground">Loading the policy…</p>}
     {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
     {policy&&<>
       <p className="text-sm">Version {policy.version} · {TIER_LABELS[policy.tier]} · 24-hour accepted-order transfer window</p>
@@ -112,7 +112,7 @@ function CompanyPolicyDetail({companyId,editable,showWallet,refreshSignal,onRefr
     {message&&<p role="status" className="text-sm">{message}</p>}
     {showWallet&&<div className="space-y-2 border-t pt-3">
       <h3 className="font-semibold text-sm">Wallet withdrawal review queue</h3>
-      <p className="text-xs text-muted-foreground">Read-only until beneficiary verification and payout authority are certified. No bank payout is initiated here.</p>
+      <p className="text-xs text-muted-foreground">For viewing only. No money is paid out from this screen.</p>
       {walletError&&<p role="alert" className="text-sm text-destructive">{walletError}</p>}
       {wallet?.length===0&&<p className="text-sm text-muted-foreground">No withdrawal requests returned by Core.</p>}
       {wallet?.map(w=><div key={w.requestId} className="rounded-md border p-2 text-sm flex flex-wrap gap-3"><span>{w.requestId.slice(0,8)}</span><span>₹{(w.amountMinor/100).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}</span><span>{w.status}</span></div>)}

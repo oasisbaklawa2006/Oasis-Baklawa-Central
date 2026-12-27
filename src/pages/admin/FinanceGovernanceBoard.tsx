@@ -286,7 +286,7 @@ export default function FinanceGovernanceBoard() {
                 )}
 
                 <div className="space-y-2 border-t border-border/50 pt-2">
-                  <p className="text-xs font-medium">Governed actions</p>
+                  <p className="text-xs font-medium">Actions</p>
                   <Button
                     size="sm"
                     className="w-full justify-start"

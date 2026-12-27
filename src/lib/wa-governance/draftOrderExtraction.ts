@@ -36,6 +36,7 @@ function buildClientSnapshot(client: ClientResolutionResult | null): DraftOrderC
 function resolveLineProductName(
   productHint: string | null,
   product: ProductResolutionResult | null,
+  onlyLine: boolean,
 ): { productId: string | null; productName: string; sku: string | null; confidence: number | null } {
   if (productHint && product?.candidateProducts.length) {
     const hintLower = productHint.toLowerCase();
@@ -53,7 +54,9 @@ function resolveLineProductName(
       };
     }
   }
-  const best = product?.bestMatch ?? null;
+  // One quantity in the message: the best match is what it refers to. With several, putting the best match on a line
+  // whose own words match no product would order the wrong thing, so that line stays without a product.
+  const best = productHint && !onlyLine ? null : product?.bestMatch ?? null;
   return {
     productId: best?.productId ?? null,
     productName: best?.productName ?? productHint ?? "Unresolved product",
@@ -93,7 +96,7 @@ function buildLineItems(
   }
 
   return entries.map((entry, index) => {
-    const resolvedProduct = resolveLineProductName(entry.productHint, product);
+    const resolvedProduct = resolveLineProductName(entry.productHint, product, entries.length === 1);
     const conversionExplanation =
       entry.conversionStatus === "resolved" && entry.normalizedQuantity != null
         ? `Converted ${entry.rawQuantity} ${entry.rawUnit ?? ""} → ${entry.normalizedQuantity} ${entry.normalizedUnit ?? ""} via ${entry.conversionSource ?? "catalogue"}.`

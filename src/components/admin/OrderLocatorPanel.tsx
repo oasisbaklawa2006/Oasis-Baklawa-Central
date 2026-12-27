@@ -22,6 +22,7 @@ import {
 } from "@/utils/orderTrace";
 import { formatSalesOrderLabel } from "@/utils/orderSoLabel";
 import { escapePostgrestIlikePattern } from "@/lib/wa-governance/clientResolutionIlike";
+import { statusWords } from "@/lib/statusWords";
 import { deriveFinanceReleaseState } from "@/utils/financeReleaseState";
 import { FinanceReleaseChips } from "@/components/admin/FinanceReleaseChips";
 
@@ -557,13 +558,13 @@ export default function OrderLocatorPanel({ onOpenTrace }: OrderLocatorPanelProp
 
   const derivedBucketOptions = useMemo(
     (): { value: OrderLocatorDerivedBucket; label: string }[] => [
-      { value: "finance_awaiting_advance", label: "Finance · awaiting advance" },
-      { value: "finance_advance_verified", label: "Finance · advance verified" },
-      { value: "finance_balance_pending", label: "Finance · balance pending" },
-      { value: "dispatch_not_ready", label: "Dispatch · not_ready" },
-      { value: "dispatch_partially_ready", label: "Dispatch · partially_ready" },
-      { value: "dispatch_packed_ready", label: "Dispatch · packed_ready" },
-      { value: "dispatch_dispatched", label: "Dispatch · dispatched" },
+      { value: "finance_awaiting_advance", label: "Waiting for the advance" },
+      { value: "finance_advance_verified", label: "Advance received" },
+      { value: "finance_balance_pending", label: "Balance not paid yet" },
+      { value: "dispatch_not_ready", label: "Not packed yet" },
+      { value: "dispatch_partially_ready", label: "Partly packed" },
+      { value: "dispatch_packed_ready", label: "Packed" },
+      { value: "dispatch_dispatched", label: "Dispatched" },
     ],
     [],
   );
@@ -578,10 +579,9 @@ export default function OrderLocatorPanel({ onOpenTrace }: OrderLocatorPanelProp
     <div className="rounded-xl border border-border bg-card p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold text-foreground">Order locator</h2>
+          <h2 className="text-sm font-semibold text-foreground">Find an order</h2>
           <p className="text-xs text-muted-foreground">
-            Read-only trace search · results capped at {RESULT_CAP}. Company email is not available on{" "}
-            <span className="font-mono">companies</span>. Separate LR field is not stored — use tracking / eWay / courier.
+            Shows up to {RESULT_CAP} orders.
           </p>
         </div>
       </div>
@@ -613,7 +613,7 @@ export default function OrderLocatorPanel({ onOpenTrace }: OrderLocatorPanelProp
 
         <TabsContent value="so" className="space-y-2">
           <Input
-            placeholder="SO number (e.g. SO-2026-000142) or UUID fragment (min 2 chars)"
+            placeholder="Order number, for example SO2026/12-0001"
             value={soQuery}
             onChange={(e) => setSoQuery(e.target.value)}
             className="font-mono text-sm"
@@ -627,12 +627,12 @@ export default function OrderLocatorPanel({ onOpenTrace }: OrderLocatorPanelProp
             onChange={(e) => setClientQuery(e.target.value)}
             className="text-sm"
           />
-          <p className="text-[11px] text-muted-foreground">Matched via linked company profile.</p>
+          <p className="text-[11px] text-muted-foreground">Searches the customer's profile.</p>
         </TabsContent>
 
         <TabsContent value="status" className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <div className="flex-1 space-y-1">
-            <label className="text-[11px] font-medium text-muted-foreground">Raw order status</label>
+            <label className="text-[11px] font-medium text-muted-foreground">Order status</label>
             <Select value={rawStatus} onValueChange={setRawStatus}>
               <SelectTrigger className="text-sm">
                 <SelectValue placeholder="Any" />
@@ -641,14 +641,14 @@ export default function OrderLocatorPanel({ onOpenTrace }: OrderLocatorPanelProp
                 <SelectItem value={ANY_VALUE}>Any</SelectItem>
                 {ORDER_LOCATOR_RAW_STATUSES.map((s) => (
                   <SelectItem key={s} value={s}>
-                    {s}
+                    {statusWords(s)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
           <div className="flex-1 space-y-1">
-            <label className="text-[11px] font-medium text-muted-foreground">Derived trace bucket</label>
+            <label className="text-[11px] font-medium text-muted-foreground">Finance or dispatch stage</label>
             <Select value={derivedBucket} onValueChange={setDerivedBucket}>
               <SelectTrigger className="text-sm">
                 <SelectValue placeholder="Optional filter" />
@@ -671,7 +671,7 @@ export default function OrderLocatorPanel({ onOpenTrace }: OrderLocatorPanelProp
 
         <TabsContent value="department" className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <div className="flex-1 space-y-1">
-            <label className="text-[11px] font-medium text-muted-foreground">Production / product department</label>
+            <label className="text-[11px] font-medium text-muted-foreground">Department</label>
             <Select value={deptChoice} onValueChange={setDeptChoice}>
               <SelectTrigger className="text-sm">
                 <SelectValue placeholder="Choose department" />
@@ -694,7 +694,7 @@ export default function OrderLocatorPanel({ onOpenTrace }: OrderLocatorPanelProp
 
         <TabsContent value="product" className="space-y-2">
           <Input
-            placeholder="Product name, SKU, or category (min 2 chars)"
+            placeholder="Product name, SKU, or category (2 letters or more)"
             value={productQuery}
             onChange={(e) => setProductQuery(e.target.value)}
             className="text-sm"
@@ -710,7 +710,7 @@ export default function OrderLocatorPanel({ onOpenTrace }: OrderLocatorPanelProp
           />
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <div className="flex-1 space-y-1">
-              <label className="text-[11px] font-medium text-muted-foreground">Dispatch bucket (optional)</label>
+              <label className="text-[11px] font-medium text-muted-foreground">Dispatch stage (optional)</label>
               <Select value={dispatchBucket} onValueChange={setDispatchBucket}>
                 <SelectTrigger className="text-sm">
                   <SelectValue placeholder="None" />
@@ -770,7 +770,7 @@ export default function OrderLocatorPanel({ onOpenTrace }: OrderLocatorPanelProp
               className="text-xs"
               onClick={() => setExceptionPartial((v) => !v)}
             >
-              Partial ready
+              Partly packed
             </Button>
             <Button
               type="button"
@@ -779,15 +779,15 @@ export default function OrderLocatorPanel({ onOpenTrace }: OrderLocatorPanelProp
               className="text-xs"
               onClick={() => setExceptionReq((v) => !v)}
             >
-              Requisition pending
+              Waiting for materials
             </Button>
           </div>
           <Button size="sm" className="gap-1" onClick={() => void runSearch("exceptions")} disabled={loading}>
             {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
-            Run exception search
+            Search
           </Button>
           <p className="text-[11px] text-muted-foreground">
-            Non-delayed flags scan the latest {SCAN_CAP} orders (read-only) then filter using trace rules.
+            Looks through the latest {SCAN_CAP} orders.
           </p>
         </TabsContent>
       </Tabs>
@@ -797,7 +797,15 @@ export default function OrderLocatorPanel({ onOpenTrace }: OrderLocatorPanelProp
       <div className="border-t border-border pt-3 space-y-2">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-          <span>{results.length} match(es)</span>
+          <span>
+            {loading
+              ? "Searching…"
+              : results.length > 0
+                ? `${results.length} found`
+                : soQuery || clientQuery || productQuery || dispatchText
+                  ? "No order found."
+                  : "Type or choose something to search."}
+          </span>
         </div>
 
         {results.length > 0 && (
@@ -813,10 +821,10 @@ export default function OrderLocatorPanel({ onOpenTrace }: OrderLocatorPanelProp
                       {formatSalesOrderLabel(row.base)}
                     </span>
                     <Badge variant="secondary" className="font-normal">
-                      {row.base.status}
+                      {statusWords(row.base.status)}
                     </Badge>
                     <Badge variant="outline" className="font-normal">
-                      {row.preview.dispatch}
+                      {statusWords(row.preview.dispatch)}
                     </Badge>
                   </div>
                   <p className="truncate text-muted-foreground">
@@ -831,16 +839,16 @@ export default function OrderLocatorPanel({ onOpenTrace }: OrderLocatorPanelProp
                     <span className="text-muted-foreground">Finance:</span>
                     {financeBadge(row.base)}
                   </div>
-                  <p className="font-mono text-[11px] text-muted-foreground">
-                    Line pending {row.preview.pendingLineCount} · units {row.preview.pendingUnitTotal}
+                  <p className="text-[11px] text-muted-foreground">
+                    {row.preview.pendingLineCount} items, {row.preview.pendingUnitTotal} units still to pack
                     {row.preview.requisitionPendingUnits > 0
-                      ? ` · req pending ${row.preview.requisitionPendingUnits} u (${row.preview.requisitionPendingLines} lines)`
+                      ? `, waiting for ${row.preview.requisitionPendingUnits} units of material`
                       : ""}
                   </p>
                 </div>
                 <Button size="sm" variant="outline" className="shrink-0 gap-1 self-start sm:self-center" onClick={() => onOpenTrace(row.base.id)}>
                   <Route className="h-3.5 w-3.5" />
-                  Open trace
+                  Follow order
                 </Button>
               </div>
             ))}

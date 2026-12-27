@@ -64,7 +64,7 @@ describe("FactoryTVModule polling", () => {
   it("shows the jobs and re-reads every refresh interval (preserved)", async () => {
     mount();
     await settle(0);
-    expect(screen.getByText("Item a")).toBeTruthy();
+    expect(screen.getByText("Item a", { selector: "article *" })).toBeTruthy();
     await settle(REFRESH_MS);
     expect(h.calls).toBe(2);
   });
@@ -82,7 +82,7 @@ describe("FactoryTVModule polling", () => {
   it("a hung poll after data is shown as an error (never silently stale), a late answer is discarded, and the next poll recovers", async () => {
     mount();
     await settle(0);
-    expect(screen.getByText("Item a")).toBeTruthy();
+    expect(screen.getByText("Item a", { selector: "article *" })).toBeTruthy();
 
     let releaseLate: (r: Result) => void = () => {};
     h.jobs = () => new Promise<Result>((resolve) => { releaseLate = resolve; });
@@ -97,7 +97,7 @@ describe("FactoryTVModule polling", () => {
 
     h.jobs = () => jobs("b");
     await settle(REFRESH_MS - 20_000);
-    expect(screen.getByText("Item b")).toBeTruthy();
+    expect(screen.getByText("Item b", { selector: "article *" })).toBeTruthy();
     expect(screen.queryByText("Production queue timed out")).toBeNull();
   });
 
@@ -110,7 +110,7 @@ describe("FactoryTVModule polling", () => {
     };
     mount();
     await settle(REFRESH_MS); // second read, fast
-    expect(screen.getByText("Item new")).toBeTruthy();
+    expect(screen.getByText("Item new", { selector: "article *" })).toBeTruthy();
     releaseOld({ data: [row("old")], error: null });
     await settle(0);
     expect(screen.queryByText("Item old")).toBeNull();
@@ -161,7 +161,7 @@ describe("FactoryTVModule polling", () => {
       expect(first.aborted).toBe(true);
       releaseOld({ data: null, error: { message: "AbortError" } });
       await settle(0);
-      expect(screen.getByText("Item new")).toBeTruthy();
+      expect(screen.getByText("Item new", { selector: "article *" })).toBeTruthy();
       expect(screen.queryByText(/Could not load/)).toBeNull();
     });
 
@@ -178,12 +178,12 @@ describe("FactoryTVModule polling", () => {
       rerender(<FactoryTVModule category="Chocolate" departmentFilter="Chocolates" title="Chocolate Line" />);
       await settle(0);
       expect(first.aborted).toBe(true);
-      expect(screen.getByText("Item new")).toBeTruthy();
+      expect(screen.getByText("Item new", { selector: "article *" })).toBeTruthy();
 
       releaseOld({ data: [row("old")], error: null });
       await settle(0);
       expect(screen.queryByText("Item old")).toBeNull();
-      expect(screen.getByText("Item new")).toBeTruthy();
+      expect(screen.getByText("Item new", { selector: "article *" })).toBeTruthy();
       expect(screen.queryByText(/Could not load/)).toBeNull();
     });
 

@@ -19,6 +19,7 @@ import NotFound from "./pages/NotFound.tsx";
 import ErrorBoundary from "./components/ErrorBoundary.tsx";
 import AuthErrorListener from "./components/AuthErrorListener.tsx";
 import RoleProtectedRoute from "@/components/RoleProtectedRoute";
+import { AUTHENTICATOR_ROLES } from "@/lib/auth/staffAuthenticatorRoles";
 import TvDeviceRoute from "@/components/TvDeviceRoute";
 import { WhatsAppPermissionRoute } from "@/components/WhatsAppPermissionRoute";
 import AdminModuleRoute from "@/components/AdminModuleRoute";
@@ -265,7 +266,7 @@ const App = () => (
                   <Route path="/splash" element={<Splash />} />
                   <Route path="/operations-controller" element={<ProtectedRoute><RoleProtectedRoute allowedRoles={[...OPERATIONS_CONTROLLER_ROLES]}><OperationsController /></RoleProtectedRoute></ProtectedRoute>} />
                   <Route path="/packing-floor" element={<ProtectedRoute><RoleProtectedRoute allowedRoles={PACKING_FLOOR_ROLES}><PackingFloor /></RoleProtectedRoute></ProtectedRoute>} />
-                  <Route path="/security/mfa" element={<ProtectedRoute><RoleProtectedRoute allowedRoles={["SUPER_ADMIN"]}><SecurityMfa /></RoleProtectedRoute></ProtectedRoute>} />
+                  <Route path="/security/mfa" element={<ProtectedRoute><RoleProtectedRoute allowedRoles={[...AUTHENTICATOR_ROLES]}><SecurityMfa /></RoleProtectedRoute></ProtectedRoute>} />
                   <Route path="/security/wa-exceptions" element={<ProtectedRoute><RoleProtectedRoute allowedRoles={["SUPER_ADMIN"]}><SecurityWaExceptions /></RoleProtectedRoute></ProtectedRoute>} />
                   <Route path="/security-gate" element={<ProtectedRoute><RoleProtectedRoute allowedRoles={[...SECURITY_GATE_ALLOWED_ROLES]}><AdminSecurityGate /></RoleProtectedRoute></ProtectedRoute>} />
                   <Route path="/" element={<RootGate />} />

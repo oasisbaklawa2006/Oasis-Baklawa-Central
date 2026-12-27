@@ -86,7 +86,7 @@ export async function loadCentralOrderPoolSnapshot(): Promise<CentralOrderPoolSn
       countOrdersInStatuses(["submitted"]),
       countOrdersInStatuses(["approved", "awaiting_advance"]),
       countOrdersInStatuses(["confirmed", "manufacturing", "in_production", "assembled"]),
-      countOrdersInStatuses(["packing", "packed_ready", "awaiting_final_payment", "cleared_for_dispatch", "dispatched"]),
+      countOrdersInStatuses(["packing", "packed_ready", "awaiting_final_payment", "cleared_for_dispatch"]),
       loadRecentOrders(),
     ]);
 

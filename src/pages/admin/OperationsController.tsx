@@ -1,3 +1,4 @@
+import { formatJobQuantity, JOB_RESERVATION_SELECT } from "@/lib/production-lifecycle/jobQuantity";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -74,7 +75,7 @@ const OperationsController = () => {
     try {
       ({ data, error } = await productionJobsDb
       .from("production_jobs")
-      .select("*, product:products(name, image_url, sku), order:orders(id, created_at, status)")
+      .select(`*, product:products(name, image_url, sku), order:orders(id, order_number, created_at, status), ${JOB_RESERVATION_SELECT}`)
       // canonical_department is trigger-maintained server-side (see
       // canonical_production_department() in oasis-supabase-core) and
       // normalises every legacy department spelling a job's raw `department`
@@ -223,7 +224,7 @@ const OperationsController = () => {
         <div role="status" className="mx-auto mt-4 max-w-3xl px-4">
           <div className="rounded-xl bg-[#FBDDD9] px-4 py-3 text-[#8F1C16]">
             <p className="flex items-center gap-2 text-sm font-semibold"><Zap size={16} aria-hidden="true" />{urgentCount} URGENT/RED job{urgentCount > 1 ? "s" : ""} awaiting action</p>
-            {urgentJobs[0]?.product?.name && <p className="mt-1 text-lg font-semibold text-[#1C1915]">{urgentJobs[0].product.name} • {Math.max(0, Number(urgentJobs[0].assigned_qty ?? 0) - Number(urgentJobs[0].produced_qty ?? 0))} to make</p>}
+            {urgentJobs[0]?.product?.name && <p className="mt-1 text-lg font-semibold text-[#1C1915]">{urgentJobs[0].product.name} • {formatJobQuantity(urgentJobs[0], Math.max(0, Number(urgentJobs[0].assigned_qty ?? 0) - Number(urgentJobs[0].produced_qty ?? 0)))} to make</p>}
           </div>
         </div>
       )}

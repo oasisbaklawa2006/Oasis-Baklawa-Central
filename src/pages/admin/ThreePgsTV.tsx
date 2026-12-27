@@ -129,7 +129,7 @@ export default function ThreePgsTV() {
           {packing.error ? <p className="shrink-0 rounded-lg bg-[#FFE3AE] px-5 py-2 text-[18px]">Packing requests: {packing.error}{packing.board ? " Showing the last update." : ""}</p> : null}
         </>}
         rows={rows}
-        empty="No outstanding governed demand."
+        empty="No orders need third-party goods right now."
         sideTitle="Stock expected"
         sideNote="Open purchases, late ones first"
         side={arrivals.length ? arrivals.slice(0, 6).map((a) => (

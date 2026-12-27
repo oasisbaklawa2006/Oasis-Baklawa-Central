@@ -15,7 +15,7 @@ import {
   SECOND_APPROVAL_THRESHOLD,
   type FinanceHold,
 } from "@/lib/core-contracts/financeHoldContract";
-import { normalizeRole } from "@/lib/roleNormalization";
+import { canUseAuthenticator } from "@/lib/auth/staffAuthenticatorRoles";
 
 const PAGE = 1000;
 const rupees = (value: number | null) => (value === null ? "no amount" : `₹${value.toLocaleString("en-IN")}`);
@@ -158,9 +158,9 @@ export default function FinanceHoldsPanel() {
       {verified === false && (
         <p className="rounded-md bg-muted p-3 text-sm">
           Placing or releasing a hold needs an authenticator code.{" "}
-          {normalizeRole(role) === "SUPER_ADMIN"
+          {canUseAuthenticator(role)
             ? <Link to="/security/mfa" className="font-medium underline">Verify authenticator</Link>
-            : "Authenticator setup is limited to super-admin accounts, so ask one of them."}
+            : "Your role can't set one up, so ask finance or an admin."}
         </p>
       )}
       {readError && <p role="alert" className="text-sm text-destructive">{readError}</p>}

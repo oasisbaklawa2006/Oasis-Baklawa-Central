@@ -310,6 +310,28 @@ describe("unanswered customer message classification", () => {
   });
 });
 
+describe("card heading", () => {
+  const input = {
+    tasks: [task({ id: "t1" }, { company_id: "company-1" })],
+    contacts,
+    staff,
+    meUserId: ME,
+    now: NOW,
+  };
+
+  it("is the matched customer, with the sender kept beside it and both searchable", () => {
+    const items = buildQueueItems({ ...input, companyNames: new Map([["company-1", "Nair Sweets"]]) });
+    expect(items[0]).toMatchObject({ customerLabel: "Nair Sweets", senderName: "Asha Traders" });
+    for (const search of ["nair", "asha"]) {
+      expect(applyWorkQueueFilters(items, { ...DEFAULT_WORK_QUEUE_FILTERS, search })).toHaveLength(1);
+    }
+  });
+
+  it("falls back to the sender when the customer name could not be read", () => {
+    expect(buildQueueItems(input)[0]).toMatchObject({ customerLabel: "Asha Traders", senderName: null });
+  });
+});
+
 describe("buildOwnerLabels", () => {
   const ownership = new Map([
     ["p-mine", { department: "CUSTOMER_SERVICE", ownerUserId: ME }],

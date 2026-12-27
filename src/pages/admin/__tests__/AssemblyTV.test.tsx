@@ -57,7 +57,7 @@ describe("AssemblyTV read-only canonical boundary", () => {
 
     expect(await screen.findByText("Festive Hamper")).toBeTruthy();
     expect(screen.getByText("Gift Box")).toBeTruthy();
-    expect(screen.getByText(/Read-only · governed b2b_assembly_jobs authority/i)).toBeTruthy();
+    expect(screen.getByText(/This screen is read only/i)).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(fetchJobsMock).toHaveBeenCalled();

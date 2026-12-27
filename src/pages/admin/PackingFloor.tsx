@@ -401,8 +401,7 @@ export default function PackingFloor() {
               {jobs.map((job, index) => (
                 <button key={job.key} type="button" onClick={() => { setOpenId(job.order.id); }} className="flex items-center gap-3 rounded-lg border-l-8 bg-white p-3 text-left" style={{ borderColor: SOURCES[job.order.source].from }}>
                   <b className="w-7 shrink-0 text-center text-xl font-semibold">{index + 1}</b><Photo src={job.item.image_url} name={job.item.name} size={52} />
-                  <span className="min-w-0 flex-1"><b className="block text-lg font-semibold">{job.text}</b><span className="block">{formatQty(itemBalance(job.item) || job.item.made_qty - job.item.sent_qty)} {job.item.name}, {job.order.order_number}</span></span>
-                  <span className="shrink-0 text-right text-sm">{orderTiming(job.order, now, board.emergency_minutes).left}</span>
+                  <span className="min-w-0 flex-1"><b className="block text-lg font-semibold">{job.text}</b><span className="block">{formatQty(itemBalance(job.item) || job.item.made_qty - job.item.sent_qty)} {job.item.name}, {job.order.order_number}</span><span className="block text-sm text-[#4A5A61]">{orderTiming(job.order, now, board.emergency_minutes).left}</span></span>
                 </button>
               ))}
               {!jobs.length && <Empty>Nothing to do right now. New orders appear here by themselves.</Empty>}

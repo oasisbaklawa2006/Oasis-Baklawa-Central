@@ -110,7 +110,7 @@ export function buildDeterministicStorageKey(input: {
   const ext = extensionForMime(input.contentType);
   const nonce = createSecureNonce();
 
-  if (input.documentClass === "packing_proof") {
+  if (input.documentClass === "packing_proof" || input.documentClass === "finance_payment_evidence") {
     const orderId = assertSafeStorageKeySegment(assertNonEmptyIdentity(input.binding.orderId, "orderId"), "orderId");
     return `${policy.pathPrefix}/${orderId}/${Date.now()}-${nonce}.${ext}`;
   }
@@ -150,12 +150,17 @@ export function planGovernedUpload(request: GovernedUploadRequest): import("./do
   const contentType = assertMimeAllowed(request.file.type, policy.allowedMimeTypes);
   assertSizeAllowed(request.file.size, policy.maxBytes);
 
-  const storageKey = buildDeterministicStorageKey({
+  const documentKey = buildDeterministicStorageKey({
     pathPrefix: policy.pathPrefix,
     binding: request.binding,
     contentType,
     documentClass: request.documentClass,
   });
+  // Core's storage rule on `receipts` accepts an upload only when the first
+  // folder is the uploader's own user id; any other path is refused.
+  const storageKey = policy.bucket === "receipts"
+    ? `${assertSafeStorageKeySegment(actorUserId, "actorUserId")}/${documentKey}`
+    : documentKey;
   assertSafeStorageKey(storageKey);
 
   return {

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import DispatchManagement from "../DispatchManagement";
 
 const consignmentRow = {
@@ -85,6 +86,7 @@ function makeQuery(table: string) {
   builder.select = chain;
   builder.eq = chain;
   builder.in = chain;
+  builder.maybeSingle = chain;
   builder.order = chain;
   builder.limit = chain;
   builder.then = (resolve: (result: { data: unknown; error: { message: string } | null }) => void) => {
@@ -131,12 +133,18 @@ vi.mock("@/lib/dispatchGovernedRpc", () => ({
   dispatchDb: { from: (table: string) => makeQuery(table) },
 }));
 
+const auth = vi.hoisted(() => ({ role: "DISPATCH_MANAGER" }));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "operator-1" }, role: auth.role }) }));
+vi.mock("../AdminPackingDispatch", () => ({ default: () => <p>Packing queue</p> }));
+
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
+const renderPage = () => render(<MemoryRouter><DispatchManagement /></MemoryRouter>);
+
 async function selectWorkingConsignment() {
-  fireEvent.click(screen.getByLabelText("Working consignment"));
+  fireEvent.click(screen.getByLabelText("Shipment being packed"));
   fireEvent.click(await screen.findByRole("option", { name: "SO-2026-000001-DC-01" }));
   await screen.findByText("CTN-0001");
 }
@@ -147,7 +155,7 @@ async function selectCarton() {
 }
 
 async function selectScanLine() {
-  fireEvent.click(screen.getByLabelText("Consignment line"));
+  fireEvent.click(screen.getByLabelText("Item"));
   fireEvent.click(await screen.findByRole("option", { name: /SKU-A/ }));
 }
 
@@ -160,24 +168,48 @@ afterEach(() => {
   removeMock.mockReset();
   removeMock.mockImplementation(async () => ({ error: null }));
   resetFixtures();
+  auth.role = "DISPATCH_MANAGER";
 });
 
 describe("DispatchManagement (FACT-C3 governed operator workflow)", () => {
   it("renders governed consignments from the shipment execution view", async () => {
-    render(<DispatchManagement />);
+    renderPage();
     expect(await screen.findByText("SO-2026-000001-DC-01")).toBeTruthy();
-    expect(screen.getByText("CLEARED")).toBeTruthy();
+    expect(screen.getByText("Cleared")).toBeTruthy();
   });
 
-  it("blocks consignment creation with missing order/item ids and does not call the RPC", async () => {
-    render(<DispatchManagement />);
+  it("shows packing staff the packing queue, because Core refuses them cartons and shipments", () => {
+    auth.role = "PACKING_SUPERVISOR";
+    renderPage();
+    expect(screen.getByText("Packing queue")).toBeInTheDocument();
+    expect(screen.queryByText("Start a shipment")).toBeNull();
+  });
+
+  it("offers no scan, weight or photo entry on a locked carton, only Ready to load", async () => {
+    fixtures.set("b2b_dispatch_cartons", [{ ...cartonRow, status: "locked", open_photo_ref: "storage:receipts/x" }]);
+    renderPage();
     await screen.findByText("SO-2026-000001-DC-01");
-    fireEvent.click(screen.getByRole("button", { name: "Create consignment" }));
-    await waitFor(() => expect(rpcMock).not.toHaveBeenCalled());
+    await selectWorkingConsignment();
+    await selectCarton();
+    expect(screen.queryByRole("button", { name: "Record scan" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save weight and photo" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ready to load" }));
+    await waitFor(() => { expect(rpcMock).toHaveBeenCalledWith(
+      "mark_b2b_dispatch_carton_ready_to_load_v1",
+      expect.objectContaining({ p_carton_id: "carton-1", p_expected_version: 1 }),
+    ); });
+  });
+
+  it("points to the departure record once every carton is out", async () => {
+    fixtures.set("b2b_dispatch_shipment_execution_view", [{ ...consignmentRow, consignment_status: "dispatched" }]);
+    renderPage();
+    await screen.findByText("SO-2026-000001-DC-01");
+    await selectWorkingConsignment();
+    expect(screen.getByRole("link", { name: "Record the departure" })).toHaveAttribute("href", "/admin/dispatch-finalization");
   });
 
   it("shows the carton list and selects a carton for a chosen working consignment", async () => {
-    render(<DispatchManagement />);
+    renderPage();
     await screen.findByText("SO-2026-000001-DC-01");
     await selectWorkingConsignment();
     await selectCarton();
@@ -191,7 +223,7 @@ describe("DispatchManagement (FACT-C3 governed operator workflow)", () => {
       }
       return { data: null, error: null };
     });
-    render(<DispatchManagement />);
+    renderPage();
     await screen.findByText("SO-2026-000001-DC-01");
     await selectWorkingConsignment();
     await selectCarton();
@@ -222,7 +254,7 @@ describe("DispatchManagement (FACT-C3 governed operator workflow)", () => {
       }
       return { data: null, error: null };
     });
-    render(<DispatchManagement />);
+    renderPage();
     await screen.findByText("SO-2026-000001-DC-01");
     await selectWorkingConsignment();
     await selectCarton();
@@ -243,7 +275,7 @@ describe("DispatchManagement (FACT-C3 governed operator workflow)", () => {
   it("reuses the same scan correlation id across a retry after a failure (idempotent retry)", async () => {
     rpcMock.mockRejectedValueOnce(new Error("network hiccup"));
     rpcMock.mockResolvedValueOnce({ data: { scan_result: "verified", reason: null }, error: null });
-    render(<DispatchManagement />);
+    renderPage();
     await screen.findByText("SO-2026-000001-DC-01");
     await selectWorkingConsignment();
     await selectCarton();
@@ -262,13 +294,13 @@ describe("DispatchManagement (FACT-C3 governed operator workflow)", () => {
   });
 
   it("requires a carton photo before recording evidence", async () => {
-    render(<DispatchManagement />);
+    renderPage();
     await screen.findByText("SO-2026-000001-DC-01");
     await selectWorkingConsignment();
     await selectCarton();
-    fireEvent.change(screen.getByLabelText("Net weight"), { target: { value: "1" } });
-    fireEvent.change(screen.getByLabelText("Gross weight"), { target: { value: "1.2" } });
-    fireEvent.click(screen.getByRole("button", { name: "Record evidence" }));
+    fireEvent.change(screen.getByLabelText("Net weight (kg)"), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText("Gross weight (kg)"), { target: { value: "1.2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save weight and photo" }));
 
     const { toast } = await import("sonner");
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("A carton photo is required."));
@@ -276,15 +308,15 @@ describe("DispatchManagement (FACT-C3 governed operator workflow)", () => {
   });
 
   it("rejects blank net/gross weight before any RPC call or upload, surfacing the required-weight error", async () => {
-    render(<DispatchManagement />);
+    renderPage();
     await screen.findByText("SO-2026-000001-DC-01");
     await selectWorkingConsignment();
     await selectCarton();
     const file = new File(["x"], "photo.jpg", { type: "image/jpeg" });
     fireEvent.change(screen.getByLabelText("Carton photo"), { target: { files: [file] } });
-    fireEvent.change(screen.getByLabelText("Net weight"), { target: { value: "" } });
-    fireEvent.change(screen.getByLabelText("Gross weight"), { target: { value: "1.2" } });
-    fireEvent.click(screen.getByRole("button", { name: "Record evidence" }));
+    fireEvent.change(screen.getByLabelText("Net weight (kg)"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Gross weight (kg)"), { target: { value: "1.2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save weight and photo" }));
 
     const { toast } = await import("sonner");
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Net and gross weight are required."));
@@ -293,15 +325,15 @@ describe("DispatchManagement (FACT-C3 governed operator workflow)", () => {
   });
 
   it("uploads a photo and records evidence via the governed RPC", async () => {
-    render(<DispatchManagement />);
+    renderPage();
     await screen.findByText("SO-2026-000001-DC-01");
     await selectWorkingConsignment();
     await selectCarton();
-    fireEvent.change(screen.getByLabelText("Net weight"), { target: { value: "1" } });
-    fireEvent.change(screen.getByLabelText("Gross weight"), { target: { value: "1.2" } });
+    fireEvent.change(screen.getByLabelText("Net weight (kg)"), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText("Gross weight (kg)"), { target: { value: "1.2" } });
     const file = new File(["x"], "photo.jpg", { type: "image/jpeg" });
     fireEvent.change(screen.getByLabelText("Carton photo"), { target: { files: [file] } });
-    fireEvent.click(screen.getByRole("button", { name: "Record evidence" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save weight and photo" }));
 
     await waitFor(() =>
       expect(rpcMock).toHaveBeenCalledWith(
@@ -310,28 +342,28 @@ describe("DispatchManagement (FACT-C3 governed operator workflow)", () => {
           p_carton_id: "carton-1",
           p_net_weight: 1,
           p_gross_weight: 1.2,
-          p_open_photo_ref: expect.stringMatching(/^storage:receipts\/dispatch-carton-evidence\/carton-1\/\d+-[0-9a-f-]+\.jpg$/),
+          p_open_photo_ref: expect.stringMatching(/^storage:receipts\/operator-1\/dispatch-carton-evidence\/carton-1\/\d+-[0-9a-f-]+\.jpg$/),
         }),
       ),
     );
   });
 
   it("never derives the storage object key from the uploaded file's name", async () => {
-    render(<DispatchManagement />);
+    renderPage();
     await screen.findByText("SO-2026-000001-DC-01");
     await selectWorkingConsignment();
     await selectCarton();
-    fireEvent.change(screen.getByLabelText("Net weight"), { target: { value: "1" } });
-    fireEvent.change(screen.getByLabelText("Gross weight"), { target: { value: "1.2" } });
+    fireEvent.change(screen.getByLabelText("Net weight (kg)"), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText("Gross weight (kg)"), { target: { value: "1.2" } });
     const maliciousFile = new File(["x"], "../../outside.jpg", { type: "image/jpeg" });
     fireEvent.change(screen.getByLabelText("Carton photo"), { target: { files: [maliciousFile] } });
-    fireEvent.click(screen.getByRole("button", { name: "Record evidence" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save weight and photo" }));
 
     await waitFor(() => expect(uploadMock).toHaveBeenCalled());
     const [uploadedPath] = uploadMock.mock.calls[0];
     expect(uploadedPath).not.toContain("outside");
     expect(uploadedPath).not.toContain("..");
-    expect(uploadedPath).toMatch(/^dispatch-carton-evidence\/carton-1\/\d+-[0-9a-f-]+\.jpg$/);
+    expect(uploadedPath).toMatch(/^operator-1\/dispatch-carton-evidence\/carton-1\/\d+-[0-9a-f-]+\.jpg$/);
   });
 
   it("does not advance lock state when lock_b2b_dispatch_carton rejects a stale version", async () => {
@@ -341,7 +373,7 @@ describe("DispatchManagement (FACT-C3 governed operator workflow)", () => {
       }
       return { data: null, error: null };
     });
-    render(<DispatchManagement />);
+    renderPage();
     await screen.findByText("SO-2026-000001-DC-01");
     await selectWorkingConsignment();
     await selectCarton();
@@ -357,7 +389,7 @@ describe("DispatchManagement (FACT-C3 governed operator workflow)", () => {
   });
 
   it("locks a carton successfully, calling with the carton's current expected version", async () => {
-    render(<DispatchManagement />);
+    renderPage();
     await screen.findByText("SO-2026-000001-DC-01");
     await selectWorkingConsignment();
     await selectCarton();
@@ -374,7 +406,7 @@ describe("DispatchManagement (FACT-C3 governed operator workflow)", () => {
   });
 
   it("generates a DPL via the governed create RPC", async () => {
-    render(<DispatchManagement />);
+    renderPage();
     await screen.findByText("SO-2026-000001-DC-01");
     await selectWorkingConsignment();
     fireEvent.click(screen.getByRole("button", { name: "Create packing list" }));
@@ -396,7 +428,7 @@ describe("DispatchManagement (FACT-C3 governed operator workflow)", () => {
       }
       return { data: null, error: null };
     });
-    render(<DispatchManagement />);
+    renderPage();
     await screen.findByText("SO-2026-000001-DC-01");
     await selectWorkingConsignment();
     fireEvent.click(screen.getByRole("button", { name: "Create packing list" }));
@@ -407,16 +439,16 @@ describe("DispatchManagement (FACT-C3 governed operator workflow)", () => {
         "Consignment c1 has 1 unlocked carton(s); lock all cartons before generating a packing list",
       ),
     );
-    expect(screen.getByText("No packing list generated yet for this consignment.")).toBeTruthy();
+    expect(screen.getByText("No packing list yet for this shipment.")).toBeTruthy();
   });
 
   it("requires a reason before superseding an existing DPL version", async () => {
     fixtures.set("b2b_dispatch_packing_list_versions", [dplVersionRow]);
-    render(<DispatchManagement />);
+    renderPage();
     await screen.findByText("SO-2026-000001-DC-01");
     await selectWorkingConsignment();
     await screen.findByText("Version 1");
-    fireEvent.click(screen.getByRole("button", { name: "Supersede with a corrected version" }));
+    fireEvent.click(screen.getByRole("button", { name: "Replace with a corrected list" }));
 
     const { toast } = await import("sonner");
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("A correction reason is required."));
@@ -426,7 +458,7 @@ describe("DispatchManagement (FACT-C3 governed operator workflow)", () => {
   it("supersedes a DPL version with a reason and shows superseded history with the reason", async () => {
     fixtures.set("b2b_dispatch_packing_list_versions", [dplVersionRow]);
     fixtures.set("b2b_dispatch_events", [{ document_version_id: "dpl-1", reason: "corrected packed weight" }]);
-    render(<DispatchManagement />);
+    renderPage();
     await screen.findByText("SO-2026-000001-DC-01");
     await selectWorkingConsignment();
     await screen.findByText("Version 1");
@@ -434,7 +466,7 @@ describe("DispatchManagement (FACT-C3 governed operator workflow)", () => {
     fireEvent.change(screen.getByPlaceholderText("Reason for correction (required)"), {
       target: { value: "corrected packed weight" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Supersede with a corrected version" }));
+    fireEvent.click(screen.getByRole("button", { name: "Replace with a corrected list" }));
 
     await waitFor(() =>
       expect(rpcMock).toHaveBeenCalledWith(
@@ -450,21 +482,21 @@ describe("DispatchManagement (FACT-C3 governed operator workflow)", () => {
       { ...dplVersionRow, status: "superseded", superseded_by: "dpl-2" },
     ]);
     fixtures.set("b2b_dispatch_events", [{ document_version_id: "dpl-1", reason: "corrected packed weight" }]);
-    render(<DispatchManagement />);
+    renderPage();
     await screen.findByText("SO-2026-000001-DC-01");
     await selectWorkingConsignment();
     await screen.findByText("Version 2");
-    expect(screen.getByText("Version 1 -- superseded")).toBeTruthy();
+    expect(screen.getByText("Version 1, replaced")).toBeTruthy();
     expect(screen.getByText("Reason: corrected packed weight")).toBeTruthy();
   });
 
   it("submits the current DPL version to Finance", async () => {
     fixtures.set("b2b_dispatch_packing_list_versions", [dplVersionRow]);
-    render(<DispatchManagement />);
+    renderPage();
     await screen.findByText("SO-2026-000001-DC-01");
     await selectWorkingConsignment();
     await screen.findByText("Version 1");
-    fireEvent.click(screen.getByRole("button", { name: "Submit to Finance" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send to Finance" }));
 
     await waitFor(() =>
       expect(rpcMock).toHaveBeenCalledWith(
@@ -484,16 +516,16 @@ describe("DispatchManagement (FACT-C3 governed operator workflow)", () => {
       }
       return { data: null, error: null };
     });
-    render(<DispatchManagement />);
+    renderPage();
     await screen.findByText("SO-2026-000001-DC-01");
     await selectWorkingConsignment();
     await screen.findByText("Version 1");
-    fireEvent.click(screen.getByRole("button", { name: "Submit to Finance" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send to Finance" }));
 
     const { toast } = await import("sonner");
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("network timeout"));
-    expect(screen.getByText("generated")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Submit to Finance" })).not.toBeDisabled();
+    expect(screen.getByText("Generated")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send to Finance" })).not.toBeDisabled();
   });
 
   it("preserves the scan correlation id and submitted input when the RPC succeeds but the authoritative refresh fails", async () => {
@@ -503,7 +535,7 @@ describe("DispatchManagement (FACT-C3 governed operator workflow)", () => {
       }
       return { data: null, error: null };
     });
-    render(<DispatchManagement />);
+    renderPage();
     await screen.findByText("SO-2026-000001-DC-01");
     await selectWorkingConsignment();
     await selectCarton();
@@ -533,7 +565,7 @@ describe("DispatchManagement (FACT-C3 governed operator workflow)", () => {
   });
 
   it("does not rotate the lock correlation id and surfaces reconciliation state when the RPC succeeds but fetchRows fails", async () => {
-    render(<DispatchManagement />);
+    renderPage();
     await screen.findByText("SO-2026-000001-DC-01");
     await selectWorkingConsignment();
     await selectCarton();
@@ -562,7 +594,7 @@ describe("DispatchManagement (FACT-C3 governed operator workflow)", () => {
       consignment_number: "SO-2026-000002-DC-01",
     };
     fixtures.set("b2b_dispatch_shipment_execution_view", [consignmentRow, secondConsignment]);
-    render(<DispatchManagement />);
+    renderPage();
     await screen.findByText("SO-2026-000001-DC-01");
     await selectWorkingConsignment();
     await selectCarton();
@@ -570,12 +602,12 @@ describe("DispatchManagement (FACT-C3 governed operator workflow)", () => {
 
     // The second consignment has no cartons yet.
     fixtures.set("b2b_dispatch_cartons", []);
-    fireEvent.click(screen.getByLabelText("Working consignment"));
+    fireEvent.click(screen.getByLabelText("Shipment being packed"));
     fireEvent.click(await screen.findByRole("option", { name: "SO-2026-000002-DC-01" }));
 
     // The previous consignment's carton detail panel and row must not remain
     // rendered or interactable under the newly selected consignment.
-    expect(screen.queryByText(/Carton CTN-0001 --/)).toBeNull();
-    await screen.findByText("No cartons opened yet for this consignment.");
+    expect(screen.queryByText(/Carton CTN-0001/)).toBeNull();
+    await screen.findByText("No cartons opened yet.");
   });
 });

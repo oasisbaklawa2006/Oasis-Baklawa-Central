@@ -294,10 +294,6 @@ const AdminLayout = () => {
           </div>
         </header>
         <div className="hidden lg:flex items-center justify-end gap-3 px-5 h-7 bg-card/60 border-b border-border text-[10px] font-medium tracking-wide">
-          <span className="flex items-center gap-1.5 text-emerald-700"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />Security: OTP verification active</span>
-          <span className="text-muted-foreground/50">|</span>
-          <span className="flex items-center gap-1.5 text-primary"><Sparkles size={10} /> AI Engine: 0.98 Disciplined</span>
-          <span className="text-muted-foreground/50">|</span>
           <AppverseAlertsDrawer />
         </div>
         <PanicAlertBanner />

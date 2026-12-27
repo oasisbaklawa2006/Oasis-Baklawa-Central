@@ -337,7 +337,7 @@ describe("WhatsApp order autonomy operator model", () => {
   it("15. keeps missing decision after successful lookup visible as an exception", () => {
     const view = readyView("p1", null);
     expect(packetRequiresOperatorAttention(view)).toBe(true);
-    expect(buildOperatorExceptionNarrative(view).queueLabel).toBe("Missing Core decision");
+    expect(buildOperatorExceptionNarrative(view).queueLabel).toBe("Nobody yet");
   });
 
   it("16. browser read model does not write Core autonomy ledgers", () => {

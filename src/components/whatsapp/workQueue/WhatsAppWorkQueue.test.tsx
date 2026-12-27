@@ -67,6 +67,7 @@ function setSnapshot() {
       { userId: ME, displayName: "Me Myself", department: null },
       { userId: COLLEAGUE, displayName: "Ravi Kumar", department: "Customer Service" },
     ],
+    companyNames: new Map(),
     contacts: [
       { packetId: "packet-open1", customerName: "Asha Traders", phoneNumber: "919830000001" },
       { packetId: "packet-open2", customerName: "Bharat Stores", phoneNumber: "919830000002" },

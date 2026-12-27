@@ -42,6 +42,6 @@ describe("TriageTeamOwnersCard", () => {
     fireEvent.change(await screen.findByLabelText("Sales"), { target: { value: OWNER } });
     expect(await screen.findByRole("alert")).toHaveTextContent("not saved");
     fireEvent.click(screen.getByRole("button", { name: "Refresh queue" }));
-    expect(await screen.findByText(/2 opened, 1 resolved/)).toHaveTextContent("3 have no owner");
+    expect(await screen.findByText(/2 new, 1 finished/)).toHaveTextContent("3 have no owner");
   });
 });

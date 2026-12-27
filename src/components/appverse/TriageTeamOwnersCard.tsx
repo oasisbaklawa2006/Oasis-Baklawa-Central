@@ -30,10 +30,12 @@ const CORE_CLIENT = defaultCoreRpcClient();
 interface Props {
   client?: CoreRpcClient;
   loadStaff?: () => Promise<StaffOption[]>;
+  /** Called after a refresh, so the list on the same page can be read again. */
+  onRefreshed?: () => void;
 }
 
 /** Admins choose who receives each team's triage items when the record itself names nobody, and can refresh the queue. */
-export default function TriageTeamOwnersCard({ client = CORE_CLIENT, loadStaff = loadActiveStaff }: Props) {
+export default function TriageTeamOwnersCard({ client = CORE_CLIENT, loadStaff = loadActiveStaff, onRefreshed }: Props) {
   const [owners, setOwners] = useState<TriageTeamOwner[]>([]);
   const [staff, setStaff] = useState<StaffOption[]>([]);
   const [readFailure, setReadFailure] = useState<string | null>(null);
@@ -86,10 +88,11 @@ export default function TriageTeamOwnersCard({ client = CORE_CLIENT, loadStaff =
     } else {
       const { opened, resolved, unowned, olderNotOpened } = result.value;
       setSummary(
-        `${opened} opened, ${resolved} resolved. ${unowned} have no owner and ${olderNotOpened} are too old to open automatically.`,
+        `${opened} new, ${resolved} finished. ${unowned} have no owner. ${olderNotOpened} are too old to add.`,
       );
     }
     setBusy(false);
+    if (result.ok) onRefreshed?.();
   };
 
   return (

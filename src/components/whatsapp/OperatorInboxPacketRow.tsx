@@ -9,6 +9,7 @@ import {
   operatorInboxIntentRowBorderClass,
   operatorInboxPacketPreviewSummary,
   packetStitchedPlainText,
+  conversationTitle,
 } from "./operatorInboxUtils";
 import { OperatorInboxIntentDot } from "./OperatorInboxReadOnlyPanels";
 import { latestInboundSnippet, NEW_MESSAGE_LABEL, packetNeedsReview, packetPlainStatus } from "./operatorInboxTriage";
@@ -44,7 +45,7 @@ export function OperatorInboxPacketRow({
   const status = packetPlainStatus(thread);
   // Prefer the customer's own latest words; fall back to the packet preview when messages are not loaded.
   const snippet = latestInboundSnippet(packet.messages) || operatorInboxPacketPreviewSummary(packet);
-  const displayName = packet.customer_name?.trim() || packet.phone_number || "Unknown sender";
+  const displayName = conversationTitle(packet);
   return (
     <div
       id={rowId}
@@ -71,7 +72,7 @@ export function OperatorInboxPacketRow({
             <p className={cn("truncate font-semibold text-gray-900", compact && "text-sm")}>{displayName}</p>
             <OperatorInboxIntentDot tone={intent.tone} label={intent.label} />
           </div>
-          {packet.customer_name?.trim() && packet.phone_number ? (
+          {packet.phone_number && displayName !== packet.phone_number ? (
             <p className="truncate text-xs text-gray-500">{packet.phone_number}</p>
           ) : null}
         </div>

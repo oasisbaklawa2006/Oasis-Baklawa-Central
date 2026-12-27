@@ -1,8 +1,6 @@
 import { memo, useId } from "react";
 import { formatDistanceToNow } from "date-fns";
-import { Info, Lock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { Message } from "./operatorInboxTypes";
 import type { OperatorInboxObservabilitySnapshot } from "./useOperatorInboxObservability";
@@ -20,56 +18,6 @@ import {
   type LocalIntentTone,
   type PacketHealth,
 } from "./operatorInboxUtils";
-
-const GOVERNANCE_HINT =
-  "Governed under Sprint C2/C2B: migration history, RLS, and write-path approvals are required before this action is enabled. See docs/SPRINT_C2B_EXECUTION_CHECKLIST.md.";
-
-function DisabledGovernanceAction({ label }: { label: string }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span
-          role="button"
-          tabIndex={0}
-          aria-disabled="true"
-          className={cn(
-            "inline-flex cursor-not-allowed items-center gap-1 rounded-md border border-dashed border-gray-300 bg-gray-50 px-2.5 py-1.5 text-xs font-medium text-gray-400 outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-1",
-          )}
-          onClick={(e) => e.preventDefault()}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") e.preventDefault();
-          }}
-        >
-          <Lock className="h-3 w-3 shrink-0" aria-hidden />
-          {label}
-        </span>
-      </TooltipTrigger>
-      <TooltipContent className="max-w-xs text-left leading-snug" side="bottom">
-        {GOVERNANCE_HINT}
-      </TooltipContent>
-    </Tooltip>
-  );
-}
-
-export function OperatorInboxGovernanceBar() {
-  return (
-    <div
-      className="flex flex-wrap items-center gap-2 border-b border-amber-100 bg-amber-50/95 px-3 py-2 backdrop-blur-sm"
-      role="region"
-      aria-label="Governance notice: read-only actions"
-    >
-      <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-900">
-        <Info className="h-3.5 w-3.5 shrink-0" aria-hidden />
-        Read-only controls
-      </span>
-      <div className="ml-auto flex flex-wrap justify-end gap-2">
-        <DisabledGovernanceAction label="Reassign" />
-        <DisabledGovernanceAction label="Approve Draft" />
-        <DisabledGovernanceAction label="Send Automation" />
-      </div>
-    </div>
-  );
-}
 
 export function OperatorInboxPacketBadges({
   packetStatus,
@@ -144,9 +92,6 @@ export function OperatorInboxFailedMessagesReadOnlyPanel({ messages }: { message
           ))}
         </ul>
       )}
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <DisabledGovernanceAction label="Retry blocked" />
-      </div>
     </section>
   );
 }

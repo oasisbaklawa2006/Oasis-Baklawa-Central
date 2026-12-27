@@ -6,10 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
-  CENTRAL_ORDER_POOL_CANONICAL_ROUTE,
-  CENTRAL_ORDER_POOL_ROUTE_CENSUS,
-} from "@/lib/centralOrderPool/centralOrderPoolRouteCensus";
-import {
   visibleCentralOrderPoolLenses,
   type CentralOrderPoolLens,
 } from "@/lib/centralOrderPool/centralOrderPoolAccess";
@@ -24,6 +20,7 @@ import {
 import { loadPoint74OrderControlFactsBatch } from "@/lib/point74OrderControl";
 import type { OrderPriorityOwnerSlaFacts } from "@/lib/order-priority-owner-sla";
 import { useAuth } from "@/hooks/useAuth";
+import { statusWords } from "@/lib/statusWords";
 import { formatSalesOrderLabel } from "@/utils/orderSoLabel";
 
 function lensMetric(
@@ -84,10 +81,9 @@ export default function CentralOrderPoolCommandCentre() {
           <div className="flex items-center gap-2">
             <Inbox className="h-6 w-6 text-primary" aria-hidden />
             <h1 className="text-xl font-bold tracking-tight">Central Order Pool</h1>
-            <Badge variant="outline">POINT71 governed composition</Badge>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            One operational authority over intake, pipeline and execution lenses. Read-only here; mutations stay on governed deep links.
+            Where every order is right now. Open a queue to work on it.
           </p>
         </div>
         <Button size="sm" variant="outline" onClick={() => { void load(); }} disabled={loading}>
@@ -106,18 +102,15 @@ export default function CentralOrderPoolCommandCentre() {
       ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Metric icon={<Inbox className="h-4 w-4" />} label="Intake open" value={metrics.intakeOpen} />
-        <Metric icon={<ClipboardList className="h-4 w-4" />} label="Pipeline open" value={metrics.pipelineOpen} />
-        <Metric icon={<PackageCheck className="h-4 w-4" />} label="Production active" value={metrics.productionOpen} />
-        <Metric icon={<PackageCheck className="h-4 w-4" />} label="Packing active" value={metrics.packingOpen} />
+        <Metric icon={<Inbox className="h-4 w-4" />} label="New from WhatsApp" value={metrics.intakeOpen} />
+        <Metric icon={<ClipboardList className="h-4 w-4" />} label="To confirm or pay" value={metrics.pipelineOpen} />
+        <Metric icon={<PackageCheck className="h-4 w-4" />} label="In production" value={metrics.productionOpen} />
+        <Metric icon={<PackageCheck className="h-4 w-4" />} label="Packing and dispatch" value={metrics.packingOpen} />
       </div>
 
       <section aria-labelledby="cop-lenses-heading" className="space-y-3">
         <div>
-          <h2 id="cop-lenses-heading" className="text-sm font-semibold">Role-scoped execution lenses</h2>
-          <p className="text-xs text-muted-foreground">
-            Canonical route {CENTRAL_ORDER_POOL_CANONICAL_ROUTE}. Each lens opens the governed surface for that workstream.
-          </p>
+          <h2 id="cop-lenses-heading" className="text-sm font-semibold">Queues</h2>
         </div>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {lenses.map((lens) => {
@@ -137,7 +130,7 @@ export default function CentralOrderPoolCommandCentre() {
                 </CardHeader>
                 <CardContent>
                   <Button asChild size="sm" variant="outline" className="w-full">
-                    <Link to={lens.route}>Open governed surface</Link>
+                    <Link to={lens.route}>Open</Link>
                   </Button>
                 </CardContent>
               </Card>
@@ -151,7 +144,7 @@ export default function CentralOrderPoolCommandCentre() {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">Recent orders</CardTitle>
             <CardDescription className="text-xs">
-              Read-only projection with Point74 priority, owner and SLA facts. Status changes belong on Order Management.
+              The latest orders, with their priority, owner and days left.
             </CardDescription>
           </CardHeader>
           <CardContent className="overflow-x-auto">
@@ -161,16 +154,16 @@ export default function CentralOrderPoolCommandCentre() {
                 Loading recent orders…
               </div>
             ) : snapshot.recentOrders.length === 0 ? (
-              <p className="py-4 text-sm text-muted-foreground">No active orders in the projection.</p>
+              <p className="py-4 text-sm text-muted-foreground">No orders yet.</p>
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Reference</TableHead>
+                    <TableHead>Order</TableHead>
                     <TableHead>Customer</TableHead>
                     <TableHead>Priority</TableHead>
                     <TableHead>Owner</TableHead>
-                    <TableHead>SLA</TableHead>
+                    <TableHead>Days left</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Action</TableHead>
                   </TableRow>
@@ -193,10 +186,10 @@ export default function CentralOrderPoolCommandCentre() {
                       <TableCell className="uppercase text-xs">{facts?.priority.band ?? "—"}</TableCell>
                       <TableCell className="text-xs">{facts?.owner.displayName ?? "—"}</TableCell>
                       <TableCell className={`text-xs tabular-nums ${slaTone}`}>{slaLabel}</TableCell>
-                      <TableCell className="uppercase text-xs">{order.status}</TableCell>
+                      <TableCell className="text-xs">{statusWords(order.status)}</TableCell>
                       <TableCell className="text-right">
                         <Button asChild size="sm" variant="ghost">
-                          <Link to={`/admin/order-management?orderId=${encodeURIComponent(order.id)}`}>Open pipeline</Link>
+                          <Link to={`/admin/order-management?orderId=${encodeURIComponent(order.id)}`}>Open</Link>
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -208,21 +201,6 @@ export default function CentralOrderPoolCommandCentre() {
           </CardContent>
         </Card>
       ) : null}
-
-      <details className="rounded-lg border border-border bg-muted/20 p-4 text-xs text-muted-foreground">
-        <summary className="cursor-pointer font-medium text-foreground">Route / authority census</summary>
-        <ul className="mt-3 space-y-2">
-          {CENTRAL_ORDER_POOL_ROUTE_CENSUS.map((entry) => (
-            <li key={entry.path}>
-              <code className="text-foreground">{entry.path}</code>
-              {" — "}
-              <span className="uppercase">{entry.disposition}</span>
-              {" → "}
-              {entry.authority}
-            </li>
-          ))}
-        </ul>
-      </details>
     </div>
   );
 }

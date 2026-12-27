@@ -6,12 +6,12 @@ import type { MyTriageItemsController } from "@/hooks/useMyTriageItems";
 
 const OWNER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const item = (n: number, hardStop = false, sourceKey = `src.${n}`) => ({ itemId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`, sourceKey, ownerId: OWNER, hardStop });
-const ctl = (over: Partial<MyTriageItemsController>): MyTriageItemsController => ({ status: "ready", items: [], truncated: false, stale: false, ...over });
+const ctl = (over: Partial<MyTriageItemsController>): MyTriageItemsController => ({ status: "ready", items: [], truncated: false, stale: false, reload: async () => {}, ...over });
 
 describe("CoreTriageQueue (WA-01)", () => {
   it("never calls an empty queue proof that other domains are clear", () => {
     render(<CoreTriageQueue triage={ctl({})} />);
-    expect(screen.getByTestId("core-triage-empty")).toHaveTextContent("does not prove that other operational domains are clear");
+    expect(screen.getByTestId("core-triage-empty")).toHaveTextContent("Work without an owner is not shown here");
   });
 
   it("shows opaque source keys and a hard-stop flag, with hard stops never snoozed", () => {
@@ -21,10 +21,19 @@ describe("CoreTriageQueue (WA-01)", () => {
     render(<CoreTriageQueue triage={ctl({ items: [hard, soft] })} snoozedUntilByItemId={new Map([[hard.itemId, futureExpiry], [soft.itemId, futureExpiry]])} />);
     const rows = screen.getAllByTestId("core-triage-item");
     expect(rows[0]).toHaveAttribute("data-hard-stop", "true");
-    expect(within(rows[0]).getByTestId("core-triage-hard-stop")).toHaveTextContent("cannot be snoozed");
+    expect(within(rows[0]).getByTestId("core-triage-hard-stop")).toHaveTextContent("Urgent");
     expect(within(rows[0]).queryByTestId("core-triage-snoozed")).not.toBeInTheDocument();
     expect(within(rows[1]).getByTestId("core-triage-snoozed")).toBeInTheDocument();
-    expect(screen.getByTestId("core-triage-summary")).toHaveTextContent("2 unresolved · 1 hard stop");
+    expect(screen.getByTestId("core-triage-summary")).toHaveTextContent("2 to do · 1 urgent");
+  });
+
+  it("uses the order number or customer when it is known, and the short id when it is not", () => {
+    const id = "00000000-0000-4000-8000-00000000000a";
+    const known = item(1, false, `order:${id}`);
+    const { rerender } = render(<MemoryRouter><CoreTriageQueue triage={ctl({ items: [known] })} names={new Map([[known.sourceKey, "SO2026/12-0004 · Nair Traders"]])} /></MemoryRouter>);
+    expect(screen.getByTestId("core-triage-item")).toHaveTextContent("Order SO2026/12-0004 · Nair Traders");
+    rerender(<MemoryRouter><CoreTriageQueue triage={ctl({ items: [known] })} /></MemoryRouter>);
+    expect(screen.getByTestId("core-triage-item")).toHaveTextContent("Order 00000000");
   });
 
   it("does not render invented domain, severity or title", () => {
@@ -51,7 +60,7 @@ describe("CoreTriageQueue (WA-01)", () => {
     expect(screen.getByTestId("core-triage-loading")).toBeInTheDocument();
     rerender(<CoreTriageQueue triage={ctl({ items: [item(1)], truncated: true })} />);
     expect(screen.getByTestId("core-triage-truncated")).toBeInTheDocument();
-    expect(screen.getByTestId("core-triage-summary")).toHaveTextContent("1+ unresolved");
+    expect(screen.getByTestId("core-triage-summary")).toHaveTextContent("1+ to do");
   });
 
   it("words truncation as possible, not certain", () => {

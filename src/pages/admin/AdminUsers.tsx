@@ -12,6 +12,7 @@ import { useAuth } from "@/hooks/useAuth";
 import type { Database } from "@/integrations/supabase/types";
 import { assertStaffInviteResponse } from "@/lib/staff-invite-response";
 import { deactivateStaff, revokeStaffAccess, setStaffRole } from "@/lib/staffLifecycleClient";
+import { STAFF_ROLE_GROUPS, isAssignableStaffRole, staffRoleKey, staffRoleLabel } from "@/lib/staffRoles";
 import { assertMutationPersisted } from "@/lib/supabaseMutationGuard";
 
 /* ─── types ─── */
@@ -86,6 +87,16 @@ const ROLES_REQUIRING_DEPARTMENT = new Set([
 ]);
 
 const errorMessage = (error: unknown) => (error as { message?: string } | null)?.message || "Unknown error";
+
+const StaffRoleOptions = () => (
+  <>
+    {STAFF_ROLE_GROUPS.map(({ group, roles }) => (
+      <optgroup key={group} label={group}>
+        {roles.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      </optgroup>
+    ))}
+  </>
+);
 
 const AdminUsers = () => {
   const { user } = useAuth();
@@ -184,7 +195,7 @@ const AdminUsers = () => {
       .filter((u) => {
         const q = empSearch.toLowerCase();
         if (q && !`${u.full_name ?? ""} ${u.email ?? ""} ${u.role ?? ""} ${u.department ?? ""}`.toLowerCase().includes(q)) return false;
-        if (roleFilter && u.role !== roleFilter) return false;
+        if (roleFilter && staffRoleKey(u.role) !== roleFilter) return false;
         return true;
       });
   }, [users, empSearch, roleFilter]);
@@ -398,9 +409,7 @@ const AdminUsers = () => {
               className="h-9 rounded-lg border border-border bg-card px-3 text-sm focus:ring-1 focus:ring-primary focus:outline-none cursor-pointer"
             >
               <option value="">All Roles</option>
-              {roles.map((r) => (
-                <option key={r.id} value={r.role_key}>{r.role_name}</option>
-              ))}
+              <StaffRoleOptions />
             </select>
             {(empSearch || roleFilter) && (
               <button
@@ -471,10 +480,11 @@ const AdminUsers = () => {
                           <td className="px-5 py-4 text-sm text-muted-foreground whitespace-nowrap font-number">
                             {u.mobile_number || "—"}
                           </td>
-                          <td className="px-5 py-4 min-w-[160px]">
+                          <td className="px-5 py-4 min-w-[240px]">
                             {/* Native Select for maximum performance in lists */}
                             <select
-                              value={u.role || ""}
+                              aria-label={`Role of ${u.full_name || u.email || "employee"}`}
+                              value={staffRoleKey(u.role)}
                               disabled={savingStaffIds.has(u.id)}
                               onChange={(e) => {
                                 const newRole = e.target.value;
@@ -482,19 +492,18 @@ const AdminUsers = () => {
                                   u,
                                   newRole,
                                   {},
-                                  `${u.full_name || u.email} → ${newRole.replace(/_/g, " ")}`,
+                                  `${u.full_name || u.email} → ${staffRoleLabel(newRole)}`,
                                 );
                               }}
-                              className="w-full bg-transparent text-xs font-bold uppercase tracking-wider border border-border rounded-lg py-1.5 px-2 focus:ring-1 focus:ring-primary focus:outline-none appearance-none cursor-pointer"
+                              className="w-full bg-transparent text-sm font-medium border border-border rounded-lg py-1.5 px-2 focus:ring-1 focus:ring-primary focus:outline-none appearance-none cursor-pointer"
                             >
                               <option value="" disabled>
                                 Select Role...
                               </option>
-                              {roles.map((r) => (
-                                <option key={r.id} value={r.role_key}>
-                                  {r.role_name}
-                                </option>
-                              ))}
+                              {u.role && !isAssignableStaffRole(u.role) && (
+                                <option value={staffRoleKey(u.role)} disabled>{staffRoleLabel(u.role)}</option>
+                              )}
+                              <StaffRoleOptions />
                             </select>
                           </td>
                           <td className="px-5 py-4 text-sm font-medium text-muted-foreground whitespace-nowrap">
@@ -523,7 +532,7 @@ const AdminUsers = () => {
                           </td>
                           {currentUserRole === "super_admin" && (
                             <td className="px-5 py-4 text-right">
-                              {u.is_sales_executive || u.role === "sales_executive" ? (
+                              {u.is_sales_executive || staffRoleKey(u.role) === "sales_executive" ? (
                                 <Input
                                   type="number"
                                   min="0"
@@ -784,11 +793,7 @@ const AdminUsers = () => {
                     <option value="none" className="hidden" disabled>
                       Select role...
                     </option>
-                    {roles.map((r) => (
-                      <option key={r.id} value={r.role_key}>
-                        {r.role_name}
-                      </option>
-                    ))}
+                    <StaffRoleOptions />
                   </select>
                 </div>
               </div>
@@ -848,7 +853,7 @@ const AdminUsers = () => {
                     { label: "Full Name", value: nf.name },
                     { label: "Email", value: nf.email },
                     { label: "Activation", value: "Secure email invitation" },
-                    { label: "Role", value: (roles.find((r) => r.role_key === nf.role)?.role_name) || nf.role },
+                    { label: "Role", value: staffRoleLabel(nf.role) },
                     ...(ROLES_REQUIRING_DEPARTMENT.has(nf.role) ? [{ label: "Department", value: nf.dept === "none" ? "—" : nf.dept }] : []),
                     { label: "Designation", value: nf.designation || "—" },
                   ].map((row) => (
@@ -903,7 +908,7 @@ const AdminUsers = () => {
             {invitedEmployee && (
               <div className="space-y-3 text-sm">
                 <p><strong>Email:</strong> {invitedEmployee.email}</p>
-                <p><strong>Role:</strong> {invitedEmployee.role.replace(/_/g, " ")}</p>
+                <p><strong>Role:</strong> {staffRoleLabel(invitedEmployee.role)}</p>
                 <p className="text-muted-foreground">
                   New accounts receive a secure Supabase invitation email. For an existing
                   identity, use its separate governed login-link process. Email delivery

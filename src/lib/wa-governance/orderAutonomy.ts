@@ -332,7 +332,7 @@ export function buildOperatorExceptionNarrative(
       whatAiUnderstood: aiSummary?.trim() || "AI has not produced a usable conclusion yet",
       whatIsBlocked: "No Core autonomy decision exists for this packet after a successful read",
       whatHappensNext: "Keep the packet visible. Escalate or retry governed intake — do not invent commercial truth.",
-      queueLabel: "Missing Core decision",
+      queueLabel: "Nobody yet",
     };
   }
 

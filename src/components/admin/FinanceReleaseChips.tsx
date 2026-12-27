@@ -45,42 +45,27 @@ export function FinanceReleaseChips({ state, variant = "admin", className = "" }
           released: "finance released",
         };
 
+  // Only what is true right now: listing every state, active or not, made an
+  // unpaid order read as "Advance verified" and "Finance released" at once.
+  const chips = [
+    { on: state.awaiting_advance, label: labels.awaiting, tone: "warn", title: "The advance is not received or not verified yet" },
+    { on: state.advance_verified, label: labels.advanceOk, tone: "success", title: "The required advance is covered" },
+    { on: state.balance_pending, label: labels.balance, tone: "warn", title: "The order is not fully paid" },
+    { on: state.finance_hold, label: labels.hold, tone: "destructive", title: "Finance is holding this order" },
+    { on: state.finance_released, label: labels.released, tone: "success", title: "Finance has no block on this order" },
+  ] as const satisfies ReadonlyArray<{ on: boolean; label: string; tone: ChipTone; title: string }>;
+
   return (
     <div className={`flex flex-wrap gap-1 ${className}`}>
-      <span
-        className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${state.awaiting_advance ? toneClass("warn") : toneClass("muted")}`}
-        title={state.awaiting_advance ? "Advance still required or not verified" : "Not awaiting advance"}
-      >
-        {labels.awaiting}
-      </span>
-      <span
-        className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${state.advance_verified ? toneClass("success") : toneClass("muted")}`}
-        title={state.advance_verified ? "Required advance threshold met" : "Advance threshold not met"}
-      >
-        {labels.advanceOk}
-      </span>
-      <span
-        className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${state.balance_pending ? toneClass("warn") : toneClass("muted")}`}
-        title={state.balance_pending ? "Invoice/total not fully paid" : "No balance flagged pending"}
-      >
-        {labels.balance}
-      </span>
-      <span
-        className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${state.finance_hold ? toneClass("destructive") : toneClass("muted")}`}
-        title={
-          state.finance_hold
-            ? "Finance is blocking operations and/or dispatch"
-            : "No aggregate finance block on pipeline lanes"
-        }
-      >
-        {labels.hold}
-      </span>
-      <span
-        className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${state.finance_released ? toneClass("success") : toneClass("muted")}`}
-        title={state.finance_released ? "Released for current finance checks" : "Not in a released state"}
-      >
-        {labels.released}
-      </span>
+      {chips.filter((chip) => chip.on).map((chip) => (
+        <span
+          key={chip.label}
+          title={chip.title}
+          className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${toneClass(chip.tone)}`}
+        >
+          {chip.label}
+        </span>
+      ))}
     </div>
   );
 }

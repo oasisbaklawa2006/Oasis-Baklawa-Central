@@ -12,13 +12,19 @@ describe("operator inbox composer reachability guardrail (narrow/mobile)", () =>
     expect(inbox).toContain("setInsightsAsideExpanded(!isNarrow);");
   });
 
-  it("the insights aside is height-bounded and independently scrollable on every breakpoint", () => {
+  it("the insights aside stays inside the screen and is independently scrollable on every breakpoint", () => {
     const inbox = readRepoSource(REPO_ROOT, WHATSAPP_INBOX_INVOKE_SCAN_FILE);
     const asideMarkerIndex = inbox.indexOf("data-operator-inbox-local-insights");
     expect(asideMarkerIndex).toBeGreaterThan(-1);
     const asideClassName = inbox.slice(asideMarkerIndex, inbox.indexOf("</aside", asideMarkerIndex));
-    expect(asideClassName).toMatch(/className="[^"]*\bmax-h-\[45vh\]/);
+    expect(asideClassName).toMatch(/className="[^"]*\bmin-h-0\b[^"]*\bflex-1\b/);
     expect(asideClassName).toMatch(/className="[^"]*\boverflow-y-auto\b/);
+  });
+
+  it("on a phone the open tools replace the conversation, and only while they are open", () => {
+    const inbox = readRepoSource(REPO_ROOT, WHATSAPP_INBOX_INVOKE_SCAN_FILE);
+    expect(inbox).toContain('showOrderTools && insightsAsideExpanded && "max-lg:hidden"');
+    expect(inbox).toContain('isNarrow ? "Back to chat" : "Hide"');
   });
 
   it("the governed reply composer is sticky at the visual bottom and outside the insights aside", () => {

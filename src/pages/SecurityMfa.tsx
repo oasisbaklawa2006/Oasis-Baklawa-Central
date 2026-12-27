@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { normalizeRole } from "@/lib/roleNormalization";
+import { canUseAuthenticator } from "@/lib/auth/staffAuthenticatorRoles";
 import {
   MfaError,
   beginEnrolment,
@@ -23,7 +24,7 @@ import {
 } from "@/lib/auth/mfaTotp";
 
 /**
- * Mobile-first TOTP enrolment / step-up page for SUPER_ADMIN (route: /security/mfa).
+ * Mobile-first TOTP enrolment / step-up page for the roles Core asks a code from (route: /security/mfa).
  * It only drives the official Supabase Auth MFA API. It never mints or edits claims;
  * AAL2 comes solely from a successful verify, and wa.intake.close is whatever the
  * database says. No secret is logged, persisted or sent to telemetry.
@@ -54,7 +55,8 @@ const failureOf = (error: unknown): MfaFailure => (error instanceof MfaError ? e
 
 export default function SecurityMfa() {
   const { role } = useAuth();
-  const allowed = normalizeRole(role) === "SUPER_ADMIN";
+  const allowed = canUseAuthenticator(role);
+  const closesWhatsapp = normalizeRole(role) === "SUPER_ADMIN";
   const [view, setView] = useState<View>({ kind: "loading" });
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -99,7 +101,7 @@ export default function SecurityMfa() {
       <main className="mx-auto flex min-h-[100dvh] max-w-md flex-col justify-center gap-4 p-4">
         <Alert variant="destructive">
           <AlertTitle>Not available</AlertTitle>
-          <AlertDescription>Authenticator setup is limited to authorised super-admin accounts.</AlertDescription>
+          <AlertDescription>Authenticator setup is limited to admin and finance accounts.</AlertDescription>
         </Alert>
       </main>
     );
@@ -201,7 +203,7 @@ export default function SecurityMfa() {
       <header>
         <h1 className="text-xl font-semibold">Authenticator security</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Required for protected actions such as closing WhatsApp reconciliation exceptions.
+          Needed to verify payments, issue proformas, release orders and close WhatsApp exceptions.
         </p>
       </header>
 
@@ -324,6 +326,12 @@ export default function SecurityMfa() {
 
       {view.kind === "done" ? (
         <section className="flex flex-col gap-4" data-testid="mfa-proof">
+          {!closesWhatsapp && view.proof.stepUpAccepted ? (
+            <Alert>
+              <AlertTitle>Verified</AlertTitle>
+              <AlertDescription>You can now verify payments and release orders until you sign out.</AlertDescription>
+            </Alert>
+          ) : (
           <Alert variant={view.proof.ok ? "default" : "destructive"}>
             <AlertTitle>{view.proof.ok ? "Verified: protected actions unlocked" : "Check incomplete"}</AlertTitle>
             {view.proof.readFailed ? (
@@ -343,6 +351,7 @@ export default function SecurityMfa() {
               ) : null}
             </AlertDescription>
           </Alert>
+          )}
           {view.proof.readFailed ? (
             <Button size="lg" className="h-12 w-full text-base" onClick={() => void load()}>Refresh</Button>
           ) : null}

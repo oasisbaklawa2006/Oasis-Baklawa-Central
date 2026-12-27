@@ -294,6 +294,24 @@ async function loadNeedsActionCount(client: SupabaseClient, meUserId: string | n
   return countByView(items).needs_action;
 }
 
+/** Names of the customers already matched to a case. The queue still works, headed by sender, without them. */
+async function fetchCompanyNames(client: SupabaseClient, companyIds: readonly string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (const ids of chunk([...new Set(companyIds)], ID_CHUNK)) {
+    const { data, error } = await (untyped(client)
+      .from("companies")
+      .select("id,business_name")
+      .in("id", ids) as unknown as QueryResult);
+    if (error) throw new Error(error.message || "WORK_QUEUE_COMPANIES_FAILED");
+    for (const row of (data as Row[] | null) ?? []) {
+      const id = str(row.id);
+      const name = str(row.business_name)?.trim();
+      if (id && name) out.set(id, name);
+    }
+  }
+  return out;
+}
+
 export type PacketOwnership = { department: string; ownerUserId: string | null };
 
 /**
@@ -338,6 +356,8 @@ export async function fetchPacketOwnership(
 export type WorkQueueSnapshot = {
   tasks: WorkQueueTaskRow[];
   contacts: WorkQueueContact[];
+  /** Matched customer name by company id. */
+  companyNames: Map<string, string>;
   staff: WorkQueueStaff[];
   /** Ownership supervisor (assign / reassign / take over). False when the backend is not released yet. */
   isSupervisor: boolean;
@@ -371,13 +391,15 @@ export async function fetchWorkQueueSnapshot(client: SupabaseClient): Promise<Wo
     .map(parseTask)
     .filter((task): task is WorkQueueTaskRow => task !== null);
   const packetIds = [...new Set(tasks.map((task) => task.whatsapp_communication_cases?.packet_id).filter((id): id is string => Boolean(id)))];
-  const [contactRows, replyStates] = await Promise.all([
+  const companyIds = tasks.map((task) => task.whatsapp_communication_cases?.company_id).filter((id): id is string => Boolean(id));
+  const [contactRows, replyStates, companyNames] = await Promise.all([
     fetchContacts(client, packetIds),
     fetchReplyStates(client, packetIds).catch(() => new Map<string, WorkQueueReplyState>()),
+    fetchCompanyNames(client, companyIds).catch(() => new Map<string, string>()),
   ]);
   const contacts = contactRows.map((contact) => {
     const reply = replyStates.get(contact.packetId);
     return reply ? { ...contact, reply } : contact;
   });
-  return { tasks, contacts, staff, isSupervisor, truncated: activeRows.length >= ACTIVE_LIMIT };
+  return { tasks, contacts, companyNames, staff, isSupervisor, truncated: activeRows.length >= ACTIVE_LIMIT };
 }

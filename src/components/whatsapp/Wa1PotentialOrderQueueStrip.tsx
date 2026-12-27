@@ -25,9 +25,9 @@ export function Wa1PotentialOrderQueueStrip() {
   return (
     <section aria-label="WhatsApp potential-order accountability" className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-950">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <strong className="flex items-center gap-1"><AlertTriangle className="h-3.5 w-3.5" /> WA‑1 Potential Orders</strong>
-        {error ? <span role="alert">Queue unavailable—do not treat the inbox as reconciled.</span> : <>
-          <span>Active {metrics?.active_pending ?? 0}</span><span>Unassigned {metrics?.unassigned ?? 0}</span><span>Failed interpretation {metrics?.failed_interpretation ?? 0}</span><span>At risk/escalated {metrics?.at_risk_escalated ?? 0}</span><span>Unaccounted {metrics?.unaccounted_potential_orders ?? 0}</span>
+        <strong className="flex items-center gap-1"><AlertTriangle className="h-3.5 w-3.5" /> Possible orders</strong>
+        {error ? <span role="alert">Could not load. Orders may be waiting that are not counted here.</span> : <>
+          <span>Active {metrics?.active_pending ?? 0}</span><span>Unassigned {metrics?.unassigned ?? 0}</span><span>AI could not read {metrics?.failed_interpretation ?? 0}</span><span>Late or escalated {metrics?.at_risk_escalated ?? 0}</span><span>Not tracked {metrics?.unaccounted_potential_orders ?? 0}</span>
         </>}
       </div>
     </section>

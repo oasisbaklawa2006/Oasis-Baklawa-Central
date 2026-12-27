@@ -20,8 +20,7 @@ test.describe("Macro CRM operator inbox journey", () => {
       timeout: 60_000,
     });
 
-    await expect(page.getByRole("region", { name: /Governance notice/i })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText(/Read-only controls/i)).toBeVisible();
+    await expect(page.getByRole("textbox", { name: /Operator reply message draft/i })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/Sales order draft/i).first()).toBeVisible({ timeout: 30_000 });
   });
 });

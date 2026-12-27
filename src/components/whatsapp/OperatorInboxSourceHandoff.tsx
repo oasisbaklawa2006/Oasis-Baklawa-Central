@@ -143,12 +143,11 @@ export function OperatorInboxSourceHandoff() {
   return (
     <details className="shrink-0 border-b border-ops-border bg-ops-panel px-4 py-2" data-operator-packet-handoff>
       <summary className="cursor-pointer text-sm font-semibold text-ops-espresso">
-        Find a conversation without a department task
+        Find a conversation that is not in this list
       </summary>
       <div className="mt-2 max-w-3xl space-y-2">
         <p className="text-xs text-ops-olive-grey">
-          Look up an exact provider message ID or a sender number. Choose the matching verified
-          conversation before reviewing customer details or drafting an order. No message or order is created here.
+          Search by sender number or message ID, then open the match. Searching sends nothing and creates nothing.
         </p>
         <form onSubmit={(event) => void submit(event)} className="flex flex-wrap items-end gap-2">
           <label className="flex flex-col gap-1 text-xs text-ops-secondary-ink">

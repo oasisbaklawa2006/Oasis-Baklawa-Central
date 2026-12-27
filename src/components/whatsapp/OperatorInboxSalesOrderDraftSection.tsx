@@ -19,10 +19,12 @@ import { cn } from "@/lib/utils";
 import { draftOrderDimensionLabel } from "@/lib/wa-governance/draftOrderDisplay";
 import type { ExtractedDraftOrder } from "@/lib/wa-governance/draftOrderExtractionTypes";
 import { statusLabel } from "@/lib/wa-sales-order-draft/workflowTransitions";
+import { OrderNumber } from "./OrderNumber";
+import { OperatorInboxApprovalCheck } from "./OperatorInboxApprovalCheck";
 import type { useOperatorInboxSalesOrderDraft } from "./useOperatorInboxSalesOrderDraft";
 
 const GOVERNANCE_BANNER =
-  "Governed handoff — persists to sales_order_drafts only. Does not create live Sales Orders, production allocation, dispatch, finance release, or invoices.";
+  "A saved draft for review. Nothing goes to production or dispatch until it is approved.";
 
 type DraftHookReturn = ReturnType<typeof useOperatorInboxSalesOrderDraft>;
 
@@ -41,6 +43,7 @@ export const OperatorInboxSalesOrderDraftSection = memo(function OperatorInboxSa
 }) {
   const [rejectReason, setRejectReason] = useState("");
   const [reviewNotes, setReviewNotes] = useState("");
+  const [checkedVersion, setCheckedVersion] = useState<string | null>(null);
 
   const {
     state,
@@ -72,6 +75,9 @@ export const OperatorInboxSalesOrderDraftSection = memo(function OperatorInboxSa
   const isRejected = bundle?.draft.status === "REJECTED";
   const isApprovedForSo = bundle?.draft.status === "APPROVED_FOR_SO";
   const canCreateDraft = extractionReady && Boolean(extracted);
+  // The tick belongs to the draft as it was shown. A saved change needs a new look.
+  const draftVersion = bundle ? `${bundle.draft.id}:${bundle.draft.updated_at}` : null;
+  const approvalChecked = draftVersion !== null && checkedVersion === draftVersion;
 
   return (
     <section
@@ -90,18 +96,18 @@ export const OperatorInboxSalesOrderDraftSection = memo(function OperatorInboxSa
           </Badge>
         ) : (
           <span className="text-[11px] font-normal normal-case text-indigo-800/80">
-            · not yet persisted
+            · not saved yet
           </span>
         )}
       </div>
 
       <p className="text-[11px] leading-snug text-indigo-900/90">{GOVERNANCE_BANNER}</p>
-      {!canManageDraft ? <p className="mt-2 text-[11px] text-amber-900" role="status">Read-only: Core has not granted <code>wa.draft.manage</code>.</p> : null}
+      {!canManageDraft ? <p className="mt-2 text-[11px] text-amber-900" role="status">You can look but not change drafts.</p> : null}
 
       {isPersistedDraftLoading ? (
         <div className="mt-2 flex items-center gap-2 text-sm text-indigo-900">
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-          Loading persisted draft…
+          Loading saved draft…
         </div>
       ) : null}
 
@@ -147,7 +153,7 @@ export const OperatorInboxSalesOrderDraftSection = memo(function OperatorInboxSa
             ) : (
               <Save className="mr-1 h-3 w-3" aria-hidden />
             )}
-            Create Sales Order Draft
+            Save as order draft
           </Button>
           {!extractionReady ? (
             <p className="mt-1 text-[11px] text-indigo-800/80">
@@ -175,7 +181,7 @@ export const OperatorInboxSalesOrderDraftSection = memo(function OperatorInboxSa
             <div className="mt-3 rounded border border-amber-200 bg-amber-50/80 p-2 text-[11px] text-amber-950">
               <p className="flex items-center gap-1 font-medium">
                 <ShieldAlert className="h-3.5 w-3.5" aria-hidden />
-                Readiness validation — approval blocked
+                Cannot be approved yet
               </p>
               <ul className="mt-1 list-inside list-disc space-y-0.5">
                 {approvalReadiness.messages.map((message) => (
@@ -219,7 +225,7 @@ export const OperatorInboxSalesOrderDraftSection = memo(function OperatorInboxSa
                     onClick={() => void syncOperatorFinal()}
                   >
                     <ArrowRightLeft className="mr-1 h-3 w-3" aria-hidden />
-                    Sync operator edits
+                    Save my changes
                   </Button>
                   <Button
                     type="button"
@@ -257,15 +263,26 @@ export const OperatorInboxSalesOrderDraftSection = memo(function OperatorInboxSa
                       create a new draft first.
                     </p>
                   ) : null}
+                  {canPromoteDraft && canApproveDraft ? (
+                    <OperatorInboxApprovalCheck
+                      bundle={bundle}
+                      checked={approvalChecked}
+                      disabled={!canManageDraft || actionPending}
+                      onCheckedChange={(next) => { setCheckedVersion(next ? draftVersion : null); }}
+                    />
+                  ) : null}
+                  {!canPromoteDraft ? (
+                    <p className="w-full text-[11px]">Waiting for an admin to approve.</p>
+                  ) : null}
                   <Button
                     type="button"
                     size="sm"
-                    className="h-8 text-xs border-emerald-300 text-emerald-900 hover:bg-emerald-50"
-                    disabled={!canManageDraft || !canPromoteDraft || actionPending || !canApproveDraft || !extractionReady}
+                    className="h-8 text-xs"
+                    disabled={!canManageDraft || !canPromoteDraft || actionPending || !canApproveDraft || !extractionReady || !approvalChecked}
                     onClick={() => void approveDraft(reviewNotes || undefined)}
                   >
                     <CheckCircle2 className="mr-1 h-3 w-3" aria-hidden />
-                    Approve for SO
+                    Approve and create order
                   </Button>
                   <Button
                     type="button"
@@ -285,20 +302,20 @@ export const OperatorInboxSalesOrderDraftSection = memo(function OperatorInboxSa
             <div className="mt-3 space-y-2 text-xs text-indigo-800/80">
               {isApprovedForSo && bundle.draft.promoted_order_id ? (
                 <p>
-                  Governed promotion complete. Sales order{" "}
+                  Approved. Sales order{" "}
                   <Link
                     className="font-medium text-indigo-950 underline"
                     to={`/admin/order-management?orderId=${bundle.draft.promoted_order_id}`}
                   >
-                    {bundle.draft.promoted_order_id.slice(0, 8)}
+                    <OrderNumber orderId={bundle.draft.promoted_order_id} />
                   </Link>{" "}
-                  was created via <code>approve_sales_order_draft_for_so_atomic</code>.
+                  was created.
                 </p>
               ) : (
                 <p>
                   {isRejected
-                    ? "Rejected — terminal for this draft. Create a new draft when extraction is ready."
-                    : "Terminal status — no further workflow actions on this persisted draft."}
+                    ? "Rejected. You can save a new draft from the message."
+                    : "This draft is finished."}
                 </p>
               )}
             </div>
@@ -355,7 +372,7 @@ function GovernanceSlots({
   return (
     <div className="mt-3 grid gap-2 sm:grid-cols-2">
       <div>
-        <p className="text-xs font-medium uppercase tracking-wide text-indigo-800/80">Governance</p>
+        <p className="text-xs font-medium uppercase tracking-wide text-indigo-800/80">People</p>
         <p className="text-xs">
           Client owner: {draft.client_owner_name ?? "—"} · Creator:{" "}
           {draft.order_creator_name ?? "—"}
@@ -366,7 +383,7 @@ function GovernanceSlots({
       </div>
       <div>
         <p className="text-xs font-medium uppercase tracking-wide text-indigo-800/80">
-          Readiness validation
+          What is complete
         </p>
         <ul className="space-y-0.5 text-[11px]">
           {draft.readiness_dimensions.map((dimension) => (
@@ -375,8 +392,7 @@ function GovernanceSlots({
                 dimension.dimension as Parameters<typeof draftOrderDimensionLabel>[0],
               )}
               : {dimension.score}% ({dimension.status}
-              {dimension.gate ? ` · ${dimension.gate}` : ""}
-              {dimension.hold_code ? ` · ${dimension.hold_code}` : ""})
+)
             </li>
           ))}
         </ul>
@@ -394,7 +410,7 @@ function ComparisonView({
     <div className="mt-3">
       <p className="mb-2 flex items-center gap-1 text-xs font-medium uppercase tracking-wide text-indigo-800/80">
         <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden />
-        Comparison — Original · AI · Operator final
+        Message, AI reading and your changes
       </p>
       <div className="mb-2 rounded border border-indigo-100 bg-white/70 p-2 text-[11px] whitespace-pre-wrap">
         <span className="font-medium text-indigo-900">Original WhatsApp: </span>
@@ -402,16 +418,16 @@ function ComparisonView({
       </div>
       <div className="grid gap-2 lg:grid-cols-3">
         <ComparisonColumn title="AI draft" summary={comparison.aiDraftSummary} />
-        <ComparisonColumn title="Operator final" summary={comparison.operatorFinalSummary} />
+        <ComparisonColumn title="Your version" summary={comparison.operatorFinalSummary} />
         <div className="rounded border border-indigo-100 bg-white/80 p-2 text-[11px]">
-          <p className="font-medium text-indigo-900">Line deltas</p>
+          <p className="font-medium text-indigo-900">Changes</p>
           <ul className="mt-1 space-y-1">
             {comparison.lines.map((line) => (
               <li
                 key={line.lineIndex}
                 className={cn(line.changed && "rounded bg-amber-50/80 px-1")}
               >
-                L{line.lineIndex + 1}: AI {line.aiQuantity ?? "—"} {line.aiUnit ?? ""} → Op{" "}
+                L{line.lineIndex + 1}: AI {line.aiQuantity ?? "—"} {line.aiUnit ?? ""} → you{" "}
                 {line.operatorQuantity ?? "—"} {line.operatorUnit ?? ""}
                 {line.originalTextSpan ? (
                   <span className="block text-indigo-800/70">
@@ -436,6 +452,15 @@ function ComparisonColumn({ title, summary }: { title: string; summary: string }
   );
 }
 
+const HISTORY_WORDS: Record<string, string> = {
+  CREATE: "Draft saved",
+  UPDATE: "Changes saved",
+  UPDATE_OPERATOR_FINAL: "Changes saved",
+  SUBMIT_REVIEW: "Sent for review",
+  APPROVE: "Approved, order created",
+  REJECT: "Rejected",
+};
+
 function AuditTrail({
   entries,
 }: {
@@ -445,18 +470,12 @@ function AuditTrail({
     <div className="mt-3 border-t border-indigo-200/80 pt-3">
       <p className="mb-1 flex items-center gap-1 text-xs font-medium uppercase tracking-wide text-indigo-800/80">
         <History className="h-3.5 w-3.5" aria-hidden />
-        Audit trail
+        History
       </p>
       <ul className="max-h-32 space-y-1 overflow-y-auto text-[11px]">
         {entries.map((entry) => (
           <li key={entry.id} className="rounded border border-indigo-100 bg-white/60 px-2 py-1">
-            <span className="font-medium">{entry.action}</span>
-            {entry.from_status || entry.to_status ? (
-              <span>
-                {" "}
-                {entry.from_status ?? "—"} → {entry.to_status ?? "—"}
-              </span>
-            ) : null}
+            <span className="font-medium">{HISTORY_WORDS[entry.action] ?? entry.action}</span>
             <span className="text-indigo-800/70">
               {" "}
               · {entry.actor_name ?? "system"} · {new Date(entry.created_at).toLocaleString()}

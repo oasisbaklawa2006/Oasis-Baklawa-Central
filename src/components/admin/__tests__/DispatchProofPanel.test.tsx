@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { rpc, list, auth } = vi.hoisted(() => ({
@@ -20,22 +20,24 @@ const type = (label: RegExp, value: string) => {
 };
 const openAndFill = async (onRecorded?: () => void) => {
   render(<DispatchProofPanel onRecorded={onRecorded} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Record dispatch" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Record departure" }));
   type(/^Transporter/, "VRL");
   type(/^LR, AWB/, "LR-9");
-  type(/^Proof reference/, "GP-7");
+  type(/^Gate pass number/, "GP-7");
   type(/^Left the gate/, "2026-12-22T10:30");
 };
-const save = () => screen.getByRole("button", { name: "Save dispatch" });
+const save = () => screen.getByRole("button", { name: "Save departure" });
 
 beforeEach(() => {
   auth.role = "DISPATCH_MANAGER";
-  rpc.mockReset().mockResolvedValue({ data: [{ dispatch_proof_id: "d1", already_recorded: false }], error: null });
+  rpc.mockReset().mockImplementation((fn: string) => Promise.resolve(fn === "release_order_to_dispatched_v1"
+    ? { data: { ok: true }, error: null }
+    : { data: [{ dispatch_proof_id: "d1", already_recorded: false }], error: null }));
   list.mockReset().mockResolvedValue({ data: [{ id: "o1", order_number: "OB-101", dispatch_proof_packets: null }], error: null });
 });
 
 describe("DispatchProofPanel", () => {
-  it("needs the vehicle and driver by road, then saves and reports it", async () => {
+  it("needs the vehicle and driver by road, then saves, marks the order dispatched and reports it", async () => {
     const onRecorded = vi.fn();
     await openAndFill(onRecorded);
     expect(save()).toBeDisabled();
@@ -44,9 +46,10 @@ describe("DispatchProofPanel", () => {
     type(/^Driver phone/, "9000000000");
     list.mockResolvedValue({ data: [], error: null });
     fireEvent.click(save());
-    expect(await screen.findByText(/No cleared orders are waiting/)).toBeInTheDocument();
+    expect(await screen.findByText(/No order is waiting for a departure record/)).toBeInTheDocument();
     expect(onRecorded).toHaveBeenCalledTimes(1);
-    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledTimes(2);
+    expect(rpc).toHaveBeenLastCalledWith("release_order_to_dispatched_v1", expect.objectContaining({ p_order_id: "o1" }));
     expect(rpc).toHaveBeenCalledWith("record_dispatch_proof_packet_v1", expect.objectContaining({
       p_order_id: "o1",
       p_transport_snapshot: {
@@ -73,10 +76,18 @@ describe("DispatchProofPanel", () => {
     expect(screen.getByLabelText(/^Transporter/)).toHaveValue("VRL");
   });
 
+  it("offers only Mark dispatched when the departure is already saved", async () => {
+    list.mockResolvedValue({ data: [{ id: "o1", order_number: "OB-101", dispatch_proof_packets: { id: "d1" } }], error: null });
+    render(<DispatchProofPanel />);
+    fireEvent.click(await screen.findByRole("button", { name: "Mark dispatched" }));
+    await waitFor(() => { expect(rpc.mock.calls.map(([fn]) => fn as string)).toEqual(["release_order_to_dispatched_v1"]); });
+    expect(screen.queryByRole("button", { name: "Record departure" })).toBeNull();
+  });
+
   it.each(["GATE_SECURITY", "FINANCE_HEAD", null])("offers no form to %s, which Core would refuse", async (role) => {
     auth.role = role;
     render(<DispatchProofPanel />);
     expect(await screen.findByText("Order OB-101")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Record dispatch" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Record departure" })).toBeNull();
   });
 });

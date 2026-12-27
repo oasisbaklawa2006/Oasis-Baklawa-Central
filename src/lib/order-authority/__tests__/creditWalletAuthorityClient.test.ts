@@ -109,7 +109,7 @@ describe("PF-6B Central credit, wallet and exposure authority contract", () => {
     expect(salesPerformanceHub).toContain('"Unavailable"');
 
     expect(accounts).toContain("loadGovernedFinanceExitProjection");
-    expect(accounts).toContain("facts?.settlement");
+    expect(accounts).toContain("finalPaymentPi.settled");
     expect(accounts).not.toContain("getWalletBalance");
     expect(accounts).not.toContain("wallet_balance ?? 0");
   });

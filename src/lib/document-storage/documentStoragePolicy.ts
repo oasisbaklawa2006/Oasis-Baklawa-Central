@@ -39,6 +39,16 @@ export const DOCUMENT_CLASS_POLICIES: Record<DocumentStorageClass, DocumentClass
     requiredBindings: ["orderId", "companyId"],
     centralUploadAllowed: false,
   },
+  finance_payment_evidence: {
+    bucket: "receipts",
+    visibility: "private",
+    pathPrefix: "finance-payment-evidence",
+    // The receipts bucket itself refuses HEIC.
+    allowedMimeTypes: ["image/jpeg", "image/png", "image/webp", "application/pdf"],
+    maxBytes: 10 * 1024 * 1024,
+    requiredBindings: ["orderId"],
+    centralUploadAllowed: true,
+  },
   packing_proof: {
     bucket: "receipts",
     visibility: "private",

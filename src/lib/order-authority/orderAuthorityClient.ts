@@ -126,6 +126,18 @@ export async function releaseOrderToInProduction(
   return result;
 }
 
+/**
+ * Shows the covered advance on the order itself. The money and the release are
+ * already recorded in Core, so a refusal here must not block either of them.
+ */
+export async function markAdvanceVerified(orderId: string): Promise<void> {
+  try {
+    await updateOrderFinanceVerification(orderId, "verified_advance");
+  } catch (error) {
+    console.warn("[order-authority] advance verified, but the order label was not updated", error);
+  }
+}
+
 export async function updateOrderFinanceVerification(
   orderId: string,
   paymentStatus: string,

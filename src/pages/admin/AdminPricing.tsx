@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Loader2, Search, CheckCircle2, AlertTriangle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useScopedRealtimeSubscription } from "@/hooks/useScopedRealtimeSubscription";
+import { buyerPriceLabels } from "@/lib/pricing/buyerPrice";
 import { PRODUCTS_UPDATE_CHANGES } from "@/lib/realtime";
 
 interface ProductPriceRow {
@@ -14,6 +15,8 @@ interface ProductPriceRow {
   price_b2b: number | null;
   price_horeca: number | null;
   price_special: number | null;
+  /** What the buyer app charges: the approved B2B rule, never the list price stored on the product. */
+  buyer_price: string | null;
 }
 
 const toEditableValue = (value: number | null | undefined) =>
@@ -106,6 +109,8 @@ const AdminPricing = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [showMissingOnly, setShowMissingOnly] = useState(false);
 
+  const [buyerPricesFailed, setBuyerPricesFailed] = useState(false);
+
   const readGenerationRef = useRef(0);
 
   const fetchProducts = useCallback(async (opts?: { silent?: boolean; signal?: AbortSignal }) => {
@@ -119,14 +124,23 @@ const AdminPricing = () => {
       .from("products")
       .select("id, name, category, mrp, price_b2b, price_horeca, price_special, base_price, wholesale_price, price_per_kg")
       .order("name");
-    const { data, error } = await (signal ? query.abortSignal(signal) : query);
+    const rulesQuery = supabase
+      .from("product_pricing_rules")
+      .select("product_id, base_price, calculated_price, uom, gst_rate, tax_inclusive, valid_from, valid_until, approved_at")
+      .eq("price_channel", "b2b")
+      .eq("approval_status", "approved");
+    const [{ data, error }, rules] = await Promise.all([
+      signal ? query.abortSignal(signal) : query,
+      signal ? rulesQuery.abortSignal(signal) : rulesQuery,
+    ]);
     if (generation !== readGenerationRef.current) return;
     if (signal?.aborted) { setLoading(false); return; }
 
     if (error) {
       toast.error("Failed to load products: " + error.message);
     } else {
-      console.log("AdminPricing Fetched Data:", data);
+      setBuyerPricesFailed(Boolean(rules.error));
+      const buyerPrices = buyerPriceLabels(rules.data ?? []);
       setProducts(((data ?? []) as ProductPricingSourceRow[]).map((product) => {
         const existingB2B = product.price_b2b || product.base_price || product.wholesale_price || product.price_per_kg || null;
         return {
@@ -137,6 +151,7 @@ const AdminPricing = () => {
           price_b2b: existingB2B,
           price_horeca: product.price_horeca ?? null,
           price_special: product.price_special ?? null,
+          buyer_price: (product.id && buyerPrices.get(product.id)) || null,
         };
       }));
     }
@@ -177,16 +192,12 @@ const AdminPricing = () => {
       if (!matchesSearch) return false;
       if (!showMissingOnly) return true;
 
-      return [product.mrp, product.price_b2b, product.price_horeca, product.price_special].some(
-        (price) => price === null || price === undefined || price === 0,
-      );
+      return !product.buyer_price;
     });
   }, [products, searchQuery, showMissingOnly]);
 
   const calcBulk = (mrp: number | null) => (mrp && mrp > 0 ? (mrp * 0.8).toFixed(0) : "—");
   const calcWholesale = (mrp: number | null) => (mrp && mrp > 0 ? (mrp * 0.7).toFixed(0) : "—");
-
-  console.log("Rendering Matrix. Total Products:", products.length, "Filtered:", filteredProducts.length);
 
   return (
     <div className="min-h-screen pb-8 font-sans">
@@ -196,12 +207,19 @@ const AdminPricing = () => {
             <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-primary">Finance Control</p>
             <h1 className="text-3xl font-serif tracking-tight text-foreground md:text-4xl">Pricing Matrix</h1>
             <p className="mt-1 text-xs text-muted-foreground">
-              {products.length} products · {filteredProducts.length} visible · Changes save automatically on blur
+              {filteredProducts.length} of {products.length} products. A list price is saved when you leave its box.
             </p>
+            <p className="mt-2 max-w-2xl text-sm text-foreground">
+              Buyers pay only the price in the "Buyer app" column. Change it in AI Studio, then approve it under Catalogue
+              approvals. The other columns are list prices for the office and do not reach buyers.
+            </p>
+            {buyerPricesFailed && <p role="alert" className="mt-2 text-sm text-destructive">Buyer prices could not be loaded, so that column is empty.</p>}
           </div>
 
           <div className="flex w-full items-center gap-3 md:w-auto">
             <button
+              type="button"
+              aria-pressed={showMissingOnly}
               onClick={() => setShowMissingOnly((current) => !current)}
               className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
                 showMissingOnly
@@ -210,7 +228,7 @@ const AdminPricing = () => {
               }`}
             >
               <AlertTriangle size={14} />
-              {showMissingOnly ? "Missing Only" : "Show All"}
+              No buyer price
             </button>
 
             <div className="relative flex-1 md:w-72">
@@ -231,20 +249,21 @@ const AdminPricing = () => {
               <thead>
                 <tr className="border-b bg-muted/50">
                   <th className="p-4 pl-6 text-[10px] font-bold uppercase tracking-widest text-primary">Product</th>
+                  <th className="p-4 text-right text-[10px] font-bold uppercase tracking-widest text-primary">Buyer app</th>
                   <th className="p-4 text-right text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
                     MRP (₹)
                   </th>
                   <th className="bg-accent/20 p-4 text-right text-[10px] font-bold uppercase tracking-widest text-primary">
-                    Calc. Bulk (−20%)
+                    Bulk (MRP −20%)
                   </th>
                   <th className="bg-accent/20 p-4 text-right text-[10px] font-bold uppercase tracking-widest text-primary">
-                    Calc. Wholesale (−30%)
+                    Wholesale (MRP −30%)
                   </th>
                   <th className="p-4 text-right text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
                     HoReCa (₹)
                   </th>
                   <th className="p-4 text-right text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-                    B2B (₹)
+                    B2B list (₹)
                   </th>
                   <th className="p-4 text-right text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
                     Special (₹)
@@ -255,21 +274,19 @@ const AdminPricing = () => {
               <tbody className="divide-y divide-border">
                 {loading ? (
                   <tr>
-                    <td colSpan={7} className="p-10 text-center">
+                    <td colSpan={8} className="p-10 text-center">
                       <Loader2 className="mx-auto animate-spin text-primary" size={24} />
                     </td>
                   </tr>
                 ) : filteredProducts.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="p-10 text-center text-muted-foreground">
-                      {showMissingOnly ? "All products have pricing data ✓" : "No products found."}
+                    <td colSpan={8} className="p-10 text-center text-muted-foreground">
+                      {showMissingOnly ? "Every product has a buyer price." : "No products found."}
                     </td>
                   </tr>
                 ) : (
                   filteredProducts.map((product) => {
-                    const hasMissing = [product.mrp, product.price_b2b, product.price_horeca, product.price_special].some(
-                      (price) => price === null || price === undefined || price === 0,
-                    );
+                    const hasMissing = !product.buyer_price;
 
                     return (
                       <tr
@@ -280,6 +297,8 @@ const AdminPricing = () => {
                           <p className="text-sm font-bold leading-tight text-foreground">{product.name || "Unnamed"}</p>
                           <p className="mt-0.5 text-[10px] text-muted-foreground">{product.category || "—"}</p>
                         </td>
+
+                        <td className="whitespace-nowrap p-4 text-right text-sm font-semibold text-foreground">{product.buyer_price ?? "—"}</td>
 
                         <td className="p-4">
                           {product.id ? (

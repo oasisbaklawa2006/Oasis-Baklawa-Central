@@ -1019,7 +1019,7 @@ describe("extraction projection guard (static)", () => {
       join(import.meta.dirname, "../../../components/whatsapp/useOperatorInboxSalesOrderDraft.ts"),
       "utf8",
     );
-    const approveButtonStart = section.indexOf("Approve for SO");
+    const approveButtonStart = section.indexOf("Approve and create order");
     expect(approveButtonStart).toBeGreaterThan(-1);
     const approveBlock = section.slice(approveButtonStart - 520, approveButtonStart + 80);
     expect(approveBlock).toMatch(/canApproveDraft/);
@@ -1055,7 +1055,7 @@ describe("extraction projection guard (static)", () => {
     );
     expect(section).toMatch(/!extractionReady \|\| !extracted/);
     expect(section).toMatch(
-      /disabled=\{!canManageDraft \|\| !canPromoteDraft \|\| actionPending \|\| !canApproveDraft \|\| !extractionReady\}/,
+      /disabled=\{!canManageDraft \|\| !canPromoteDraft \|\| actionPending \|\| !canApproveDraft \|\| !extractionReady \|\| !approvalChecked\}/,
     );
     expect(hook).toMatch(/canApproveDraft/);
     expect(hook).toMatch(/approveExtractionReady = Boolean\(extracted\)/);
@@ -1150,7 +1150,7 @@ describe("persisted draft fetch and rejected recreate UI (static)", () => {
       "utf8",
     );
     expect(section).not.toMatch(/if \(!extractionReady\) return null/);
-    expect(section).toMatch(/Loading persisted draft/);
+    expect(section).toMatch(/Loading saved draft/);
   });
 
   it("shows Create New Draft when latest bundle is REJECTED", async () => {
