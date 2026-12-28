@@ -250,8 +250,9 @@ describe("fetchWhatNeedsMeNow", () => {
 
     const loaded = await loadAllReceivedGiftingEnquiriesForHome(giftingClient);
     expect(loaded.ok).toBe(false);
-    if (loaded.ok) return;
-    expect(loaded.reason).toMatch(/too large/i);
+    if (loaded.ok === false) {
+      expect(loaded.reason).toMatch(/too large/i);
+    }
   });
 
   it("surfaces truncation notices for capped support and gifting domains", () => {
