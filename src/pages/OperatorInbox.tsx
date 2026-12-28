@@ -45,7 +45,11 @@ export default function OperatorInbox() {
   if (packetParam || wantsAll) {
     return (
       <OperatorInboxWorkspacePersistenceGate>
-        <div className={cn("flex flex-col", SHELL_HEIGHT)}>
+        <div
+          // On a phone or tablet one conversation is the whole screen, like a chat app: nothing scrolls behind it.
+          className={cn("flex flex-col max-lg:fixed max-lg:inset-0 max-lg:z-40 max-lg:!h-[100dvh] max-lg:bg-background max-lg:pb-[env(safe-area-inset-bottom)] max-lg:pt-[env(safe-area-inset-top)]", SHELL_HEIGHT)}
+          data-conversation-open
+        >
           <div className="flex h-10 shrink-0 items-center border-b border-ops-border bg-ops-panel px-3">
             <button
               type="button"

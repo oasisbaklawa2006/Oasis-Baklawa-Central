@@ -2121,7 +2121,13 @@ export function WhatsAppInbox() {
                                           failed: { label: "Media failed", className: "border-red-400/60 bg-red-500/10 text-red-800" },
                                           unreadable: { label: "Media unreadable", className: "border-red-400/60 bg-red-500/10 text-red-800" },
                                         };
-                                        const meta = mediaBadgeMeta[mediaStatus];
+                                        // A file still "processing" half an hour later did not download; say so instead of waiting forever.
+                                        const stuck =
+                                          mediaStatus === "processing" &&
+                                          Date.now() - new Date(msg.created_at ?? "").getTime() > 30 * 60 * 1000;
+                                        const meta = stuck
+                                          ? { label: "File did not open", className: mediaBadgeMeta.failed.className }
+                                          : mediaBadgeMeta[mediaStatus];
                                         return (
                                           <span
                                             className={`inline-flex h-5 items-center gap-1 rounded border px-1 text-[10px] font-medium ${meta.className} ${msg.direction === "outbound" ? "bg-white/20 text-white" : ""}`}

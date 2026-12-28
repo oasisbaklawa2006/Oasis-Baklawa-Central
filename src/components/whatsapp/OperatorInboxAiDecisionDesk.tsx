@@ -1,3 +1,4 @@
+import { plainAiText } from "./plainAiText";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BrainCircuit, CheckCircle2, Clipboard, Loader2, Route, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -227,20 +228,20 @@ export function OperatorInboxAiDecisionDesk({
           </div>
           <div className="rounded border border-slate-200 bg-white p-2.5">
             <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">What they want</p>
-            <p className="mt-1 text-xs font-medium text-slate-800">{narrative.whatTheyWant}</p>
+            <p className="mt-1 text-xs font-medium text-slate-800">{plainAiText(narrative.whatTheyWant)}</p>
           </div>
           <div className="rounded border border-slate-200 bg-white p-2.5">
             <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">What AI understood</p>
-            <p className="mt-1 text-xs font-medium text-slate-800">{narrative.whatAiUnderstood}</p>
+            <p className="mt-1 text-xs font-medium text-slate-800">{plainAiText(narrative.whatAiUnderstood)}</p>
             <p className="mt-1 text-[11px] text-slate-500">Check it against the message.</p>
           </div>
           <div className="rounded border border-slate-200 bg-white p-2.5">
             <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">What is unclear</p>
-            <p className="mt-1 text-xs font-medium text-slate-800">{narrative.whatIsBlocked}</p>
+            <p className="mt-1 text-xs font-medium text-slate-800">{plainAiText(narrative.whatIsBlocked)}</p>
           </div>
           <div className="rounded border border-emerald-200 bg-emerald-50 p-2.5 sm:col-span-2">
             <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-800">What happens next</p>
-            <p className="mt-1 text-xs font-medium text-emerald-950">{narrative.whatHappensNext}</p>
+            <p className="mt-1 text-xs font-medium text-emerald-950">{plainAiText(narrative.whatHappensNext)}</p>
           </div>
         </div>
       ) : null}
