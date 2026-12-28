@@ -1054,7 +1054,9 @@ export function WhatsAppInbox() {
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(showNewest);
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+    };
   }, [selectedPacket?.id, newestMessageId, loading]);
   const needsReviewCount = useMemo(() => packets.filter((p) => packetNeedsReview(packetThread(p))).length, [packets]);
   const activeFilterCount =
