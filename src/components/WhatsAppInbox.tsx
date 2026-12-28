@@ -2125,17 +2125,17 @@ export function WhatsAppInbox() {
                                         const stuck =
                                           mediaStatus === "processing" &&
                                           Date.now() - new Date(msg.created_at ?? "").getTime() > 30 * 60 * 1000;
-                                        const meta = stuck
-                                          ? { label: "File did not open", className: mediaBadgeMeta.failed.className }
-                                          : mediaBadgeMeta[mediaStatus];
+                                        const meta = mediaBadgeMeta[mediaStatus];
+                                        const label = stuck ? "File did not open" : meta.label;
+                                        const className = stuck ? mediaBadgeMeta.failed.className : meta.className;
                                         return (
                                           <span
-                                            className={`inline-flex h-5 items-center gap-1 rounded border px-1 text-[10px] font-medium ${meta.className} ${msg.direction === "outbound" ? "bg-white/20 text-white" : ""}`}
-                                            title={`Packet-scoped media status: ${meta.label} (${evidence?.media_count ?? 0} item${(evidence?.media_count ?? 0) === 1 ? "" : "s"})`}
+                                            className={`inline-flex h-5 items-center gap-1 rounded border px-1 text-[10px] font-medium ${className} ${msg.direction === "outbound" ? "bg-white/20 text-white" : ""}`}
+                                            title={`Packet-scoped media status: ${label} (${evidence?.media_count ?? 0} item${(evidence?.media_count ?? 0) === 1 ? "" : "s"})`}
                                             data-media-status={mediaStatus}
                                           >
                                             <Paperclip className="h-3 w-3" aria-hidden />
-                                            {meta.label}
+                                            {label}
                                           </span>
                                         );
                                       }
