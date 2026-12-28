@@ -3,7 +3,8 @@ import { fetchWhatsAppOwnershipSupervisor, fetchWhatsAppStaffDirectory } from "@
 import { utcIso } from "@/lib/wa-governance/utcTimestamp";
 import type { Message } from "../operatorInboxTypes";
 import { isHardFailedOperatorReply } from "../operatorInboxUtils";
-import { buildQueueItems, countByView } from "./workQueueModel";
+import { applyWorkQueueFilters, buildQueueItems, countByView, DEFAULT_WORK_QUEUE_FILTERS } from "./workQueueModel";
+import type { WorkQueueItem } from "./workQueueModel";
 import type { WorkQueueContact, WorkQueueReplyState, WorkQueueStaff, WorkQueueTaskRow } from "./workQueueModel";
 
 /**
@@ -268,6 +269,74 @@ function asMessage(row: Row, direction: string | null): Message {
  */
 export function fetchNeedsActionCount(client: SupabaseClient, meUserId: string | null): Promise<number | null> {
   return loadNeedsActionCount(client, meUserId).catch(() => null);
+}
+
+export type NeedsActionFeedResult =
+  | { ok: true; items: WorkQueueItem[]; truncated: boolean }
+  | { ok: false; reason: string };
+
+/**
+ * Bounded Needs Action rows for home / triage surfaces. Fails closed when the
+ * active task read is capped or reply classification is incomplete.
+ */
+export async function fetchNeedsActionFeedItems(
+  client: SupabaseClient,
+  meUserId: string | null,
+): Promise<NeedsActionFeedResult> {
+  const taskRead = await Promise.resolve(
+    untyped(client)
+      .from("whatsapp_case_department_tasks")
+      .select(TASK_COLUMNS)
+      .in("status", ["OPEN", "IN_PROGRESS", "BLOCKED"])
+      .order("due_at", { ascending: true })
+      .limit(ACTIVE_LIMIT) as unknown as QueryResult,
+  ).catch(() => ({
+    data: null,
+    error: { message: "WORK_QUEUE_TASKS_FAILED" },
+  }));
+  if (taskRead.error) return { ok: false, reason: "WhatsApp work queue could not be read." };
+  const rows = (taskRead.data as Row[] | null) ?? [];
+  if (rows.length >= ACTIVE_LIMIT) {
+    return {
+      ok: false,
+      reason: "WhatsApp queue is too large to summarize on the home screen. Open the WhatsApp inbox for the full list.",
+    };
+  }
+  const tasks = rows.map(parseTask).filter((task): task is WorkQueueTaskRow => task !== null);
+  const packetIds = [...new Set(tasks.map((task) => task.whatsapp_communication_cases?.packet_id).filter((id): id is string => Boolean(id)))];
+  const companyIds = tasks.map((task) => task.whatsapp_communication_cases?.company_id).filter((id): id is string => Boolean(id));
+
+  const contactRows = await fetchContacts(client, packetIds).catch(() => null);
+  if (!contactRows) return { ok: false, reason: "WhatsApp work queue could not be read." };
+
+  const replyRead = await readReplyStates(client, packetIds).catch(() => ({
+    states: new Map<string, WorkQueueReplyState>(),
+    complete: false as const,
+  }));
+  if (!replyRead.complete) {
+    return {
+      ok: false,
+      reason: "WhatsApp reply state could not be read completely. Open the WhatsApp inbox instead of relying on this list.",
+    };
+  }
+
+  const companyNames = await fetchCompanyNames(client, companyIds).catch(() => new Map<string, string>());
+  const staff = await fetchWhatsAppStaffDirectory(client).catch((): WorkQueueStaff[] => []);
+
+  const contacts = contactRows.map((contact) => {
+    const reply = replyRead.states.get(contact.packetId);
+    return reply ? { ...contact, reply } : contact;
+  });
+  const built = buildQueueItems({
+    tasks,
+    contacts,
+    companyNames,
+    staff,
+    meUserId,
+    now: Date.now(),
+  });
+  const items = applyWorkQueueFilters(built, { ...DEFAULT_WORK_QUEUE_FILTERS, view: "needs_action" });
+  return { ok: true, items, truncated: false };
 }
 
 async function loadNeedsActionCount(client: SupabaseClient, meUserId: string | null): Promise<number | null> {

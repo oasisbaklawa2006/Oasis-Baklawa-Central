@@ -106,7 +106,7 @@ describe("Requirement 11 — a staff role does not automatically receive buyer m
     };
     goTo("/buyer");
     await waitFor(() => expect(window.location.pathname).not.toBe("/buyer"), { timeout: 15000 });
-    expect(window.location.pathname).toBe("/admin/cmd-war-room");
+    expect(window.location.pathname).toBe("/admin");
   });
 });
 
@@ -122,7 +122,7 @@ describe("Requirement 13 — session restore is role-derived, not identity-deriv
       profileStatus: "active",
     };
     goTo("/");
-    await waitFor(() => expect(window.location.pathname).toBe("/admin/cmd-war-room"), { timeout: 15000 });
+    await waitFor(() => expect(window.location.pathname).toBe("/admin"), { timeout: 15000 });
     await waitFor(() => expect(screen.getByTestId("admin-layout-stub")).toBeInTheDocument(), { timeout: 15000 });
   });
 
@@ -137,7 +137,7 @@ describe("Requirement 13 — session restore is role-derived, not identity-deriv
       profileStatus: "active",
     };
     goTo("/");
-    await waitFor(() => expect(window.location.pathname).toBe("/admin/cmd-war-room"), { timeout: 15000 });
+    await waitFor(() => expect(window.location.pathname).toBe("/admin"), { timeout: 15000 });
   });
 
   it("a restored unresolved (no role) session lands on the customer-app gate, not /admin", async () => {
