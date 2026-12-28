@@ -33,6 +33,19 @@ describe("App-Verse role-aware Home model", () => {
     expect(cards.length).toBeGreaterThanOrEqual(6);
   });
 
+  it("does not link executive or operations home cards to quarantined command surfaces", () => {
+    for (const role of ["SUPER_ADMIN", "OPERATIONS_MANAGER"]) {
+      const routes = getVisibleRoleHomeCards(role, ["*"]).map((card) => card.route);
+      expect(routes).not.toContain("/admin/execution-command-center");
+      expect(routes).not.toContain("/admin/inventory-risk-board");
+      expect(routes).not.toContain("/admin/inventory-command-center");
+    }
+    expect(getVisibleRoleHomeCards("STORE_READY_GOODS", ["dashboard", "inventory", "production"]).map((c) => c.route)).toEqual([
+      "/admin/ready-goods",
+      "/admin/production-demand-planner",
+    ]);
+  });
+
   it("keeps security and gate roles limited to the gate surface", () => {
     for (const role of ["SECURITY_CONTROL", "GATE_SECURITY"]) {
       const cards = getVisibleRoleHomeCards(role, ["dashboard", "packing"]);

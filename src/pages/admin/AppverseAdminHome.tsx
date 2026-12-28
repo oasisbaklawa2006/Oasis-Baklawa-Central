@@ -12,6 +12,9 @@ import { useTriageSnoozes } from "@/hooks/useTriageSnoozes";
 import { getAllowedModulesForRole, hasModuleAccess } from "@/lib/appverse/roleAccess";
 import { getInternalApps } from "@/lib/appverse/appRegistry";
 import { getTvSurfacesForRole } from "@/lib/appverse/tvSurfaces";
+import WhatNeedsMeNowPanel from "@/components/appverse/WhatNeedsMeNowPanel";
+import { useWhatNeedsMeNow } from "@/hooks/useWhatNeedsMeNow";
+import { useWhatsAppPermissions } from "@/hooks/useWhatsAppPermissions";
 
 export default function AppverseAdminHome() {
   const { role, user } = useAuth();
@@ -21,6 +24,12 @@ export default function AppverseAdminHome() {
   const normalizedRole = role?.trim().toUpperCase() ?? null;
   const isExecutive = normalizedRole === "SUPER_ADMIN" || normalizedRole === "ADMIN";
   const canOpenManagementCmd = hasModuleAccess(allowedModules, "management_reporting");
+  const waPermissions = useWhatsAppPermissions();
+  const canSeeWhatsAppInbox =
+    hasModuleAccess(allowedModules, "support") &&
+    !waPermissions.loading &&
+    waPermissions.has("wa.intake.read");
+  const whatNeedsMeNow = useWhatNeedsMeNow(role, user?.id ?? null, canSeeWhatsAppInbox);
   const attention = useAttentionItems();
   const triage = useTriageSnoozes();
   const coreTriage = useMyTriageItems(user?.id ?? null);
@@ -28,6 +37,14 @@ export default function AppverseAdminHome() {
 
   return (
     <div className="space-y-8">
+      {whatNeedsMeNow.enabled ? (
+        <WhatNeedsMeNowPanel
+          status={whatNeedsMeNow.status}
+          result={whatNeedsMeNow.result}
+          loadError={whatNeedsMeNow.loadError}
+          onRetry={() => void whatNeedsMeNow.reload()}
+        />
+      ) : null}
       <AttentionStrip
         items={attention.items}
         isLoading={attention.loading}
