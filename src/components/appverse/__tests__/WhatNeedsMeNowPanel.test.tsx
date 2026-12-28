@@ -81,7 +81,7 @@ describe("WhatNeedsMeNowPanel", () => {
     );
 
     expect(screen.getByText("More not shown")).toBeInTheDocument();
-    const bullets = screen.getAllByRole("listitem").map((node) => node.textContent ?? "");
+    const bullets = screen.getAllByRole("listitem").map((node) => String(node.textContent));
     expect(bullets.some((text) => /complaints are not shown/i.test(text))).toBe(true);
     expect(bullets.some((text) => /gifting enquiries are not shown/i.test(text))).toBe(true);
   });
