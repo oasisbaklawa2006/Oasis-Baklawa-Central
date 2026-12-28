@@ -43,7 +43,7 @@ describe("WhatNeedsMeNowPanel", () => {
                 detail: "New message · Needs review",
                 openedAt: new Date(Date.now() - 90 * 60_000).toISOString(),
                 ownerLabel: "You",
-                route: "/admin/operator-inbox",
+                route: "/admin/operator-inbox?packet=pkt-1",
               },
             ],
             domains: {
@@ -58,6 +58,31 @@ describe("WhatNeedsMeNowPanel", () => {
 
     expect(screen.getByText("Riyadh Trading")).toBeInTheDocument();
     expect(screen.getByText(/Owner: You/i)).toBeInTheDocument();
-    expect(screen.getByRole("link")).toHaveAttribute("href", "/admin/operator-inbox");
+    expect(screen.getByRole("link")).toHaveAttribute("href", "/admin/operator-inbox?packet=pkt-1");
+  });
+
+  it("shows a visible notice when support or gifting lists are truncated", () => {
+    render(
+      <MemoryRouter>
+        <WhatNeedsMeNowPanel
+          status="ready"
+          loadError={null}
+          onRetry={() => undefined}
+          result={{
+            items: [],
+            domains: {
+              whatsapp: { state: "ok", itemCount: 0 },
+              support: { state: "ok", itemCount: 40, truncated: true },
+              gifting: { state: "ok", itemCount: 25, truncated: true },
+            },
+          }}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("More not shown")).toBeInTheDocument();
+    const bullets = screen.getAllByRole("listitem").map((node) => node.textContent ?? "");
+    expect(bullets.some((text) => /complaints are not shown/i.test(text))).toBe(true);
+    expect(bullets.some((text) => /gifting enquiries are not shown/i.test(text))).toBe(true);
   });
 });

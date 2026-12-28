@@ -9,10 +9,10 @@ type RoleRecord = {
 // ─── Role → Route map ─────────────────────────────────────────────────────────
 // Every route here MUST exist in App.tsx. Verified against App.tsx 14 May 2026.
 const STAFF_ROLE_DESTINATIONS: Record<string, string> = {
-  // CMD / Admin
-  SUPER_ADMIN:              "/admin/cmd-war-room",
+  // CMD / Admin — App-Verse Home is the landing for command/support admin roles.
+  SUPER_ADMIN:              "/admin",
   OWNER:                    "/admin/cmd-war-room",
-  ADMIN:                    "/admin/cmd-war-room",
+  ADMIN:                    "/admin",
 
   // Finance
   FINANCE_HEAD:             "/admin/accounts-release",
@@ -95,7 +95,7 @@ const STAFF_ROLE_DESTINATIONS: Record<string, string> = {
   SALES_EXECUTIVE:          "/sales/dashboard",
 
   // Support
-  SUPPORT_EXECUTIVE:        "/admin/support",
+  SUPPORT_EXECUTIVE:        "/admin",
 
   // Catalogue
   CATALOGUE_CONTRIBUTOR:    "/admin/products",

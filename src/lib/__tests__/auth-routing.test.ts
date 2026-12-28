@@ -29,8 +29,9 @@ describe("auth-routing", () => {
   });
 
   it("returns deterministic destinations per role", () => {
-    expect(getRoleDestination("SUPER_ADMIN")).toBe("/admin/cmd-war-room");
-    expect(getRoleDestination("ADMIN")).toBe("/admin/cmd-war-room");
+    expect(getRoleDestination("SUPER_ADMIN")).toBe("/admin");
+    expect(getRoleDestination("ADMIN")).toBe("/admin");
+    expect(getRoleDestination("SUPPORT_EXECUTIVE")).toBe("/admin");
     expect(getRoleDestination("FINANCE_HEAD")).toBe("/admin/accounts-release");
     expect(getRoleDestination("HOD_CHOCOLATE")).toBe("/operations-controller");
     expect(getRoleDestination("B2B_BUYER")).toBe("/buyer");
@@ -81,6 +82,7 @@ describe("auth-routing", () => {
   });
 
   it("respects nested paths within a role's destination", () => {
+    expect(isPathWithinRoleDestination("/admin", "ADMIN")).toBe(true);
     expect(isPathWithinRoleDestination("/admin/cmd-war-room", "ADMIN")).toBe(true);
     expect(isPathWithinRoleDestination("/admin/cmd-war-room/foo", "ADMIN")).toBe(true);
     expect(isPathWithinRoleDestination("/sales/dashboard", "SALES_EXECUTIVE")).toBe(true);

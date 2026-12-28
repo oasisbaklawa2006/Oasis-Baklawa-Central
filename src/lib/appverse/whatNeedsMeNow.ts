@@ -4,6 +4,7 @@ import {
   GiftingQueueError,
   defaultGiftingQueueClient,
   listGiftingEnquiries,
+  type GiftingEnquiry,
   type GiftingQueueRpcClient,
 } from "@/lib/giftingEnquiries/queue";
 import { isSupportTicketActive, SUPPORT_TICKET_TERMINAL_STATUSES } from "@/lib/support/supportTicketPolicy";
@@ -37,7 +38,60 @@ export type WhatNeedsMeNowResult = {
 };
 
 const HOME_SUPPORT_LIMIT = 40;
-const HOME_GIFTING_LIMIT = 25;
+
+/** Core RPC page size for gifting_enquiry_queue_list_v1 (newest first per page). */
+export const GIFTING_HOME_PAGE_SIZE = 100;
+/** Fail-closed cap so the home screen never implies a complete queue when more exists. */
+export const GIFTING_HOME_MAX_ENQUIRIES = 500;
+
+export function operatorInboxPacketRoute(packetId: string): string {
+  return `/admin/operator-inbox?packet=${encodeURIComponent(packetId)}`;
+}
+
+export function whatNeedsMeNowTruncationNotices(domains: WhatNeedsMeNowResult["domains"]): string[] {
+  const lines: string[] = [];
+  if (domains.support.state === "ok" && domains.support.truncated) {
+    lines.push("More active complaints are not shown here. Open Support for the full queue.");
+  }
+  if (domains.gifting.state === "ok" && domains.gifting.truncated) {
+    lines.push("More received gifting enquiries are not shown here. Open Gifting enquiries for the full queue.");
+  }
+  return lines;
+}
+
+export type GiftingEnquiriesHomeLoadResult =
+  | { ok: true; enquiries: GiftingEnquiry[] }
+  | { ok: false; reason: string };
+
+/**
+ * Pages through every `received` enquiry (100 per RPC). Marks unavailable when
+ * the safety cap is hit with a full page still remaining.
+ */
+export async function loadAllReceivedGiftingEnquiriesForHome(
+  client: GiftingQueueRpcClient,
+): Promise<GiftingEnquiriesHomeLoadResult> {
+  const all: GiftingEnquiry[] = [];
+  let offset = 0;
+  for (;;) {
+    const page = await listGiftingEnquiries(client, {
+      status: "received",
+      limit: GIFTING_HOME_PAGE_SIZE,
+      offset,
+    });
+    all.push(...page);
+    if (page.length < GIFTING_HOME_PAGE_SIZE) {
+      return { ok: true, enquiries: all };
+    }
+    offset += page.length;
+    if (offset >= GIFTING_HOME_MAX_ENQUIRIES) {
+      return {
+        ok: false,
+        reason:
+          "Gifting enquiry queue is too large to summarize on the home screen. Open gifting enquiries for the full list.",
+      };
+    }
+  }
+}
 
 const ACTIVE_STATUS_FILTER =
   `status.is.null,status.not.in.(${SUPPORT_TICKET_TERMINAL_STATUSES.join(",")})`;
@@ -120,7 +174,7 @@ export async function fetchWhatNeedsMeNow(input: FetchWhatNeedsMeNowInput): Prom
           detail: row.statusLabel,
           openedAt,
           ownerLabel: row.ownerLabel,
-          route: "/admin/operator-inbox",
+          route: operatorInboxPacketRoute(row.packetId),
         });
       }
       whatsapp = { state: "ok", itemCount: wa.items.length, truncated: wa.truncated };
@@ -174,20 +228,24 @@ export async function fetchWhatNeedsMeNow(input: FetchWhatNeedsMeNowInput): Prom
   let gifting: WhatNeedsMeNowDomainStatus = { state: "skipped", reason: "Gifting enquiries apply to admin roles only." };
   if (shouldLoadGiftingEnquiries(role)) {
     try {
-      const rows = await listGiftingEnquiries(giftingClient, { status: "received", limit: HOME_GIFTING_LIMIT, offset: 0 });
-      for (const enquiry of rows) {
-        const label = enquiry.name?.trim() || enquiry.company?.trim() || enquiry.email?.trim() || "Website enquiry";
-        items.push({
-          id: `gifting-${enquiry.id}`,
-          category: "gifting_enquiry",
-          title: `Enquiry · ${label}`,
-          detail: enquiry.kind,
-          openedAt: enquiry.firstReceivedAt,
-          ownerLabel: "Gifting queue",
-          route: "/admin/gifting-enquiries",
-        });
+      const loaded = await loadAllReceivedGiftingEnquiriesForHome(giftingClient);
+      if (loaded.ok === false) {
+        gifting = { state: "unavailable", reason: loaded.reason };
+      } else {
+        for (const enquiry of loaded.enquiries) {
+          const label = enquiry.name?.trim() || enquiry.company?.trim() || enquiry.email?.trim() || "Website enquiry";
+          items.push({
+            id: `gifting-${enquiry.id}`,
+            category: "gifting_enquiry",
+            title: `Enquiry · ${label}`,
+            detail: enquiry.kind,
+            openedAt: enquiry.firstReceivedAt,
+            ownerLabel: "Gifting queue",
+            route: "/admin/gifting-enquiries",
+          });
+        }
+        gifting = { state: "ok", itemCount: loaded.enquiries.length };
       }
-      gifting = { state: "ok", itemCount: rows.length };
     } catch (error) {
       if (error instanceof GiftingQueueError && error.kind === "forbidden") {
         gifting = { state: "unavailable", reason: "Gifting enquiries are not readable for this account." };

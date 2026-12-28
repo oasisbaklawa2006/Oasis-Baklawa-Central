@@ -5,6 +5,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   formatWhatNeedsMeNowAge,
+  whatNeedsMeNowTruncationNotices,
   type WhatNeedsMeNowDomainStatus,
   type WhatNeedsMeNowItem,
   type WhatNeedsMeNowResult,
@@ -44,6 +45,7 @@ type Props = {
 export default function WhatNeedsMeNowPanel({ status, result, loadError, onRetry }: Props) {
   const now = Date.now();
   const warnings = result ? domainMessages(result.domains) : [];
+  const truncationNotices = result ? whatNeedsMeNowTruncationNotices(result.domains) : [];
   const showEmpty =
     result &&
     result.items.length === 0 &&
@@ -92,6 +94,20 @@ export default function WhatNeedsMeNowPanel({ status, result, loadError, onRetry
           <AlertDescription>
             <ul className="mt-1 list-disc space-y-1 pl-4 text-sm">
               {warnings.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      {truncationNotices.length > 0 ? (
+        <Alert>
+          <AlertTriangle className="h-4 w-4" />
+          <AlertTitle>More not shown</AlertTitle>
+          <AlertDescription>
+            <ul className="mt-1 list-disc space-y-1 pl-4 text-sm">
+              {truncationNotices.map((line) => (
                 <li key={line}>{line}</li>
               ))}
             </ul>
