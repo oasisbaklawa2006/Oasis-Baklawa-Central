@@ -283,12 +283,14 @@ export async function fetchNeedsActionFeedItems(
   client: SupabaseClient,
   meUserId: string | null,
 ): Promise<NeedsActionFeedResult> {
-  const taskRead = await (untyped(client)
-    .from("whatsapp_case_department_tasks")
-    .select(TASK_COLUMNS)
-    .in("status", ["OPEN", "IN_PROGRESS", "BLOCKED"])
-    .order("due_at", { ascending: true })
-    .limit(ACTIVE_LIMIT) as unknown as QueryResult).catch(() => ({
+  const taskRead = await Promise.resolve(
+    untyped(client)
+      .from("whatsapp_case_department_tasks")
+      .select(TASK_COLUMNS)
+      .in("status", ["OPEN", "IN_PROGRESS", "BLOCKED"])
+      .order("due_at", { ascending: true })
+      .limit(ACTIVE_LIMIT) as unknown as QueryResult,
+  ).catch(() => ({
     data: null,
     error: { message: "WORK_QUEUE_TASKS_FAILED" },
   }));
