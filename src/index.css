@@ -312,3 +312,10 @@ html, body, #root {
     -webkit-overflow-scrolling: touch;
   }
 }
+
+/* The help button would sit on top of the reply box when a conversation fills a phone or tablet screen. */
+@media (max-width: 1023px) {
+  body:has([data-conversation-open]) [data-help-fab] {
+    display: none;
+  }
+}

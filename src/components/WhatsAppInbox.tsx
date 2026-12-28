@@ -2,7 +2,7 @@
 // TOOL 1: Raw WhatsApp Inbox — Display stitched packets as conversations
 
 import { withOperatorLines, type OperatorOrderLine } from "@/lib/wa-governance/operatorOrderLines";
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -1040,6 +1040,24 @@ export function WhatsAppInbox() {
 
   const selectedThread = useMemo(() => packetThread(selectedPacket), [selectedPacket]);
   const taskBanner = useMemo(() => conversationBanner(selectedThread), [selectedThread]);
+  // A conversation is read from its newest message, so open it there and follow new ones.
+  const threadScrollRef = useRef<HTMLDivElement>(null);
+  const newestMessageId = selectedThread[selectedThread.length - 1]?.id;
+  useLayoutEffect(() => {
+    const el = threadScrollRef.current;
+    if (!el) return;
+    const showNewest = () => {
+      el.scrollTop = el.scrollHeight;
+    };
+    showNewest();
+    // The reply area loads after the messages and shortens the thread: stay on the newest one.
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(showNewest);
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+    };
+  }, [selectedPacket?.id, newestMessageId, loading]);
   const needsReviewCount = useMemo(() => packets.filter((p) => packetNeedsReview(packetThread(p))).length, [packets]);
   const activeFilterCount =
     (unansweredOnly ? 1 : 0) +
@@ -1336,7 +1354,7 @@ export function WhatsAppInbox() {
       <details
         className={cn(
           "border-b border-amber-100 bg-amber-50/60 px-4 py-1.5 text-xs text-amber-900",
-          isNarrow && selectedPacket && "hidden",
+          (openedFromQueue || (isNarrow && selectedPacket)) && "hidden",
         )}
       >
         <summary className="cursor-pointer font-medium outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-1">
@@ -1348,7 +1366,7 @@ export function WhatsAppInbox() {
           <Wa4EvidenceQueueStrip />
         </div>
       </details>
-      {showObservabilityStrip ? (
+      {showObservabilityStrip && !openedFromQueue ? (
         <OperatorInboxObservabilityPanel
           snapshot={observability.snapshot}
           loading={observability.loading}
@@ -1862,7 +1880,7 @@ export function WhatsAppInbox() {
           >
             <div className="sticky top-0 z-20 shrink-0 max-h-[min(42dvh,22rem)] overflow-y-auto overscroll-y-contain border-b border-gray-200 bg-white/95 shadow-sm backdrop-blur-sm supports-[backdrop-filter]:backdrop-blur-sm lg:max-h-none">
               <OperatorInboxRefreshingBanner isRefreshing={isRefreshing} refreshError={refreshError} />
-              <div className="border-t border-green-100 bg-green-50 px-4 py-2 lg:p-4">
+              <div className="border-t border-green-100 bg-green-50 px-4 py-2">
                 {isNarrow && !openedFromQueue ? (
                   <Button
                     type="button"
@@ -1882,22 +1900,40 @@ export function WhatsAppInbox() {
                     Back to inbox
                   </Button>
                 ) : null}
-                {taskBanner ? (
-                  <div
-                    className="mb-2 flex flex-wrap items-center gap-x-2 rounded-md border border-green-600 bg-green-600 px-3 py-1 text-xs font-semibold text-white lg:text-sm"
-                    role="status"
-                    data-operator-inbox-task-banner
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <h3 className="text-base font-bold text-gray-900">{conversationTitle(selectedPacket)}</h3>
+                  <p
+                    className="text-sm text-gray-700"
+                    title="Company or profile name comes from whatsapp_contacts only (no order join in this view)."
                   >
-                    <span>{taskBanner.title}</span>
-                    <span aria-hidden>·</span>
-                    <span>{taskBanner.nextAction}</span>
-                  </div>
-                ) : null}
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <h3 className="text-lg font-bold text-gray-900">{conversationTitle(selectedPacket)}</h3>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
+                    WhatsApp: {selectedPacket.phone_number}
+                  </p>
+                  {taskBanner ? (
+                    <div
+                      className={cn(
+                        "flex flex-wrap items-center gap-x-1.5 rounded-md px-2 py-0.5 text-xs font-semibold",
+                        replyBlock ? "bg-amber-100 text-amber-950" : "bg-green-600 text-white",
+                      )}
+                      role="status"
+                      data-operator-inbox-task-banner
+                    >
+                      <span>{replyBlock ? "Customer is waiting" : taskBanner.title}</span>
+                      <span aria-hidden>·</span>
+                      <span>
+                        {replyBlock === "WA_SERVICE_WINDOW_CLOSED"
+                          ? "Call them or send a template"
+                          : replyBlock
+                            ? "Replies are off"
+                            : taskBanner.nextAction}
+                      </span>
+                    </div>
+                  ) : null}
+                  {taskBanner ? null : (
+                    <p className="text-sm font-medium text-gray-800" data-operator-inbox-plain-state>
+                      {packetPlainStatus(selectedThread).label}
+                    </p>
+                  )}
+                  <div className="ml-auto flex flex-wrap items-center gap-2">
                     {selectedHeaderIntent ? (
                       <OperatorInboxIntentDot tone={selectedHeaderIntent.tone} label={selectedHeaderIntent.label} />
                     ) : null}
@@ -1906,16 +1942,7 @@ export function WhatsAppInbox() {
                     />
                   </div>
                 </div>
-                <p
-                  className="text-sm text-gray-700"
-                  title="Company or profile name comes from whatsapp_contacts only (no order join in this view)."
-                >
-                  WhatsApp: {selectedPacket.phone_number}
-                </p>
-                <p className="mt-1 text-sm font-medium text-gray-800 lg:mt-2" data-operator-inbox-plain-state>
-                  {packetPlainStatus(selectedThread).label}
-                </p>
-                <details className="mt-1 text-xs text-gray-600 lg:mt-2" data-operator-inbox-diagnostics>
+                <details className="mt-1 text-xs text-gray-600" data-operator-inbox-diagnostics>
                   <summary className="cursor-pointer font-medium text-gray-700 outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2">
                     Technical details
                   </summary>
@@ -2020,6 +2047,8 @@ export function WhatsAppInbox() {
                 </details>
 
                 <div
+                  ref={threadScrollRef}
+                  data-operator-inbox-thread
                   className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-y-contain scroll-pt-2 scroll-pb-3 p-4"
                 >
                   {selectedThread.length > 0 ? (
@@ -2092,15 +2121,21 @@ export function WhatsAppInbox() {
                                           failed: { label: "Media failed", className: "border-red-400/60 bg-red-500/10 text-red-800" },
                                           unreadable: { label: "Media unreadable", className: "border-red-400/60 bg-red-500/10 text-red-800" },
                                         };
+                                        // A file still "processing" half an hour later did not download; say so instead of waiting forever.
+                                        const stuck =
+                                          mediaStatus === "processing" &&
+                                          Date.now() - new Date(msg.created_at ?? "").getTime() > 30 * 60 * 1000;
                                         const meta = mediaBadgeMeta[mediaStatus];
+                                        const label = stuck ? "File did not open" : meta.label;
+                                        const className = stuck ? mediaBadgeMeta.failed.className : meta.className;
                                         return (
                                           <span
-                                            className={`inline-flex h-5 items-center gap-1 rounded border px-1 text-[10px] font-medium ${meta.className} ${msg.direction === "outbound" ? "bg-white/20 text-white" : ""}`}
-                                            title={`Packet-scoped media status: ${meta.label} (${evidence?.media_count ?? 0} item${(evidence?.media_count ?? 0) === 1 ? "" : "s"})`}
+                                            className={`inline-flex h-5 items-center gap-1 rounded border px-1 text-[10px] font-medium ${className} ${msg.direction === "outbound" ? "bg-white/20 text-white" : ""}`}
+                                            title={`Packet-scoped media status: ${label} (${evidence?.media_count ?? 0} item${(evidence?.media_count ?? 0) === 1 ? "" : "s"})`}
                                             data-media-status={mediaStatus}
                                           >
                                             <Paperclip className="h-3 w-3" aria-hidden />
-                                            {meta.label}
+                                            {label}
                                           </span>
                                         );
                                       }
@@ -2173,7 +2208,7 @@ export function WhatsAppInbox() {
                       </p>
                     </div>
                   ) : null}
-                  <div className="flex gap-2">
+                  <div className={cn("flex gap-2", replyBlock === "WA_SERVICE_WINDOW_CLOSED" && !governedContextError && "hidden")}>
                     <input
                       type="text"
                       value={replyText}

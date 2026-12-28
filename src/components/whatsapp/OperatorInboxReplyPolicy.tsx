@@ -84,8 +84,8 @@ export function OperatorInboxReplyPolicyNotice({
       }`}
       data-operator-inbox-reply-policy={block ?? "open"}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p role="status">
+      <div className="flex items-center justify-between gap-2">
+        <p role="status" className="min-w-0">
           {block
             ? replyBlockText(block)
             : policy.windowExpiresAt
@@ -93,7 +93,7 @@ export function OperatorInboxReplyPolicyNotice({
               : "You can reply."}
         </p>
         {canChange && !open ? (
-          <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={() => { setOpen(true); }}>
+          <Button type="button" variant="outline" size="sm" className="h-7 shrink-0 px-2 text-xs" onClick={() => { setOpen(true); }}>
             {actionLabel}
           </Button>
         ) : null}
@@ -165,7 +165,7 @@ export function OperatorInboxTemplateReply({
     <div className="mb-2 rounded-md border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700" data-operator-inbox-template-reply>
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex min-w-0 flex-1 items-center gap-2">
-          <span className="shrink-0 font-medium">Approved template</span>
+          <span className="sr-only font-medium sm:not-sr-only sm:shrink-0">Approved template</span>
           <select
             value={selected}
             onChange={(e) => { setSelected(Number(e.target.value)); }}
@@ -183,7 +183,7 @@ export function OperatorInboxTemplateReply({
           {sending ? "Sending…" : "Send template"}
         </Button>
       </div>
-      <p className="mt-2 whitespace-pre-wrap">{template.body}</p>
+      <p className="mt-1 max-h-12 overflow-y-auto sm:max-h-16 whitespace-pre-wrap">{template.body}</p>
     </div>
   );
 }

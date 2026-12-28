@@ -1,3 +1,4 @@
+import { plainAiText } from "./plainAiText";
 import { BrainCircuit, Loader2, Package } from "lucide-react";
 import {
   productResolutionBandClassName,
@@ -48,12 +49,12 @@ function AiConclusionCard({ interpretation }: { interpretation: ProductResolutio
   return (
     <div className="rounded-md border border-emerald-200 bg-emerald-50/60 p-3 text-sm text-gray-800">
       <div className="mb-2 flex flex-wrap items-center gap-2"><div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-emerald-900"><BrainCircuit className="h-3.5 w-3.5" aria-hidden />What the AI read</div><span className="rounded-full border border-emerald-200 bg-white px-2 py-0.5 text-[11px] font-medium text-emerald-900">{conclusion.intent.replace(/_/g, " ")}</span><span className="text-[11px] text-gray-500">{Math.round(interpretation.confidence * 100)}% sure</span></div>
-      <p className="text-sm leading-5">{conclusion.summary || "No summary."}</p>
+      <p className="text-sm leading-5">{plainAiText(conclusion.summary || "No summary.")}</p>
       {conclusion.order_lines.length > 0 ? <div className="mt-3"><p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-gray-500">Items asked for</p><ul className="space-y-1 text-xs">{conclusion.order_lines.slice(0, 8).map((line, index) => <li key={`${line.product_name}:${line.sku}:${index}`} className="rounded border border-emerald-100 bg-white/80 px-2 py-1.5"><span className="font-medium">{line.product_name || line.sku || "Product not clear"}</span>{line.quantity != null ? ` · ${line.quantity}${line.unit ? ` ${line.unit}` : ""}` : " · quantity not clear"}{line.sku ? ` · ${line.sku}` : ""}{line.status === "explicit" ? null : <span className="ml-1 text-gray-500">({line.status})</span>}</li>)}</ul></div> : null}
       {conclusion.corrections.length > 0 ? <div className="mt-3"><p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-gray-500">Changes the customer made</p><ul className="list-inside list-disc space-y-0.5 text-xs text-gray-700">{conclusion.corrections.slice(0, 6).map((correction, index) => <li key={`${correction.provider_message_id}:${index}`}>{correction.supersedes ? `${correction.supersedes} → ` : ""}{correction.replacement}</li>)}</ul></div> : null}
-      {conclusion.ambiguities.length > 0 ? <div className="mt-3 rounded border border-amber-200 bg-amber-50/80 p-2"><p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-amber-900">Unclear</p><ul className="list-inside list-disc space-y-0.5 text-xs text-amber-900">{conclusion.ambiguities.slice(0, 8).map((ambiguity) => <li key={ambiguity}>{ambiguity}</li>)}</ul></div> : null}
-      <div className="mt-3 border-t border-emerald-200 pt-2"><p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">Suggested next step</p><p className="mt-0.5 text-xs">{conclusion.recommended_action || "Check the message and reply."}</p></div>
-      {interpretation.warnings.length > 0 ? <div className="mt-2 text-[11px] text-amber-800">{interpretation.warnings.slice(0, 4).join(" · ")}</div> : null}
+      {conclusion.ambiguities.length > 0 ? <div className="mt-3 rounded border border-amber-200 bg-amber-50/80 p-2"><p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-amber-900">Unclear</p><ul className="list-inside list-disc space-y-0.5 text-xs text-amber-900">{conclusion.ambiguities.slice(0, 8).map((ambiguity) => <li key={ambiguity}>{plainAiText(ambiguity)}</li>)}</ul></div> : null}
+      <div className="mt-3 border-t border-emerald-200 pt-2"><p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">Suggested next step</p><p className="mt-0.5 text-xs">{plainAiText(conclusion.recommended_action || "Check the message and reply.")}</p></div>
+      {interpretation.warnings.length > 0 ? <div className="mt-2 text-[11px] text-amber-800">{plainAiText(interpretation.warnings.slice(0, 4).join(" · "))}</div> : null}
     </div>
   );
 }

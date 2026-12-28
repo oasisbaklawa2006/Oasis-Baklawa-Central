@@ -89,7 +89,8 @@ const AdminHelpSidebar = () => {
         whileHover={{ scale: 1.08 }}
         whileTap={{ scale: 0.95 }}
         onClick={() => setOpen(true)}
-        className="fixed bottom-6 right-6 z-[160] w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition-colors"
+        data-help-fab
+        className="fixed bottom-24 right-4 lg:bottom-6 lg:right-6 z-[160] w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition-colors"
         style={{
           background: "linear-gradient(135deg, #C4A052, #D4B56A)",
           color: "#0a0a0a",

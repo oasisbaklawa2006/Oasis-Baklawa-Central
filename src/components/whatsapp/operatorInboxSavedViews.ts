@@ -38,8 +38,8 @@ function normalizeSnapshot(raw: unknown): OperatorInboxSavedViewSnapshot | null 
   const pinnedIds = Array.isArray(o.pinnedIds) ? o.pinnedIds.filter((x): x is string => typeof x === "string") : [];
   const bulkFilters = normalizePersistedBulkFilters(o.bulkFilters as OperatorInboxBulkFilters | undefined);
   const compactMode = typeof o.compactMode === "boolean" ? o.compactMode : false;
-  const showObservabilityStrip = typeof o.showObservabilityStrip === "boolean" ? o.showObservabilityStrip : true;
-  const showAiPreviewPanel = typeof o.showAiPreviewPanel === "boolean" ? o.showAiPreviewPanel : true;
+  const showObservabilityStrip = typeof o.showObservabilityStrip === "boolean" ? o.showObservabilityStrip : false;
+  const showAiPreviewPanel = typeof o.showAiPreviewPanel === "boolean" ? o.showAiPreviewPanel : false;
   return {
     filterQuery,
     unansweredOnly,
