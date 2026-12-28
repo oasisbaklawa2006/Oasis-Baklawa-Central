@@ -202,7 +202,7 @@ const AdminLayout = () => {
       />
       {sidebarOpen && <div className="fixed inset-0 bg-black/30 z-40 lg:hidden" onClick={() => setSidebarOpen(false)} />}
 
-      <aside className={`fixed lg:static inset-y-0 left-0 z-50 w-72 flex flex-col bg-card border-r border-border transition-transform lg:translate-x-0 ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}`}
+      <aside className={`fixed lg:sticky lg:top-0 lg:h-screen inset-y-0 left-0 z-50 w-72 flex flex-col bg-card border-r border-border transition-transform lg:translate-x-0 ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}`}
         style={{ boxShadow: "2px 0 12px rgba(0,0,0,0.04)" }}>
         <div className="p-5 flex items-center gap-3 border-b border-border">
           <img src={logoImg} alt="Oasis" className="h-7 object-contain" />
@@ -213,7 +213,7 @@ const AdminLayout = () => {
           <button aria-label="Close navigation" className="ml-auto lg:hidden" onClick={() => setSidebarOpen(false)}><X size={18} className="text-muted-foreground" /></button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-3 py-4">
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
           {canSeeWhatsAppInbox && hasAccess("support") && (
             <NavLink
               to="/admin/operator-inbox"

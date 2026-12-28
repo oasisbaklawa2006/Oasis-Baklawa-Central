@@ -139,8 +139,8 @@ function savedViewSnapshot(value: Json): OperatorInboxSavedViewSnapshot {
       row.bulkFilters as unknown as OperatorInboxSavedViewSnapshot["bulkFilters"] | undefined,
     ),
     compactMode: row.compactMode === true,
-    showObservabilityStrip: typeof row.showObservabilityStrip === "boolean" ? row.showObservabilityStrip : true,
-    showAiPreviewPanel: typeof row.showAiPreviewPanel === "boolean" ? row.showAiPreviewPanel : true,
+    showObservabilityStrip: typeof row.showObservabilityStrip === "boolean" ? row.showObservabilityStrip : false,
+    showAiPreviewPanel: typeof row.showAiPreviewPanel === "boolean" ? row.showAiPreviewPanel : false,
   };
 }
 

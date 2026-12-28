@@ -215,7 +215,7 @@ export function OperatorInboxAiDecisionDesk({
         </div>
       ) : !loading ? (
         <div className="mt-3 rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
-          No case has been opened for this conversation yet. You can still reply below the messages.
+          No case has been opened for this conversation yet. Read the messages and answer the customer from there.
         </div>
       ) : null}
 
