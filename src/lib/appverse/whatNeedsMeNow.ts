@@ -108,7 +108,9 @@ export async function fetchWhatNeedsMeNow(input: FetchWhatNeedsMeNowInput): Prom
   let whatsapp: WhatNeedsMeNowDomainStatus = { state: "skipped", reason: "WhatsApp inbox is not enabled for this account." };
   if (whatsappEnabled) {
     const wa = await fetchNeedsActionFeedItems(client, meUserId);
-    if (wa.ok) {
+    if (wa.ok === false) {
+      whatsapp = { state: "unavailable", reason: wa.reason };
+    } else {
       for (const row of wa.items) {
         const openedAt = row.lastInboundAt ?? row.createdAt ?? new Date().toISOString();
         items.push({
@@ -122,8 +124,6 @@ export async function fetchWhatNeedsMeNow(input: FetchWhatNeedsMeNowInput): Prom
         });
       }
       whatsapp = { state: "ok", itemCount: wa.items.length, truncated: wa.truncated };
-    } else {
-      whatsapp = { state: "unavailable", reason: wa.reason };
     }
   }
 
