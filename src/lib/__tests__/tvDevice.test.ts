@@ -36,6 +36,7 @@ describe("TV device helpers", () => {
       "SEASONED_NUTS_MIXES",
       "RGS",
       "PACKING_ASSEMBLY",
+      "DISPATCH",
     ]);
   });
 
