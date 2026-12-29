@@ -14,7 +14,9 @@ export default function ShowFirst({ children, count = 5, inList = false }: { chi
           <button
             type="button"
             aria-expanded={showAll}
-            onClick={() => setShowAll((open) => !open)}
+            onClick={() => {
+              setShowAll((open) => !open);
+            }}
             className="min-h-12 w-full rounded-xl border border-border bg-background px-4 text-sm font-semibold hover:bg-muted"
           >
             {showAll ? "Show fewer" : `Show all ${rows.length}`}
