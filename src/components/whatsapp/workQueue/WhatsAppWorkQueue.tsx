@@ -137,8 +137,9 @@ export function WhatsAppWorkQueue({ onOpenConversation, onOpenAllConversations, 
   const rows = useMemo(() => groupByCustomer(visible), [visible]);
   const departments = useMemo(() => departmentsIn(items), [items]);
   const [openRows, setOpenRows] = useState<readonly string[]>([]);
-  const toggleRow = (key: string) =>
+  const toggleRow = (key: string) => {
     setOpenRows((current) => (current.includes(key) ? current.filter((open) => open !== key) : [...current, key]));
+  };
 
   const run = useCallback(
     async (item: WorkQueueItem, action: () => Promise<unknown>, success: string) => {
@@ -415,7 +416,9 @@ export function WhatsAppWorkQueue({ onOpenConversation, onOpenAllConversations, 
                         size="sm"
                         className="h-9 w-full text-xs text-ops-secondary-ink"
                         aria-expanded={expanded}
-                        onClick={() => toggleRow(row.key)}
+                        onClick={() => {
+                          toggleRow(row.key);
+                        }}
                         data-work-queue-more
                       >
                         {expanded
