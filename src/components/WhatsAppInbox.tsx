@@ -1963,7 +1963,8 @@ export function WhatsAppInbox() {
                     />
                   </div>
                 </div>
-                <details className="mt-1 text-xs text-gray-600" data-operator-inbox-diagnostics>
+                {/* Hidden on phones: opened, it left too little room to type. */}
+                <details className="mt-1 text-xs text-gray-600 max-lg:hidden" data-operator-inbox-diagnostics>
                   <summary className="cursor-pointer font-medium text-gray-700 outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2">
                     Technical details
                   </summary>

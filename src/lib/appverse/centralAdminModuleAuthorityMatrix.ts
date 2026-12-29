@@ -146,6 +146,7 @@ export const CENTRAL_ADMIN_MODULE_AUTHORITY_MATRIX: CentralModuleAuthorityEntry[
   { route: "/tv/nuts", label: "Nuts production TV", surface: "FACTORY_TV", owner: "Central / Production TV", routeGuardModuleKey: null, disposition: "CANONICAL", guard: "ROLE_PROTECTED", readAuthority: "SUPABASE", writeAuthority: "NONE", programmeOwnership: "FACTORY_OPS" },
   { route: "/tv/rgs", label: "Ready goods store TV", surface: "FACTORY_TV", owner: "Central / RGS", routeGuardModuleKey: null, disposition: "CANONICAL", guard: "ROLE_PROTECTED", readAuthority: "SUPABASE", writeAuthority: "NONE", programmeOwnership: "FACTORY_OPS" },
   { route: "/tv/packing", label: "Packing and Assembly TV", surface: "FACTORY_TV", owner: "Central / RGS", routeGuardModuleKey: null, disposition: "CANONICAL", guard: "ROLE_PROTECTED", readAuthority: "SUPABASE", writeAuthority: "NONE", programmeOwnership: "FACTORY_OPS" },
+  { route: "/tv/dispatch", label: "Dispatch wall TV", surface: "FACTORY_TV", owner: "Central / Dispatch", routeGuardModuleKey: null, disposition: "CANONICAL", guard: "ROLE_PROTECTED", readAuthority: "SUPABASE", writeAuthority: "NONE", programmeOwnership: "FACTORY_OPS" },
   { route: "/tv/3pgs", label: "3PGS TV kiosk", surface: "FACTORY_TV", owner: "Central / R4 3PGS", routeGuardModuleKey: null, disposition: "CANONICAL", guard: "ROLE_PROTECTED", readAuthority: "SUPABASE", writeAuthority: "NONE", programmeOwnership: "R4_3PGS" },
 
   // ── Admin home / command ───────────────────────────────────────────────

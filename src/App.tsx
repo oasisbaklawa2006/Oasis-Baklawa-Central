@@ -74,6 +74,7 @@ const FactoryTVModule = lazy(() => import("./components/FactoryTVModule.tsx"));
 const AssemblyManagement = lazy(() => import("./pages/admin/AssemblyManagement.tsx"));
 const AssemblyTV = lazy(() => import("./pages/admin/AssemblyTV.tsx"));
 const PackingTV = lazy(() => import("./pages/admin/PackingTV.tsx"));
+const DispatchWallTV = lazy(() => import("./pages/admin/DispatchWallTV.tsx"));
 const PackingFloor = lazy(() => import("./pages/admin/PackingFloor.tsx"));
 const ReadyGoodsStore = lazy(() => import("./pages/admin/ReadyGoodsStore.tsx"));
 const ReadyGoodsTV = lazy(() => import("./pages/admin/ReadyGoodsTV.tsx"));
@@ -653,6 +654,7 @@ const App = () => (
                       unchanged for in-app admin navigation. */}
                   <Route path="/tv/rgs" element={<TvDeviceRoute group="RGS" staffRoles={["STORE_READY_GOODS", "RGS_ADMIN", "TV_READY", "SUPER_ADMIN", "ADMIN"]}><ReadyGoodsTV /></TvDeviceRoute>} />
                   <Route path="/tv/packing" element={<TvDeviceRoute group="PACKING_ASSEMBLY" staffRoles={["HOD_ASSEMBLY", "ASSEMBLY_MANAGER", "PACKING_SUPERVISOR", "OPERATIONS_MANAGER", "SUPER_ADMIN", "ADMIN"]}><PackingTV /></TvDeviceRoute>} />
+                  <Route path="/tv/dispatch" element={<TvDeviceRoute group="DISPATCH" staffRoles={["DISPATCH_HEAD", "DISPATCH_MANAGER", "DISPATCH_INCHARGE", "OPERATIONS_MANAGER", "SUPER_ADMIN", "ADMIN"]}><DispatchWallTV /></TvDeviceRoute>} />
                   <Route path="/tv/3pgs" element={<RoleProtectedRoute allowedRoles={["STORE_3RD_PARTY", "OPERATIONS_MANAGER", "TV_3PGS", "SUPER_ADMIN", "ADMIN"]}><ThreePgsTV /></RoleProtectedRoute>} />
                   <Route path="*" element={<NotFound />} />
                 </Routes>

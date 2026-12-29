@@ -10,6 +10,7 @@ const SCREENS: Record<TvGroup, { label: string; path: string }> = {
   SEASONED_NUTS_MIXES: { label: "Nuts and mixes", path: "/tv/nuts" },
   RGS: { label: "Ready Goods Store", path: "/tv/rgs" },
   PACKING_ASSEMBLY: { label: "Packing and Assembly", path: "/tv/packing" },
+  DISPATCH: { label: "Dispatch", path: "/tv/dispatch" },
 };
 const SCREEN_MAP = new Map(Object.entries(SCREENS));
 export const tvScreen = (group: TvGroup) => SCREEN_MAP.get(group) ?? { label: group, path: "" };
