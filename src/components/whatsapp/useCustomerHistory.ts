@@ -28,7 +28,7 @@ export function useCustomerHistory(contactId: string | null | undefined, refresh
         if (error) throw error;
         const inbound = ((data ?? []) as unknown as Message[]).map((m) => ({
           ...m,
-          created_at: utcIso(m.created_at) ?? m.created_at,
+          created_at: utcIso(m.created_at),
         }));
         const packetIds = [...new Set(inbound.map((m) => m.packet_id).filter((id): id is string => Boolean(id)))];
         const { byPacket } = await fetchRepliesForPacketIdsBatch(packetIds);
