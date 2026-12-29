@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { formatDistanceToNow } from "date-fns";
 import {
@@ -51,6 +51,7 @@ import {
   buildQueueItems,
   countByView,
   departmentsIn,
+  groupByCustomer,
   humanize,
   needsOverrideReason,
   ownershipErrorMessage,
@@ -133,7 +134,12 @@ export function WhatsAppWorkQueue({ onOpenConversation, onOpenAllConversations, 
   );
   const counts = useMemo(() => countByView(items), [items]);
   const visible = useMemo(() => applyWorkQueueFilters(items, filters), [items, filters]);
+  const rows = useMemo(() => groupByCustomer(visible), [visible]);
   const departments = useMemo(() => departmentsIn(items), [items]);
+  const [openRows, setOpenRows] = useState<readonly string[]>([]);
+  const toggleRow = (key: string) => {
+    setOpenRows((current) => (current.includes(key) ? current.filter((open) => open !== key) : [...current, key]));
+  };
 
   const run = useCallback(
     async (item: WorkQueueItem, action: () => Promise<unknown>, success: string) => {
@@ -222,6 +228,27 @@ export function WhatsAppWorkQueue({ onOpenConversation, onOpenAllConversations, 
     );
     setOutcome("");
   };
+
+  const renderCard = (item: WorkQueueItem) => (
+    <QueueCard
+      key={item.taskId}
+      item={item}
+      busy={busyTaskId === item.taskId}
+      actions={availableActions(item, meUserId, can)}
+      onOpen={() => onOpenConversation(item.packetId)}
+      onClaim={() => void onClaim(item)}
+      onRelease={() => onRelease(item)}
+      onAssign={() => {
+        setAssigneeId("");
+        setReason("");
+        setAssignFor(item);
+      }}
+      onComplete={() => {
+        setOutcome("");
+        setCompleteFor(item);
+      }}
+    />
+  );
 
   if (wa.loading) {
     return (
@@ -375,26 +402,34 @@ export function WhatsAppWorkQueue({ onOpenConversation, onOpenAllConversations, 
           </div>
         ) : (
           <ul className="mx-auto grid max-w-5xl gap-3">
-            {visible.map((item) => (
-              <QueueCard
-                key={item.taskId}
-                item={item}
-                busy={busyTaskId === item.taskId}
-                actions={availableActions(item, meUserId, can)}
-                onOpen={() => onOpenConversation(item.packetId)}
-                onClaim={() => void onClaim(item)}
-                onRelease={() => onRelease(item)}
-                onAssign={() => {
-                  setAssigneeId("");
-                  setReason("");
-                  setAssignFor(item);
-                }}
-                onComplete={() => {
-                  setOutcome("");
-                  setCompleteFor(item);
-                }}
-              />
-            ))}
+            {rows.map((row) => {
+              const expanded = openRows.includes(row.key);
+              const overdue = row.others.filter((item) => item.urgency === "overdue").length;
+              return (
+                <Fragment key={row.key}>
+                  {(expanded ? [row.lead, ...row.others] : [row.lead]).map(renderCard)}
+                  {row.others.length > 0 ? (
+                    <li className="-mt-2">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-9 w-full text-xs text-ops-secondary-ink"
+                        aria-expanded={expanded}
+                        onClick={() => {
+                          toggleRow(row.key);
+                        }}
+                        data-work-queue-more
+                      >
+                        {expanded
+                          ? `Hide the other tasks for ${row.lead.customerLabel}`
+                          : `${row.others.length} more from ${row.lead.customerLabel}${overdue > 0 ? ` (${overdue} overdue)` : ""}`}
+                      </Button>
+                    </li>
+                  ) : null}
+                </Fragment>
+              );
+            })}
           </ul>
         )}
       </main>

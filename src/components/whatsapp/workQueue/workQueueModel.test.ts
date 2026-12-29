@@ -11,6 +11,8 @@ import {
   ownershipErrorMessage,
   urgencyOf,
   type WorkQueueTaskRow,
+  groupByCustomer,
+  type WorkQueueItem,
 } from "./workQueueModel";
 
 const NOW = Date.parse("2026-10-25T10:00:00Z");
@@ -357,5 +359,26 @@ describe("buildOwnerLabels", () => {
   it("falls back to a neutral name for an owner missing from the staff directory", () => {
     const labels = buildOwnerLabels({ ...base, complete: true, staffNames: new Map() });
     expect(labels.get("p-other")).toBe("Sales · Another colleague");
+  });
+});
+
+describe("groupByCustomer", () => {
+  const item = (taskId: string, phoneNumber: string | null, lastInboundAt: string | null) =>
+    ({ taskId, packetId: `p-${taskId}`, phoneNumber, lastInboundAt, view: "needs_action" }) as WorkQueueItem;
+
+  it("shows a customer once, led by their latest message, in the place of their first task", () => {
+    const rows = groupByCustomer([
+      item("a", "+91 98000 00000", "2026-12-28T10:00:00Z"),
+      item("b", null, null),
+      item("c", "919800000000", "2026-12-29T10:00:00Z"),
+    ]);
+    expect(rows.map((row) => [row.lead.taskId, row.others.map((other) => other.taskId)])).toEqual([
+      ["c", ["a"]],
+      ["b", []],
+    ]);
+  });
+
+  it("counts customers, not tasks", () => {
+    expect(countByView([item("a", "919800000000", null), item("c", "919800000000", null)]).needs_action).toBe(1);
   });
 });
