@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { productionGovernedRpc } from "@/lib/production-lifecycle";
 import { rgsGovernedRpc } from "@/lib/rgsGovernedRpc";
@@ -42,6 +42,8 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
   const [producedQty, setProducedQty] = useState("");
   const [wastedQty, setWastedQty] = useState("");
   const [wasteReason, setWasteReason] = useState("");
+  // One id per wastage-only entry, kept until it saves, so a retry records once and a second lost batch still counts.
+  const wasteAttempt = useRef<string | null>(null);
   const [pauseReason, setPauseReason] = useState<string>("");
   const [pauseComment, setPauseComment] = useState("");
   const [showPauseModal, setShowPauseModal] = useState(false);
@@ -173,7 +175,10 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
     const produced = packKg === null ? counted : toGramPrecision(counted * packKg);
     const wasted = parseFloat(wastedQty) || 0;
 
-    if (produced <= 0) {
+    // A whole batch can be lost. That is recorded on its own and the job stays open for the remake.
+    const wasteOnly = produced === 0 && wasted > 0;
+
+    if (produced < 0 || (produced === 0 && !wasteOnly)) {
       toast.error(packKg === null ? "Enter produced quantity" : "Enter how many packs were made");
       return;
     }
@@ -189,10 +194,10 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
       toast.error("Choose why it was wasted");
       return;
     }
-    if (produced + wasted > job.assigned_qty * 1.1) {
+    if (produced > job.assigned_qty * 1.1) {
       toast.error(packKg === null
-        ? `Produced + Wasted (${produced + wasted}) exceeds assigned qty (${job.assigned_qty}) by >10%`
-        : `Made plus wasted comes to ${toGramPrecision(produced + wasted)} kg. This job is for ${job.assigned_qty} kg, and the limit is 10% over.`);
+        ? `Produced (${produced}) exceeds assigned qty (${job.assigned_qty}) by >10%`
+        : `Made comes to ${toGramPrecision(produced)} kg. This job is for ${job.assigned_qty} kg, and the limit is 10% over.`);
       return;
     }
 
@@ -211,20 +216,34 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
     }
 
     if (wasted > 0) metadataPayload.waste_reason = wasteReason;
-    const batchCode = userId ? await jobBatchCode(job.id, userId) : null;
+    // A lost batch gets no batch code: nothing from it goes anywhere.
+    const batchCode = userId && !wasteOnly ? await jobBatchCode(job.id, userId) : null;
 
     const { error: outputError } = await productionGovernedRpc.recordOutput({
       p_job_id: job.id,
       p_produced_qty: produced,
       p_wasted_qty: wasted,
-      p_batch_number: batchCode ?? job.batch_number,
+      p_batch_number: wasteOnly ? job.batch_number : batchCode ?? job.batch_number,
       p_notes: wasted > 0 ? `Wastage reason: ${wasteReason}` : null,
       p_execution_metadata: metadataPayload,
       // The same entry pressed twice, or retried after a lost answer, is recorded once.
-      p_correlation_id: `output-${job.id}-${produced}-${wasted}`,
+      p_correlation_id: wasteOnly
+        ? `waste-${job.id}-${(wasteAttempt.current ??= crypto.randomUUID())}`
+        : `output-${job.id}-${produced}-${wasted}`,
     }, job);
     if (outputError) {
       toast.error(outputError.message || "Could not record output");
+      setActing(null);
+      return;
+    }
+
+    if (wasteOnly) {
+      wasteAttempt.current = null;
+      toast.success("Wastage recorded. The job stays open for the remake.");
+      setWastedQty("");
+      setWasteReason("");
+      setProducedQty("");
+      onRefresh();
       setActing(null);
       return;
     }
@@ -391,6 +410,9 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
         {selectedJob.status === "in_production" && (
           <div className="bg-white rounded-2xl p-4 border border-[#E3DCCB] space-y-3">
             <p className="text-xs font-semibold uppercase  text-[#6B6358]">Completion Data</p>
+            {Number(selectedJob.wasted_qty) > 0 && (
+              <p className="text-xs font-bold text-red-700">{toGramPrecision(Number(selectedJob.wasted_qty))} wasted is already recorded. Don't enter it again.</p>
+            )}
             <div>
               <label className="text-xs font-bold text-[#6B6358] uppercase" htmlFor="job-produced">{packKg === null ? "Produced Qty" : `Packs made (${packKg} kg each)`}</label>
               <input id="job-produced" type="number" inputMode="decimal" min="0" step={packKg === null ? "any" : "1"} value={producedQty} onChange={(e) => { setProducedQty(e.target.value); }} placeholder="0"
@@ -440,7 +462,7 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
               disabled={!!acting}
               className="w-full py-4 rounded-2xl bg-emerald-700 text-white font-semibold text-sm uppercase  active:scale-95 flex items-center justify-center gap-2 shadow-lg"
             >
-              {acting ? <Loader2 size={16} className="animate-spin" /> : <><Lock size={16} /> Finish job</>}
+              {acting ? <Loader2 size={16} className="animate-spin" /> : parseFloat(wastedQty) > 0 && !(parseFloat(producedQty) > 0) ? "Record wastage only" : <><Lock size={16} /> Finish job</>}
             </button>
           </div>
         )}

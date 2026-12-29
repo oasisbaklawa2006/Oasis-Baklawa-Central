@@ -95,7 +95,7 @@ export const POINT87_GOVERNED_RPC_ACTIONS = {
     "dispatch_production_to_rgs",
   ] as const,
   issues: ["report_production_issue", "resolve_production_issue"] as const,
-  quickLog: ["quick_log_production_to_rgs"] as const,
+  quickLog: ["quick_log_production_to_rgs", "log_production_wastage_v1"] as const,
   dayEnd: ["submit_production_day_end"] as const,
   upstreamJobCreation: ["create_production_shortage_demand"] as const,
 } as const;
