@@ -17,7 +17,7 @@ export type WhatNeedsMeNowItem = {
   category: WhatNeedsMeNowCategory;
   title: string;
   detail: string;
-  /** ISO instant used for age display (oldest = most urgent within category). */
+  /** ISO instant used for age display. */
   openedAt: string;
   ownerLabel: string;
   route: string;
@@ -191,7 +191,7 @@ export async function fetchWhatNeedsMeNow(input: FetchWhatNeedsMeNowInput): Prom
       .from("support_tickets")
       .select("id, issue_type, description, created_at, assigned_employee_id, routed_to_department, status")
       .or(ACTIVE_STATUS_FILTER)
-      .order("created_at", { ascending: true })
+      .order("created_at", { ascending: false })
       .limit(HOME_SUPPORT_LIMIT + 1);
 
     if (ticketRes.error) {
