@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import FactoryTVModule from "../FactoryTVModule";
-import { TV_QUEUE_LEGACY_RPC, TV_QUEUE_NAMED_RPC, TvDeviceSessionContext } from "@/lib/tvDevice";
+import { TV_QUEUE_BOARD_RPC, TV_QUEUE_LEGACY_RPC, TV_QUEUE_NAMED_RPC, TvDeviceSessionContext } from "@/lib/tvDevice";
 
 // A dedicated TV device identity is denied every table by RLS (it never satisfies is_internal_staff()); its only read
 // path is Core's group-scoped department queue (named RPC, legacy RPC only while the named one is not deployed). These
@@ -51,7 +51,7 @@ const renderDevice = () =>
   );
 
 describe("FactoryTVModule as a TV device session", () => {
-  it("reads only the named department queue and shows each job's product name, never a UUID", async () => {
+  it("reads only the department board queue and shows each job's product name, never a UUID", async () => {
     rpc.mockResolvedValue({
       data: [
         job({ id: "job-1", product_name: "Pistachio Baklawa 250g", sku: "BKL-PIST-250" }),
@@ -62,12 +62,31 @@ describe("FactoryTVModule as a TV device session", () => {
     renderDevice();
     await waitFor(() => expect(screen.getAllByText(/Pistachio Baklawa 250g/).length).toBeGreaterThan(0));
     expect(screen.getAllByText(/Walnut Baklawa 500g/).length).toBeGreaterThan(0);
-    expect(rpc).toHaveBeenCalledWith(TV_QUEUE_NAMED_RPC);
+    expect(rpc).toHaveBeenCalledWith(TV_QUEUE_BOARD_RPC);
     expect(rpc).not.toHaveBeenCalledWith(TV_QUEUE_LEGACY_RPC);
     expect(rpc).not.toHaveBeenCalledWith("tv_device_status", expect.anything());
     expect(from).not.toHaveBeenCalled();
     expect(screen.queryByText(/Product ref/)).toBeNull();
     expect(screen.queryByText(/ABCDEF12/)).toBeNull();
+  });
+
+  it("shows order, customer, photo and dispatch date from the board queue, and puts today's job first", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date("2026-12-29T06:00:00Z") });
+    rpc.mockResolvedValue({
+      data: [
+        job({ id: "job-later", product_name: "Later Item", due_date: "2026-12-31" }),
+        job({ id: "job-today", order_id: "11111111-0000-4000-8000-000000000000", product_name: "Today Item", order_number: "OB-1042", customer_name: "Sample Cafe", due_date: "2026-12-29", image_url: "https://example.test/p.jpg" }),
+      ],
+      error: null,
+    });
+    const { container } = renderDevice();
+    await waitFor(() => expect(screen.getByText("OB-1042 • Sample Cafe")).toBeTruthy());
+    expect(screen.getByText(/Due today •/)).toBeTruthy();
+    expect(screen.getByText(/Due 31 Dec •/)).toBeTruthy();
+    expect(screen.getByText("1 job due today or overdue", { exact: false })).toBeTruthy();
+    expect(container.querySelector("article")?.getAttribute("data-job-id")).toBe("job-today");
+    expect(container.querySelector("article img")?.getAttribute("src")).toBe("https://example.test/p.jpg");
+    expect(from).not.toHaveBeenCalled();
   });
 
   it("shows the SKU when a job has a SKU but no name, and a short reference only when Core supplied neither", async () => {
@@ -85,20 +104,21 @@ describe("FactoryTVModule as a TV device session", () => {
 
   it("falls back to the legacy queue, with honest product references, only while the named RPC is not deployed", async () => {
     rpc.mockImplementation(async (fn: string) =>
-      fn === TV_QUEUE_NAMED_RPC ? MISSING_NAMED : { data: [job({})], error: null },
+      fn === TV_QUEUE_BOARD_RPC || fn === TV_QUEUE_NAMED_RPC ? MISSING_NAMED : { data: [job({})], error: null },
     );
     renderDevice();
     await waitFor(() => expect(screen.getAllByText(/Product ref ABCDEF12/).length).toBeGreaterThan(0));
-    expect(rpc.mock.calls.map((c) => c[0])).toEqual([TV_QUEUE_NAMED_RPC, TV_QUEUE_LEGACY_RPC]);
+    expect(rpc.mock.calls.map((c) => c[0])).toEqual([TV_QUEUE_BOARD_RPC, TV_QUEUE_NAMED_RPC, TV_QUEUE_LEGACY_RPC]);
     expect(from).not.toHaveBeenCalled();
   });
 
   it("does not fall back to the legacy queue when the named RPC fails for any other reason", async () => {
-    rpc.mockImplementation(async (fn: string) =>
-      fn === TV_QUEUE_NAMED_RPC
+    rpc.mockImplementation(async (fn: string) => {
+      if (fn === TV_QUEUE_BOARD_RPC) return MISSING_NAMED;
+      return fn === TV_QUEUE_NAMED_RPC
         ? { data: null, error: { code: "42501", message: "permission denied for function" } }
-        : { data: [job({})], error: null },
-    );
+        : { data: [job({})], error: null };
+    });
     renderDevice();
     await waitFor(() => expect(screen.getByText("Could not load Arabic Sweets Line")).toBeTruthy());
     expect(screen.getByText("permission denied for function")).toBeTruthy();
