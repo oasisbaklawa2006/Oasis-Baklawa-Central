@@ -119,7 +119,7 @@ describe("WhatNeedsMeNowPanel", () => {
       expect.stringContaining("Customer 3"),
       expect.stringContaining("Customer 2"),
     ]);
-    fireEvent.click(screen.getByRole("button", { name: "Show all 5 WhatsApp messages" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show all 5 WhatsApp senders" }));
     expect(screen.getAllByRole("link")).toHaveLength(5);
   });
 });

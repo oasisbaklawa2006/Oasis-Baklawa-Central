@@ -23,7 +23,7 @@ const CATEGORY_LABEL: Record<WhatNeedsMeNowItem["category"], string> = {
 const PREVIEW_PER_GROUP = 3;
 
 const GROUPS: ReadonlyArray<{ category: WhatNeedsMeNowItem["category"]; plural: string }> = [
-  { category: "whatsapp", plural: "WhatsApp messages" },
+  { category: "whatsapp", plural: "WhatsApp senders" },
   { category: "support_complaint", plural: "complaints" },
   { category: "gifting_enquiry", plural: "enquiries" },
 ];
