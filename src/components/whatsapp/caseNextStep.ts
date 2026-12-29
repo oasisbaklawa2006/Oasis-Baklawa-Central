@@ -21,6 +21,6 @@ export function goToCaseStep(root: HTMLElement | null, target: string): void {
   for (let node: HTMLElement | null = element; node; node = node.parentElement) {
     if (node instanceof HTMLDetailsElement) node.open = true;
   }
-  element.scrollIntoView?.({ block: "start", behavior: "smooth" });
+  element.scrollIntoView({ block: "start", behavior: "smooth" });
   if (target === "reply") element.focus({ preventScroll: true });
 }

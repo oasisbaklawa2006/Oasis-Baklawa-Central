@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { goToCaseStep, nextCaseStep } from "../caseNextStep";
 
 describe("nextCaseStep", () => {
@@ -18,9 +18,10 @@ describe("nextCaseStep", () => {
 
 describe("goToCaseStep", () => {
   it("opens every folded section around the control", () => {
+    Element.prototype.scrollIntoView = vi.fn();
     document.body.innerHTML = '<div id="r"><details id="more"><details id="who" data-case-step="identity"></details></details></div>';
     goToCaseStep(document.getElementById("r"), "identity");
-    expect((document.getElementById("more") as HTMLDetailsElement).open).toBe(true);
-    expect((document.getElementById("who") as HTMLDetailsElement).open).toBe(true);
+    const opened = Array.from(document.querySelectorAll("details"), (section) => section.open);
+    expect(opened).toEqual([true, true]);
   });
 });
