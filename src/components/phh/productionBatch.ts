@@ -56,8 +56,8 @@ export async function jobBatchCode(jobId: string, userId: string, at: Date = new
       if (!minted.error && code) return code;
     }
     return null;
-  } catch (cause) {
-    console.warn("Batch code unavailable; the job keeps its batch", cause);
+  } catch (error) {
+    console.warn("Batch code unavailable; the job keeps its batch", error);
     return null;
   }
 }
