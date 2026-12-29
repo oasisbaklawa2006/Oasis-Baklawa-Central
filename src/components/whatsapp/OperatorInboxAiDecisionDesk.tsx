@@ -1,5 +1,5 @@
 import { plainAiText } from "./plainAiText";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BrainCircuit, CheckCircle2, Clipboard, Loader2, Route, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,6 +22,7 @@ import { loadOperatorDecisionDeskState } from "@/lib/wa-governance/operatorDecis
 import { OperatorInboxCaseLifecycleActions } from "./OperatorInboxCaseLifecycleActions";
 import { OperatorInboxCommercialLayers } from "./OperatorInboxCommercialLayers";
 import { OperatorInboxPaymentProofReview } from "./OperatorInboxPaymentProofReview";
+import { goToCaseStep, nextCaseStep } from "./caseNextStep";
 
 const DEPARTMENTS = [
   "SALES",
@@ -42,9 +43,11 @@ function humanLabel(value: string | null | undefined): string {
 export function OperatorInboxAiDecisionDesk({
   packetId,
   interpretation,
+  children,
 }: {
   packetId: string;
   interpretation: ProductResolutionAiInterpretation;
+  children?: ReactNode;
 }) {
   const authority = useWhatsAppPermissions();
   const conclusion = interpretation.conclusion;
@@ -58,6 +61,7 @@ export function OperatorInboxAiDecisionDesk({
   const [nextAction, setNextAction] = useState(conclusion?.recommended_action ?? "");
   const [dueAt, setDueAt] = useState("");
   const idempotencyKeyRef = useRef<string | null>(null);
+  const rootRef = useRef<HTMLElement>(null);
   const activePacketIdRef = useRef(packetId);
   activePacketIdRef.current = packetId;
 
@@ -169,15 +173,22 @@ export function OperatorInboxAiDecisionDesk({
     }
   };
 
+  const nextStep = communicationCase
+    ? nextCaseStep({ companyId: communicationCase.company_id, status: communicationCase.status, caseType: communicationCase.case_type })
+    : null;
+  const hasDecision = Boolean(autonomy?.decision);
+  const openTaskCount = (snapshot?.departmentTasks ?? []).filter(
+    (task) => !["COMPLETED", "CANCELLED"].includes(String(task.status ?? "")),
+  ).length;
+
   return (
-    <section className="rounded-md border border-slate-300 bg-slate-50/80 p-3" aria-label="AI B2B Decision Desk">
+    <section ref={rootRef} className="rounded-md border border-slate-300 bg-slate-50/80 p-3" aria-label="AI B2B Decision Desk">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <BrainCircuit className="h-4 w-4 text-slate-700" aria-hidden />
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-800">Work on this message</p>
-            <p className="text-[11px] text-slate-500">Verify the customer, then reply, ask for help or complete the task.</p>
-          </div>
+                      </div>
         </div>
         {interpretation.source ? (
           <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-slate-600">
@@ -194,7 +205,51 @@ export function OperatorInboxAiDecisionDesk({
       ) : null}
 
       {communicationCase ? (
-        <div className="mt-3 grid gap-2 text-xs grid-cols-3">
+        <div className="mt-3 rounded-xl border border-slate-300 bg-white p-3" data-case-card>
+          <dl className="grid grid-cols-[5rem_1fr] gap-x-3 gap-y-2 text-sm">
+            <dt className="text-slate-500">Who</dt>
+            <dd className="font-medium text-slate-900">
+              {!communicationCase.company_id ? "Customer not confirmed" : hasDecision ? narrative.who : "Customer confirmed"}
+            </dd>
+            <dt className="text-slate-500">Wants</dt>
+            <dd className="text-slate-900">
+              {plainAiText(conclusion?.summary ?? (hasDecision ? narrative.whatTheyWant : humanLabel(communicationCase.case_type)))}
+            </dd>
+            <dt className="text-slate-500">Missing</dt>
+            <dd className="text-slate-900">
+              {!communicationCase.company_id ? "Which customer this is" : hasDecision ? plainAiText(narrative.whatIsBlocked) : "Not checked yet. Read the message."}
+            </dd>
+          </dl>
+          {nextStep ? (
+            <Button type="button" className="mt-3 h-12 w-full text-base" onClick={() => { goToCaseStep(rootRef.current, nextStep.target); }}>
+              {nextStep.label}
+            </Button>
+          ) : (
+            <p className="mt-3 text-sm font-medium text-slate-600">This case is closed.</p>
+          )}
+          {openTaskCount > 0 ? (
+            <Button type="button" variant="link" className="mr-4 mt-1 h-11 px-0" onClick={() => { goToCaseStep(rootRef.current, "tasks"); }}>
+              Open tasks: {openTaskCount}
+            </Button>
+          ) : null}
+          {showHumanAiDecision ? (
+            <Button type="button" variant="link" className="mt-1 h-11 px-0" onClick={() => { goToCaseStep(rootRef.current, "correct"); }}>
+              Wrong? Fix it
+            </Button>
+          ) : null}
+        </div>
+      ) : !loading ? (
+        <div className="mt-3 rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+          No case has been opened for this conversation yet. Read the messages and answer the customer from there.
+        </div>
+      ) : null}
+
+      <details className="mt-2" data-case-more>
+        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-slate-800">More</summary>
+        {children}
+
+      {communicationCase ? (
+        <div className="mt-2 grid gap-2 text-xs grid-cols-3">
           <div className="rounded border border-slate-200 bg-white p-2">
             <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Case</span>
             <p className="mt-0.5 font-medium text-slate-800">{humanLabel(communicationCase.case_type)}</p>
@@ -213,10 +268,6 @@ export function OperatorInboxAiDecisionDesk({
                   : narrative.queueLabel}
             </p>
           </div>
-        </div>
-      ) : !loading ? (
-        <div className="mt-3 rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
-          No case has been opened for this conversation yet. Read the messages and answer the customer from there.
         </div>
       ) : null}
 
@@ -367,6 +418,8 @@ export function OperatorInboxAiDecisionDesk({
           onReload={() => reload(packetId)}
         />
       ) : null}
+
+      </details>
 
       {feedback ? <p className="mt-2 text-xs font-medium text-emerald-800">{feedback}</p> : null}
       {error ? <p className="mt-2 text-xs text-amber-900" role="alert">{error}</p> : null}

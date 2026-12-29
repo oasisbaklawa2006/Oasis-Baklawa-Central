@@ -35,8 +35,11 @@ export function OperatorInboxMessageWork({ state, requestKey = null }: { state: 
   if (!aiInterpretation) return null;
   return (
     <>
-      <AiConclusionCard interpretation={aiInterpretation} />
-      {packetId ? <OperatorInboxAiDecisionDesk packetId={packetId} interpretation={aiInterpretation} /> : null}
+      {packetId ? (
+        <OperatorInboxAiDecisionDesk packetId={packetId} interpretation={aiInterpretation}>
+          <AiConclusionCard interpretation={aiInterpretation} />
+        </OperatorInboxAiDecisionDesk>
+      ) : <AiConclusionCard interpretation={aiInterpretation} />}
     </>
   );
 }

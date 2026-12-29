@@ -2343,6 +2343,7 @@ export function WhatsAppInbox() {
                       or replying.
                     */}
                     <OperatorInboxMessageWork state={productResolutionState} requestKey={productResolutionRequestKey} />
+                    <div data-case-step="order" className="space-y-4">
                     <OperatorInboxDraftOrderPanel
                       aiLineCount={aiReadLineCount}
                       state={
@@ -2380,6 +2381,7 @@ export function WhatsAppInbox() {
                       canPromoteDraft={whatsappAuthority.has("wa.draft.promote")}
                     />
 
+                    </div>
                     <details
                       data-operator-inbox-confidence-provenance-details
                       className="rounded-lg border border-gray-200 bg-white/70 p-3"

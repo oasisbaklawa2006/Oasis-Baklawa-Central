@@ -329,7 +329,7 @@ export function OperatorInboxCaseLifecycleActions({
 
   return (
     <section className="mt-3 space-y-2" data-operator-inbox-interactive role="region" aria-label="WhatsApp case lifecycle actions">
-      <details className="rounded border border-slate-200 bg-white" open={!communicationCase.company_id}>
+      <details data-case-step="identity" className="rounded border border-slate-200 bg-white" open={!communicationCase.company_id}>
         <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-slate-800">Verify the customer</summary>
         <div className="border-t border-slate-100 p-3 text-xs">
           <p className="mb-2 text-slate-600">Pick the company this person writes for. What they may be told can be limited, and ends on the date you set.</p>
@@ -365,7 +365,7 @@ export function OperatorInboxCaseLifecycleActions({
         <OperatorInboxOrderNoticePermission key={caseId} caseId={caseId} refreshKey={snapshot} canOptIn={mayDisclose} canOptOut={mayReply} />
       ) : null}
 
-      <details className="rounded border border-slate-200 bg-white" open={activeTasks.length > 0 || activeEscalations.length > 0}>
+      <details data-case-step="tasks" className="rounded border border-slate-200 bg-white" open={activeTasks.length > 0 || activeEscalations.length > 0}>
         <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-slate-800">Tasks and asking for help</summary>
         <div className="border-t border-slate-100 p-3 text-xs">
           <OperatorInboxCaseTasks tasks={activeTasks} packetId={packetId} mayTriage={mayTriage} busy={busy !== null} onRun={run} />
@@ -375,7 +375,7 @@ export function OperatorInboxCaseLifecycleActions({
       </details>
 
       {showAiConclusionDecision ? (
-      <details className="rounded border border-slate-200 bg-white">
+      <details data-case-step="correct" className="rounded border border-slate-200 bg-white">
         <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-slate-800">Accept or correct what the AI read</summary>
         <div className="border-t border-slate-100 p-3 text-xs">
           <label>Why?<Textarea className="mt-1 min-h-16" value={aiDecisionReason} onChange={(event) => { setAiDecisionReason(event.target.value); }} placeholder="Why the AI reading is right, changed or wrong" /></label>
