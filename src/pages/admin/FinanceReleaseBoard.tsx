@@ -31,6 +31,7 @@ import { Separator } from "@/components/ui/separator";
 import { AcceptedOrderPolicyPanel } from "@/components/admin/OaFinPay002ReviewPanels";
 import { StagedCommercialPolicyPanel, financeCompanyOptions } from "@/components/admin/StagedCommercialPolicyPanel";
 import { Skeleton } from "@/components/ui/skeleton";
+import ShowFirst from "@/components/appverse/ShowFirst";
 
 /** Matches spec roles in DB form: finance_exec → FINANCE_EXEC, cmd → OWNER, director tier → FINANCE_HEAD. */
 const FINANCE_BOARD_ROLES = new Set([
@@ -498,7 +499,7 @@ const FinanceReleaseBoard = () => {
                 </p>
               </div>
             ) : (
-              awaiting.map((o) => (
+              <ShowFirst>{awaiting.map((o) => (
                 <OrderCardInner
                   key={o.id}
                   o={o}
@@ -513,7 +514,7 @@ const FinanceReleaseBoard = () => {
                     </Button>
                   }
                 />
-              ))
+              ))}</ShowFirst>
             )}
           </div>
         </TabsContent>
@@ -532,7 +533,7 @@ const FinanceReleaseBoard = () => {
                 </p>
               </div>
             ) : (
-              ready.map((o) => {
+              <ShowFirst>{ready.map((o) => {
                 const payOk = isReadyPaymentStatus(o.payment_status);
                 const btnDisabled = !payOk || actingId === o.id;
                 return (
@@ -555,7 +556,7 @@ const FinanceReleaseBoard = () => {
                     }
                   />
                 );
-              })
+              })}</ShowFirst>
             )}
           </div>
         </TabsContent>
@@ -568,7 +569,7 @@ const FinanceReleaseBoard = () => {
               <p className="mt-2 text-sm text-muted-foreground">Released orders appear here with line packing status.</p>
             </div>
           ) : (
-            inProduction.map((o) => (
+            <ShowFirst>{inProduction.map((o) => (
               <div key={o.id} className="rounded-xl border border-border bg-card overflow-hidden shadow-sm">
                 <div className="p-4 border-b border-border flex flex-wrap justify-between gap-2">
                   <div>
@@ -638,7 +639,7 @@ const FinanceReleaseBoard = () => {
                   </table>
                 </div>
               </div>
-            ))
+            ))}</ShowFirst>
           )}
         </TabsContent>
 
@@ -654,7 +655,7 @@ const FinanceReleaseBoard = () => {
                 <p className="mt-2 text-sm text-muted-foreground">Dispatched and partially fulfilled orders surface here.</p>
               </div>
             ) : (
-              dispatchReady.map((o) => (
+              <ShowFirst>{dispatchReady.map((o) => (
                 <div key={o.id} className="rounded-xl border border-border bg-card p-4">
                   <p className="text-[11px] font-bold text-muted-foreground uppercase">
                     SO #{o.id.slice(0, 8).toUpperCase()}
@@ -674,7 +675,7 @@ const FinanceReleaseBoard = () => {
                     </span>
                   </p>
                 </div>
-              ))
+              ))}</ShowFirst>
             )}
           </div>
         </TabsContent>

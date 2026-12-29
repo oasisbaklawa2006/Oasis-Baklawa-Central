@@ -26,6 +26,7 @@ import {
   PREVIEW_READINESS_INPUTS,
   useGovernanceBoardState,
 } from "@/lib/execution-read-models";
+import ShowFirst from "@/components/appverse/ShowFirst";
 
 /** Labels that must never appear as actions in Phase 4B UI. */
 export const FORBIDDEN_DISPATCH_UI_LABELS = [
@@ -94,6 +95,9 @@ function ReadinessCard({
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <p className="text-muted-foreground">{projection.safeStaffRecommendation}</p>
+        <details>
+          <summary className="min-h-10 cursor-pointer py-2 text-sm font-semibold">What is missing and how to record it</summary>
+          <div className="space-y-3 pt-2">
         <GovernancePrerequisiteList title="Missing requirements" items={projection.missingRequirements} />
         {missingSignals.length > 0 && (
           <GovernancePrerequisiteList title="Missing live signals" items={missingSignals} variant="destructive" />
@@ -136,6 +140,8 @@ function ReadinessCard({
             Review records pending evidence until dimensions pass; verified review unlocks finance gate eligibility.
           </p>
         )}
+          </div>
+        </details>
       </CardContent>
     </Card>
   );
@@ -251,7 +257,7 @@ export default function DispatchReadinessBoard() {
       </Card>
 
       <section className="grid gap-4 md:grid-cols-2">
-        {cardSources.map(({ input, projection, missingSignals }) => (
+        <ShowFirst>{cardSources.map(({ input, projection, missingSignals }) => (
           <ReadinessCard
             key={input.orderId}
             input={input}
@@ -264,7 +270,7 @@ export default function DispatchReadinessBoard() {
             onEvidenceRecorded={() => boardState.reload()}
             onReview={() => void handleReview(input)}
           />
-        ))}
+        ))}</ShowFirst>
       </section>
 
       <Card>

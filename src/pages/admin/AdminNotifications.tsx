@@ -16,6 +16,7 @@ import {
 import type { OutboxDeliveryRecord } from "@/lib/notification-infrastructure/contract";
 import type { Database } from "@/integrations/supabase/database.types";
 import type { OutboxRow } from "@/lib/notification-infrastructure/deliveryState";
+import ShowFirst from "@/components/appverse/ShowFirst";
 
 type NotificationEventUpdate = Database["public"]["Tables"]["notification_events"]["Update"];
 type NotificationEventRow = Database["public"]["Tables"]["notification_events"]["Row"];
@@ -207,7 +208,7 @@ const AdminNotifications = () => {
             </Card>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-              {events.map((evt) => {
+              <ShowFirst>{events.map((evt) => {
                 const priority = (evt.priority || "normal").toLowerCase();
                 return (
                   <Card
@@ -254,7 +255,7 @@ const AdminNotifications = () => {
                     </CardContent>
                   </Card>
                 );
-              })}
+              })}</ShowFirst>
             </div>
           )}
         </TabsContent>
@@ -297,7 +298,7 @@ const AdminNotifications = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {outbox.map((msg) => {
+                    <ShowFirst>{outbox.map((msg) => {
                       const status = outboxDeliveryLabel(msg);
                       return (
                         <tr key={msg.id} className="border-t border-border hover:bg-muted/30 transition-colors">
@@ -327,7 +328,7 @@ const AdminNotifications = () => {
                           </td>
                         </tr>
                       );
-                    })}
+                    })}</ShowFirst>
                   </tbody>
                 </table>
               </div>

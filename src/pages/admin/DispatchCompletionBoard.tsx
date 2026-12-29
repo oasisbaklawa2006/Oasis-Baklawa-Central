@@ -26,6 +26,7 @@ import {
   PREVIEW_COMPLETION_INPUTS,
   useGovernanceBoardState,
 } from "@/lib/execution-read-models";
+import ShowFirst from "@/components/appverse/ShowFirst";
 
 export const FORBIDDEN_COMPLETION_UI_LABELS = [
   "Mark Dispatched",
@@ -109,6 +110,9 @@ function CompletionCard({
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <p className="text-muted-foreground">{projection.completionRecommendation}</p>
+        <details>
+          <summary className="min-h-10 cursor-pointer py-2 text-sm font-semibold">What is missing and next steps</summary>
+          <div className="space-y-3 pt-2">
         <GovernancePrerequisiteList
           title="Completion blockers"
           items={projection.blockingReasons}
@@ -157,6 +161,8 @@ function CompletionCard({
             Complete Step 1 and upstream 4B/4C boards first. Attestation does not set orders.status to dispatched.
           </p>
         )}
+          </div>
+        </details>
       </CardContent>
     </Card>
   );
@@ -294,7 +300,7 @@ export default function DispatchCompletionBoard() {
       </Card>
 
       <section className="grid gap-4 md:grid-cols-2">
-        {cardSources.map(({ input, projection, missingSignals }) => (
+        <ShowFirst>{cardSources.map(({ input, projection, missingSignals }) => (
           <CompletionCard
             key={input.orderId}
             input={input}
@@ -305,7 +311,7 @@ export default function DispatchCompletionBoard() {
             onReview={() => void handleReview(input)}
             onAttest={() => void handleAttest(input)}
           />
-        ))}
+        ))}</ShowFirst>
       </section>
 
       <Card>
