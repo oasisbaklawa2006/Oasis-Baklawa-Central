@@ -151,7 +151,7 @@ export default function QuickEntryTab({ department, departmentLabel, userId }: P
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {products.map((product) => {
           const qty = quantities[product.id] || 0;
           const waste = wastage[product.id] || 0;
@@ -227,7 +227,7 @@ export default function QuickEntryTab({ department, departmentLabel, userId }: P
           <button
             onClick={() => { void handleSubmit(); }}
             disabled={submitting}
-            className="w-full py-4 rounded-xl bg-emerald-600 text-white font-semibold text-sm uppercase  active:scale-95 shadow-lg shadow-emerald-600/20 flex justify-center items-center gap-2"
+            className="mx-auto w-full max-w-3xl py-4 rounded-xl bg-emerald-600 text-white font-semibold text-sm uppercase  active:scale-95 shadow-lg shadow-emerald-600/20 flex justify-center items-center gap-2"
           >
             {submitting ? <Loader2 className="animate-spin" size={16} /> : Object.values(quantities).some((v) => v > 0) ? "Push to Store Inventory" : "Record wastage"}
           </button>

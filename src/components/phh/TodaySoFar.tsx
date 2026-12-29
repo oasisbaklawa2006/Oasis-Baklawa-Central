@@ -10,7 +10,7 @@ interface Query extends PromiseLike<{ data: unknown; error: { message?: string }
 const db = supabase as unknown as { from: (relation: string) => Query };
 
 /** What the department has recorded today, shown before the day is signed. */
-export default function TodaySoFar({ department, notSent }: { department: string; notSent: number }) {
+export default function TodaySoFar({ department, notSent, refreshKey }: { department: string; notSent: number; refreshKey?: number }) {
   const [lines, setLines] = useState<Line[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -30,8 +30,12 @@ export default function TodaySoFar({ department, notSent }: { department: string
 
   useEffect(() => {
     setLines(null);
+  }, [department]);
+
+  // refreshKey changes with every queue read, so entries made on another device appear here too.
+  useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, refreshKey]);
 
   return (
     <section className="mb-3 space-y-2 rounded-2xl border border-[#E3DCCB] bg-white p-4">

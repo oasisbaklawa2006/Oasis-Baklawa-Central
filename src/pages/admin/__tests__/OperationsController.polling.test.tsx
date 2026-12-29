@@ -345,3 +345,14 @@ describe("lifecycle", () => {
     });
   });
 });
+
+describe("phone and desktop used together", () => {
+  it("reads the queue again as soon as this device is picked up", async () => {
+    render(<OperationsController />);
+    await settle(0);
+    h.handler = () => jobs("a3");
+    fireEvent(window, new Event("focus"));
+    await settle(0);
+    expect(ids()).toBe("a3");
+  });
+});
