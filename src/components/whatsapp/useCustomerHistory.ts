@@ -16,7 +16,7 @@ export function useCustomerHistory(contactId: string | null | undefined, refresh
 
   useEffect(() => {
     if (!contactId) return;
-    let current = true;
+    const run = { cancelled: false };
     void (async () => {
       try {
         const { data, error } = await supabase
@@ -32,14 +32,14 @@ export function useCustomerHistory(contactId: string | null | undefined, refresh
         }));
         const packetIds = [...new Set(inbound.map((m) => m.packet_id).filter((id): id is string => Boolean(id)))];
         const { byPacket } = await fetchRepliesForPacketIdsBatch(packetIds);
-        if (current) setHistory({ contactId, messages: [...inbound, ...[...byPacket.values()].flat()] });
+        if (!run.cancelled) setHistory({ contactId, messages: [...inbound, ...[...byPacket.values()].flat()] });
       } catch (err) {
         // The open entry's own messages still show.
         console.warn("[OperatorInbox] customer history:", err);
       }
     })();
     return () => {
-      current = false;
+      run.cancelled = true;
     };
   }, [contactId, refreshKey]);
 
