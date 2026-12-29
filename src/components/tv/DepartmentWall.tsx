@@ -14,6 +14,9 @@ const PAGE_MS = 15_000;
 
 export interface WallCard {
   key: string; tone: WallTone; badge: string; title: string; item: string; quantity?: string; note: string; aside?: string;
+  /** Due today or overdue: the card is bordered red whatever its tone. */
+  dueNow?: boolean;
+  image?: string;
   /** data-* attributes other tools use to find a job on the wall. */
   data?: Record<string, string | number | undefined>;
 }
@@ -57,10 +60,13 @@ export function DepartmentWall({ title, subtitle, clock, updated, stale, alert, 
             <h2 className={`${heading} mb-4`} style={{ fontFamily: "inherit" }}>{cardsTitle}{cards.length > 0 && ` (${cards.length})`}{left.pages > 1 && `, page ${left.at + 1} of ${left.pages}`}</h2>
             {cards.map((card, i) => (
               // Other pages stay in the page, hidden, so a job can always be found by its id.
-              <article key={card.key} {...card.data} hidden={Math.floor(i / CARDS) !== left.at} className={`${panel} mb-4 h-[154px] shrink-0 px-[26px] py-4 ${card.tone === "urgent" ? "!border-[#B72C37]" : ""}`}>
+              <article key={card.key} {...card.data} hidden={Math.floor(i / CARDS) !== left.at} className={`${panel} mb-4 [&:not([hidden])]:flex h-[154px] shrink-0 gap-5 px-[26px] py-4 ${card.tone === "urgent" ? "!border-[#B72C37]" : ""} ${card.dueNow ? "!border-4 !border-[#FF2D3C]" : ""}`}>
+                {card.image && <img src={card.image} alt="" className="h-[116px] w-[116px] shrink-0 self-center rounded-lg object-cover" />}
+                <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-5"><span className="min-w-[120px] rounded-full text-center px-4 py-1.5 text-[16px] font-semibold uppercase" style={{ background: BADGE[card.tone] }}>{card.badge}</span><b className="truncate text-[24px] font-semibold">{card.title}</b>{card.aside && <span className="ml-auto shrink-0 text-[18px] text-[#A9B3C1]">{card.aside}</span>}</div>
                 <p className="mt-2.5 flex gap-3 text-[24px] font-medium text-[#E4E9F0]"><span className="truncate">{card.item}</span>{card.quantity && <b className="shrink-0 font-semibold tabular-nums">{card.quantity}</b>}</p>
                 <p className="mt-1 truncate text-[20px] font-medium" style={{ color: NOTE[card.tone] }}>{card.note}</p>
+                </div>
               </article>
             ))}
             {!cards.length && <div className="m-auto text-center text-[#C6CEDA]">{empty}</div>}

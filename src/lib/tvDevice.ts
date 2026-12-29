@@ -140,6 +140,11 @@ export interface TvProductionJobRow {
   /** Present when Core's tv_department_production_queue_named_v1() is deployed; absent on the legacy queue RPC. */
   product_name?: string | null;
   sku?: string | null;
+  /** Present when Core's tv_department_production_queue_board_v1() is deployed. */
+  image_url?: string | null;
+  order_number?: string | null;
+  customer_name?: string | null;
+  due_date?: string | null;
 }
 
 export interface TvStockBalanceRow {
@@ -162,6 +167,8 @@ function asRows<T>(data: unknown, what: string): T[] {
   return data as T[];
 }
 
+/** The named queue plus photo, order number, customer and dispatch date. */
+export const TV_QUEUE_BOARD_RPC = "tv_department_production_queue_board_v1";
 /** Core's department queue with each job's product name and SKU (a TV identity cannot read `products` itself). */
 export const TV_QUEUE_NAMED_RPC = "tv_department_production_queue_named_v1";
 /** Legacy queue: same rows, but only `product_id` (no name/SKU). Used only while the named RPC is not deployed. */
@@ -186,6 +193,11 @@ export async function fetchTvDepartmentProductionQueue(
   client: TvRpcClient,
   timeoutMs: number = TV_REQUEST_TIMEOUT_MS,
 ): Promise<TvProductionJobRow[]> {
+  const board = await callTvRpc(client, TV_QUEUE_BOARD_RPC, undefined, timeoutMs);
+  if (!board.error) return asRows<TvProductionJobRow>(board.data, "TV production queue");
+  if (!isMissingRpcError(board.error)) {
+    throw new Error(board.error.message || "TV production queue unavailable");
+  }
   const named = await callTvRpc(client, TV_QUEUE_NAMED_RPC, undefined, timeoutMs);
   if (!named.error) return asRows<TvProductionJobRow>(named.data, "TV production queue");
   if (!isMissingRpcError(named.error)) {

@@ -12,6 +12,7 @@ import {
   isMissingRpcError,
   isTvDeviceRole,
   TV_QUEUE_LEGACY_RPC,
+  TV_QUEUE_BOARD_RPC,
   TV_QUEUE_NAMED_RPC,
   parseTvDeviceStatus,
   tvProductLabel,
@@ -73,7 +74,7 @@ describe("TV device helpers", () => {
       { id: "j1", product_id: "p1", product_name: "Pistachio Baklawa", sku: "BKL-1" },
     ]);
     expect(queue.rpc).toHaveBeenCalledTimes(1);
-    expect(queue.rpc).toHaveBeenCalledWith(TV_QUEUE_NAMED_RPC);
+    expect(queue.rpc).toHaveBeenCalledWith(TV_QUEUE_BOARD_RPC);
     const stock = client({ data: [{ product_id: "p1", available_qty: 3 }], error: null });
     await expect(fetchTvRgsStockSnapshot(stock)).resolves.toEqual([{ product_id: "p1", available_qty: 3 }]);
     expect(stock.rpc).toHaveBeenCalledWith("tv_rgs_stock_snapshot");
@@ -85,7 +86,8 @@ describe("TV device helpers", () => {
       const c: TvRpcClient = {
         rpc: vi.fn(async (fn: string) => {
           calls.push(fn);
-          const next = replies[calls.length - 1];
+          if (fn === TV_QUEUE_BOARD_RPC) return { data: null, error: { code: "PGRST202", message: "Could not find the function" } };
+          const next = replies[calls.length - 2];
           if (next instanceof Error) throw next;
           return next;
         }),
@@ -99,7 +101,7 @@ describe("TV device helpers", () => {
         { data: [{ id: "j1", product_id: "p1" }], error: null },
       ]);
       await expect(fetchTvDepartmentProductionQueue(c)).resolves.toEqual([{ id: "j1", product_id: "p1" }]);
-      expect(calls).toEqual([TV_QUEUE_NAMED_RPC, TV_QUEUE_LEGACY_RPC]);
+      expect(calls).toEqual([TV_QUEUE_BOARD_RPC, TV_QUEUE_NAMED_RPC, TV_QUEUE_LEGACY_RPC]);
     });
 
     it("also falls back on Postgres undefined_function (42883)", async () => {
@@ -108,7 +110,7 @@ describe("TV device helpers", () => {
         { data: [], error: null },
       ]);
       await expect(fetchTvDepartmentProductionQueue(c)).resolves.toEqual([]);
-      expect(calls).toEqual([TV_QUEUE_NAMED_RPC, TV_QUEUE_LEGACY_RPC]);
+      expect(calls).toEqual([TV_QUEUE_BOARD_RPC, TV_QUEUE_NAMED_RPC, TV_QUEUE_LEGACY_RPC]);
     });
 
     it("does NOT fall back on a permission or other failure: the legacy RPC is never used to paper over it", async () => {
@@ -117,13 +119,13 @@ describe("TV device helpers", () => {
         { data: [{ id: "should-not-be-read" }], error: null },
       ]);
       await expect(fetchTvDepartmentProductionQueue(c)).rejects.toThrow("permission denied for function");
-      expect(calls).toEqual([TV_QUEUE_NAMED_RPC]);
+      expect(calls).toEqual([TV_QUEUE_BOARD_RPC, TV_QUEUE_NAMED_RPC]);
     });
 
     it("does NOT fall back on a thrown network error", async () => {
       const { c, calls } = sequence([new Error("network down")]);
       await expect(fetchTvDepartmentProductionQueue(c)).rejects.toThrow("network down");
-      expect(calls).toEqual([TV_QUEUE_NAMED_RPC]);
+      expect(calls).toEqual([TV_QUEUE_BOARD_RPC, TV_QUEUE_NAMED_RPC]);
     });
 
     it("surfaces an error from the legacy queue after a fallback", async () => {
@@ -132,10 +134,10 @@ describe("TV device helpers", () => {
         { data: null, error: { message: "legacy denied" } },
       ]);
       await expect(fetchTvDepartmentProductionQueue(c)).rejects.toThrow("legacy denied");
-      expect(calls).toEqual([TV_QUEUE_NAMED_RPC, TV_QUEUE_LEGACY_RPC]);
+      expect(calls).toEqual([TV_QUEUE_BOARD_RPC, TV_QUEUE_NAMED_RPC, TV_QUEUE_LEGACY_RPC]);
     });
 
-    it("does NOT fall back when the named RPC hangs: a timeout is a failure, not a missing function", async () => {
+    it("does NOT fall back when the queue RPC hangs: a timeout is a failure, not a missing function", async () => {
       vi.useFakeTimers();
       try {
         const calls: string[] = [];
@@ -149,7 +151,7 @@ describe("TV device helpers", () => {
         const assertion = expect(pending).rejects.toBeInstanceOf(TvRequestTimeoutError);
         await vi.advanceTimersByTimeAsync(1000);
         await assertion;
-        expect(calls).toEqual([TV_QUEUE_NAMED_RPC]);
+        expect(calls).toEqual([TV_QUEUE_BOARD_RPC]);
       } finally {
         vi.useRealTimers();
       }
@@ -163,6 +165,15 @@ describe("TV device helpers", () => {
         expect(isMissingRpcError(error as never)).toBe(false);
       }
     });
+  });
+
+  it("uses the board queue alone when Core has it, and never falls back on a board failure", async () => {
+    const board = client({ data: [{ id: "j1", due_date: "2026-12-29" }], error: null });
+    await expect(fetchTvDepartmentProductionQueue(board)).resolves.toEqual([{ id: "j1", due_date: "2026-12-29" }]);
+    expect(board.rpc).toHaveBeenCalledTimes(1);
+    const denied = client({ data: null, error: { code: "42501", message: "permission denied" } });
+    await expect(fetchTvDepartmentProductionQueue(denied)).rejects.toThrow("permission denied");
+    expect(denied.rpc).toHaveBeenCalledTimes(1);
   });
 
   it("surfaces read errors", async () => {
@@ -184,13 +195,13 @@ describe("TV device helpers", () => {
     const c: TvRpcClient = {
       rpc: vi.fn(async (fn: string) => {
         calls.push(fn);
-        return calls.length === 1
+        return calls.length <= 2
           ? { data: null, error: { code: "PGRST202", message: "Could not find the function" } }
           : { data: "nope", error: null };
       }),
     };
     await expect(fetchTvDepartmentProductionQueue(c)).rejects.toBeInstanceOf(TvResponseFormatError);
-    expect(calls).toEqual([TV_QUEUE_NAMED_RPC, TV_QUEUE_LEGACY_RPC]);
+    expect(calls).toEqual([TV_QUEUE_BOARD_RPC, TV_QUEUE_NAMED_RPC, TV_QUEUE_LEGACY_RPC]);
   });
 
   it("labels products by SKU when Core provides one, else by an honest reference, and never invents a name", () => {

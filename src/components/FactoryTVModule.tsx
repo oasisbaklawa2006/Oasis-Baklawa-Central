@@ -5,6 +5,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { Loader2, AlertTriangle } from "lucide-react";
 import { DepartmentWall, type WallCard, type WallRow, type WallTone } from "@/components/tv/DepartmentWall";
 import { productionRoles } from "@/lib/tv/roleActions";
+import { dueOf } from "@/lib/tv/dueDate";
 import { factoryTime, formatQty } from "@/lib/packingFloor/packingFloor";
 import { tvGroupOf } from "@/lib/productProductionDepartments";
 import { productionJobsDb } from "@/lib/production-jobs/productionJobsDatabase";
@@ -63,12 +64,20 @@ type ProductionJobRow = Pick<
   product_id?: string | null;
   device_product_name?: string | null;
   device_sku?: string | null;
+  device_image_url?: string | null;
+  device_order_number?: string | null;
+  device_customer_name?: string | null;
+  device_due_date?: string | null;
 };
 
 interface OrderLookup {
   id: string;
   order_number?: string | null;
   company: { business_name: string } | null;
+  admin_promised_date?: string | null;
+  requested_dispatch_date?: string | null;
+  system_estimated_date?: string | null;
+  estimated_despatch_date?: string | null;
 }
 
 interface FactoryTVModuleProps {
@@ -152,6 +161,10 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
               product_id: row.product_id,
               device_product_name: row.product_name ?? null,
               device_sku: row.sku ?? null,
+              device_image_url: row.image_url ?? null,
+              device_order_number: row.order_number ?? null,
+              device_customer_name: row.customer_name ?? null,
+              device_due_date: row.due_date ?? null,
               product: null,
             })) as unknown as ProductionJobRow[],
           );
@@ -192,7 +205,7 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
       if (orderIds.length > 0) {
         const { data: orderRows, error: orderErr } = await withSignal(supabase
           .from("orders")
-          .select("id, order_number, company:companies(business_name)")
+          .select("id, order_number, admin_promised_date, requested_dispatch_date, system_estimated_date, estimated_despatch_date, company:companies(business_name)")
           .in("id", orderIds));
         if (!isLatest()) return;
         if (!orderErr && orderRows) {
@@ -258,9 +271,17 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
   const hoursOpen = (job: ProductionJobRow) => (job.created_at ? Math.floor((now - new Date(job.created_at).getTime()) / 3_600_000) : 0);
   const isUrgent = (job: ProductionJobRow) => job.priority === "urgent" || job.priority === "red";
   const isLong = (job: ProductionJobRow) => hoursOpen(job) > LONG_OPEN_HOURS;
-  // Blocked and urgent first, then the oldest, so page one is always the work that matters most.
-  const rank = (job: ProductionJobRow) => (isUrgent(job) ? 0 : job.status === "paused" ? 1 : isLong(job) ? 2 : 3);
-  const ordered = [...jobs].sort((a, b) => rank(a) - rank(b));
+  const orderOf = (job: ProductionJobRow) => (job.order_id ? orderLookup.get(job.order_id) : undefined);
+  const dueFor = (job: ProductionJobRow) => {
+    const order = orderOf(job);
+    return dueOf(job.device_due_date ?? order?.admin_promised_date ?? order?.requested_dispatch_date ?? order?.system_estimated_date ?? order?.estimated_despatch_date, now);
+  };
+  // Urgent, then due today or overdue, then paused, then by dispatch date, so page one is always the work that matters most.
+  const rank = (job: ProductionJobRow) => {
+    const days = dueFor(job)?.days;
+    return isUrgent(job) ? 0 : days !== undefined && days <= 0 ? 1 : job.status === "paused" ? 2 : isLong(job) ? 3 : 4;
+  };
+  const ordered = [...jobs].sort((a, b) => rank(a) - rank(b) || (dueFor(a)?.days ?? Number.MAX_SAFE_INTEGER) - (dueFor(b)?.days ?? Number.MAX_SAFE_INTEGER));
   const roles = productionRoles(ordered.map((job) => {
     const toGo = Math.max(0, (job.assigned_qty ?? 0) - (job.produced_qty ?? 0));
     const count = jobPackWeightKg(job) !== null ? formatJobQuantity(job, toGo) : `${formatQty(toGo)} ${job.product?.uom?.toLowerCase() ?? ""}`.trim();
@@ -273,7 +294,10 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
     // An order job counts sealed packs here and keeps kilograms underneath; the unit of an older job is the product's own.
     const inPacks = jobPackWeightKg(job) !== null;
     const count = (kg: number) => (inPacks ? formatJobQuantity(job, kg) : formatQty(kg));
-    const customer = job.order_id ? orderLookup.get(job.order_id)?.company?.business_name : null;
+    const customer = job.device_customer_name ?? orderOf(job)?.company?.business_name;
+    const orderNumber = job.device_order_number || orderOf(job)?.order_number;
+    const due = dueFor(job);
+    const age = hours >= 48 ? `${Math.floor(hours / 24)} days open` : hours < 1 ? "New" : `${hours}h open`;
     const [badge, tone]: [string, WallTone] = isUrgent(job) ? [job.priority === "red" ? "Emergency" : "Urgent", "urgent"]
       : job.status === "paused" ? ["Paused", "urgent"]
       : short === 0 ? ["All made", "ok"]
@@ -282,11 +306,13 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
       : [job.status === "accepted" ? "Accepted" : "New", "idle"];
     return {
       key: job.id, tone, badge,
-      title: `${job.order_id ? orderLookup.get(job.order_id)?.order_number || `SO-${job.order_id.slice(0, 8).toUpperCase()}` : `JOB-${job.id.slice(0, 8).toUpperCase()}`} • ${customer ?? (job.order_id ? "Customer order" : "Ready Goods Store")}`,
+      title: `${job.order_id ? orderNumber || `SO-${job.order_id.slice(0, 8).toUpperCase()}` : `JOB-${job.id.slice(0, 8).toUpperCase()}`} • ${customer ?? (job.order_id ? "Customer order" : "Ready Goods Store")}`,
       item: jobLabel(job, "Unknown Item"),
       quantity: inPacks ? formatJobQuantity(job) : `× ${formatQty(job.assigned_qty ?? 0)}${job.product?.uom ? ` ${job.product.uom.toLowerCase()}` : ""}`,
       note: `${made > 0 ? `${count(made)} made${short > 0 ? `, ${count(short)} to go` : ""}` : "Nothing made yet"} • ${job.status === "pending" ? "not accepted yet" : job.status.replace(/_/g, " ")}`,
-      aside: hours >= 48 ? `${Math.floor(hours / 24)} days open` : hours < 1 ? "New" : `${hours}h open`,
+      aside: due ? `${due.label} • ${age}` : age,
+      dueNow: !!due && (due.today || due.late),
+      image: job.device_image_url || job.product?.image_url || undefined,
       data: {
         "data-job-id": job.id, "data-job-short-id": job.id.slice(0, 8).toUpperCase(), "data-job-status": job.status, "data-priority": job.priority,
         "data-canonical-department": tvGroup ?? undefined, "data-assigned-qty": job.assigned_qty, "data-produced-qty": made,
@@ -312,8 +338,10 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
   const paused = jobs.filter((j) => j.status === "paused").length;
   const waiting = jobs.filter((j) => j.status === "pending").length;
   const long = jobs.filter(isLong).length;
+  const dueNow = jobs.filter((j) => (dueFor(j)?.days ?? 1) <= 0).length;
   const plural = (n: number) => `${n} job${n === 1 ? "" : "s"}`;
   const alert = [
+    dueNow ? `${plural(dueNow)} due today or overdue` : "",
     urgentJobs.length ? `${plural(urgentJobs.length)} marked urgent` : "",
     paused ? `${plural(paused)} paused` : "",
     long ? `${plural(long)} open more than ${LONG_OPEN_HOURS} hours` : "",
