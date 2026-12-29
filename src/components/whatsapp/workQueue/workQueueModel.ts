@@ -269,10 +269,38 @@ export function applyWorkQueueFilters(items: readonly WorkQueueItem[], filters: 
   });
 }
 
+/** One customer's tasks are one row. A task with no phone number stays on its own. */
+function customerKey(item: Pick<WorkQueueItem, "phoneNumber" | "packetId">): string {
+  return item.phoneNumber?.replace(/\D/g, "") || item.packetId;
+}
+
+export type WorkQueueCustomerRow = {
+  key: string;
+  /** The task with the customer's latest message; its card and buttons lead the row. */
+  lead: WorkQueueItem;
+  others: WorkQueueItem[];
+};
+
+/** Groups an already sorted list, keeping each customer at the position of their most urgent task. */
+export function groupByCustomer(items: readonly WorkQueueItem[]): WorkQueueCustomerRow[] {
+  const groups = new Map<string, WorkQueueItem[]>();
+  for (const item of items) {
+    const key = customerKey(item);
+    const group = groups.get(key);
+    if (group) group.push(item);
+    else groups.set(key, [item]);
+  }
+  const inboundAt = (item: WorkQueueItem) => (item.lastInboundAt ? Date.parse(item.lastInboundAt) || 0 : 0);
+  return [...groups].map(([key, group]) => {
+    const lead = group.reduce((latest, item) => (inboundAt(item) > inboundAt(latest) ? item : latest));
+    return { key, lead, others: group.filter((item) => item !== lead) };
+  });
+}
+
+/** Customers in each tab, matching the number of rows the tab shows. */
 export function countByView(items: readonly WorkQueueItem[]): Record<WorkQueueView, number> {
-  const counts: Record<WorkQueueView, number> = { needs_action: 0, my_tasks: 0, waiting: 0, completed: 0 };
-  for (const item of items) if (item.view) counts[item.view] += 1;
-  return counts;
+  const count = (view: WorkQueueView) => new Set(items.filter((item) => item.view === view).map(customerKey)).size;
+  return { needs_action: count("needs_action"), my_tasks: count("my_tasks"), waiting: count("waiting"), completed: count("completed") };
 }
 
 export function departmentsIn(items: readonly WorkQueueItem[]): string[] {
