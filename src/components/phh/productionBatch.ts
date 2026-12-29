@@ -44,7 +44,7 @@ export async function jobBatchCode(jobId: string, userId: string, at: Date = new
     for (const shift of openShifts((windows.data ?? []) as ShiftWindow[], at)) {
       const found = await db.from("production_batches_v1").select("batch_code, mfg_date")
         .eq("job_id", jobId).eq("shift_code", shift).is("parent_batch_id", null).order("mfg_date", { ascending: false });
-      const [latest] = (found.data ?? []) as { batch_code: string; mfg_date: string }[];
+      const latest = ((found.data ?? []) as { batch_code: string; mfg_date: string }[]).at(0);
       // A night shift that runs past midnight keeps the date it began on.
       if (latest && (latest.mfg_date === dates[0] || (shift === "C" && latest.mfg_date === dates[1]))) return latest.batch_code;
       const minted = await db.rpc("mint_production_batch_v1", {
@@ -56,7 +56,8 @@ export async function jobBatchCode(jobId: string, userId: string, at: Date = new
       if (!minted.error && code) return code;
     }
     return null;
-  } catch {
+  } catch (cause) {
+    console.warn("Batch code unavailable; the job keeps its batch", cause);
     return null;
   }
 }
