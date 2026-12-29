@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { resolveGovernedStorageAccessUrl } from "@/lib/document-storage/documentStorageClient";
 import { attachmentStorageKey } from "./attachmentStorageKey";
 
-type Attachment = { url: string; mime: string };
+type Attachment = { url: string; mime: string } | "not_downloaded";
 
 /** The saved file for one customer message, or null when none was saved. */
 async function loadAttachment(providerMessageId: string): Promise<Attachment | null> {
@@ -20,12 +20,14 @@ async function loadAttachment(providerMessageId: string): Promise<Attachment | n
 
   const events = await db
     .from("whatsapp_media_processing_events")
-    .select("detail")
+    .select("state,detail")
     .in("evidence_id", ids)
-    .eq("state", "SUCCEEDED")
-    .limit(1);
+    .in("state", ["SUCCEEDED", "FAILED"]);
   if (events.error) throw events.error;
-  const detail = (events.data?.[0]?.detail ?? {}) as { attachment_url?: unknown; mime_type?: unknown };
+  const rows = (events.data ?? []) as { state: string; detail: unknown }[];
+  const saved = rows.find((row) => row.state === "SUCCEEDED");
+  if (!saved) return rows.length > 0 ? "not_downloaded" : null;
+  const detail = (saved.detail ?? {}) as { attachment_url?: unknown; mime_type?: unknown };
   const storageKey = attachmentStorageKey(detail.attachment_url);
   if (!storageKey) return null;
 
@@ -66,6 +68,9 @@ export function OperatorInboxAttachment({
 
   if (failed) return <p className="mb-1 text-xs">Could not load the file. Reload the page to try again.</p>;
   if (!file) return null;
+  if (file === "not_downloaded") {
+    return <p className="mb-1 text-xs font-medium">The file did not download. Ask the customer to send it again.</p>;
+  }
 
   if (file.mime.startsWith("image/")) {
     return (

@@ -102,6 +102,13 @@ export function packetThread(packet: Pick<OperatorInboxPacket, "messages" | "rep
   return sortMessagesChronological([...(packet?.messages ?? []), ...(packet?.replies ?? [])]);
 }
 
+/** The open entry's thread plus the customer's other messages, each once. */
+export function withCustomerHistory(thread: Message[], history: Message[]): Message[] {
+  if (history.length === 0) return thread;
+  const seen = new Set(thread.map((message) => message.id));
+  return sortMessagesChronological([...thread, ...history.filter((message) => !seen.has(message.id))]);
+}
+
 export type BatchRepliesResult = { byPacket: Map<string, Message[]>; errors: string[] };
 
 export async function fetchRepliesForPacketIdsBatch(
