@@ -5,6 +5,7 @@ import { withOperatorLines, type OperatorOrderLine } from "@/lib/wa-governance/o
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { OperatorInboxAttachment } from "@/components/whatsapp/OperatorInboxAttachment";
 import { useAuth } from "@/hooks/useAuth";
 import { ArrowLeft, Download, MessageCircle, Paperclip } from "lucide-react";
 import { useScopedRealtimeSubscription } from "@/hooks/useScopedRealtimeSubscription";
@@ -1050,12 +1051,23 @@ export function WhatsAppInbox() {
       el.scrollTop = el.scrollHeight;
     };
     showNewest();
+    // Customer photos finish loading after the messages. Follow them only while the reader is at the end.
+    let atNewest = true;
+    const trackPosition = () => {
+      atNewest = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    };
+    const followLoadedMedia = () => {
+      if (atNewest) showNewest();
+    };
+    el.addEventListener("scroll", trackPosition);
+    el.addEventListener("load", followLoadedMedia, true);
     // The reply area loads after the messages and shortens the thread: stay on the newest one.
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(showNewest);
-    observer.observe(el);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(showNewest);
+    observer?.observe(el);
     return () => {
-      observer.disconnect();
+      el.removeEventListener("scroll", trackPosition);
+      el.removeEventListener("load", followLoadedMedia, true);
+      observer?.disconnect();
     };
   }, [selectedPacket?.id, newestMessageId, loading]);
   const needsReviewCount = useMemo(() => packets.filter((p) => packetNeedsReview(packetThread(p))).length, [packets]);
@@ -2119,7 +2131,7 @@ export function WhatsAppInbox() {
                                           available: { label: "Media available", className: "border-emerald-400/60 bg-emerald-500/10 text-emerald-800" },
                                           processing: { label: "Media processing", className: "border-amber-400/60 bg-amber-500/10 text-amber-800" },
                                           failed: { label: "Media failed", className: "border-red-400/60 bg-red-500/10 text-red-800" },
-                                          unreadable: { label: "Media unreadable", className: "border-red-400/60 bg-red-500/10 text-red-800" },
+                                          unreadable: { label: "AI could not read it", className: "border-red-400/60 bg-red-500/10 text-red-800" },
                                         };
                                         // A file still "processing" half an hour later did not download; say so instead of waiting forever.
                                         const stuck =
@@ -2153,6 +2165,12 @@ export function WhatsAppInbox() {
                                       return null;
                                     })()}
                                   </div>
+                                  {msg.direction === "inbound" && msg.provider_message_id && /image|document|audio|video/i.test(msg.message_type ?? "") ? (
+                                    <OperatorInboxAttachment
+                                      providerMessageId={msg.provider_message_id}
+                                      processingState={findEvidenceForMessage(evidenceLinks, msg.provider_message_id)?.processing_state}
+                                    />
+                                  ) : null}
                                   <p className="whitespace-pre-wrap text-sm">{msg.content ?? ""}</p>
                                   {msg.reply?.reason ? <p className="mt-1 text-xs">{msg.reply.reason}</p> : null}
                                   <p className="mt-1 text-xs opacity-70">
