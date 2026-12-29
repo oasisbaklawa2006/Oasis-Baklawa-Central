@@ -23,6 +23,7 @@ import { OperatorInboxCaseLifecycleActions } from "./OperatorInboxCaseLifecycleA
 import { OperatorInboxCommercialLayers } from "./OperatorInboxCommercialLayers";
 import { OperatorInboxPaymentProofReview } from "./OperatorInboxPaymentProofReview";
 import { goToCaseStep, nextCaseStep } from "./caseNextStep";
+import { AddContactForm } from "./AddContactForm";
 
 const DEPARTMENTS = [
   "SALES",
@@ -62,6 +63,7 @@ export function OperatorInboxAiDecisionDesk({
   const [dueAt, setDueAt] = useState("");
   const idempotencyKeyRef = useRef<string | null>(null);
   const rootRef = useRef<HTMLElement>(null);
+  const [addingFor, setAddingFor] = useState<string | null>(null);
   const activePacketIdRef = useRef(packetId);
   activePacketIdRef.current = packetId;
 
@@ -221,12 +223,18 @@ export function OperatorInboxAiDecisionDesk({
             </dd>
           </dl>
           {nextStep ? (
-            <Button type="button" className="mt-3 h-12 w-full text-base" onClick={() => { goToCaseStep(rootRef.current, nextStep.target); }}>
+            <Button type="button" className="mt-3 h-12 w-full text-base" onClick={() => {
+              if (nextStep.target === "identity" && authority.has("wa.intake.triage")) setAddingFor(packetId);
+              else goToCaseStep(rootRef.current, nextStep.target);
+            }}>
               {nextStep.label}
             </Button>
           ) : (
             <p className="mt-3 text-sm font-medium text-slate-600">This case is closed.</p>
           )}
+          {addingFor === packetId && !communicationCase.company_id ? (
+            <AddContactForm key={packetId} caseId={communicationCase.id} packetId={packetId} onSaved={() => reload(packetId)} />
+          ) : null}
           {openTaskCount > 0 ? (
             <Button type="button" variant="link" className="mr-4 mt-1 h-11 px-0" onClick={() => { goToCaseStep(rootRef.current, "tasks"); }}>
               Open tasks: {openTaskCount}
