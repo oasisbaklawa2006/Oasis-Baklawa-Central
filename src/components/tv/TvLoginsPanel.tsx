@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Loader2, Tv } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import ShowFirst from "@/components/appverse/ShowFirst";
 import { TV_GROUPS, type TvGroup } from "@/lib/tvDevice";
 import { disableTv, isTvGroup, listTvLogins, registerTv, tvScreen, type TvLogin } from "@/lib/tv/tvLogins";
 
@@ -80,7 +81,7 @@ export function TvLoginsPanel() {
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
       {!logins && !error && <Loader2 size={18} className="animate-spin text-primary" />}
       {logins?.length === 0 && <p className="text-xs text-muted-foreground">No TV logins yet.</p>}
-      {logins?.map((login) => <TvLoginRow key={login.userId} login={login} onChanged={load} />)}
+      <ShowFirst count={3}>{logins?.map((login) => <TvLoginRow key={login.userId} login={login} onChanged={load} />)}</ShowFirst>
     </section>
   );
 }

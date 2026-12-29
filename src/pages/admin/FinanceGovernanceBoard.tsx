@@ -30,6 +30,7 @@ import {
   PREVIEW_FINANCE_INPUTS,
   useGovernanceBoardState,
 } from "@/lib/execution-read-models";
+import ShowFirst from "@/components/appverse/ShowFirst";
 
 export const FORBIDDEN_FINANCE_UI_LABELS = [
   "Capture Payment",
@@ -238,7 +239,7 @@ export default function FinanceGovernanceBoard() {
       </Card>
 
       <div className="grid gap-4 md:grid-cols-2">
-        {cardSources.map(({ input, projection, missingSignals }) => {
+        <ShowFirst>{cardSources.map(({ input, projection, missingSignals }) => {
           const releaseEligible = canCommerciallyRelease(input);
           const persisted = evidenceByOrder[input.orderId] ?? [];
           const alreadyReleased = hasCommercialRelease(input.orderId);
@@ -260,6 +261,9 @@ export default function FinanceGovernanceBoard() {
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
                 <p className="text-muted-foreground">{projection.releaseRecommendation}</p>
+        <details>
+          <summary className="min-h-10 cursor-pointer py-2 text-sm font-semibold">Blockers and actions</summary>
+          <div className="space-y-3 pt-2">
                 <GovernancePrerequisiteList
                   title="Release blockers"
                   items={projection.blockingReasons}
@@ -316,10 +320,12 @@ export default function FinanceGovernanceBoard() {
                     </p>
                   )}
                 </div>
+          </div>
+        </details>
               </CardContent>
             </Card>
           );
-        })}
+        })}</ShowFirst>
       </div>
 
       <Card>

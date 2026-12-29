@@ -4,6 +4,7 @@ import { useManagementCommandCenter } from "@/hooks/useManagementCommandCenter";
 import { getAllowedModulesForRole } from "@/lib/appverse/roleAccess";
 import { isAuthorizedForAdminPath } from "@/lib/appverse/routeAccess";
 import IntelligenceShell from "@/components/appverse/IntelligenceShell";
+import ShowFirst from "@/components/appverse/ShowFirst";
 
 /** AdminProducts selects a record from `?productId=`; the registry emits `?highlight=`. Company routes pass through. */
 function productRecordRoute(route: string): string {
@@ -50,7 +51,7 @@ export default function IntelligenceComplianceGovernance() {
         <p className="text-sm text-ops-olive-grey">No open compliance exceptions.</p>
       ) : (
         <ul className="flex flex-col gap-2">
-          {projection.complianceExceptions.map((exception) => (
+          <ShowFirst inList>{projection.complianceExceptions.map((exception) => (
             <li
               key={exception.id}
               className="flex items-center justify-between gap-3 rounded-xl border border-ops-border bg-ops-panel p-3"
@@ -80,7 +81,7 @@ export default function IntelligenceComplianceGovernance() {
                 )}
               </div>
             </li>
-          ))}
+          ))}</ShowFirst>
         </ul>
       )}
     </IntelligenceShell>

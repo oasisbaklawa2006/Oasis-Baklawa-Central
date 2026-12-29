@@ -23,6 +23,7 @@ import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import ShowFirst from "@/components/appverse/ShowFirst";
 
 // Temporary typed boundary for live Phase 2 relations pending regenerated
 // project-wide Supabase definitions.
@@ -625,7 +626,7 @@ export default function AssemblyManagement() {
             </div>
           </CardHeader>
           <CardContent className="space-y-2">
-            {visibleJobs.map((job) => {
+            <ShowFirst>{visibleJobs.map((job) => {
               const output = products[job.output_product_id];
               const progress = percentage(job.completed_qty, job.planned_qty);
               return <button key={job.id} type="button" onClick={() => setSelectedId(job.id)} className={`w-full rounded-lg border p-3 text-left transition-colors ${selectedId === job.id ? "border-primary bg-primary/5" : "hover:bg-muted/40"}`}>
@@ -633,7 +634,7 @@ export default function AssemblyManagement() {
                 <Progress value={progress} className="mt-3 h-1.5" />
                 <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground"><span>{formatQty(job.completed_qty)} / {formatQty(job.planned_qty)} completed</span>{exceptionJobIds.has(job.id) && <span className="font-semibold text-destructive">Exception</span>}</div>
               </button>;
-            })}
+            })}</ShowFirst>
             {!loading && !visibleJobs.length && <Empty text="No P&A jobs match this queue." />}
           </CardContent>
         </Card>

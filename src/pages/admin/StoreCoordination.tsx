@@ -55,6 +55,7 @@ import {
   buildFactoryFollowupLabelPayload,
   buildReservationLabelPayload,
 } from "@/lib/barcode/barcodePayloads";
+import ShowFirst from "@/components/appverse/ShowFirst";
 
 function StatusChip({ tone, children }: { tone: "info" | "warning" | "urgent" | "critical"; children: React.ReactNode }) {
   const map = {
@@ -476,7 +477,7 @@ export default function StoreCoordination() {
           <span className="font-medium text-amber-900 dark:text-amber-100">integration pending / manual verification</span>.
         </p>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {DEFAULT_RETAIL_OUTLETS.map((o) => {
+          <ShowFirst count={3}>{DEFAULT_RETAIL_OUTLETS.map((o) => {
             const s = outletIdToSummary.get(o.id);
             const conf: StoreStockConfidence = s?.confidence ?? "unknown";
             const tone = confidenceChipTone(conf);
@@ -552,7 +553,7 @@ export default function StoreCoordination() {
                 </CardContent>
               </Card>
             );
-          })}
+          })}</ShowFirst>
         </div>
       </section>
 
@@ -1041,62 +1042,64 @@ export default function StoreCoordination() {
 
       {/* B5 + B7 — Operational timelines (overview + retail launch lanes) */}
       <section className="space-y-4" aria-labelledby="store-timeline-heading">
-        <h2 id="store-timeline-heading" className="text-sm font-bold uppercase tracking-wide text-foreground">
-          Operational timelines
-        </h2>
-        <p className="text-[11px] leading-snug text-muted-foreground">
-          Overview merges store coordination, inventory visibility, and retail launch projections. Sub-lanes show only
-          retail / label events. occurredAt stays empty for snapshot projections — no fabricated event timestamps.
-        </p>
-        <div className="space-y-2">
-          <h3 className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Overview</h3>
-          <OperationalTimeline
-            events={timelineEvents}
-            filter={timelineFilter}
-            onFilterChange={setTimelineFilter}
-            ariaLabel="Store coordination overview timeline"
-          />
-        </div>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <details className="space-y-4">
+          <summary id="store-timeline-heading" className="min-h-10 cursor-pointer py-2 text-sm font-bold uppercase tracking-wide text-foreground">
+            Operational timelines
+          </summary>
+          <p className="text-[11px] leading-snug text-muted-foreground">
+            Overview merges store coordination, inventory visibility, and retail launch projections. Sub-lanes show only
+            retail / label events. occurredAt stays empty for snapshot projections — no fabricated event timestamps.
+          </p>
           <div className="space-y-2">
-            <h3 className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Reservation timeline</h3>
+            <h3 className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Overview</h3>
             <OperationalTimeline
-              events={reservationTimelineEvents}
-              showFilters={false}
-              defaultFilter="all"
-              ariaLabel="Reservation projection timeline"
+              events={timelineEvents}
+              filter={timelineFilter}
+              onFilterChange={setTimelineFilter}
+              ariaLabel="Store coordination overview timeline"
             />
           </div>
-          <div className="space-y-2">
-            <h3 className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Pickup timeline</h3>
-            <OperationalTimeline
-              events={pickupTimelineEvents}
-              showFilters={false}
-              defaultFilter="all"
-              ariaLabel="Pickup projection timeline"
-            />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="space-y-2">
+              <h3 className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Reservation timeline</h3>
+              <OperationalTimeline
+                events={reservationTimelineEvents}
+                showFilters={false}
+                defaultFilter="all"
+                ariaLabel="Reservation projection timeline"
+              />
+            </div>
+            <div className="space-y-2">
+              <h3 className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Pickup timeline</h3>
+              <OperationalTimeline
+                events={pickupTimelineEvents}
+                showFilters={false}
+                defaultFilter="all"
+                ariaLabel="Pickup projection timeline"
+              />
+            </div>
+            <div className="space-y-2">
+              <h3 className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+                Factory follow-up timeline
+              </h3>
+              <OperationalTimeline
+                events={factoryTimelineEvents}
+                showFilters={false}
+                defaultFilter="all"
+                ariaLabel="Factory follow-up projection timeline"
+              />
+            </div>
+            <div className="space-y-2">
+              <h3 className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Label preview timeline</h3>
+              <OperationalTimeline
+                events={labelTimelineEvents}
+                showFilters={false}
+                defaultFilter="all"
+                ariaLabel="Label preview projection timeline"
+              />
+            </div>
           </div>
-          <div className="space-y-2">
-            <h3 className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-              Factory follow-up timeline
-            </h3>
-            <OperationalTimeline
-              events={factoryTimelineEvents}
-              showFilters={false}
-              defaultFilter="all"
-              ariaLabel="Factory follow-up projection timeline"
-            />
-          </div>
-          <div className="space-y-2">
-            <h3 className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Label preview timeline</h3>
-            <OperationalTimeline
-              events={labelTimelineEvents}
-              showFilters={false}
-              defaultFilter="all"
-              ariaLabel="Label preview projection timeline"
-            />
-          </div>
-        </div>
+        </details>
       </section>
 
       <Dialog
