@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// Source contract for the six department wall displays: every one is behind TvDeviceRoute with its Core canonical group.
+// Source contract for the department wall displays: every one is behind TvDeviceRoute with its Core canonical group.
 const app = readFileSync(resolve(process.cwd(), "src/App.tsx"), "utf8");
 
 const ROUTES: Array<[string, string, string[]]> = [
@@ -13,6 +13,7 @@ const ROUTES: Array<[string, string, string[]]> = [
   ["/tv/nuts", "SEASONED_NUTS_MIXES", ["HOD_NUTS", "PROD_NUTS", "SUPER_ADMIN", "ADMIN"]],
   ["/tv/rgs", "RGS", ["STORE_READY_GOODS", "RGS_ADMIN", "TV_READY", "SUPER_ADMIN", "ADMIN"]],
   ["/tv/packing", "PACKING_ASSEMBLY", ["HOD_ASSEMBLY", "ASSEMBLY_MANAGER", "PACKING_SUPERVISOR", "OPERATIONS_MANAGER", "SUPER_ADMIN", "ADMIN"]],
+  ["/tv/dispatch", "DISPATCH", ["DISPATCH_HEAD", "DISPATCH_MANAGER", "DISPATCH_INCHARGE", "OPERATIONS_MANAGER", "SUPER_ADMIN", "ADMIN"]],
 ];
 
 const routeLine = (path: string) => app.split("\n").find((line) => line.includes(`<Route path="${path}"`)) ?? "";
