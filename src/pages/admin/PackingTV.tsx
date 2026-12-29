@@ -4,14 +4,18 @@ import { TvStage } from "@/components/packing/TvStage";
 import { usePackingFloor } from "@/hooks/usePackingFloor";
 import {
   FLOOR_FILTERS, SOURCES, factoryDay, factoryTime, formatDuration, formatQty, isSameFactoryDay, itemBalance, itemPills,
-  itemState, itemStatusText, itemTotals, layoutSlips, matchesFilter, nextTableJob, orderTiming, ordersForExtra, sortOrders,
+  itemState, itemStatusText, itemTotals, layoutSlips, matchesFilter, nextStep, nextTableJob, orderTiming, ordersForExtra,
+  roleActions, sortOrders,
   type FloorBoard, type FloorFilter, type FloorItem, type FloorOrder, type ItemState, type PillTone, type Slip,
 } from "@/lib/packingFloor/packingFloor";
 
 /**
  * Packing and Assembly wall display. Read-only: every change is made in the phone and desktop app.
  */
-const SLIP = { column: 916, head: 118, band: 164, gap: 12 };
+// The role strip takes STRIP from each column, and every slip carries a next-step line.
+const STRIP = 84;
+const NEXT = 36;
+const SLIP = { column: 916 - STRIP, head: 118 + NEXT, band: 164, gap: 12 };
 const COLUMNS = 4;
 const SIDE_ROWS = 7;
 const PAGE_MS = 15_000;
@@ -110,6 +114,8 @@ function SlipCard({ slip, board, now }: { slip: Slip; board: FloorBoard; now: nu
   const glow = !closed && order.items.some((item) => itemState(order, item) === "pickup");
   const level = timing.emergency ? "EMERGENCY" : !order.accepted_at && !closed ? "NEW ORDER" : order.priority ? "PRIORITY" : "NORMAL";
   const sub = timing.emergency ? "#FFFFFF" : "#C5D1D6";
+  const next = nextStep(order);
+  const [nextBg, nextFg] = next ? STATUS.get(next.state) ?? [INK, "#FFFFFF"] : [INK, "#FFFFFF"];
   return (
     <article className={`relative shrink-0 border-[5px] bg-black ${glow ? "pf-glow" : ""}`} style={{ borderColor: timing.today ? "#FF1F3D" : "#33444C" }} aria-label={`Order ${order.order_number}`}>
       <div className={`h-[108px] text-white ${timing.emergency ? "pf-fire" : ""}`} style={timing.emergency ? undefined : { background: "#263238" }}>
@@ -137,6 +143,11 @@ function SlipCard({ slip, board, now }: { slip: Slip; board: FloorBoard; now: nu
         {slip.items.map((item) => <Band key={item.id} order={order} item={item} board={board} now={now} />)}
         {!slip.items.length && !closed && <p className="p-4 text-[20px]">This order has no products to pack.</p>}
       </div>
+      {next && (
+        <div className="flex items-center gap-2 border-t-2 border-black px-2.5 text-[20px] font-semibold" style={{ height: NEXT, background: nextBg, color: nextFg }}>
+          <FloorIcon name="go" size={18} weight={3.4} /><span className="truncate">{next.text}</span>
+        </div>
+      )}
       {closed && (
         <div className="absolute inset-x-0 bottom-0 top-[108px] flex flex-col items-center justify-center bg-black/60 text-center">
           <div className="flex items-center gap-2 text-[38px] font-bold" style={{ color: order.closed_reason === "cancelled" ? "#FF9AA4" : "#3DF58A" }}>
@@ -222,6 +233,20 @@ export default function PackingTV() {
         {(error || stale) && (
           <div role="alert" className="absolute inset-x-0 bottom-20 z-20 flex h-11 items-center gap-2 bg-[#FFC04D] px-5 text-[20px] font-semibold text-black">
             <FloorIcon name="alert" />{error ?? "The board is not updating."} {updatedAt ? `Showing the board as it was at ${factoryTime(updatedAt)}.` : "Trying again every 10 seconds."}
+          </div>
+        )}
+
+        {board && (
+          <div className="flex shrink-0 gap-3 px-3 pt-2" style={{ height: STRIP }}>
+            {roleActions(board, now).map((action) => (
+              <section key={action.role} aria-label={action.role} className="min-w-0 flex-1 bg-[#1B2429] px-4 py-1.5">
+                <div className="flex items-baseline justify-between gap-3 text-[17px] font-semibold uppercase leading-6">
+                  <h2 className="whitespace-nowrap text-[#FFE08A]" style={{ fontFamily: "inherit" }}>{action.role}</h2>
+                  <span className="truncate font-medium normal-case text-[#C5D1D6]">{action.detail}</span>
+                </div>
+                <div className="truncate text-[30px] font-semibold leading-[38px]" style={{ color: action.busy ? "#FFFFFF" : "#8FA1A9" }}>{action.text}</div>
+              </section>
+            ))}
           </div>
         )}
 

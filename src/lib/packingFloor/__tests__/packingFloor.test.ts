@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   FloorFormatError, floorErrorMessage, itemPills, itemState, itemStatusText, layoutSlips, matchesFilter, nextJobs, nextTableJob,
-  orderTiming, ordersForExtra, parseBoard, sortOrders, soundsBetween,
+  nextStep, orderTiming, ordersForExtra, parseBoard, roleActions, sortOrders, soundsBetween,
   type FloorBoard, type FloorItem, type FloorOrder, type StoreRequest,
 } from "../packingFloor";
 
@@ -149,5 +149,53 @@ describe("answers from Core", () => {
   it("says plainly when the database release is missing or a role is refused", () => {
     expect(floorErrorMessage({ code: "PGRST202", message: "x" })).toMatch(/not switched on/);
     expect(floorErrorMessage({ code: "42501", message: "PACKING_FLOOR_ROLE_REQUIRED" })).toBe("Your role cannot do this.");
+  });
+});
+
+describe("next step on a slip", () => {
+  const next = (orderOver: Partial<FloorOrder>, ...items: Partial<FloorItem>[]) => nextStep(order({ ...orderOver, items: items.map((i, n) => item({ id: `i${n}`, ...i })) }));
+
+  it("names who acts and what they do", () => {
+    expect(next({ accepted_at: null }, { bom_sent_at: null })?.text).toBe("Head: accept on the phone");
+    expect(next({}, { bom_sent_at: null })?.text).toBe("Head: send the BOM");
+    expect(next({}, { requests: [request({ status: "ready" })] })?.text).toBe("Runner: go to RGS");
+    expect(next({}, { requests: [request({ store: "3PGS", status: "unavailable" })] })?.text).toBe("Head: chase 3PGS");
+    expect(next({}, { requests: [request()] })?.text).toBe("Wait for RGS");
+    expect(next({}, { made_qty: 10 })?.text).toBe("Packers: send to Dispatch");
+  });
+
+  it("puts collectable material ahead of a line that is only waiting", () => {
+    expect(next({}, { requests: [request()] }, { requests: [request({ store: "3PGS", status: "ready" })] })?.text).toBe("Runner: go to 3PGS");
+  });
+
+  it("sends the runner once for every store that is ready", () => {
+    expect(next({}, { requests: [request({ status: "ready" })] }, { requests: [request({ store: "3PGS", status: "ready" })] })?.text).toBe("Runner: go to RGS and 3PGS");
+  });
+
+  it("is silent for a closed slip and says so when everything has left", () => {
+    expect(next({ closed_at: at(-1), closed_reason: "completed" }, {})).toBeNull();
+    expect(next({}, { made_qty: 10, sent_qty: 10 })?.text).toBe("All sent");
+  });
+});
+
+describe("one action for each role", () => {
+  it("takes the most urgent order for each role", () => {
+    const actions = roleActions(board([
+      order({ id: "later", order_number: "SO-9", due_at: at(600), items: [item({ id: "a", bom_sent_at: null })] }),
+      order({ id: "soon", order_number: "SO-2", due_at: at(60), items: [item({ id: "b", bom_sent_at: null }), item({ id: "c", name: "Assiyah", requests: [request({ status: "ready" })] })] }),
+    ], { tables: [{ code: "T1", label: "Table 1", order_item_id: null, assigned_at: null }] }), NOW);
+    expect(actions.map((a) => [a.role, a.text])).toEqual([
+      ["Department head", "Send the BOM for SO-2"],
+      ["Runner", "Collect SO-2 from RGS"],
+      ["Packers", "Nothing ready to pack"],
+    ]);
+    expect(actions[0].detail).toBe("1 more order waiting on you");
+  });
+
+  it("sends a free table to the next job, and never leaves a role blank", () => {
+    const actions = roleActions(board([order({ order_number: "SO-3", items: [item({ name: "Tin box", requests: [request({ status: "collected" })] })] })],
+      { tables: [{ code: "T2", label: "Table 2", order_item_id: null, assigned_at: null }] }), NOW);
+    expect(actions.map((a) => a.text)).toEqual(["Nothing waiting on you", "Nothing to collect", "Table 2: start SO-3"]);
+    expect(actions[2].detail).toBe("Tin box");
   });
 });

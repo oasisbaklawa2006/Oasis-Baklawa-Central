@@ -263,6 +263,68 @@ export function nextJobs(board: FloorBoard, now: number): NextJob[] {
     .map((j) => ({ key: j.item.id, order: j.o, item: j.item, state: j.state, text: verb[j.state]! }));
 }
 
+export interface NextStep { state: ItemState; text: string }
+/** Stores named on any of these lines with one of these answers, so one trip collects everything. */
+const storesAt = (items: FloorItem[], ...statuses: RequestStatus[]) =>
+  [...new Set(items.flatMap((i) => i.requests.filter((r) => statuses.includes(r.status)).map((r) => r.store)))]
+    .sort().reverse().join(" and ");
+/** The one line at the foot of a slip: who acts next, and what they do. */
+export function nextStep(order: FloorOrder): NextStep | null {
+  if (order.closed_at) return null;
+  const rank: ItemState[] = ["new", "pickup", "bom_not_sent", "ready", "making", "start", "blocked", "waiting"];
+  const lines = order.items.map((item) => ({ item, state: itemState(order, item) }))
+    .filter((line) => line.state !== "sent")
+    .sort((a, b) => rank.indexOf(a.state) - rank.indexOf(b.state));
+  if (!lines.length) return order.items.length ? { state: "sent", text: "All sent" } : null;
+  const { item, state } = lines[0];
+  const open = lines.map((line) => line.item);
+  const stores = (...statuses: RequestStatus[]) => storesAt(state === "pickup" ? open : [item], ...statuses);
+  const text: Record<ItemState, string> = {
+    new: "Head: accept on the phone",
+    bom_not_sent: "Head: send the BOM",
+    pickup: `Runner: go to ${stores("ready")}`,
+    blocked: `Head: chase ${stores("unavailable")}`,
+    waiting: `Wait for ${stores("requested", "promised")}`,
+    making: "Packers: finish packing",
+    start: "Packers: start packing",
+    ready: "Packers: send to Dispatch",
+    sent: "All sent",
+  };
+  return { state, text: text[state] };
+}
+
+export interface RoleAction { role: "Department head" | "Runner" | "Packers"; text: string; detail: string; busy: boolean }
+/** One action for each person, so nobody has to read every slip to know what is theirs. */
+export function roleActions(board: FloorBoard, now: number): RoleAction[] {
+  const open = sortOrders(board.orders.filter((o) => !o.closed_at), now, board.emergency_minutes);
+  const lines = open.flatMap((order) => order.items.map((item) => ({ order, item, state: itemState(order, item) })));
+  const action = (role: RoleAction["role"], text: string | null, detail: string, idle: string): RoleAction =>
+    ({ role, text: text ?? idle, detail: text ? detail : "", busy: text !== null });
+
+  const headVerbs: Partial<Record<ItemState, string>> = { new: "Accept", bom_not_sent: "Send the BOM for", blocked: "Chase material for" };
+  const head = lines.filter((l) => headVerbs[l.state]);
+  const others = new Set(head.map((l) => l.order.id)).size - 1;
+
+  const pickup = lines.find((l) => l.state === "pickup");
+  const from = pickup ? storesAt(pickup.order.items, "ready") : "";
+
+  const ready = lines.find((l) => l.state === "ready");
+  const table = board.tables.find((t) => !t.order_item_id);
+  const job = table ? nextTableJob(board, now) : undefined;
+  const making = lines.find((l) => l.state === "making");
+  const packing = ready ? [`Send ${ready.order.order_number} to Dispatch`, ready.item.name]
+    : table && job ? [`${table.label}: start ${job.order.order_number}`, job.item.name]
+    : making ? [`Finish ${making.order.order_number}`, making.item.name]
+    : null;
+
+  return [
+    action("Department head", head.length ? `${headVerbs[head[0].state]!} ${head[0].order.order_number}` : null,
+      others > 0 ? `${others} more ${others === 1 ? "order" : "orders"} waiting on you` : "", "Nothing waiting on you"),
+    action("Runner", pickup ? `Collect ${pickup.order.order_number} from ${from}` : null, pickup?.item.name ?? "", "Nothing to collect"),
+    action("Packers", packing?.[0] ?? null, packing?.[1] ?? "", "Nothing ready to pack"),
+  ];
+}
+
 /** Work a free table can do: material is in, the balance is open and no table has it yet. */
 export function nextTableJob(board: FloorBoard, now: number, skip = 0): NextJob | undefined {
   const busy = new Set(board.tables.map((t) => t.order_item_id));
