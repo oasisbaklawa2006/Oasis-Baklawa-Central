@@ -2,7 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { TV_GROUPS, type TvGroup } from "@/lib/tvDevice";
 
 /** Browser wall TVs: a TV-role account bound to one screen in Core's `tv_devices`. Admin only (Core enforces it). */
-export const TV_SCREENS: Record<TvGroup, { label: string; path: string }> = {
+const SCREENS: Record<TvGroup, { label: string; path: string }> = {
   ARABIC_SWEETS: { label: "Arabic Sweets", path: "/tv/arabic-sweets" },
   CHOCOLATES_CONFECTIONERY: { label: "Chocolate", path: "/tv/chocolate" },
   FUSION_SWEETS: { label: "Fusion Sweets", path: "/tv/fusion" },
@@ -11,6 +11,8 @@ export const TV_SCREENS: Record<TvGroup, { label: string; path: string }> = {
   RGS: { label: "Ready Goods Store", path: "/tv/rgs" },
   PACKING_ASSEMBLY: { label: "Packing and Assembly", path: "/tv/packing" },
 };
+const SCREEN_MAP = new Map(Object.entries(SCREENS));
+export const tvScreen = (group: TvGroup) => SCREEN_MAP.get(group) ?? { label: group, path: "" };
 
 export const isTvGroup = (value: string): value is TvGroup => (TV_GROUPS as readonly string[]).includes(value);
 

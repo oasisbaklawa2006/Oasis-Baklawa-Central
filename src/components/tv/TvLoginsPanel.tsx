@@ -3,7 +3,7 @@ import { Loader2, Tv } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TV_GROUPS, type TvGroup } from "@/lib/tvDevice";
-import { TV_SCREENS, disableTv, isTvGroup, listTvLogins, registerTv, type TvLogin } from "@/lib/tv/tvLogins";
+import { disableTv, isTvGroup, listTvLogins, registerTv, tvScreen, type TvLogin } from "@/lib/tv/tvLogins";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : "TV registration failed");
 
@@ -28,7 +28,7 @@ function TvLoginRow({ login, onChanged }: { login: TvLogin; onChanged: () => Pro
   };
 
   const on = !!login.device?.enabled;
-  const status = !login.device ? "Not registered" : on && current ? `On: ${TV_SCREENS[current].label}, open ${TV_SCREENS[current].path}` : "Turned off";
+  const status = !login.device ? "Not registered" : on && current ? `On: ${tvScreen(current).label}, open ${tvScreen(current).path}` : "Turned off";
 
   return (
     <div className="rounded-lg border border-border p-3 space-y-2" data-testid="tv-login">
@@ -37,7 +37,7 @@ function TvLoginRow({ login, onChanged }: { login: TvLogin; onChanged: () => Pro
       <div className="flex flex-wrap gap-2">
         <select aria-label={`Screen for ${login.name}`} className="h-9 rounded-md border border-border bg-background px-3 text-sm"
           value={group} onChange={(e) => { if (isTvGroup(e.target.value)) setGroup(e.target.value); }}>
-          {TV_GROUPS.map((g) => <option key={g} value={g}>{TV_SCREENS[g].label}</option>)}
+          {TV_GROUPS.map((g) => <option key={g} value={g}>{tvScreen(g).label}</option>)}
         </select>
         <Input aria-label={`Name of the TV for ${login.name}`} className="h-9 w-56" value={label} onChange={(e) => { setLabel(e.target.value); }} placeholder="Packing wall TV" />
         <Button size="sm" disabled={busy || !label.trim()} onClick={() => void run(() => registerTv(login.userId, label, group))}>
