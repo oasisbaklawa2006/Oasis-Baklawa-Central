@@ -72,12 +72,24 @@ export default function StaffAlertRecipientsCard({ client = CORE_CLIENT }: { cli
     event.preventDefault();
     const name = form.name.trim();
     const phone = editing?.phone ?? toE164(form.phone);
-    if (!name) return setWriteError("Enter a name.");
-    if (!phone) return setWriteError("Enter a 10 digit mobile number, or a full number starting with +.");
-    if (!form.dutyFrom !== !form.dutyTo) return setWriteError("Enter both duty hours, or leave both empty.");
+    if (!name) {
+      setWriteError("Enter a name.");
+      return;
+    }
+    if (!phone) {
+      setWriteError("Enter a 10 digit mobile number, or a full number starting with +.");
+      return;
+    }
+    if (!form.dutyFrom !== !form.dutyTo) {
+      setWriteError("Enter both duty hours, or leave both empty.");
+      return;
+    }
     // Saving an existing number would silently replace that person.
     const taken = !editing && rows.find((row) => row.phone === phone);
-    if (taken) return setWriteError(`That number is already listed for ${taken.name}. Use Edit on that row.`);
+    if (taken) {
+      setWriteError(`That number is already listed for ${taken.name}. Use Edit on that row.`);
+      return;
+    }
     const saved = await save({
       name,
       phone,
@@ -125,7 +137,9 @@ export default function StaffAlertRecipientsCard({ client = CORE_CLIENT }: { cli
                   {row.active ? "" : " · Paused"}
                 </span>
                 <span className="flex gap-2">
-                  <button type="button" className={BUTTON} disabled={busy} onClick={() => edit(row)} aria-label={`Edit ${row.name}`}>
+                  <button type="button" className={BUTTON} disabled={busy} onClick={() => {
+                      edit(row);
+                    }} aria-label={`Edit ${row.name}`}>
                     Edit
                   </button>
                   <button
@@ -144,7 +158,9 @@ export default function StaffAlertRecipientsCard({ client = CORE_CLIENT }: { cli
           <form className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={(event) => void submit(event)}>
             <label className="text-xs font-medium">
               Name
-              <input className={FIELD} maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              <input className={FIELD} maxLength={80} value={form.name} onChange={(e) => {
+                  setForm({ ...form, name: e.target.value });
+                }} />
             </label>
             <label className="text-xs font-medium">
               WhatsApp number
@@ -153,19 +169,27 @@ export default function StaffAlertRecipientsCard({ client = CORE_CLIENT }: { cli
                 inputMode="tel"
                 value={form.phone}
                 disabled={editing !== null}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                onChange={(e) => {
+                  setForm({ ...form, phone: e.target.value });
+                }}
               />
             </label>
             <label className="text-xs font-medium">
               Duty from
-              <input type="time" className={FIELD} value={form.dutyFrom} onChange={(e) => setForm({ ...form, dutyFrom: e.target.value })} />
+              <input type="time" className={FIELD} value={form.dutyFrom} onChange={(e) => {
+                  setForm({ ...form, dutyFrom: e.target.value });
+                }} />
             </label>
             <label className="text-xs font-medium">
               Duty to
-              <input type="time" className={FIELD} value={form.dutyTo} onChange={(e) => setForm({ ...form, dutyTo: e.target.value })} />
+              <input type="time" className={FIELD} value={form.dutyTo} onChange={(e) => {
+                  setForm({ ...form, dutyTo: e.target.value });
+                }} />
             </label>
             <label className="flex min-h-10 items-center gap-2 text-xs font-medium">
-              <input type="checkbox" checked={form.isManager} onChange={(e) => setForm({ ...form, isManager: e.target.checked })} />
+              <input type="checkbox" checked={form.isManager} onChange={(e) => {
+                  setForm({ ...form, isManager: e.target.checked });
+                }} />
               Manager
             </label>
             <span className="flex gap-2">
