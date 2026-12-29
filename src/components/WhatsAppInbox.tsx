@@ -55,8 +55,9 @@ import {
   type GovernedEvidenceLink,
   type GovernedPotentialOrder,
 } from "@/components/whatsapp/operatorInboxPacketsLoader";
+import { useCustomerHistory } from "@/components/whatsapp/useCustomerHistory";
 import { fetchMessagesForPacketIdsBatch } from "@/components/whatsapp/operatorInboxMessagesBatch";
-import { fetchRepliesForPacketIdsBatch, packetThread, replyStateLabel } from "@/components/whatsapp/operatorInboxReplies";
+import { fetchRepliesForPacketIdsBatch, packetThread, replyStateLabel, withCustomerHistory } from "@/components/whatsapp/operatorInboxReplies";
 import { OperatorInboxReplyPolicyNotice, OperatorInboxTemplateReply, useWhatsAppReplyPolicy } from "@/components/whatsapp/OperatorInboxReplyPolicy";
 import { definiteReplyRefusal, replyBlockText, type WhatsAppReplyTemplate } from "@/lib/wa-governance/replyPolicy";
 import {
@@ -1041,20 +1042,28 @@ export function WhatsAppInbox() {
 
   const selectedThread = useMemo(() => packetThread(selectedPacket), [selectedPacket]);
   const taskBanner = useMemo(() => conversationBanner(selectedThread), [selectedThread]);
+  const customerHistory = useCustomerHistory(selectedPacket?.contact_id, obsRefreshKey);
+  // What is shown on screen. Status, health and replies keep using the open entry's own thread.
+  const shownThread = useMemo(() => withCustomerHistory(selectedThread, customerHistory), [selectedThread, customerHistory]);
   // A conversation is read from its newest message, so open it there and follow new ones.
   const threadScrollRef = useRef<HTMLDivElement>(null);
-  const newestMessageId = selectedThread[selectedThread.length - 1]?.id;
+  const newestMessageId = shownThread[shownThread.length - 1]?.id;
   useLayoutEffect(() => {
     const el = threadScrollRef.current;
     if (!el) return;
+    let lastTop = 0;
     const showNewest = () => {
       el.scrollTop = el.scrollHeight;
+      lastTop = el.scrollTop;
     };
     showNewest();
-    // Customer photos finish loading after the messages. Follow them only while the reader is at the end.
+    // Customer photos finish loading after the messages. Follow them until the reader scrolls up. A photo
+    // growing the thread is not the reader moving, even when its scroll event arrives late.
     let atNewest = true;
     const trackPosition = () => {
-      atNewest = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+      if (el.scrollTop < lastTop) atNewest = false;
+      if (el.scrollHeight - el.scrollTop - el.clientHeight < 40) atNewest = true;
+      lastTop = el.scrollTop;
     };
     const followLoadedMedia = () => {
       if (atNewest) showNewest();
@@ -2063,8 +2072,8 @@ export function WhatsAppInbox() {
                   data-operator-inbox-thread
                   className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-y-contain scroll-pt-2 scroll-pb-3 p-4"
                 >
-                  {selectedThread.length > 0 ? (
-                    groupMessagesByDayWithGapMarkers(selectedThread).map((group) => (
+                  {shownThread.length > 0 ? (
+                    groupMessagesByDayWithGapMarkers(shownThread).map((group) => (
                       <div key={group.dayKey}>
                         <p className="mb-3 text-center text-[11px] font-semibold uppercase tracking-wider text-gray-400">
                           {group.dayLabel}
