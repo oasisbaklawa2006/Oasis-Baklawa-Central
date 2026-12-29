@@ -1,9 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { productionGovernedRpc } from "@/lib/production-lifecycle";
 import { toast } from "sonner";
 import { Loader2, Image as ImageIcon, Store } from "lucide-react";
 import { DepartmentProduct, canonicalDepartmentOf } from "./types";
+import { WASTE_REASONS } from "./wasteReasons";
 
 interface Props {
   department: string;
@@ -17,6 +18,9 @@ export default function QuickEntryTab({ department, departmentLabel, userId }: P
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [wastage, setWastage] = useState<Record<string, number>>({});
   const [submitting, setSubmitting] = useState(false);
+  const [reasons, setReasons] = useState<Record<string, string>>({});
+  // One id per wastage-only line, kept until it saves, so pressing again after a lost answer records it once.
+  const wasteAttempts = useRef(new Map<string, string>());
 
   useEffect(() => {
     const load = async () => {
@@ -55,24 +59,20 @@ export default function QuickEntryTab({ department, departmentLabel, userId }: P
   };
 
   const handleSubmit = async () => {
-    // Core's quick entry needs some good output, so a waste-only line would be lost. Keep it on screen instead.
     const made = new Map(Object.entries(quantities));
     const wasted = new Map(Object.entries(wastage));
-    const wasteOnly = products.filter((p) => (wasted.get(p.id) ?? 0) > 0 && (made.get(p.id) ?? 0) <= 0);
-    if (wasteOnly.length > 0) {
-      toast.error(`Nothing saved. ${wasteOnly.map((p) => p.name).join(", ")}: wastage with nothing made can't be saved here yet. Note it in the Day end exception notes, then clear it.`);
-      return;
-    }
-    const rows = Object.entries(quantities)
-      .filter(([, qty]) => qty > 0)
-      .map(([productId, qty]) => ({
-        product_id: productId,
-        produced_qty: qty,
-        wasted_qty: wastage[productId] || 0,
-      }));
+    const why = new Map(Object.entries(reasons));
+    const rows = products
+      .map((p) => ({ id: p.id, name: p.name, produced: made.get(p.id) ?? 0, wasted: wasted.get(p.id) ?? 0, reason: why.get(p.id) ?? "" }))
+      .filter((r) => r.produced > 0 || r.wasted > 0);
 
     if (rows.length === 0) {
       toast.warning("No quantities entered");
+      return;
+    }
+    const noReason = rows.filter((r) => r.produced <= 0 && !r.reason);
+    if (noReason.length > 0) {
+      toast.error(`Nothing saved. Choose why it was wasted: ${noReason.map((r) => r.name).join(", ")}.`);
       return;
     }
 
@@ -81,36 +81,54 @@ export default function QuickEntryTab({ department, departmentLabel, userId }: P
     // Auto-generate batch ID
     const batchId = `B-${department.slice(0, 3).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;
 
-    // Each row goes through the same governed job -> output -> ready ->
+    // Good output goes through the same governed job -> output -> ready ->
     // dispatch lifecycle as routed shortage demand (quick_log_production_to_rgs),
     // not a direct write. RGS stock is not posted here -- only RGS acceptance
-    // of the physical dispatch posts permanent stock.
-    let failed = 0;
+    // of the physical dispatch posts permanent stock. Wastage with nothing made
+    // is only recorded; nothing is sent anywhere.
+    const saved: string[] = [];
     for (const row of rows) {
-      const { error } = await productionGovernedRpc.quickLogToRgs({
-        p_product_id: row.product_id,
-        p_department: department,
-        p_produced_qty: row.produced_qty,
-        p_wasted_qty: row.wasted_qty,
-        p_batch_number: batchId,
-      });
+      const attempt = wasteAttempts.current.get(row.id) ?? crypto.randomUUID();
+      wasteAttempts.current.set(row.id, attempt);
+      const { error } = row.produced > 0
+        ? await productionGovernedRpc.quickLogToRgs({
+            p_product_id: row.id,
+            p_department: department,
+            p_produced_qty: row.produced,
+            p_wasted_qty: row.wasted,
+            p_batch_number: batchId,
+          })
+        : await productionGovernedRpc.logWastage({
+            p_product_id: row.id,
+            p_department: department,
+            p_wasted_qty: row.wasted,
+            p_reason: row.reason,
+            p_correlation_id: `quick-waste-${attempt}`,
+          });
       if (error) {
-        failed += 1;
-        toast.error(`${products.find((p) => p.id === row.product_id)?.name ?? row.product_id}: ${error.message}`);
+        toast.error(`${row.name}: ${error.message}`);
+      } else {
+        saved.push(row.id);
+        wasteAttempts.current.delete(row.id);
       }
     }
 
-    const total = rows.reduce((s, r) => s + r.produced_qty, 0);
-    if (failed === 0) {
-      toast.success(`${total} units dispatched to RGS for acceptance (Batch: ${batchId}) ✅`);
-    } else if (failed < rows.length) {
-      toast.warning(`${rows.length - failed}/${rows.length} products logged; ${failed} failed (see errors above)`);
+    const sent = rows.filter((r) => r.produced > 0 && saved.includes(r.id));
+    const lost = rows.filter((r) => r.produced <= 0 && saved.includes(r.id));
+    if (saved.length === rows.length) {
+      const parts: string[] = [];
+      if (sent.length > 0) parts.push(`${sent.reduce((s, r) => s + r.produced, 0)} units dispatched to RGS for acceptance (Batch: ${batchId})`);
+      if (lost.length > 0) parts.push(`wastage recorded for ${lost.length} ${lost.length === 1 ? "product" : "products"}`);
+      toast.success(`${parts.join("; ")} ✅`);
+    } else if (saved.length > 0) {
+      toast.warning(`${saved.length}/${rows.length} products logged; the rest are still on screen (see errors above)`);
     }
-    const resetQ: Record<string, number> = {};
-    const resetW: Record<string, number> = {};
-    products.forEach((p) => { resetQ[p.id] = 0; resetW[p.id] = 0; });
-    setQuantities(resetQ);
-    setWastage(resetW);
+    // Only what was saved is cleared, so a failed line is not lost.
+    const cleared = (prev: Record<string, number>) =>
+      Object.fromEntries(Object.entries(prev).map(([id, qty]) => [id, saved.includes(id) ? 0 : qty]));
+    setQuantities(cleared);
+    setWastage(cleared);
+    setReasons((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => !saved.includes(id))));
     setSubmitting(false);
   };
 
@@ -138,6 +156,7 @@ export default function QuickEntryTab({ department, departmentLabel, userId }: P
           const qty = quantities[product.id] || 0;
           const waste = wastage[product.id] || 0;
           const active = qty > 0;
+          const reason = new Map(Object.entries(reasons)).get(product.id) ?? "";
 
           return (
             <div key={product.id} className={`bg-white rounded-2xl border-2 overflow-hidden shadow-sm transition-colors ${active ? "border-emerald-400" : "border-[#E3DCCB]"}`}>
@@ -186,6 +205,17 @@ export default function QuickEntryTab({ department, departmentLabel, userId }: P
                   <span className={`font-semibold text-xs flex-1 text-center ${waste > 0 ? "text-red-600" : "text-[#6B6358]"}`}>🗑 {waste}</span>
                   <button onClick={() => { adjust(product.id, 1, "waste"); }} className="w-7 h-full flex items-center justify-center text-red-500 font-semibold active:bg-red-100 rounded-r-lg text-xs">+</button>
                 </div>
+                {waste > 0 && qty <= 0 && (
+                  <select
+                    aria-label={`Why was ${product.name} wasted?`}
+                    value={reason}
+                    onChange={(e) => { setReasons((prev) => ({ ...prev, [product.id]: e.target.value })); }}
+                    className="w-full mt-1.5 rounded-lg border border-red-200 bg-white p-1.5 text-xs font-semibold"
+                  >
+                    <option value="">Why was it wasted?</option>
+                    {WASTE_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+                  </select>
+                )}
               </div>
             </div>
           );
@@ -199,7 +229,7 @@ export default function QuickEntryTab({ department, departmentLabel, userId }: P
             disabled={submitting}
             className="w-full py-4 rounded-xl bg-emerald-600 text-white font-semibold text-sm uppercase  active:scale-95 shadow-lg shadow-emerald-600/20 flex justify-center items-center gap-2"
           >
-            {submitting ? <Loader2 className="animate-spin" size={16} /> : "Push to Store Inventory"}
+            {submitting ? <Loader2 className="animate-spin" size={16} /> : Object.values(quantities).some((v) => v > 0) ? "Push to Store Inventory" : "Record wastage"}
           </button>
         </div>
       )}

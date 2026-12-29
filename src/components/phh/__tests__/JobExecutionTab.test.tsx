@@ -306,3 +306,19 @@ describe("JobExecutionTab finishing a job", () => {
     expect(productionRpcMock.dispatchToRgs).not.toHaveBeenCalled();
   });
 });
+
+describe("JobExecutionTab wastage with nothing made", () => {
+  it("records the loss and leaves the job open", async () => {
+    render(<JobExecutionTab jobs={[job]} userId="u1" department="ARABIC_SWEETS" onRefresh={vi.fn()} />);
+    fireEvent.click(screen.getByText("Test Sweet"));
+    fireEvent.change(screen.getByLabelText("Wasted Qty"), { target: { value: "4" } });
+    fireEvent.change(screen.getByLabelText("Why was it wasted?"), { target: { value: "Burnt or over-baked" } });
+    fireEvent.click(screen.getByRole("button", { name: "Record wastage only" }));
+    await waitFor(() => { expect(productionRpcMock.recordOutput).toHaveBeenCalledTimes(1); });
+    expect(productionRpcMock.recordOutput).toHaveBeenCalledWith(
+      expect.objectContaining({ p_produced_qty: 0, p_wasted_qty: 4, p_correlation_id: expect.stringMatching(/^waste-job-1-/) }),
+      expect.anything(),
+    );
+    expect(productionRpcMock.declareReady).not.toHaveBeenCalled();
+  });
+});

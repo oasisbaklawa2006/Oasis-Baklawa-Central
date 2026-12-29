@@ -120,8 +120,10 @@ export const productionGovernedRpc = {
     p_execution_metadata?: Record<string, string | number>;
     p_correlation_id?: string;
   }, job?: ProductionJobSnapshot): Promise<ProductionLifecycleRpcResult> {
-    if (job) {
-      assertLifecycleTransition("record_output", job);
+    if (job) assertLifecycleTransition("record_output", job);
+    // A batch lost with nothing good made is still recorded; only good output is checked against the job.
+    const wasteOnly = args.p_produced_qty === 0 && args.p_wasted_qty > 0;
+    if (job && !wasteOnly) {
       const gate = evaluateCompletionGate({
         producedQty: args.p_produced_qty,
         wastedQty: args.p_wasted_qty,
@@ -180,6 +182,17 @@ export const productionGovernedRpc = {
       ...args,
       p_correlation_id: args.p_correlation_id ?? createProductionCorrelationId("quick"),
     });
+  },
+
+  /** Wastage with nothing made, outside any job. Pass the same correlation id when retrying one entry. */
+  async logWastage(args: {
+    p_product_id: string;
+    p_department: string;
+    p_wasted_qty: number;
+    p_reason: string;
+    p_correlation_id: string;
+  }): Promise<ProductionLifecycleRpcResult> {
+    return invokeLifecycleRpc("log_production_wastage_v1", args);
   },
 
   async submitDayEnd(args: {

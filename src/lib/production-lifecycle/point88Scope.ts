@@ -23,6 +23,7 @@ export const POINT88_LIFECYCLE_RPCS = [
   "declare_production_ready",
   "dispatch_production_to_rgs",
   "quick_log_production_to_rgs",
+  "log_production_wastage_v1",
   "submit_production_day_end",
 ] as const;
 

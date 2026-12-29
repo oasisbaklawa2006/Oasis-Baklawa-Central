@@ -30,12 +30,13 @@ export function evaluateCompletionGate(input: CompletionEvidenceInput): Completi
     return { allowed: false, reason: "Assigned target quantity is missing or invalid." };
   }
 
-  const total = producedQty + wastedQty;
+  // The limit guards against over-production only. Counting wastage would leave a job that lost a
+  // batch and remade it impossible to finish. Core applies the same rule in declare_production_ready.
   const ceiling = assignedQty * (1 + COMPLETION_OVERAGE_TOLERANCE);
-  if (total > ceiling) {
+  if (producedQty > ceiling) {
     return {
       allowed: false,
-      reason: `Produced + wasted (${total}) exceeds assigned target (${assignedQty}) by more than ${COMPLETION_OVERAGE_TOLERANCE * 100}%.`,
+      reason: `Produced (${producedQty}) exceeds assigned target (${assignedQty}) by more than ${COMPLETION_OVERAGE_TOLERANCE * 100}%.`,
     };
   }
 
