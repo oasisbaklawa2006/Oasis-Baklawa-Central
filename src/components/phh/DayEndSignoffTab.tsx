@@ -27,7 +27,8 @@ interface Props {
 }
 
 function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  // The factory's day, not UTC's.
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 }
 
 const SUMMARY_LABELS: Record<string, string> = {
