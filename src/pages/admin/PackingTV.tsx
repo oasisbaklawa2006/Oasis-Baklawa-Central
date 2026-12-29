@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { FloorIcon, type FloorIconName } from "@/components/packing/FloorIcon";
 import { TvStage } from "@/components/packing/TvStage";
+import { RoleStrip } from "@/components/tv/RoleStrip";
 import { usePackingFloor } from "@/hooks/usePackingFloor";
 import {
   FLOOR_FILTERS, SOURCES, factoryDay, factoryTime, formatDuration, formatQty, isSameFactoryDay, itemBalance, itemPills,
@@ -236,19 +237,7 @@ export default function PackingTV() {
           </div>
         )}
 
-        {board && (
-          <div className="flex shrink-0 gap-3 px-3 pt-2" style={{ height: STRIP }}>
-            {roleActions(board, now).map((action) => (
-              <section key={action.role} aria-label={action.role} className="min-w-0 flex-1 bg-[#1B2429] px-4 py-1.5">
-                <div className="flex items-baseline justify-between gap-3 text-[17px] font-semibold uppercase leading-6">
-                  <h2 className="whitespace-nowrap text-[#FFE08A]" style={{ fontFamily: "inherit" }}>{action.role}</h2>
-                  <span className="truncate font-medium normal-case text-[#C5D1D6]">{action.detail}</span>
-                </div>
-                <div className="truncate text-[30px] font-semibold leading-[38px]" style={{ color: action.busy ? "#FFFFFF" : "#8FA1A9" }}>{action.text}</div>
-              </section>
-            ))}
-          </div>
-        )}
+        {board && <RoleStrip lines={roleActions(board, now)} className="px-3 pt-2" />}
 
         <div className="flex min-h-0 flex-1">
           <main className="grid w-[1500px] grid-cols-4 gap-4 py-2.5 pl-3 pr-4">

@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { TvStage } from "@/components/packing/TvStage";
+import { RoleStrip } from "@/components/tv/RoleStrip";
+import type { RoleLine } from "@/lib/tv/roleActions";
 
 /** The owner's department TV design: queue on the left, SKU table and floor status on the right. Read only. */
 export type WallTone = "urgent" | "partial" | "ok" | "idle";
@@ -24,9 +26,9 @@ const page = <T,>(rows: T[], size: number, tick: number) => {
   return { pages, at, shown: rows.slice(at * size, at * size + size) };
 };
 
-export function DepartmentWall({ title, subtitle, clock, updated, stale, alert, cardsTitle, cards, empty, tableTitle, columns, rows, factsTitle, facts, footer, testId }: {
+export function DepartmentWall({ title, subtitle, clock, updated, stale, alert, cardsTitle, cards, empty, tableTitle, columns, rows, factsTitle, facts, footer, testId, roles }: {
   title: string; subtitle: string; clock: string; updated: string; stale?: boolean; alert?: string; cardsTitle: string; cards: WallCard[]; empty: ReactNode;
-  tableTitle: string; columns: string[]; rows: WallRow[]; factsTitle: string; facts: WallFact[]; footer: string; testId?: string;
+  tableTitle: string; columns: string[]; rows: WallRow[]; factsTitle: string; facts: WallFact[]; footer: string; testId?: string; roles?: RoleLine[];
 }) {
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -41,15 +43,16 @@ export function DepartmentWall({ title, subtitle, clock, updated, stale, alert, 
   return (
     <div data-testid={testId} className="fixed inset-0 z-[100]">
       <TvStage className="bg-[#090C11] text-white">
-        <header className="flex h-[116px] shrink-0 items-center justify-between bg-[#111823] px-[50px]">
+        <header className="flex h-[92px] shrink-0 items-center justify-between bg-[#111823] px-[50px]">
           <div><p className="text-[18px] font-semibold text-[#E3BC6A]">OASIS BAKLAWA</p><h1 className="text-[38px] font-bold uppercase leading-tight" style={{ fontFamily: "inherit" }}>{title}</h1></div>
           <p className="max-w-[640px] truncate text-[20px] text-[#A9B3C1]">{subtitle}</p>
           <div className="text-right"><p className="flex items-center justify-end gap-2 text-[18px] font-medium"><i className="h-3 w-3 rounded-full" style={{ background: stale ? DOT.partial : DOT.ok }} />{updated}</p><p className="text-[34px] font-semibold tabular-nums">{clock}</p></div>
         </header>
         {alert ? (
-          <div role="status" className="flex h-[54px] shrink-0 items-center gap-10 bg-[#5C1219] px-11 text-[20px]"><b className="font-semibold text-[#FFB7BC]">NEEDS ATTENTION</b><span className="truncate font-semibold">{alert}</span></div>
-        ) : <div className="h-[54px] shrink-0 border-b border-[#1C2531]" />}
-        <div className="grid min-h-0 flex-1 grid-cols-[1000px_1fr] gap-[46px] px-11 pb-6 pt-8">
+          <div role="status" className="flex h-[44px] shrink-0 items-center gap-10 bg-[#5C1219] px-11 text-[20px]"><b className="font-semibold text-[#FFB7BC]">NEEDS ATTENTION</b><span className="truncate font-semibold">{alert}</span></div>
+        ) : <div className="h-[44px] shrink-0 border-b border-[#1C2531]" />}
+        {roles && <RoleStrip lines={roles} className="px-11 pt-3" />}
+        <div className="grid min-h-0 flex-1 grid-cols-[1000px_1fr] gap-[46px] px-11 pb-4 pt-4">
           <section className="flex min-h-0 flex-col">
             <h2 className={`${heading} mb-4`} style={{ fontFamily: "inherit" }}>{cardsTitle}{cards.length > 0 && ` (${cards.length})`}{left.pages > 1 && `, page ${left.at + 1} of ${left.pages}`}</h2>
             {cards.map((card, i) => (
@@ -79,7 +82,7 @@ export function DepartmentWall({ title, subtitle, clock, updated, stale, alert, 
             </div>
           </section>
         </div>
-        <footer className="mx-11 mb-7 flex h-[60px] shrink-0 items-center rounded-xl bg-[#111823] px-[26px] text-[19px] font-medium text-[#C6CEDA]">{footer}</footer>
+        <footer className="mx-11 mb-4 flex h-[52px] shrink-0 items-center rounded-xl bg-[#111823] px-[26px] text-[19px] font-medium text-[#C6CEDA]">{footer}</footer>
       </TvStage>
     </div>
   );

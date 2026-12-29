@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { Loader2, AlertTriangle } from "lucide-react";
 import { DepartmentWall, type WallCard, type WallRow, type WallTone } from "@/components/tv/DepartmentWall";
+import { productionRoles } from "@/lib/tv/roleActions";
 import { factoryTime, formatQty } from "@/lib/packingFloor/packingFloor";
 import { tvGroupOf } from "@/lib/productProductionDepartments";
 import { productionJobsDb } from "@/lib/production-jobs/productionJobsDatabase";
@@ -259,7 +260,13 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
   const isLong = (job: ProductionJobRow) => hoursOpen(job) > LONG_OPEN_HOURS;
   // Blocked and urgent first, then the oldest, so page one is always the work that matters most.
   const rank = (job: ProductionJobRow) => (isUrgent(job) ? 0 : job.status === "paused" ? 1 : isLong(job) ? 2 : 3);
-  const cards: WallCard[] = [...jobs].sort((a, b) => rank(a) - rank(b)).map((job) => {
+  const ordered = [...jobs].sort((a, b) => rank(a) - rank(b));
+  const roles = productionRoles(ordered.map((job) => {
+    const toGo = Math.max(0, (job.assigned_qty ?? 0) - (job.produced_qty ?? 0));
+    const count = jobPackWeightKg(job) !== null ? formatJobQuantity(job, toGo) : `${formatQty(toGo)} ${job.product?.uom?.toLowerCase() ?? ""}`.trim();
+    return { name: jobLabel(job, "an unnamed item"), status: job.status, toGo, left: `${count} to go` };
+  }));
+  const cards: WallCard[] = ordered.map((job) => {
     const made = job.produced_qty ?? 0;
     const short = Math.max(0, (job.assigned_qty ?? 0) - made);
     const hours = hoursOpen(job);
@@ -315,6 +322,7 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
   return (
     <DepartmentWall
       testId="macro-factory-tv-surface"
+      roles={roles}
       title={title}
       subtitle={category}
       clock={factoryTime(now)}
