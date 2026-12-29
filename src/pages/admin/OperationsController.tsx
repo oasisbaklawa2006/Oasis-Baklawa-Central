@@ -137,8 +137,20 @@ const OperationsController = () => {
     return () => { clearInterval(interval); };
   }, [fetchJobs, myDepartment]);
 
+  // A department may work from a phone and a desktop at once, so whichever is picked up shows the latest straight away.
+  useEffect(() => {
+    const refresh = () => { if (document.visibilityState === "visible") void fetchJobs(); };
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [fetchJobs]);
+
   const pendingCount = jobs.filter((j) => j.status === "pending").length;
   const urgentJobs = jobs.filter((j) => j.priority === "urgent" || j.priority === "red");
+  const jobsView = activeTab === "intake" || activeTab === "execution";
   const notSentCount = jobs.filter((j) => j.status === "completed" && Number(j.produced_qty) > 0).length;
   // Finished jobs still waiting to leave count too, so nobody forgets to send them.
   const activeCount = jobs.filter((j) => ["accepted", "in_production", "paused"].includes(j.status)).length + notSentCount;
@@ -182,10 +194,10 @@ const OperationsController = () => {
       )}
 
       <header className="bg-[#1B1915] px-4 pb-4 pt-20 text-white">
-        <div className="mx-auto flex max-w-3xl items-end justify-between gap-3">
+        <div className="mx-auto flex max-w-3xl lg:max-w-6xl items-end justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm font-semibold uppercase text-[#E3BC6A]">{deptLabel}</p>
-            <h1 className="text-[26px] font-bold leading-tight" style={{ fontFamily: "inherit" }}>Production Handheld</h1>
+            <h1 className="text-[26px] font-bold leading-tight" style={{ fontFamily: "inherit" }}>Production Station</h1>
             <p className="mt-1 text-sm text-[#CFC8BB]">{lastGoodAt ? `Updated ${lastGoodAt.toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" })}` : "Waiting for data"}</p>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-2">
@@ -206,14 +218,21 @@ const OperationsController = () => {
         </div>
       </header>
 
-      <nav aria-label="Handheld sections" className="sticky top-14 z-10 border-b border-[#E3DCCB] bg-[#F7F5EF] px-3 py-2">
-        <div className="mx-auto grid max-w-3xl grid-cols-4 gap-1">
+      <nav aria-label="Station sections" className="sticky top-14 z-10 border-b border-[#E3DCCB] bg-[#F7F5EF] px-3 py-2">
+        <div className="mx-auto grid max-w-3xl grid-cols-4 gap-1 lg:max-w-6xl lg:grid-cols-3">
+          {/* A wide screen shows the queue and the active jobs together, so it has one tab for both. */}
+          <button type="button" aria-current={jobsView ? "page" : undefined} onClick={() => { setActiveTab("intake"); }}
+            className={`hidden min-h-12 items-center justify-center gap-1.5 rounded-xl text-[15px] font-semibold lg:flex ${jobsView ? "bg-[#1B1915] text-white" : "text-[#5D564B]"}`}>
+            <ClipboardList size={16} aria-hidden="true" />
+            Jobs
+            {pendingCount + activeCount > 0 && <span className={`rounded-full px-1.5 text-xs tabular-nums ${jobsView ? "bg-white text-[#1B1915]" : "bg-[#1B1915] text-white"}`}>{pendingCount + activeCount}</span>}
+          </button>
           {TABS.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.key;
             return (
               <button key={tab.key} type="button" aria-current={active ? "page" : undefined} onClick={() => { setActiveTab(tab.key); }}
-                className={`flex min-h-12 items-center justify-center gap-1.5 rounded-xl text-[15px] font-semibold ${active ? "bg-[#1B1915] text-white" : "text-[#5D564B]"}`}>
+                className={`flex min-h-12 items-center justify-center gap-1.5 rounded-xl text-[15px] font-semibold ${tab.key === "intake" || tab.key === "execution" ? "lg:hidden" : ""} ${active ? "bg-[#1B1915] text-white" : "text-[#5D564B]"}`}>
                 <Icon size={16} aria-hidden="true" className="hidden sm:block" />
                 {tab.label}
                 {tab.badge > 0 && <span className={`rounded-full px-1.5 text-xs tabular-nums ${active ? "bg-white text-[#1B1915]" : "bg-[#1B1915] text-white"}`}>{tab.badge}</span>}
@@ -224,7 +243,7 @@ const OperationsController = () => {
       </nav>
 
       {urgentCount > 0 && (
-        <div role="status" className="mx-auto mt-4 max-w-3xl px-4">
+        <div role="status" className="mx-auto mt-4 max-w-3xl px-4 lg:max-w-6xl">
           <div className="rounded-xl bg-[#FBDDD9] px-4 py-3 text-[#8F1C16]">
             <p className="flex items-center gap-2 text-sm font-semibold"><Zap size={16} aria-hidden="true" />{urgentCount} URGENT/RED job{urgentCount > 1 ? "s" : ""} awaiting action</p>
             {urgentJobs[0]?.product?.name && <p className="mt-1 text-lg font-semibold text-[#1C1915]">{urgentJobs[0].product.name} • {formatJobQuantity(urgentJobs[0], Math.max(0, Number(urgentJobs[0].assigned_qty ?? 0) - Number(urgentJobs[0].produced_qty ?? 0)))} to make</p>}
@@ -233,19 +252,29 @@ const OperationsController = () => {
       )}
 
       {/* Content */}
-      <div className="mx-auto max-w-3xl p-4">
-        {activeTab === "intake" && (
-          <JobIntakeTab jobs={jobs} userId={user?.id} onRefresh={() => { void fetchJobs(); }} />
-        )}
-        {activeTab === "execution" && (
-          <JobExecutionTab jobs={jobs} userId={user?.id} department={myDepartment} onRefresh={() => { void fetchJobs(); }} />
+      <div className="mx-auto max-w-3xl p-4 lg:max-w-6xl">
+        {jobsView && (
+          <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-4">
+            <section aria-label="Queue" className={activeTab === "intake" ? "block" : "hidden lg:block"}>
+              <h2 className="mb-2 hidden text-sm font-semibold uppercase text-[#6B6358] lg:block">Queue</h2>
+              <JobIntakeTab jobs={jobs} userId={user?.id} onRefresh={() => { void fetchJobs(); }} />
+            </section>
+            <section aria-label="Active jobs" className={activeTab === "execution" ? "block" : "hidden lg:block"}>
+              <h2 className="mb-2 hidden text-sm font-semibold uppercase text-[#6B6358] lg:block">Active</h2>
+              <JobExecutionTab key={myDepartment} jobs={jobs} userId={user?.id} department={myDepartment} onRefresh={() => { void fetchJobs(); }} />
+            </section>
+          </div>
         )}
         {activeTab === "quick_entry" && (
-          <QuickEntryTab department={myDepartment} departmentLabel={deptLabel} userId={user?.id} />
+          <>
+            {/* Shows what was already entered, on this device or the other one, so it is not entered twice. */}
+            <TodaySoFar department={myDepartment} notSent={notSentCount} refreshKey={lastGoodAt?.getTime()} />
+            <QuickEntryTab key={myDepartment} department={myDepartment} departmentLabel={deptLabel} userId={user?.id} />
+          </>
         )}
         {activeTab === "day_end" && (
           <>
-            <TodaySoFar department={myDepartment} notSent={notSentCount} />
+            <TodaySoFar department={myDepartment} notSent={notSentCount} refreshKey={lastGoodAt?.getTime()} />
             <DayEndSignoffTab department={myDepartment} userId={user?.id} />
           </>
         )}
