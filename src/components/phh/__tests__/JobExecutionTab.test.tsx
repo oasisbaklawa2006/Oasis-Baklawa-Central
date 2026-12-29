@@ -268,3 +268,41 @@ describe("JobExecutionTab Point88 lifecycle actions", () => {
     ));
   });
 });
+
+describe("JobExecutionTab finishing a job", () => {
+  const renderJob = () => {
+    render(<JobExecutionTab jobs={[job]} userId="user-1" department="ARABIC_SWEETS" onRefresh={vi.fn()} />);
+    fireEvent.click(screen.getByText("Test Sweet"));
+    fireEvent.change(screen.getByLabelText("Produced Qty"), { target: { value: "9" } });
+  };
+
+  it("needs wastage stated, even when it is zero", () => {
+    renderJob();
+    fireEvent.click(screen.getByText("Finish job"));
+    expect(productionRpcMock.recordOutput).not.toHaveBeenCalled();
+  });
+
+  it("needs a reason for wastage, and saves it with the output", async () => {
+    renderJob();
+    fireEvent.change(screen.getByLabelText("Wasted Qty"), { target: { value: "1" } });
+    fireEvent.click(screen.getByText("Finish job"));
+    expect(productionRpcMock.recordOutput).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Why was it wasted?"), { target: { value: "Burnt or over-baked" } });
+    fireEvent.click(screen.getByText("Finish job"));
+    await waitFor(() => expect(productionRpcMock.declareReady).toHaveBeenCalled());
+    expect(productionRpcMock.recordOutput).toHaveBeenCalledWith(expect.objectContaining({
+      p_wasted_qty: 1,
+      p_batch_number: "B-1",
+      p_notes: "Wastage reason: Burnt or over-baked",
+      p_execution_metadata: { waste_reason: "Burnt or over-baked" },
+    }), job);
+  });
+
+  it("does not send to Ready Goods until someone says the goods left", async () => {
+    renderJob();
+    fireEvent.change(screen.getByLabelText("Wasted Qty"), { target: { value: "0" } });
+    fireEvent.click(screen.getByText("Finish job"));
+    await waitFor(() => expect(productionRpcMock.declareReady).toHaveBeenCalled());
+    expect(productionRpcMock.dispatchToRgs).not.toHaveBeenCalled();
+  });
+});

@@ -9,6 +9,7 @@ import JobIntakeTab from "@/components/phh/JobIntakeTab";
 import JobExecutionTab from "@/components/phh/JobExecutionTab";
 import QuickEntryTab from "@/components/phh/QuickEntryTab";
 import DayEndSignoffTab from "@/components/phh/DayEndSignoffTab";
+import TodaySoFar from "@/components/phh/TodaySoFar";
 import { ProductionJob, HOD_DEPARTMENT_MAP, DEPARTMENTS } from "@/components/phh/types";
 
 // Temporary typed boundary: canonical_department is a governed column added
@@ -138,7 +139,9 @@ const OperationsController = () => {
 
   const pendingCount = jobs.filter((j) => j.status === "pending").length;
   const urgentJobs = jobs.filter((j) => j.priority === "urgent" || j.priority === "red");
-  const activeCount = jobs.filter((j) => ["accepted", "in_production", "paused"].includes(j.status)).length;
+  const notSentCount = jobs.filter((j) => j.status === "completed" && Number(j.produced_qty) > 0).length;
+  // Finished jobs still waiting to leave count too, so nobody forgets to send them.
+  const activeCount = jobs.filter((j) => ["accepted", "in_production", "paused"].includes(j.status)).length + notSentCount;
 
   if (loading) {
     return (
@@ -241,7 +244,10 @@ const OperationsController = () => {
           <QuickEntryTab department={myDepartment} departmentLabel={deptLabel} userId={user?.id} />
         )}
         {activeTab === "day_end" && (
-          <DayEndSignoffTab department={myDepartment} userId={user?.id} />
+          <>
+            <TodaySoFar department={myDepartment} notSent={notSentCount} />
+            <DayEndSignoffTab department={myDepartment} userId={user?.id} />
+          </>
         )}
       </div>
     </div>

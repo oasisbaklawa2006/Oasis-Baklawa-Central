@@ -8,6 +8,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ProductionJob, STAGE_ORDER, STAGE_LABELS, PRIORITY_STYLES, DEPARTMENTS } from "./types";
 import { executionFieldsForDepartment } from "./departmentExecutionFields";
 import { formatJobQuantity, jobPackWeightKg, toGramPrecision } from "@/lib/production-lifecycle/jobQuantity";
+import { WASTE_REASONS } from "./wasteReasons";
+import { jobBatchCode } from "./productionBatch";
 
 // Temporary typed boundary for production_issues, pending regenerated
 // project-wide Supabase definitions (same escape-hatch pattern used
@@ -39,6 +41,7 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
   const selectedJob = jobs.find((j) => j.id === selectedJobId && ["accepted", "in_production", "paused"].includes(j.status)) ?? null;
   const [producedQty, setProducedQty] = useState("");
   const [wastedQty, setWastedQty] = useState("");
+  const [wasteReason, setWasteReason] = useState("");
   const [pauseReason, setPauseReason] = useState<string>("");
   const [pauseComment, setPauseComment] = useState("");
   const [showPauseModal, setShowPauseModal] = useState(false);
@@ -50,7 +53,7 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
   const [resolutionNotesById, setResolutionNotesById] = useState<Record<string, string>>({});
 
   const activeJobs = jobs.filter((j) => ["accepted", "in_production", "paused"].includes(j.status));
-  // Declared ready but never sent on, for example when the connection dropped between the two steps.
+  // Finished, and waiting for someone to confirm the goods have left the department.
   const unsentJobs = jobs.filter((j) => j.status === "completed" && Number(j.produced_qty) > 0);
   const executionFields = executionFieldsForDepartment(department);
   const departmentLabel = DEPARTMENTS.find((d) => d.value === department)?.label ?? department;
@@ -76,6 +79,7 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
     // Numbers typed for one job must never carry over to the next.
     setProducedQty("");
     setWastedQty("");
+    setWasteReason("");
     setExecutionMetadata({});
     if (!openJobId) { setOpenIssues([]); return; }
     void fetchOpenIssues(openJobId);
@@ -177,6 +181,14 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
       toast.error("Enter whole packs only. Ready Goods receives sealed packs.");
       return;
     }
+    if (wastedQty.trim() === "" || wasted < 0) {
+      toast.error("Enter the wastage, or 0 if there was none");
+      return;
+    }
+    if (wasted > 0 && !wasteReason) {
+      toast.error("Choose why it was wasted");
+      return;
+    }
     if (produced + wasted > job.assigned_qty * 1.1) {
       toast.error(packKg === null
         ? `Produced + Wasted (${produced + wasted}) exceeds assigned qty (${job.assigned_qty}) by >10%`
@@ -187,7 +199,7 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
     setActing(job.id);
 
     // Record output (append-only, idempotent by correlation id), then declare
-    // ready. RGS stock is NOT touched here -- accepted_qty only ever posts at
+    // ready. Sending to Ready Goods is a separate tap, made when the goods leave. RGS stock is NOT touched here -- accepted_qty only ever posts at
     // RGS acceptance, once the goods have actually been dispatched, received
     // and accepted. This job's role ends at "declared ready + dispatched";
     // it does not itself increase permanent RGS inventory.
@@ -198,12 +210,15 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
       metadataPayload[field.key] = field.type === "number" ? Number(raw) : raw;
     }
 
+    if (wasted > 0) metadataPayload.waste_reason = wasteReason;
+    const batchCode = userId ? await jobBatchCode(job.id, userId) : null;
+
     const { error: outputError } = await productionGovernedRpc.recordOutput({
       p_job_id: job.id,
       p_produced_qty: produced,
       p_wasted_qty: wasted,
-      p_batch_number: job.batch_number,
-      p_notes: null,
+      p_batch_number: batchCode ?? job.batch_number,
+      p_notes: wasted > 0 ? `Wastage reason: ${wasteReason}` : null,
       p_execution_metadata: metadataPayload,
       // The same entry pressed twice, or retried after a lost answer, is recorded once.
       p_correlation_id: `output-${job.id}-${produced}-${wasted}`,
@@ -224,23 +239,11 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
       return;
     }
 
-    const { error: dispatchError } = await productionGovernedRpc.dispatchToRgs({
-      p_job_id: job.id,
-      p_dispatched_qty: produced,
-    }, {
-      ...job,
-      status: "ready",
-    });
-    if (dispatchError) {
-      toast.error(dispatchError.message || "Could not dispatch to RGS");
-      setActing(null);
-      return;
-    }
-
-    toast.success("Finished and sent to Ready Goods. The store confirms when it receives the packs.");
+    toast.success(`Recorded${batchCode ? ` as batch ${batchCode}` : ""}. Tap "Left for Ready Goods" when the goods leave.`);
     setSelectedJobId(null);
     setProducedQty("");
     setWastedQty("");
+    setWasteReason("");
     setExecutionMetadata({});
     onRefresh();
     setActing(null);
@@ -398,6 +401,16 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
               <input id="job-wasted" type="number" inputMode="decimal" min="0" step="any" value={wastedQty} onChange={(e) => { setWastedQty(e.target.value); }} placeholder="0"
                 className="w-full border border-[#E3DCCB] rounded-xl p-3 text-lg font-semibold outline-none focus:border-red-400 mt-1" />
             </div>
+            {parseFloat(wastedQty) > 0 && (
+              <div>
+                <label className="text-xs font-bold text-[#6B6358] uppercase" htmlFor="job-waste-reason">Why was it wasted?</label>
+                <select id="job-waste-reason" value={wasteReason} onChange={(e) => { setWasteReason(e.target.value); }}
+                  className="w-full border border-[#E3DCCB] rounded-xl p-3 text-sm font-semibold bg-white mt-1">
+                  <option value="">Choose a reason</option>
+                  {WASTE_REASONS.map((reason) => <option key={reason} value={reason}>{reason}</option>)}
+                </select>
+              </div>
+            )}
             {executionFields.length > 0 && (
               <div className="space-y-2 rounded-xl bg-[#F7F5EF] p-3">
                 <p className="text-xs font-semibold uppercase  text-[#6B6358]">{departmentLabel} details</p>
@@ -427,7 +440,7 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
               disabled={!!acting}
               className="w-full py-4 rounded-2xl bg-emerald-700 text-white font-semibold text-sm uppercase  active:scale-95 flex items-center justify-center gap-2 shadow-lg"
             >
-              {acting ? <Loader2 size={16} className="animate-spin" /> : <><Lock size={16} /> Finish and send to Ready Goods</>}
+              {acting ? <Loader2 size={16} className="animate-spin" /> : <><Lock size={16} /> Finish job</>}
             </button>
           </div>
         )}
@@ -530,13 +543,13 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
       {unsentJobs.map((job) => (
         <div key={job.id} className="rounded-2xl border-l-[6px] border-amber-500 bg-white p-4 shadow-sm">
           <h4 className="text-sm font-semibold text-[#1C1915]">{job.product?.name}</h4>
-          <p className="mt-1 text-sm text-[#6B6358]">{formatJobQuantity(job, job.produced_qty)} made, not sent to Ready Goods yet.</p>
+          <p className="mt-1 text-sm text-[#6B6358]">{formatJobQuantity(job, job.produced_qty)} made. Waiting to leave for Ready Goods.</p>
           <button
             onClick={() => { void handleSendUnsent(job); }}
             disabled={!!acting}
             className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 py-3 text-sm font-semibold text-white active:scale-95"
           >
-            {acting === job.id ? <Loader2 size={16} className="animate-spin" /> : <><Send size={16} /> Send to Ready Goods</>}
+            {acting === job.id ? <Loader2 size={16} className="animate-spin" /> : <><Send size={16} /> Left for Ready Goods</>}
           </button>
         </div>
       ))}

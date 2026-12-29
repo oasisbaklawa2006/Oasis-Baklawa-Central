@@ -55,6 +55,14 @@ export default function QuickEntryTab({ department, departmentLabel, userId }: P
   };
 
   const handleSubmit = async () => {
+    // Core's quick entry needs some good output, so a waste-only line would be lost. Keep it on screen instead.
+    const made = new Map(Object.entries(quantities));
+    const wasted = new Map(Object.entries(wastage));
+    const wasteOnly = products.filter((p) => (wasted.get(p.id) ?? 0) > 0 && (made.get(p.id) ?? 0) <= 0);
+    if (wasteOnly.length > 0) {
+      toast.error(`Nothing saved. ${wasteOnly.map((p) => p.name).join(", ")}: wastage with nothing made can't be saved here yet. Note it in the Day end exception notes, then clear it.`);
+      return;
+    }
     const rows = Object.entries(quantities)
       .filter(([, qty]) => qty > 0)
       .map(([productId, qty]) => ({
@@ -112,7 +120,7 @@ export default function QuickEntryTab({ department, departmentLabel, userId }: P
     return <p className="text-center text-sm text-[#6B6358] font-bold mt-10">No products for {departmentLabel}</p>;
   }
 
-  const hasEntries = Object.values(quantities).some((v) => v > 0);
+  const hasEntries = Object.values(quantities).some((v) => v > 0) || Object.values(wastage).some((v) => v > 0);
 
   return (
     <div className="space-y-3 pb-24">
