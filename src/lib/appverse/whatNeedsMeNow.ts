@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchNeedsActionFeedItems } from "@/components/whatsapp/workQueue/workQueueData";
+import type { WorkQueueItem } from "@/components/whatsapp/workQueue/workQueueModel";
 import {
   GiftingQueueError,
   defaultGiftingQueueClient,
@@ -17,7 +18,7 @@ export type WhatNeedsMeNowItem = {
   category: WhatNeedsMeNowCategory;
   title: string;
   detail: string;
-  /** ISO instant used for age display (oldest = most urgent within category). */
+  /** ISO instant used for age display. */
   openedAt: string;
   ownerLabel: string;
   route: string;
@@ -136,6 +137,35 @@ function sortMerged(items: WhatNeedsMeNowItem[]): WhatNeedsMeNowItem[] {
   });
 }
 
+/** One row per phone number: the latest work item, with a count of the others still open. */
+export function whatsappItemsBySender(rows: readonly WorkQueueItem[]): WhatNeedsMeNowItem[] {
+  const bySender = new Map<string, { row: WorkQueueItem; openedAt: string; packets: Set<string> }>();
+  for (const row of rows) {
+    const openedAt = row.lastInboundAt ?? row.createdAt ?? new Date().toISOString();
+    // Names repeat between people, so only the number groups. Without one, a row stands alone.
+    const key = row.phoneNumber?.replace(/\D/g, "").slice(-10) || `packet:${row.packetId}`;
+    const group = bySender.get(key);
+    if (!group) {
+      bySender.set(key, { row, openedAt, packets: new Set([row.packetId]) });
+      continue;
+    }
+    group.packets.add(row.packetId);
+    if (Date.parse(openedAt) > Date.parse(group.openedAt)) {
+      group.row = row;
+      group.openedAt = openedAt;
+    }
+  }
+  return [...bySender.values()].map(({ row, openedAt, packets }) => ({
+    id: `wa-${row.taskId}`,
+    category: "whatsapp",
+    title: row.customerLabel,
+    detail: packets.size > 1 ? `${row.statusLabel} · ${packets.size} open` : row.statusLabel,
+    openedAt,
+    ownerLabel: row.ownerLabel,
+    route: operatorInboxPacketRoute(row.packetId),
+  }));
+}
+
 export function usesWhatNeedsMeNowHome(role: string | null | undefined): boolean {
   const r = role?.trim().toUpperCase();
   return r === "SUPPORT_EXECUTIVE" || r === "ADMIN" || r === "SUPER_ADMIN";
@@ -165,18 +195,7 @@ export async function fetchWhatNeedsMeNow(input: FetchWhatNeedsMeNowInput): Prom
     if (wa.ok === false) {
       whatsapp = { state: "unavailable", reason: wa.reason };
     } else {
-      for (const row of wa.items) {
-        const openedAt = row.lastInboundAt ?? row.createdAt ?? new Date().toISOString();
-        items.push({
-          id: `wa-${row.taskId}`,
-          category: "whatsapp",
-          title: row.customerLabel,
-          detail: row.statusLabel,
-          openedAt,
-          ownerLabel: row.ownerLabel,
-          route: operatorInboxPacketRoute(row.packetId),
-        });
-      }
+      items.push(...whatsappItemsBySender(wa.items));
       whatsapp = { state: "ok", itemCount: wa.items.length, truncated: wa.truncated };
     }
   }
@@ -191,7 +210,7 @@ export async function fetchWhatNeedsMeNow(input: FetchWhatNeedsMeNowInput): Prom
       .from("support_tickets")
       .select("id, issue_type, description, created_at, assigned_employee_id, routed_to_department, status")
       .or(ACTIVE_STATUS_FILTER)
-      .order("created_at", { ascending: true })
+      .order("created_at", { ascending: false })
       .limit(HOME_SUPPORT_LIMIT + 1);
 
     if (ticketRes.error) {

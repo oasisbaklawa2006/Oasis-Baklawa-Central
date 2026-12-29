@@ -303,7 +303,7 @@ export function OperatorInboxAiDecisionDesk({
                   </select>
                 </label>
                 <label className="text-xs text-slate-700">
-                  Due
+                  Due (tap the box to pick)
                   <input
                     type="datetime-local"
                     className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
