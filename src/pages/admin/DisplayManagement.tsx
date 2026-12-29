@@ -12,6 +12,7 @@ import {
   buildDisplayAssignmentPayload,
 } from "@/lib/displayDevice/displayAssignmentContract";
 import { assignDisplayDevice } from "@/lib/displayDevice/displayDeviceAdmin";
+import { TvLoginsPanel } from "@/components/tv/TvLoginsPanel";
 
 const AssemblyTV = lazy(() => import("@/pages/admin/AssemblyTV"));
 const DispatchTV = lazy(() => import("@/pages/admin/DispatchTV"));
@@ -92,6 +93,8 @@ const DisplayManagement = () => {
           </p>
         </div>
       </div>
+
+      <TvLoginsPanel />
 
       <section className="bg-card border border-border rounded-2xl p-4 space-y-4">
         <div className="flex items-center gap-2">
