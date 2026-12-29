@@ -3,6 +3,7 @@ import { DepartmentWall, type WallTone } from "@/components/tv/DepartmentWall";
 import { usePackingFloor } from "@/hooks/usePackingFloor";
 import { factoryTime, formatQty } from "@/lib/packingFloor/packingFloor";
 import { packingRows, type StoreRowTone } from "@/lib/packingFloor/storeWork";
+import { storeRoles } from "@/lib/tv/roleActions";
 import { supabase } from "@/integrations/supabase/client";
 import {
   TvDeviceSessionContext,
@@ -163,6 +164,7 @@ export default function ReadyGoodsTV() {
     return (
       <DepartmentWall
         title="RGS: Ready Goods Store"
+        roles={storeRoles(waiting)}
         subtitle="Ready stock, picking and issue to Packing"
         clock={factoryTime(now)}
         updated={packing.error ? "Not updating" : "Live"}

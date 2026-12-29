@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Loader2 } from "lucide-react";
 import { DepartmentWall, type WallCard, type WallTone } from "@/components/tv/DepartmentWall";
+import { dispatchRoles } from "@/lib/tv/roleActions";
 import { factoryTime, formatQty } from "@/lib/packingFloor/packingFloor";
 import { canReleaseOrderToDispatch } from "@/utils/financeReleaseState";
 import { withTimeout, isQueryTimeoutError } from "@/lib/query-timeout";
@@ -137,9 +138,11 @@ export default function DispatchTV() {
     note: lane.tone === "ok" ? "Ready to load" : lane.tone === "partial" ? "Waiting for dispatch clearance" : "Waiting for Finance",
   })));
 
+  const names = (rows: DispatchTVOrder[]) => rows.map((order) => `SO-${order.id.slice(0, 8).toUpperCase()}`);
   return (
     <DepartmentWall
       title="Dispatch"
+      roles={error ? undefined : dispatchRoles({ ready: names(dispatchReadyOrders), waiting: names(waiting), held: names(financeBlockedOrders) })}
       subtitle="Packed orders, finance holds and loading"
       clock={factoryTime(now)}
       updated={error ? "Not updating" : "Live"}

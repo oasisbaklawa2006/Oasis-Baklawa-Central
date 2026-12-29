@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FloorIcon } from "@/components/packing/FloorIcon";
 import { TvStage } from "@/components/packing/TvStage";
+import { RoleStrip } from "@/components/tv/RoleStrip";
+import { storeRoles } from "@/lib/tv/roleActions";
 import { storeCounters, type StoreRow, type StoreRowTone } from "@/lib/packingFloor/storeWork";
 
 /** Store wall from the owner's 3PGS design, shared by 3PGS and RGS: orders on the left, stock on the right. */
@@ -49,6 +51,7 @@ export function StoreWall({ title, clock, meta, notice, rows, empty, sideTitle, 
         ))}
         {urgent && <div className="flex min-w-0 flex-1 items-center gap-3 rounded-lg bg-[#A82E27] px-5 text-[24px] font-semibold text-white"><FloorIcon name="alert" size={26} weight={3} /><span className="truncate">{urgent.reference} at risk. {urgent.availability}{urgent.dispatch ? `, dispatch ${urgent.dispatch}` : ""}</span></div>}
       </div>
+      <RoleStrip lines={storeRoles(rows)} light />
       {notice}
       <div className="flex min-h-0 flex-1 gap-4">
         <section ref={table} className="flex w-[1390px] flex-col overflow-hidden rounded-lg bg-[#F7F5F1]">
