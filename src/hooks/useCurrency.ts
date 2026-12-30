@@ -11,7 +11,7 @@ export function useCurrency() {
     }
     return "INR";
   });
-  const [rate, setRate] = useState<number>(1);
+  const [rate, setRate] = useState<number | null>(null);
   const [rateLoading, setRateLoading] = useState(true);
 
   useEffect(() => {
@@ -28,7 +28,8 @@ export function useCurrency() {
         .order("updated_at", { ascending: false })
         .limit(1)
         .maybeSingle();
-      if (data) setRate(Number(data.exchange_rate));
+      const value = Number(data?.exchange_rate);
+      if (value > 0) setRate(value);
       setRateLoading(false);
     };
     fetchRate();
@@ -37,19 +38,19 @@ export function useCurrency() {
   const setCurrency = useCallback((c: Currency) => setCurrencyState(c), []);
 
   const convert = useCallback((amountINR: number): number => {
-    if (currency === "INR") return amountINR;
+    if (currency === "INR" || rate === null) return amountINR;
     return Math.round(amountINR * rate * 100) / 100;
   }, [currency, rate]);
 
   const format = useCallback((amountINR: number): string => {
-    if (currency === "INR") {
+    if (currency === "INR" || rate === null) {
       return `₹${amountINR.toLocaleString("en-IN")}`;
     }
     const usd = Math.round(amountINR * rate * 100) / 100;
     return `$${usd.toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
   }, [currency, rate]);
 
-  const symbol = currency === "INR" ? "₹" : "$";
+  const symbol = currency === "INR" || rate === null ? "₹" : "$";
 
   return { currency, setCurrency, convert, format, symbol, rate, rateLoading };
 }

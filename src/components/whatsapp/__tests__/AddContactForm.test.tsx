@@ -23,4 +23,17 @@ describe("AddContactForm", () => {
     expect(save).toHaveBeenCalledWith({}, { packetId: "pk1", companyId: "co1", contactName: "Asha" });
     expect(confirm).toHaveBeenCalledWith({}, expect.objectContaining({ disclosureScope: [], mayConfirmCommercialScope: false }));
   });
+
+  it("says the contact was saved when only the case confirmation fails", async () => {
+    search.mockResolvedValue([{ id: "co1", business_name: "Sample Sweets" }]);
+    save.mockResolvedValue(undefined);
+    confirm.mockRejectedValue(new Error("Case is locked"));
+    render(<AddContactForm caseId="case1" packetId="pk1" onSaved={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Asha" } });
+    fireEvent.change(screen.getByPlaceholderText("Name, phone or GST"), { target: { value: "Sample" } });
+    fireEvent.click(screen.getByText("Search"));
+    fireEvent.click(await screen.findByText("Sample Sweets"));
+    fireEvent.click(screen.getByText("Save contact"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Contact saved, but this case was not confirmed: Case is locked");
+  });
 });

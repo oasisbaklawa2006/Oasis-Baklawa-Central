@@ -388,7 +388,10 @@ export default function SecurityMfa() {
                       variant="outline"
                       className="h-11 w-full"
                       disabled={busy}
-                      onClick={() => void run(async () => { await removeFactor(supabase, factor.id); await load(); })}
+                      onClick={() => {
+                        if (!window.confirm(`Remove ${factor.friendlyName ?? "this authenticator"}? Its codes will stop working.`)) return;
+                        void run(async () => { await removeFactor(supabase, factor.id); await load(); });
+                      }}
                     >
                       Remove {factor.friendlyName ?? "authenticator"}
                     </Button>

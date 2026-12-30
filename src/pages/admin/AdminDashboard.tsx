@@ -206,6 +206,7 @@ const AdminDashboard = () => {
   const [pipeline, setPipeline] = useState<Record<string, number>>({});
   const [counts, setCounts] = useState<Record<string, number | string>>({});
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [readFailed, setReadFailed] = useState(false);
   const [drillTarget, setDrillTarget] = useState<string | null>(null);
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -232,6 +233,15 @@ const AdminDashboard = () => {
       ]);
 
       if (!canPublish()) return false;
+
+      // A failed read must not be published as zero; keep the last good figures and say so.
+      const failed = [pendingApps, products, allOrders, unpaidOrders, users, inventoryRes].some((res) => res.error);
+      setReadFailed(failed);
+      if (failed) {
+        setLoading(false);
+        setLoadTimeout(false);
+        return true;
+      }
 
       const supportTicketsFailed = Boolean(supportTicketsRes.error);
       const activeSupportTickets = supportTicketsFailed
@@ -260,7 +270,7 @@ const AdminDashboard = () => {
 
       setCounts({
         pendingApps: pendingApps.count ?? 0, products: products.count ?? 0,
-        pricingSlabs: pricingSlabs.count ?? 0, totalOrders: actionableOrders.length,
+        pricingSlabs: pricingSlabs.error ? "—" : pricingSlabs.count ?? 0, totalOrders: actionableOrders.length,
         users: users.count ?? 0, moqRules: moqRules.count ?? 0,
         exchangeRates: exchangeRates.count ?? 0,
         supportOpen: supportTicketsFailed ? "—" : activeSupportTickets.length,
@@ -339,6 +349,16 @@ const AdminDashboard = () => {
     </div>
   );
 
+  if (readFailed && !lastUpdated) return (
+    <div className="flex flex-col items-center justify-center py-20 gap-4">
+      <AlertTriangle size={32} className="text-amber-500" />
+      <p className="text-sm font-ui text-muted-foreground">Figures are unavailable because some records could not be read.</p>
+      <button onClick={handleRetry} className="px-5 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-ui font-medium hover:bg-primary/90 transition-colors">
+        Retry
+      </button>
+    </div>
+  );
+
   const fmtNum = (n: number) => n > 99999 ? `₹${(n / 100000).toFixed(1)}L` : n.toLocaleString("en-IN");
 
   const productionCount = dashboardProductionCount(pipeline);
@@ -404,8 +424,8 @@ const AdminDashboard = () => {
           <div className="text-right">
             <p className="text-xs font-ui text-muted-foreground">{user?.email}</p>
             <div className="flex items-center gap-2 justify-end mt-0.5">
-              <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-              <span className="text-[10px] font-ui text-muted-foreground">Live</span>
+              <span className={`w-2 h-2 rounded-full ${readFailed ? "bg-amber-500" : "bg-green-500 animate-pulse"}`} />
+              <span className="text-[10px] font-ui text-muted-foreground">{readFailed ? "Update failed, showing figures from" : "Live"}</span>
               {lastUpdated && (
                 <>
                   <span className="text-[10px] text-muted-foreground">·</span>

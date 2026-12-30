@@ -61,6 +61,11 @@ export function useManagementCommandCenter() {
   const [eanTotal, setEanTotal] = useState(0);
   const [companyOptions, setCompanyOptions] = useState<Array<{ id: string; label: string }>>([]);
   const requestGenerationRef = useRef(0);
+  const loadedPeriodRef = useRef("");
+
+  // Cleared while rendering a new period would otherwise show the previous period's figures.
+  const periodKey = `${filters.periodStart}|${filters.periodEnd}`;
+  const current = loadedPeriodRef.current === periodKey ? projection : null;
 
   const refresh = useCallback(async () => {
     const requestGeneration = ++requestGenerationRef.current;
@@ -297,6 +302,7 @@ export function useManagementCommandCenter() {
 
       if (requestGeneration !== requestGenerationRef.current) return;
 
+      loadedPeriodRef.current = `${filters.periodStart}|${filters.periodEnd}`;
       setProjection(built);
       setEanTotal(built.eanRegistryTotal);
       setCompanyOptions(
@@ -359,7 +365,7 @@ export function useManagementCommandCenter() {
   return {
     loading,
     error,
-    projection,
+    projection: current,
     refresh,
     filters,
     setFilters,

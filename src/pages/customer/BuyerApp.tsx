@@ -884,13 +884,17 @@ function OrderDetail({ data, orderId }: { data: ReturnType<typeof useBuyerData>;
   if (!order) return <Empty title="Order not found" text="This order is not available for your company." />;
   const reorder = async () => {
     setReordering(true);
+    let added = 0;
     try {
-      for (const line of lines) await customerAppClient.addLine(line.product_id, line.quantity);
+      for (const line of lines) {
+        await customerAppClient.addLine(line.product_id, line.quantity);
+        added += 1;
+      }
       await data.refresh();
       toast.success("Order items added to your cart");
       navigate("/buyer/cart");
     } catch {
-      toast.error(BUYER_REORDER_ERROR);
+      toast.error(added === 0 ? BUYER_REORDER_ERROR : `Only ${added} of ${lines.length} items were added. Check your cart before trying again.`);
     } finally {
       setReordering(false);
     }

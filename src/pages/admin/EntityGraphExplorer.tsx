@@ -15,7 +15,6 @@ import { buildEntityGraphFeed } from "@/lib/live-feeds/entityGraphFeed";
 import { OperationalReadOnlyBanner } from "@/components/admin/OperationalReadOnlyBanner";
 import { EntityDetailDrawer } from "@/components/admin/EntityDetailDrawer";
 import type { ProjectedEntityNode } from "@/lib/entity-graph/entityProjection";
-import { financeBlocksProductionProjection } from "@/lib/dependency-graph/dependencyProjection";
 
 export default function EntityGraphExplorer() {
   const { loading, error, feeds, feedContext, refresh } = useOperationalLiveFeeds();
@@ -56,8 +55,6 @@ export default function EntityGraphExplorer() {
     const ids = new Set(searchResult.hits.map((h) => h.entityId));
     return graph.nodes.filter((n) => ids.has(n.ref.id) || n.label.toLowerCase().includes(query.toLowerCase()));
   }, [graph.nodes, query, searchResult.hits]);
-
-  const dependency = useMemo(() => financeBlocksProductionProjection(), []);
 
   const warnings = [...(graphFeed?.warnings ?? []), ...(feeds?.allWarnings ?? [])];
 
@@ -150,20 +147,10 @@ export default function EntityGraphExplorer() {
         </Card>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm">Dependency downstream impact</CardTitle>
-        </CardHeader>
-        <CardContent className="text-xs text-muted-foreground">
-          {dependency.resolution.downstreamImpact.join(" · ") || "—"}
-        </CardContent>
-      </Card>
-
       <EntityDetailDrawer
         node={selectedNode}
         open={drawerOpen}
         onOpenChange={setDrawerOpen}
-        downstreamImpact={dependency.resolution.downstreamImpact}
       />
 
       <Link to="/admin/live-work-queues" className="inline-flex min-h-9 items-center rounded-md border px-3 text-xs font-medium hover:bg-muted">

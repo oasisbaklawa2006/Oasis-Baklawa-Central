@@ -26,8 +26,9 @@ export interface CmdQueuePressureProjection {
  * CMD queue pressure from explicit inputs only — never invents counts.
  */
 export function projectCmdQueuePressure(input: CmdQueuePressureInput): CmdQueuePressureProjection {
-  const dep = financeBlocksProductionProjection();
-  const root = dep.resolution.rootBlocker;
+  // Finance holds are the only blocker these inputs can show; with none, nothing is named.
+  const dep = input.financeHoldCount > 0 ? financeBlocksProductionProjection() : null;
+  const root = dep?.resolution.rootBlocker ?? null;
 
   const snapshots = projectWorkQueues({
     pressureByQueue: {
@@ -64,8 +65,8 @@ export function projectCmdQueuePressure(input: CmdQueuePressureInput): CmdQueueP
 
   return {
     unifiedRootBlocker: root?.label ?? null,
-    unifiedBlockerContext: dep.resolution.escalationRecommendation,
-    financeToDispatchRisk: dep.resolution.customerImpact && root?.lane === "finance",
+    unifiedBlockerContext: dep?.resolution.escalationRecommendation ?? null,
+    financeToDispatchRisk: Boolean(dep?.resolution.customerImpact && root?.lane === "finance"),
     customerRiskQueuePressure: customerRisk,
     reservationVerificationLoad: input.reservationRiskCount,
     scanExceptionPressure: input.scanAnomalyCount,

@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/table";
 import { useCurrency } from "@/hooks/useCurrency";
 import { useManagementCommandCenter } from "@/hooks/useManagementCommandCenter";
+import { confirmTallyDownload } from "@/lib/management-reporting/tallyDownloadConfirm";
 import {
   appendExportHistory,
   exportTallyPeriodBatch,
@@ -173,6 +174,15 @@ export default function ManagementCommandCenter() {
         toast.error(result.error);
         return;
       }
+      const proceed = confirmTallyDownload({
+        periodStart: filters.periodStart,
+        periodEnd: filters.periodEnd,
+        companyLabel: companyOptions.find((c) => c.id === filters.tallyCompanyId)?.label ?? "All companies",
+        orderCount: result.orderCount,
+        lineCount: result.lineCount,
+        warnings: result.warnings,
+      });
+      if (!proceed) return;
       const blob = new Blob([result.combinedCsv], { type: "text/csv;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
