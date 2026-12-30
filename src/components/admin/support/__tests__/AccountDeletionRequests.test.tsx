@@ -48,12 +48,12 @@ beforeEach(() => {
 const decideCalls = () => mock.rpc.mock.calls.filter(([name]) => name === decideRpc);
 
 describe("AccountDeletionRequests", () => {
-  it("lists who asked and says that recording an outcome deletes nothing", async () => {
+  it("lists who asked and says what deletes and what only records", async () => {
     mount();
     expect(await screen.findByText("Asha Buyer")).toBeInTheDocument();
     expect(screen.getByText(/Sweet Shop/)).toBeInTheDocument();
     expect(screen.getByText(/Closing the shop/)).toBeInTheDocument();
-    expect(screen.getByText(/does not delete anything/)).toBeInTheDocument();
+    expect(screen.getByText(/cannot be undone/)).toBeInTheDocument();
   });
 
   it("starts a review without a note", async () => {
@@ -77,6 +77,20 @@ describe("AccountDeletionRequests", () => {
       p_request_id: request.request_id, p_status: "completed", p_note: "Login removed, invoices kept",
     }));
     expect(await screen.findByText("Recorded as deleted")).toBeInTheDocument();
+  });
+
+  it("deletes only after a second confirmation", async () => {
+    mock.rpc.mockImplementation(async (name: string) => {
+      if (name === listRpc) return { data: rows, error: null };
+      rows = rows.map((row) => ({ ...row, status: "completed" }));
+      return { data: [{ request_id: request.request_id, status: "completed" }], error: null };
+    });
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Delete account now" }));
+    expect(mock.rpc).not.toHaveBeenCalledWith("erase_customer_account_v1", expect.anything());
+    fireEvent.click(screen.getByRole("button", { name: "Yes, delete for good" }));
+    expect(await screen.findByText("Recorded as deleted")).toBeInTheDocument();
+    expect(mock.rpc).toHaveBeenCalledWith("erase_customer_account_v1", { p_request_id: request.request_id, p_note: null });
   });
 
   it("shows a refusal and keeps the note", async () => {

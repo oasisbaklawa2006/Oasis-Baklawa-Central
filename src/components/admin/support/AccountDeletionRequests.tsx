@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
   decideAccountDeletionRequest,
+  eraseCustomerAccount,
   listAccountDeletionRequests,
   type AccountDeletionDecision,
   type AccountDeletionRequest,
@@ -34,7 +35,8 @@ export default function AccountDeletionRequests({ actorId }: { actorId: string }
     <section aria-label="Account deletion requests" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
-          Recording an outcome here does not delete anything. Carry out the deletion first, then record it.
+          "Delete account now" removes the login and contact details and cannot be undone. "Record as deleted" only
+          notes a deletion you already did by hand. Orders and invoices are kept either way.
         </p>
         <Button type="button" variant="outline" size="sm" disabled={requests.isFetching}
           onClick={() => void requests.refetch()}>Refresh requests</Button>
@@ -59,13 +61,15 @@ function DeletionRequestCard({ request, refresh }: { request: AccountDeletionReq
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [confirming, setConfirming] = useState(false);
   const isOpen = request.status === "requested" || request.status === "in_review";
 
-  async function decide(status: AccountDeletionDecision) {
+  async function decide(status: AccountDeletionDecision | "erase") {
     setBusy(true);
     setError("");
     try {
-      await decideAccountDeletionRequest(request.request_id, status, status === "in_review" ? "" : note);
+      if (status === "erase") await eraseCustomerAccount(request.request_id, note);
+      else await decideAccountDeletionRequest(request.request_id, status, status === "in_review" ? "" : note);
       await refresh();
     } catch (failure) {
       setError(messageOf(failure, "The change could not be confirmed. Refresh the list before trying again."));
@@ -96,6 +100,18 @@ function DeletionRequestCard({ request, refresh }: { request: AccountDeletionReq
             <Button type="button" size="sm" disabled={busy || !note.trim()} onClick={() => void decide("completed")}>Record as deleted</Button>
             <Button type="button" size="sm" variant="outline" disabled={busy || !note.trim()} onClick={() => void decide("rejected")}>Reject request</Button>
           </div>
+          {request.user_id && !confirming && (
+            <Button type="button" size="sm" variant="destructive" disabled={busy} onClick={() => { setConfirming(true); }}>Delete account now</Button>
+          )}
+          {confirming && (
+            <div role="group" aria-label="Confirm account deletion" className="space-y-2 rounded-md border border-destructive p-3">
+              <p>Delete the login and contact details of {request.customer_name ?? "this customer"}? This cannot be undone.</p>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" size="sm" variant="destructive" disabled={busy} onClick={() => void decide("erase")}>Yes, delete for good</Button>
+                <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => { setConfirming(false); }}>Keep account</Button>
+              </div>
+            </div>
+          )}
         </div>
       )}
       {error && <p role="alert" className="text-destructive">{error}</p>}
