@@ -62,7 +62,7 @@ async function readBoard(department: string): Promise<Board> {
 export default function DepartmentHead() {
   const { user, role } = useAuth();
   const normalized = normalizeRole(role);
-  const ownDepartment = (normalized ? HOD_DEPARTMENT_MAP[normalized] : null) ?? null;
+  const ownDepartment = (normalized ? new Map(Object.entries(HOD_DEPARTMENT_MAP)).get(normalized) : null) ?? null;
   const [picked, setPicked] = useState(DEPARTMENTS[0].value);
   const department = ownDepartment ?? picked;
   const [board, setBoard] = useState<Board | null>(null);
