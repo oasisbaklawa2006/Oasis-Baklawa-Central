@@ -420,6 +420,16 @@ export const FACTORY_OPERATIONS_ROUTES: FactoryRouteEntry[] = [
     evidence: "Gated only by shared /admin ADMIN_STAFF_ROLES. See ROLE_NOT_IMPLEMENTED: no INVENTORY_RECEIVING role exists.",
   },
   {
+    route: "/admin/inventory-bins",
+    label: "Racks and bins",
+    subsystem: "INVENTORY",
+    technicallyAllowedRoles: ADMIN_STAFF_ROLES_REFERENCE,
+    intendedPrimaryAudience: [],
+    status: "FACTORY_CURRENT",
+    deviceClass: "DESKTOP",
+    evidence: "Gated by the shared /admin roles; adding or switching off a bin is authorised in Core.",
+  },
+  {
     route: "/admin/carton-explorer",
     label: "Carton Explorer & Traceability",
     subsystem: "INVENTORY",
