@@ -4,7 +4,7 @@
 **Baseline:** `main` @ `6c49502` (screenshots rebuilt on PR branch second pass)  
 **Scope:** Report only. No application code, migrations, or production data access.  
 **Standard:** Reduce staff thinking effort — every screen should answer: what is this for, what needs me now, what do I tap, did it work?  
-**Passes:** **v1** inventory; **v2** screenshots (all routes); **v3** fourteen daily-work pages (hand-authored depth); **v4** completed source-driven blocks for **every** route (no template leftovers).
+**Passes:** **v1** inventory; **v2** screenshots; **v3** fourteen daily-work pages; **v4** automated blocks (rejected—boilerplate); **v4b** hand-written batches (this push: RGS suite + ops/sales slice, 16 routes).
 
 ## Methodology
 
@@ -361,29 +361,36 @@ _No additional defects filed beyond structure review._
 
 ### assembly-tasks — Packing & Assembly operations (`/admin/assembly-tasks`)
 
-**Purpose / roles:** `AssemblyManagement` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** Order-linked packing & assembly jobs for supervisors (`AssemblyManagement.tsx`, `App.tsx:388`). Governed Core RPCs only (banner `:580–585`).
 
-**UI inventory (source):**
-- Source: `src/pages/admin/AssemblyManagement.tsx`
-- Primary heading: “Packing & Assembly operations”.
-- Prominent buttons (sample): void load()} disabled=, void handleLookupOrder()}>Look up order, void handleCreateJob()}>Create job (decompose BOM to Level 0), setFilter(value)} className="capitalize">, void handleRaise3pgsRequirement(component.id, shortfallQty)}>Raise 3PGS requirement, void handleConsumption(component.id)}>Log.
-- Save/load errors: 21 `toast.error` site(s) (e.g. src/pages/admin/AssemblyManagement.tsx:249, src/pages/admin/AssemblyManagement.tsx:296, src/pages/admin/AssemblyManagement.tsx:325).
+**UI inventory:**
+| Section | Controls | Status / copy |
+|--------|----------|----------------|
+| Header | H1 “Packing & Assembly operations”, subtitle, **Refresh** (`:561–568`) | Red error card if P&A contract load fails (`:571`) |
+| Metric tiles | Active jobs, Materials reserved, Jobs with exceptions, Jobs closed (`:573–578`) | Derived from job/components |
+| **Create job** card | Order number input, **Look up order**, output product **Select**, planned qty, output level (1A/1B/2), job purpose, **Create job (decompose BOM to Level 0)** (`:587–617`) | `createLookupError` inline |
+| Job queue (left) | Filters: active / exceptions / completed / all; selectable job cards with progress (`:621–639`) | Empty: “No P&A jobs match this queue.” |
+| Job detail (right) | Job metadata grid, `LifecycleActions` (reserve → close), `AssemblyQcPanel`, dual-source readiness, 3PGS requirements, component table + **Log** / **Raise 3PGS requirement** (`:642–732`) | `evidenceError` inline |
 
-**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+**Main daily task (advance one job):** Operations → Assembly **~2 taps**; select job **1**; next lifecycle action **1** → often **must type** qty, reason, destination ref, or consumption (**3–8 fields**).
 
-**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+**Save failure:** RPC failures → `toast.error` (`:249`); pre-RPC validation toasts (`:296`, `:458–488`).
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive / confirm:** No `window.confirm`—close/reconcile/3PGS raise are one-tap + toast.
 
-**States captured:** `assembly-tasks__390`, `assembly-tasks__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `assembly-tasks__390|1440`; queue empty without `assembly_jobs` mock seed.
+
+**Checked:** Exception badge on cards, 3PGS raise visibility (`:713–718`), mobile layout.
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `AssemblyManagement.tsx:650–653` | Raw `correlation_id` and AI Studio version copy on floor. | Hide under “Technical details”. |
+| slows or confuses | `AssemblyManagement.tsx:721–727` | Per-component consumption: four tiny fields + Log. | Sheet per component. |
+| polish | `AssemblyManagement.tsx:580–585` | Long governance banner. | Collapsible one-liner + help link. |
 
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+**Accessibility:** Job cards are buttons; component table scrolls on 390; verify `LifecycleActions` button heights.
 ### dispatch-mgmt — Dispatch (`/admin/dispatch-mgmt`)
 
 **Purpose / roles:** `AdminModuleRoute` `dispatch` (`DispatchManagement.tsx`, `App.tsx:553+`).
@@ -411,32 +418,39 @@ _No additional defects filed beyond structure review._
 
 ### live-work-queues — Live work queues (`/admin/live-work-queues`)
 
-**Purpose / roles:** `LiveWorkQueues` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** **Read-only** operational queue feeds (`LiveWorkQueues.tsx`, `App.tsx:415–418`; redirect target for execution-command-center / verification).
 
-**UI inventory (source):**
-- Source: `src/pages/admin/LiveWorkQueues.tsx`
-- Primary heading: “Live work queues”.
-- Prominent buttons (sample): setCustomerRiskOnly((v) => !v)}
-          >
-            Customer risk, setBlockedOnly((v) => !v)}
-          >
-            Blocked only.
+**UI inventory:**
+| Section | Controls |
+|--------|----------|
+| Header | H1, “Read-only feeds” badge, **Refresh** (`:62–83`) |
+| Banner | `OperationalReadOnlyBanner` warnings (`:85`) |
+| Filters | Queue, Priority, Department, Escalation selects; **Customer risk** / **Blocked only** toggles (`:88–164`) |
+| Unified blocker lane | Root blocker text (`:167–179`) |
+| Production jobs card | Open count; description names `production_jobs` (`:182–206`) |
+| Queue cards | Up to 8 items each; opens `QueueItemDetailDrawer` (`:209–261`) |
+| Link | Entity graph explorer (`:263–268`) |
 
-**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+**Main daily task (find blockers):** **Blocked only** toggle **1**; tap item **1** → **~2 taps**, no typing.
 
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+**Save failure:** Inline `error` (`:86`); per-queue amber warnings (`:227`).
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** None (read-only).
 
-**States captured:** `live-work-queues__390`, `live-work-queues__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `live-work-queues__390|1440`; feeds often empty under mock.
+
+**Checked:** Drawer read-only, production jobs error path, raw escalation enum labels.
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `LiveWorkQueues.tsx:192–195` | `production_jobs` / legacy status jargon in card copy. | Plain “open production jobs” caption. |
+| slows or confuses | `LiveWorkQueues.tsx:139–143` | Escalation filter values `cmd`, `team_lead`. | Human labels. |
+| polish | `App.tsx:506` | Advertised execution-command-center redirects here (X-06). | Direct nav link. |
 
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+**Accessibility:** Queue item buttons are small; verify drawer focus trap.
 
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### entity-graph-explorer — Entity graph explorer (`/admin/entity-graph-explorer`)
 
 **Purpose / roles:** Trace/debug graph (`cmd_war_room`).
@@ -654,150 +668,158 @@ Same component as **order-management** with `?view=production` or `?view=packing
 
 ### exceptions — Exception Center (`/admin/exceptions`)
 
-**Purpose / roles:** `AdminExceptions` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** Read-only rollup: support escalations, MOQ warning rules, cancelled orders (`AdminExceptions.tsx`, `App.tsx:326`).
 
-**UI inventory (source):**
-- Source: `src/pages/admin/AdminExceptions.tsx`
+**UI inventory:**
+| Section | Controls |
+|--------|----------|
+| H1 | “Exception Center” (`:60`) |
+| Summary cards | Support Escalations / MOQ Exceptions / Cancellations counts (`:63–75`) |
+| Escalations tab | Table: date, order id prefix, issue type, description (`:78–102`) |
+| MOQ tab | Scope, min qty, validation mode badge (`:105–129`) |
+| Cancellations tab | Order id, company, status (`:132–152`) |
 
-**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+**Main daily task:** Nav → Exception Center **2 taps**; read escalations table **0 taps**.
 
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+**Save failure:** Ticket load error inline (`:80–81`); no toasts.
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** None—no row actions.
 
-**States captured:** `exceptions__390`, `exceptions__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `exceptions__390|1440`.
+
+**Checked:** Tab switching, UUID-only order column, view-only vs Support queue.
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `AdminExceptions.tsx:94` | Order column is UUID fragment. | Show SO# / company. |
+| slows or confuses | `AdminExceptions.tsx:78–102` | Cannot act on escalations here. | Deep-link rows to `/admin/support`. |
+| polish | `AdminExceptions.tsx:117` | Raw `rule_scope` in MOQ table. | Friendly scope labels. |
 
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+**Accessibility:** Summary cards need `aria-current` for selected tab.
 ### ready-goods — RGS Command Centre (`/admin/ready-goods`)
 
-**Purpose / roles:** `ReadyGoodsStore` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** RGS custody: demand, allocation, receipts, pick/issue, handover (`ReadyGoodsStore.tsx`, `App.tsx:390`).
 
-**UI inventory (source):**
-- Source: `src/pages/admin/ReadyGoodsStore.tsx`
-- Primary heading: “RGS Command Centre”.
-- Prominent buttons (sample): void handleRecordReceipt(transfer)}>, void handleAcceptReceipt(transfer)}>, void handlePickReservation(reservation)}>, void handleIssueStock(reservation)}>, void handleReleaseReservation(reservation)}>, void handleAcknowledgeIssue(issue)}>.
-- Inline alert region near line 842.
-- Inline alert region near line 863.
-- Save/load errors: 22 `toast.error` site(s) (e.g. src/pages/admin/ReadyGoodsStore.tsx:346, src/pages/admin/ReadyGoodsStore.tsx:348, src/pages/admin/ReadyGoodsStore.tsx:352).
+**UI inventory:**
+| Section | Controls |
+|--------|----------|
+| Header | H1, **Refresh** (`:774–781`) |
+| Sub-nav | Command + links to Stock / Day close / Reports / Planner (`:783–786`, full-page `<a href>`) |
+| Metrics | Open demand, ready stock, pending receipt, pick/issue (`:790–795`) |
+| `HandToDispatchPanel` | Hand batch to dispatch (`:797`) |
+| Demand queue | Filters shortages/production/receipts/all; selectable rows (`:800–824`) |
+| Selected panel | Conversion details, **Allocate & route shortage**, jobs table, transfers, reservations (pick/issue/**Release**), handover ack (`:827–893`) |
+| Legacy custody | Amber queue for un-anchored reservations/jobs (`:898–927`) |
 
-**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+**Main daily task:** Select demand **1** → **Allocate & route shortage** **1** → **~2 taps** when conversion confirmed.
 
-**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+**Save failure:** `toast.error` on validation/RPC (`:346–560`); red contract error card blocks actions (`:788`, `custodyLocked` `:631`).
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** **Release** reservation requires reason but **no confirm** (`:729–731`).
 
-**States captured:** `ready-goods__390`, `ready-goods__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `ready-goods__390|1440`; needs order/RGS mocks for populated UI.
+
+**Checked:** Legacy lineage block (`:862–866`), mobile demand grid, release reason required.
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `ReadyGoodsStore.tsx:783–786` | Sub-nav full reload via `<a href>`. | React Router `Link`. |
+| slows or confuses | `ReadyGoodsStore.tsx:701–731` | Many inline qty fields; Release adjacent to Issue. | Sheet workflow + confirm release. |
+| polish | `ReadyGoodsStore.tsx:936` | Status badge raw enum. | Human labels. |
 
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+**Accessibility:** Demand rows use `aria-pressed`; filters use `aria-pressed` (`:804`).
 ### ready-goods-stock — RGS Ready Stock (`/admin/ready-goods-stock`)
 
-**Purpose / roles:** `RgsStockPosition` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** Read-only `inventory_stock_balances` position (`RgsStockPosition.tsx`, `App.tsx:393`).
 
-**UI inventory (source):**
-- Source: `src/pages/admin/RgsStockPosition.tsx`
-- Primary heading: “RGS Ready Stock”.
-- Prominent buttons (sample): void load()} disabled=.
+**UI inventory:** Header + SKU filter + Refresh (`:74–84`); total available/reserved cards (`:89–92`); SKU list (`:95–109`); bucket detail grid (`:112–130`).
 
-**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+**Main daily task:** Filter SKU optional → select row **1–2 taps**; read-only.
 
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+**Save failure:** Error card (`:87`).
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** None.
 
-**States captured:** `ready-goods-stock__390`, `ready-goods-stock__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `ready-goods-stock__390|1440`.
+
+**Checked:** Auto-select first row (`:57`), empty filter state.
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
-
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| polish | `RgsStockPosition.tsx:125` | Ledger `version` shown to store staff. | Hide in metadata. |
+| polish | — | No link to Command Centre for same SKU. | Deep link with SKU query. |
 ### ready-goods-day-close — RGS Day Closing (`/admin/ready-goods-day-close`)
 
-**Purpose / roles:** `RgsDayClose` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** Read-only `rgs_day_close_exceptions` roll-up (`RgsDayClose.tsx`, `App.tsx:391`).
 
-**UI inventory (source):**
-- Source: `src/pages/admin/RgsDayClose.tsx`
-- Primary heading: “RGS Day Closing”.
-- Prominent buttons (sample): void load()} disabled=.
+**UI inventory:** Header + Refresh (`:75–82`); green “no open exceptions” card (`:87–93`); per-type cards with tables (`:96–119`, labels `:24–28`).
 
-**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+**Main daily task:** Scan grouped exceptions **0 taps**; fixes done on Command Centre.
 
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+**Save failure:** Error card (`:85`).
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** None.
 
-**States captured:** `ready-goods-day-close__390`, `ready-goods-day-close__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `ready-goods-day-close__390|1440`.
+
+**Checked:** Unknown type key fallback; reference id prefix only.
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
-
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `RgsDayClose.tsx` | Lists issues without fix links. | Row action “Open in Command Centre”. |
+| polish | `RgsDayClose.tsx:110` | Opaque reference ids. | SO# / SKU when available. |
 ### ready-goods-reports — RGS Reports & Audit (`/admin/ready-goods-reports`)
 
-**Purpose / roles:** `RgsReports` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** Read-only `inventory_movements` ledger (`RgsReports.tsx`, `App.tsx:392`).
 
-**UI inventory (source):**
-- Source: `src/pages/admin/RgsReports.tsx`
-- Primary heading: “RGS Reports &amp; Audit”.
-- Prominent buttons (sample): void load()} disabled=.
+**UI inventory:** Header, SKU filter (reload on change `:68`), Refresh; movement table When/Type/SKU/Qty/From/To/Correlation (`:87–107`, max 300 rows).
 
-**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+**Main daily task:** Filter SKU → scan ledger; optional typing.
 
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+**Save failure:** Error card (`:85`).
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** None.
 
-**States captured:** `ready-goods-reports__390`, `ready-goods-reports__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `ready-goods-reports__390|1440`.
+
+**Checked:** Movement type badge tones (`:30–35`).
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
-
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `RgsReports.tsx:101` | Truncated correlation id, no copy. | Copy full correlation. |
+| polish | `RgsReports.tsx:68` | SKU filter auto-reloads each change. | Apply button. |
 ### production-demand-planner — Production Demand Planner (`/admin/production-demand-planner`)
 
-**Purpose / roles:** `RgsProductionDemandPlanner` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** SKU-consolidated RGS shortages; batch `create_production_shortage_demand` (`RgsProductionDemandPlanner.tsx`, `App.tsx:394`).
 
-**UI inventory (source):**
-- Source: `src/pages/admin/RgsProductionDemandPlanner.tsx`
-- Primary heading: “Production Demand Planner”.
-- Prominent buttons (sample): void load()} disabled=, void handleRaiseDemand()}>, void handleRouteAll(row)}>.
-- Save/load errors: 6 `toast.error` site(s) (e.g. src/pages/admin/RgsProductionDemandPlanner.tsx:255, src/pages/admin/RgsProductionDemandPlanner.tsx:257, src/pages/admin/RgsProductionDemandPlanner.tsx:282).
+**UI inventory:** Shortage summary card (`:333–335`); **Raise demand** form (SKU, qty, pna/outlet/internal, reference) → `reserve_rgs_stock` (`:337–348`); table with **Route to production** per SKU (`:351–377`).
 
-**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+**Main daily task:** **Route to production** on row **1** → **~2 taps**.
 
-**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+**Save failure:** `toast.error` / `toast.warning` on partial batch (`:255–307`); paging stability error (`:151`).
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** Route/raise immediate—no confirm.
 
-**States captured:** `production-demand-planner__390`, `production-demand-planner__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `production-demand-planner__390|1440`.
+
+**Checked:** Held rows disable route (`:368–369`).
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
-
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `RgsProductionDemandPlanner.tsx:263–271` | Batch route—unclear which reservation failed. | Per-reservation outcome UI. |
+| polish | `RgsProductionDemandPlanner.tsx:362` | Unmapped department blocks with no fix path. | Link to product department field. |
 ### 3pgs-packing-material — 3PGS Packing Material — Booking (`/admin/3pgs-packing-material`)
 
 **Purpose / roles:** 3PG satellite staff booking packing materials.
@@ -1167,36 +1189,27 @@ _No additional defects filed beyond structure review._
 **Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### catalogue-approvals — Catalogue approvals (`/admin/catalogue-approvals`)
 
-**Purpose / roles:** `ApprovalInbox` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** Approve/reject AI Studio drafts into Core (`ApprovalInbox.tsx`, `App.tsx:371`).
 
-**UI inventory (source):**
-- Source: `src/pages/admin/ApprovalInbox.tsx`
-- Primary heading: “”.
-- Tabs/triggers: }), , , Alias drafts, , Pricing drafts, , MOQ drafts.
-- Prominent buttons (sample): void runAction(draft.draftId, () => APPROVE_BY_KIND[kind](draft.draftId))
-                  }
-                >, void runAction(draft.draftId, () =>
-                      REJECT_BY_KIND[kind](draft.draftId, rejectReason),
-                    )
-                  }
-                >, void load()} disabled=.
-- Save/load errors: 3 `toast.error` site(s) (e.g. src/pages/admin/ApprovalInbox.tsx:32, src/pages/admin/ApprovalInbox.tsx:34, src/pages/admin/ApprovalInbox.tsx:178).
+**UI inventory:** H1 “Catalogue Approval Inbox” (`:341–348`); shared **Reject reason** field (`:356–370`); tabs Tag / Alias / Pricing / MOQ with pending tables; per-row **Approve** / **Reject** (`:302–328`); `outcomeToast` on RPC result (`:26–35`).
 
-**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+**Main daily task:** Tab **1** → Approve **1** → **~2–3 taps**; reject uses shared reason (default text pre-filled `:160`).
 
-**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+**Save failure:** Load `toast.error` (`:178`); approve/reject messages via outcome kind.
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** Reject is one-tap with shared reason—no per-draft confirm.
 
-**States captured:** `catalogue-approvals__390`, `catalogue-approvals__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `catalogue-approvals__390|1440`.
+
+**Checked:** Empty state table names (`:242–244`); engineer column headers on tag tab (`:255–257`).
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
-
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `ApprovalInbox.tsx:242–244` | Empty state cites `public.product_*` tables. | Plain “no pending drafts”. |
+| slows or confuses | `ApprovalInbox.tsx:255–257` | Headers `tag_key`, `tag_label` on screen. | Staff-facing column titles. |
+| polish | `ApprovalInbox.tsx:302–328` | Icon-only approve/reject on desktop. | Visible text labels. |
 ### pricing — Pricing Matrix (`/admin/pricing`)
 
 **Purpose / roles:** Tier/slab matrix (`AdminPricing.tsx`, `App.tsx:313`, error boundary wrapped).
@@ -1254,48 +1267,29 @@ _No additional defects filed beyond structure review._
 **Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### finance-board — Finance Release Board (`/admin/finance-board`)
 
-**Purpose / roles:** `FinanceReleaseBoard` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** Payment review + floor release pipeline (`FinanceReleaseBoard.tsx`, `App.tsx:337`; roles `:37–43`).
 
-**UI inventory (source):**
-- Source: `src/pages/admin/FinanceReleaseBoard.tsx`
-- Primary heading: “Finance Release Board”.
-- Dialogs: "₹" + n.toLocaleString("en-IN");
+**UI inventory:** `StagedCommercialPolicyPanel` (`:470`); tabs Awaiting / Ready / In Production / Dispatch (`:472–486`); order cards with **Review** or **Push to Floor**; payment review dialog (UTR, receipt, reject reason, Verify/Reject `:684–763`); push confirm dialog (`:766–802`).
 
-const isoNow = () => new Date().toISOString();
+**Main daily task (verify):** Awaiting → **Review** → **Verify** ≈ **3 taps**; reject requires reason (`:267–269`).
 
-const FinanceReleaseBoard = () =>; Payment review #; ; Release to factory floor?; .
-- Tabs/triggers: "₹" + n.toLocaleString("en-IN");
+**Main daily task (release):** Ready → **Push to Floor** → **Confirm release** ≈ **2 taps**.
 
-const isoNow = () => new Date().toISOString();
+**Save failure:** `toast.error` on verify/reject/release (`:258, 268, 303, 322`); `loadError` banner with Retry (`:443–463`).
 
-const FinanceReleaseBoard = () =>, , , , , , , .
-- Prominent buttons (sample): void loadBoard()}
-          >, setReviewOrder(o)}
-                      aria-label=, setPushConfirm(o)}
-                        aria-label=, void runReject()}
-                aria-label="Reject payment and send buyer back for receipt"
-              >, void runVerifyAction()}
-              >
-                Verify, setPushConfirm(null)}>
-              Cancel.
-- Inline alert region near line 445.
-- Save/load errors: 4 `toast.error` site(s) (e.g. src/pages/admin/FinanceReleaseBoard.tsx:258, src/pages/admin/FinanceReleaseBoard.tsx:268, src/pages/admin/FinanceReleaseBoard.tsx:303).
+**Destructive:** Reject labelled irreversible (`:737`) without second confirm; push has confirm dialog.
 
-**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+**States captured:** `finance-board__390|1440`.
 
-**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
-
-**Destructive / confirm:** Modal/dialog confirms actions; check dialog Cancel paths.
-
-**States captured:** `finance-board__390`, `finance-board__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**Checked:** Receipt `alert()` hack (`:415–419`); `min-h-11` action buttons.
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
-
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `FinanceReleaseBoard.tsx:415–419` | `alert()` after receipt link click. | Proper receipt availability check. |
+| polish | `FinanceReleaseBoard.tsx:438–439` | “Golden pipeline gateway” jargon. | Plain finance subtitle. |
+| polish | `FinanceReleaseBoard.tsx:737–749` | Reject adjacent to Verify—mis-tap risk. | Stronger reject guard. |
 ### finance — Finance (`/admin/finance`)
 
 **Purpose / roles:** Proforma/advance, credit, invoicing, returns, commissions (`AdminFinance.tsx`).
@@ -1379,26 +1373,31 @@ _No additional defects filed beyond structure review._
 
 ### sales-console — Sales Executive Console (`/sales/dashboard`)
 
-**Purpose / roles:** **Primary entry for `SALES_EXECUTIVE`** (`/sales/dashboard`) — not empty `/admin` shell (X-11 re-grade).
+**Purpose / roles:** Sales exec home (`SalesDashboard.tsx`, `App.tsx:601–605`, `auth-routing.ts:95`).
 
-**On-screen sections:**
-- Role badge
-- KPI grid
-- Reorder reminders
-- Client roster search
+**UI inventory:** KPI row (clients, month orders/revenue, wallet pool, touch rate, overdue tasks `:168–225`); `ReorderRemindersPanel`; client roster table with search, **View 360**, **Open assist** (`:230–301`); `SalesCrmLiteWorkspace` when roster non-empty (`:303–311`).
 
-**States captured (second pass):** `sales-console__390|1440` captured with `domcontentloaded` (pass 1 `networkidle` timeout). **All zeros** — no seeded sales companies in mock.
+**Main daily task:** **View 360** on client **1 tap** (from landing).
+
+**Save failure:** `rosterLoadFailed` banner + Retry (`:241–245`).
+
+**Destructive:** None on dashboard.
+
+**States captured:** `sales-console__390|1440`; empty when mock user is not `account_manager_id` on companies.
+
+**Checked:** Wallet unavailable aggregation (`:149–151`); mobile table density.
 
 **Findings:**
 
 | Sev | Location | Staff experience | Fix |
 |-----|----------|------------------|-----|
-| polish | SalesDashboard.tsx + mocks | Empty KPIs and “No approved companies” under audit mock. | Seed approved companies for dialog/row review in future audit passes. |
-| polish | auth-routing.ts:95 | Sales role correctly lands here — empty modules in `roleAccess` is irrelevant for daily entry. | Document in staff onboarding. |
+| slows or confuses | `SalesDashboard.tsx:249–250` | Empty roster vs load error look similar. | Distinct error vs zero-clients states. |
+| polish | `SalesDashboard.tsx:252–298` | Wide table clips on 390. | Card layout on xs. |
+| polish | Audit methodology | Harness lacks sales roster seed—not a product defect. | Seed `account_manager_id` for capture. |
 
-**Accessibility:**
-- Search input placeholder contrast OK; KPI grid readable on 390.
-- Touch targets on reminder button adequate.### moq — MOQ Rule Control (`/admin/moq`)
+**Accessibility:** **View 360** `h-8` buttons—verify 44px; KPI grid 2-col on mobile.
+
+### moq — MOQ Rule Control (`/admin/moq`)
 
 **Purpose / roles:** `AdminMOQ` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
@@ -1496,80 +1495,70 @@ _No additional defects filed beyond structure review._
 **Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### inventory — Factory Stock (`/admin/inventory`)
 
-**Purpose / roles:** `AdminInventory` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** Legacy produced−dispatched grid; add-stock **blocked** (`AdminInventory.tsx`, `App.tsx:362`).
 
-**UI inventory (source):**
-- Source: `src/pages/admin/AdminInventory.tsx`
-- Primary heading: “Factory Stock”.
-- Dialogs: ; Add Production Stock; .
-- Save/load errors: 2 `toast.error` site(s) (e.g. src/pages/admin/AdminInventory.tsx:99, src/pages/admin/AdminInventory.tsx:111).
+**UI inventory:** Search; product cards with stock counts; **Add Production Stock** opens dialog with qty + **Confirm Stock Addition** (`:205–237`).
 
-**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+**Main daily task:** Read stock on card **0–1 taps**.
 
-**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+**Save failure:** Load `toast.error` (`:99`); confirm always calls `blockLegacyProductionMutation` → error toast (`:109–112`).
 
-**Destructive / confirm:** Modal/dialog confirms actions; check dialog Cancel paths.
+**Destructive:** Dialog suggests writable flow but submit is dead.
 
-**States captured:** `inventory__390`, `inventory__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `inventory__390|1440`.
+
+**Checked:** Low-stock styling (`:152–157`).
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
-
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| blocks work | `AdminInventory.tsx:109–112` | Add stock UI always fails. | Disable CTA + redirect banner to RGS/production. |
+| slows or confuses | `AdminInventory.tsx:82–94` | May disagree with RGS ledger. | Point to `ready-goods-stock`. |
 ### support — Support queue (`/admin/support`)
 
-**Purpose / roles:** `AdminSupport` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** Ticket SLA, assignment, conversation, close (`AdminSupport.tsx`, `App.tsx:355`).
 
-**UI inventory (source):**
-- Source: `src/pages/admin/AdminSupport.tsx`
-- Primary heading: “Support queue”.
-- Prominent buttons (sample): void closeSupportTicket(t)} disabled=, Find complaint.
-- Save/load errors: 3 `toast.error` site(s) (e.g. src/pages/admin/AdminSupport.tsx:133, src/pages/admin/AdminSupport.tsx:157, src/pages/admin/AdminSupport.tsx:167).
+**UI inventory:** Tabs Active / Closed / Top Offenders / Deletion requests (`:194–199`); expandable rows with severity & SLA badges; assignee select; **Close** (`:120–147`); `SupportConversationPanel`, `ComplaintHandoffPanel` when expanded.
 
-**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+**Main daily task:** Expand ticket **1** → **Close** **1** ≈ **2 taps** (role-gated `:121`).
 
-**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+**Save failure:** `toast.error("Failed to update")` on RLS deny (`:133`); audit miss → warning (`:142`).
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** Close resolved ticket—no confirm.
 
-**States captured:** `support__390`, `support__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `support__390|1440`.
+
+**Checked:** Awaiting-reply badge (`:93–98`); order id prefix only (`:219`).
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
-
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `AdminSupport.tsx:206` | Whole row toggles expand. | Dedicated expand control. |
+| slows or confuses | `AdminSupport.tsx:219` | Order UUID prefix only. | SO# + company. |
+| polish | `AdminSupport.tsx:133` | Generic failure toast. | Permission-specific message. |
 ### logistics — Logistics & Capacity Settings (`/admin/logistics`)
 
-**Purpose / roles:** `AdminLogistics` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** Global dispatch buffer + factory holidays (`AdminLogistics.tsx`, `App.tsx:363`).
 
-**UI inventory (source):**
-- Source: `src/pages/admin/AdminLogistics.tsx`
-- Primary heading: “Logistics & Capacity Settings”.
-- Prominent buttons (sample): deleteHoliday(h.id)}
-                            disabled=.
-- Save/load errors: 8 `toast.error` site(s) (e.g. src/pages/admin/AdminLogistics.tsx:61, src/pages/admin/AdminLogistics.tsx:79, src/pages/admin/AdminLogistics.tsx:96).
+**UI inventory:** Buffer slider 0–10 + **Save** (`:152–180`); holiday date picker, reason, **Add**; holiday table with **Delete** (`:130–141`).
 
-**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+**Main daily task:** Block holiday: pick date + reason + Add ≈ **5 taps** with typing.
 
-**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+**Save failure:** `toast.error` on load/save/delete; `assertMutationPersisted` on silent deny.
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** Delete holiday—no confirm.
 
-**States captured:** `logistics__390`, `logistics__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `logistics__390|1440`.
+
+**Checked:** Duplicate date guard (`:108–109`).
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
-
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `AdminLogistics.tsx:130–141` | One-tap delete holiday. | Confirm dialog. |
 ### notifications — Notifications (`/admin/notifications`)
 
 **Purpose / roles:** `AdminNotifications` — Admin staff shell (SUPER_ADMIN mock unless noted).
@@ -1691,21 +1680,23 @@ _No additional defects filed beyond structure review._
 
 ### whatsapp — WhatsApp work queue (alias) (`/admin/whatsapp`)
 
-**Purpose / roles:** Alias route to same inbox component.
+**Purpose / roles:** Same as **operator-inbox** (`OperatorInbox` + `wa.intake.read`, `App.tsx:357–358`).
 
-**On-screen sections:**
-- Same as operator-inbox
+**UI inventory / main task / save / destructive:** See **operator-inbox** block (case list, conversation, assign dialog).
 
-**States captured (second pass):** Duplicate URL for bookmarks.
+**States captured:** `whatsapp__390|1440` (duplicate of inbox captures).
+
+**Checked:** Alias-only; no extra UI.
 
 **Findings:**
 
 | Sev | Location | Staff experience | Fix |
 |-----|----------|------------------|-----|
-| polish | App.tsx:357–358 | Two URLs for one surface. | Canonical redirect. |
+| polish | `App.tsx:357–358` | Two URLs for one inbox. | Canonical redirect to operator-inbox. |
 
-**Accessibility:**
-- Same as operator-inbox.### production-legacy — Production Operations (`/admin/production`)
+**Accessibility:** Same as operator-inbox (composer viewport, case row labels).
+
+### production-legacy — Production Operations (`/admin/production`)
 
 **Purpose / roles:** `AdminProduction` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
@@ -2203,32 +2194,31 @@ _No additional defects filed beyond structure review._
 
 **Accessibility:** Back button is first focusable; tables need captions or aria-labels on dense mobile.
 
-### sales-client-360 — Sales Customer 360 (`/sales/clients/00000000-0000-4000-8000-00000000c360`)
+### sales-client-360 — Sales Customer 360 (`/sales/clients/:companyId`)
 
-**Purpose / roles:** `Customer360Page` — Typical role mock: SALES_EXECUTIVE.
+**Purpose / roles:** Sales variant `Customer360Page` (`App.tsx:611`); `salesExecutiveViewer` when role is `SALES_EXECUTIVE` (`:86–88`).
 
-**UI inventory (source):**
-- Source: `src/pages/admin/Customer360Page.tsx`
-- Primary heading: “Customer 360 access blocked”.
-- Prominent buttons (sample): void refresh()}>
-          Refresh, setSupportDialogOpen(true)}>
-                  Escalate to support.
+**UI inventory:** Same slices as admin Customer 360; back link to **Sales console** (`:89–90`); **Escalate to support** + `SalesSupportEscalationDialog` on sales variant.
 
-**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+**Blocked state:** `identity_error` / `error` → H1 “Customer 360 access blocked” (`:100–113`) when exec not entitled to company.
 
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+**Main daily task:** From console **View 360** **1 tap**; scan read-only slices.
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Save failure:** Full-page blocked message or per-slice `SliceUnavailable`.
 
-**States captured:** `sales-client-360__390`, `sales-client-360__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**Destructive:** Escalation dialog submits support ticket—confirm inside dialog in UAT.
+
+**States captured:** Fixture URL `…c360` in v2 slug; typical mock shows **blocked** unless `companies.account_manager_id` matches session user. Happy-path review needs seeded roster (same as admin `…c001` pattern).
+
+**Checked:** UUID subtitle (`:141–142`); sales next-action links to `?crmTab=` (`:66–74`).
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
-
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `Customer360Page.tsx:100–113` | “Access blocked” without roster context. | Copy: “Not on your account list”. |
+| slows or confuses | `Customer360Page.tsx:141–143` | Raw UUID in subtitle. | Hide behind copy-id. |
+| polish | Audit capture | Screenshot may document gate only. | Re-capture with owned company for slice review. |
 ### assembly-tv-admin — Assembly TV (`/admin/assembly-tv`)
 
 **Purpose / roles:** `AssemblyTV` — Admin staff shell (SUPER_ADMIN mock unless noted).
