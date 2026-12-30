@@ -101,14 +101,14 @@ function DeletionRequestCard({ request, refresh }: { request: AccountDeletionReq
             <Button type="button" size="sm" variant="outline" disabled={busy || !note.trim()} onClick={() => void decide("rejected")}>Reject request</Button>
           </div>
           {request.user_id && !confirming && (
-            <Button type="button" size="sm" variant="destructive" disabled={busy} onClick={() => setConfirming(true)}>Delete account now</Button>
+            <Button type="button" size="sm" variant="destructive" disabled={busy} onClick={() => { setConfirming(true); }}>Delete account now</Button>
           )}
           {confirming && (
             <div role="group" aria-label="Confirm account deletion" className="space-y-2 rounded-md border border-destructive p-3">
               <p>Delete the login and contact details of {request.customer_name ?? "this customer"}? This cannot be undone.</p>
               <div className="flex flex-wrap gap-2">
                 <Button type="button" size="sm" variant="destructive" disabled={busy} onClick={() => void decide("erase")}>Yes, delete for good</Button>
-                <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setConfirming(false)}>Keep account</Button>
+                <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => { setConfirming(false); }}>Keep account</Button>
               </div>
             </div>
           )}
