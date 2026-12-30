@@ -5,6 +5,7 @@ import { withOperatorLines, type OperatorOrderLine } from "@/lib/wa-governance/o
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { withRequestFormMessage } from "@/components/whatsapp/requestFormMessage";
 import { OperatorInboxAttachment } from "@/components/whatsapp/OperatorInboxAttachment";
 import { useAuth } from "@/hooks/useAuth";
 import { ArrowLeft, Download, MessageCircle, Paperclip } from "lucide-react";
@@ -2235,6 +2236,15 @@ export function WhatsAppInbox() {
                           : " · no due time"}
                       </p>
                     </div>
+                  ) : null}
+                  {!replyBlock && !governedContextError && whatsappAuthority.has("wa.reply.send") ? (
+                    <button
+                      type="button"
+                      className="mb-2 min-h-9 text-xs font-semibold text-green-800 underline underline-offset-2"
+                      onClick={() => { setReplyText((draft) => withRequestFormMessage(draft, window.location.origin)); }}
+                    >
+                      New customer? Add the request form link
+                    </button>
                   ) : null}
                   <div className={cn("flex gap-2", replyBlock === "WA_SERVICE_WINDOW_CLOSED" && !governedContextError && "hidden")}>
                     <input

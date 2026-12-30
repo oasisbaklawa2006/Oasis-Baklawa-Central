@@ -1075,6 +1075,7 @@ export function BuyerAccessRequest() {
     contactEmail: "",
     contactPhone: "",
     gstNumber: "",
+    fssaiNumber: "",
     address: "",
     preferredDispatch: "",
     preferredDispatchOtherName: "",
@@ -1085,6 +1086,11 @@ export function BuyerAccessRequest() {
   const [submitted, setSubmitted] = useState(false);
   const submit = async () => {
     if (!form.businessName.trim() || !form.contactName.trim() || !form.contactEmail.trim() || !form.contactPhone.trim() || submitting) return;
+    const fssai = form.fssaiNumber.replace(/[\s-]/g, "");
+    if (fssai && !/^\d{14}$/.test(fssai)) {
+      toast.error("The FSSAI licence number has 14 digits.");
+      return;
+    }
     if (!tradeDeclaration || !dataConsent) {
       toast.error("Please accept the trade declaration and data consent before submitting.");
       return;
@@ -1113,6 +1119,7 @@ export function BuyerAccessRequest() {
     { key: "contactEmail", label: "Work email", type: "email", required: true, autoComplete: "email" },
     { key: "contactPhone", label: "Phone number", type: "tel", required: true, autoComplete: "tel" },
     { key: "gstNumber", label: "GST number (optional)", type: "text", required: false, autoComplete: "off" },
+    { key: "fssaiNumber", label: "FSSAI licence number (optional)", type: "text", required: false, autoComplete: "off" },
     { key: "address", label: "Registered address (optional)", type: "text", required: false, autoComplete: "street-address" },
   ] as const;
   const dispatchOptions = [

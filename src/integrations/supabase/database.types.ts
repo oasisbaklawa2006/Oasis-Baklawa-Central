@@ -578,6 +578,7 @@ export type Database = {
           current_brands: string | null
           data_consent: boolean | null
           expected_volume: string | null
+          fssai_number: string | null
           gst_certificate_path: string | null
           gst_number: string | null
           id: string
@@ -616,6 +617,7 @@ export type Database = {
           current_brands?: string | null
           data_consent?: boolean | null
           expected_volume?: string | null
+          fssai_number?: string | null
           gst_certificate_path?: string | null
           gst_number?: string | null
           id?: string
@@ -653,6 +655,7 @@ export type Database = {
           current_brands?: string | null
           data_consent?: boolean | null
           expected_volume?: string | null
+          fssai_number?: string | null
           gst_certificate_path?: string | null
           gst_number?: string | null
           id?: string
@@ -36116,6 +36119,26 @@ export type Database = {
           p_contact_name: string
           p_contact_phone: string
           p_data_consent?: boolean
+          p_gst_number?: string
+          p_preferred_dispatch?: string
+          p_preferred_dispatch_other_name?: string
+          p_registered_address?: string
+          p_trade_declaration?: boolean
+        }
+        Returns: {
+          application_id: string
+          application_status: string
+          duplicate: boolean
+        }[]
+      }
+      submit_b2b_access_request_v3: {
+        Args: {
+          p_business_name: string
+          p_contact_email: string
+          p_contact_name: string
+          p_contact_phone: string
+          p_data_consent?: boolean
+          p_fssai_number?: string
           p_gst_number?: string
           p_preferred_dispatch?: string
           p_preferred_dispatch_other_name?: string
