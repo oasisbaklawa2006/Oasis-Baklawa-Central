@@ -53,7 +53,8 @@ describe("InventoryBins", () => {
     show();
     await screen.findByText("Zone A, rack R2");
     const buttons = screen.getAllByRole("button", { name: /Print labels/ });
-    expect((buttons[1] as HTMLButtonElement).disabled).toBe(true);
+    const secondRackDisabled = buttons[1].hasAttribute("disabled");
+    expect(secondRackDisabled).toBe(true);
     mocks.rows.mockReturnValue({ data: null, error: { message: "boom" } });
     fireEvent.change(screen.getByLabelText("Store"), { target: { value: "B2B_RAW" } });
     expect((await screen.findByRole("alert")).textContent).toContain("boom");
