@@ -273,7 +273,7 @@ const AdminDashboard = () => {
       if (lowStockCount > 0) a.push({ label: "Low Stock", count: lowStockCount, route: "/admin/inventory", severity: "high" });
       const packedAggregate = dashboardPackedCount(pc);
       if (packedAggregate > 0 && packedAggregate > 3 * (pc.dispatched || 1)) {
-        a.push({ label: "Dispatch Bottleneck", count: packedAggregate, route: "/admin/packing-dispatch", severity: "medium" });
+        a.push({ label: "Packed, awaiting Dispatch", count: packedAggregate, route: "/admin/packing-dispatch", severity: "medium" });
       }
       setAlerts(a);
       setRecentActions((auditLogs.data as AuditEntry[]) ?? []);

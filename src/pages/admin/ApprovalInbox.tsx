@@ -356,7 +356,7 @@ export default function ApprovalInbox() {
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base">Reject reason</CardTitle>
-          <CardDescription>Applied when rejecting a draft (RPC requires a reason).</CardDescription>
+          <CardDescription>Applied when rejecting a draft (a reason is required).</CardDescription>
         </CardHeader>
         <CardContent>
           <Label htmlFor="reject-reason" className="sr-only">

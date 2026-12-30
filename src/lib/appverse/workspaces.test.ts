@@ -17,6 +17,11 @@ describe("App-Verse workspace registry", () => {
     }
   });
 
+  it("opens Operations on the live screen, not on a redirect", () => {
+    const operations = APPVERSE_WORKSPACES.find((workspace) => workspace.key === "operations");
+    expect(operations?.landingPath).toBe("/admin/live-work-queues");
+  });
+
   it("maps operational routes into Operations", () => {
     expect(getWorkspaceForPath("/admin/execution/production").key).toBe("operations");
     expect(getWorkspaceForPath("/admin/dispatch-readiness").key).toBe("operations");

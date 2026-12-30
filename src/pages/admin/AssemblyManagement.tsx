@@ -580,7 +580,7 @@ export default function AssemblyManagement() {
       <Card className="border-amber-200 bg-amber-50/40">
         <CardContent className="flex gap-3 p-4 text-sm">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-          <div><p className="font-semibold">Governed lifecycle actions only</p><p className="text-muted-foreground">Every action below calls a governed Core RPC (correlation-id idempotent, role-checked, forward-only transitions). This screen never writes stock or job rows directly.</p></div>
+          <div><p className="font-semibold">Each step is checked before it is saved</p><p className="text-muted-foreground">Only staff with the right role can act, jobs only move forward, and a repeated tap is not counted twice.</p></div>
         </CardContent>
       </Card>
 
@@ -687,7 +687,7 @@ export default function AssemblyManagement() {
               <AssemblyQcPanel key={selected.id} jobId={selected.id} jobStatus={selected.status} retryCorrelations={qcRetryCorrelationsRef.current} />
 
               <section className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">Dual-source material readiness</h2><p className="text-[11px] text-muted-foreground">RGS = canonical Finished Goods store record</p></div>
+                <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">Dual-source material readiness</h2><p className="text-[11px] text-muted-foreground">RGS = the Finished Goods store</p></div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <SourceReadiness title="Food / production sources" sourceCodes={["FINISHED_GOODS", "B2B_RAW"]} components={selectedComponents} />
                   <SourceReadiness title="Packaging & assembly sources" sourceCodes={["3PGS", "PACKING_ASSEMBLY"]} components={selectedComponents} />

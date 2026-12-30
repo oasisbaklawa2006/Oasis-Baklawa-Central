@@ -23,7 +23,7 @@ export default function IntelligenceProductionInventory() {
       ) : error ? (
         <p className="text-sm text-ops-copperwood">{error}</p>
       ) : !projection ? (
-        <p className="text-sm text-ops-olive-grey">No governed projection available.</p>
+        <p className="text-sm text-ops-olive-grey">No figures available.</p>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <div className="rounded-xl border border-ops-border bg-ops-panel p-4">

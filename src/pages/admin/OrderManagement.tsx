@@ -408,11 +408,11 @@ const OrderManagement = () => {
           <thead>
             <tr className="border-b border-border bg-muted/50">
               <th className="text-left px-4 py-3 font-medium text-muted-foreground">Order</th>
-              <th className="text-left px-4 py-3 font-medium text-muted-foreground">Customer</th>
-              <th className="text-right px-4 py-3 font-medium text-muted-foreground">Value</th>
+              <th className="hidden md:table-cell text-left px-4 py-3 font-medium text-muted-foreground">Customer</th>
+              <th className="hidden md:table-cell text-right px-4 py-3 font-medium text-muted-foreground">Value</th>
               <th className="text-center px-4 py-3 font-medium text-muted-foreground">Status</th>
-              <th className="text-left px-4 py-3 font-medium text-muted-foreground min-w-[220px]">Finance</th>
-              <th className="text-center px-4 py-3 font-medium text-muted-foreground">Packing check</th>
+              <th className="hidden md:table-cell text-left px-4 py-3 font-medium text-muted-foreground min-w-[220px]">Finance</th>
+              <th className="hidden md:table-cell text-center px-4 py-3 font-medium text-muted-foreground">Packing check</th>
               <th className="text-center px-4 py-3 font-medium text-muted-foreground">Next step</th>
               <th className="text-center px-4 py-3 font-medium text-muted-foreground">Details</th>
             </tr>
@@ -443,9 +443,10 @@ const OrderManagement = () => {
                       <StagnancyBadge createdAt={order.created_at} />
                       {formatSalesOrderLabel(order)}
                     </div>
+                    <p className="mt-1 font-sans text-muted-foreground md:hidden">{companyName}</p>
                   </td>
-                  <td className="px-4 py-3 text-foreground">{companyName}</td>
-                  <td className="px-4 py-3 text-right font-mono text-foreground">
+                  <td className="hidden md:table-cell px-4 py-3 text-foreground">{companyName}</td>
+                  <td className="hidden md:table-cell px-4 py-3 text-right font-mono text-foreground">
                     ₹{(order.sales_order_value ?? 0).toLocaleString("en-IN")}
                   </td>
                   <td className="px-4 py-3 text-center">
@@ -453,7 +454,7 @@ const OrderManagement = () => {
                       {info.label}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-left align-top">
+                  <td className="hidden md:table-cell px-4 py-3 text-left align-top">
                     <FinanceReleaseChips
                       variant="compact"
                       className="max-w-md"
@@ -466,7 +467,7 @@ const OrderManagement = () => {
                       })}
                     />
                   </td>
-                  <td className="px-4 py-3 text-center text-xs">
+                  <td className="hidden md:table-cell px-4 py-3 text-center text-xs">
                     {order.status !== "packing" ? (
                       <span className="text-muted-foreground">—</span>
                     ) : packingGate === undefined ? (
@@ -509,6 +510,9 @@ const OrderManagement = () => {
                       </Link>
                     ) : (
                       <span className="text-xs text-muted-foreground">—</span>
+                    )}
+                    {order.status === "packing" && packingGate !== undefined && packingGate.length > 0 && (
+                      <p className="mt-1 text-xs font-medium text-destructive md:hidden">Packing check: blocked ({packingGate.length})</p>
                     )}
                   </td>
                   <td className="px-4 py-3 text-center">

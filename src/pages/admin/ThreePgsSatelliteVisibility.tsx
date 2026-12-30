@@ -63,7 +63,7 @@ export default function ThreePgsSatelliteVisibility() {
           <div className="flex items-center gap-2">
             <Boxes className="h-5 w-5 text-primary" aria-hidden />
             <h1 className="text-lg font-bold tracking-tight">{projection.label}</h1>
-            <Badge variant="outline">R4.6 read-only</Badge>
+            <Badge variant="outline">View only</Badge>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">{projection.description}</p>
         </div>
@@ -91,7 +91,7 @@ export default function ThreePgsSatelliteVisibility() {
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="text-sm">Priority demand</CardTitle>
-          <CardDescription className="text-xs">Role-filtered projection from governed Core truth.</CardDescription>
+          <CardDescription className="text-xs">Only the items that concern your work.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-2">
           {projection.demand.map((row) => (

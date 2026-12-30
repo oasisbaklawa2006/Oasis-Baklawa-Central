@@ -28,7 +28,7 @@ export default function IntelligenceOrdersRisk() {
       ) : error ? (
         <p className="text-sm text-ops-copperwood">{error}</p>
       ) : !delayRisk ? (
-        <p className="text-sm text-ops-olive-grey">No governed projection available.</p>
+        <p className="text-sm text-ops-olive-grey">No figures available.</p>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="rounded-xl border border-ops-border bg-ops-panel p-4">
@@ -48,7 +48,7 @@ export default function IntelligenceOrdersRisk() {
             </p>
           </div>
           <div className="rounded-xl border border-ops-border bg-ops-panel p-4">
-            <p className="text-xs font-medium text-ops-olive-grey">Dispatch bottlenecks</p>
+            <p className="text-xs font-medium text-ops-olive-grey">Packed, awaiting dispatch</p>
             <p className="mt-2 text-xl font-semibold">
               {cellValue(
                 delayRisk.dispatchBottleneckCount,

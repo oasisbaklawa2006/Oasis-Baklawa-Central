@@ -44,6 +44,8 @@ export default function AdminModuleRoute({ moduleKey, children }: AdminModuleRou
   }
 
   if (pathname === "/admin/3pgs-visibility" && !canAccessThreePgsSatelliteAdminShell(role)) {
+    // Operators have no filtered view of their own: they work from the full queue.
+    if (canAccessThreePgsOperator(role)) return <Navigate to="/admin/3pgs-procurement-queue" replace />;
     return denyRedirect;
   }
 
