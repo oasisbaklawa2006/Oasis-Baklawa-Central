@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { transfersForBatch } from "@/lib/rgs/scanBatch";
 import { AlertTriangle, RefreshCw, Truck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { productionGovernedRpc } from "@/lib/production-lifecycle";
@@ -227,6 +228,7 @@ export default function ReadyGoodsStore() {
   const [issueEvents, setIssueEvents] = useState<IssueEvent[]>([]);
   const [filter, setFilter] = useState<QueueFilter>("shortages");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [scanCode, setScanCode] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [conversions, setConversions] = useState<Record<string, RgsConversion>>({});
@@ -760,6 +762,7 @@ export default function ReadyGoodsStore() {
         </div>
   );
 
+  const scanned = scanCode.trim() ? transfersForBatch(transfers, scanCode) : [];
   const sum = (values: (number | null)[]) => values.reduce<number>((total, value) => total + Number(value ?? 0), 0);
   const pendingReceipts = transfers.filter((row) => row.status === "in_transit" || row.status === "received");
   const receiptVariances = pendingReceipts.filter((row) => row.received_qty != null && Number(row.received_qty) !== Number(row.quantity)).length;
@@ -793,6 +796,18 @@ export default function ReadyGoodsStore() {
         <Metric label="Pending receipt" value={pendingReceipts.length} note={`${receiptVariances} variance`} tone={receiptVariances ? "warn" : "good"} />
         <Metric label="Pick / issue" value={toPick} note={`${waitingAck} waiting ack`} tone={waitingAck ? "warn" : "good"} />
       </div>
+
+      <section aria-label="Scan a tray tag" className={PANEL}>
+        <label className="text-sm font-semibold">Scan a tray tag
+          <Input className="mt-1 h-11 max-w-sm text-base" placeholder="Batch code" autoComplete="off" value={scanCode} onChange={(e) => { setScanCode(e.target.value); }} />
+        </label>
+        {scanCode.trim() !== "" && (
+          <div className="mt-2 space-y-2">
+            {scanned.map((transfer) => renderTransfer(transfer))}
+            {!scanned.length && <p role="status" className="text-sm text-[#7A4B00]">Nothing with this batch is waiting to be received or accepted.</p>}
+          </div>
+        )}
+      </section>
 
       <HandToDispatchPanel className={PANEL} batchByOrderItem={batchByOrderItem} onHandedOver={() => { void load(); }} />
 
