@@ -12,11 +12,12 @@ describe("B2B pre-login access contract", () => {
     expect(appSource).not.toContain('<Route path="/buyer/access-request" element={<ProtectedRoute>');
   });
 
-  it("submits through Core v2 governed pre-login RPC", () => {
+  it("submits through Core v3 governed pre-login RPC", () => {
     const start = clientSource.indexOf("  submitApplication: (input: {");
     const end = clientSource.indexOf("  submitTicket:", start);
     const block = clientSource.slice(start, end);
-    expect(block).toContain('rpc("submit_b2b_access_request_v2"');
+    expect(block).toContain('rpc("submit_b2b_access_request_v3"');
+    expect(block).toContain("p_fssai_number: input.fssaiNumber || null");
     expect(block).not.toContain("submit_b2b_trade_application_v1");
     expect(block).toContain("p_trade_declaration: input.tradeDeclaration");
     expect(block).toContain("p_data_consent: input.dataConsent");
@@ -25,7 +26,7 @@ describe("B2B pre-login access contract", () => {
   });
 
   it("types the deployed v2 Core functions in Central", () => {
-    expect(typeSource).toContain("submit_b2b_access_request_v2:");
+    expect(typeSource).toContain("submit_b2b_access_request_v3:");
     expect(typeSource).toContain("approve_b2b_access_request_v2:");
   });
 

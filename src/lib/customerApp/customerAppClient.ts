@@ -616,11 +616,12 @@ export const customerAppClient = {
     contactPhone: string;
     gstNumber?: string;
     address?: string;
+    fssaiNumber?: string;
     preferredDispatch?: string | null;
     preferredDispatchOtherName?: string | null;
     tradeDeclaration: boolean;
     dataConsent: boolean;
-  }) => rpc("submit_b2b_access_request_v2", {
+  }) => rpc("submit_b2b_access_request_v3", {
     p_business_name: input.businessName,
     p_contact_name: input.contactName,
     p_contact_email: input.contactEmail,
@@ -631,6 +632,7 @@ export const customerAppClient = {
     p_preferred_dispatch_other_name: input.preferredDispatchOtherName || null,
     p_trade_declaration: input.tradeDeclaration,
     p_data_consent: input.dataConsent,
+    p_fssai_number: input.fssaiNumber || null,
   }),
   submitTicket: (orderId: string, issueType: string, description: string, sku?: string, quantity?: number) => rpc("submit_customer_support_ticket_v1", {
     p_order_id: orderId,

@@ -55,6 +55,7 @@ interface Application {
   contact_email: string | null;
   mobile_number: string | null;
   gst_number: string | null;
+  fssai_number?: string | null;
   expected_volume: string | null;
   city: string | null;
   state: string | null;
@@ -734,6 +735,7 @@ const AdminClients = () => {
                   <h4 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Business Information</h4>
                   <div className="space-y-2.5">
                     <DetailRow icon={FileText} label="GSTIN" value={selectedApp.gst_number} />
+                    <DetailRow icon={FileText} label="FSSAI licence" value={selectedApp.fssai_number ?? null} />
                     <DetailRow
                       icon={MapPin}
                       label="Address"
