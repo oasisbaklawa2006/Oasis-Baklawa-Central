@@ -8,7 +8,7 @@ export interface CaseNextStep {
 
 export function nextCaseStep(input: { companyId?: string | null; status?: string | null; caseType?: string | null }): CaseNextStep | null {
   if (input.status === "CLOSED" || input.status === "CANCELLED") return null;
-  if (!input.companyId) return { label: "Confirm customer", target: "identity" };
+  if (!input.companyId) return { label: "Add to contacts", target: "identity" };
   if (/ORDER/.test(input.caseType ?? "")) return { label: "Check the order", target: "order" };
   return { label: "Reply", target: "reply" };
 }
