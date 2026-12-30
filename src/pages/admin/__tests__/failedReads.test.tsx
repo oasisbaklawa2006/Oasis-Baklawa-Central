@@ -40,7 +40,7 @@ it("never shows old management figures under a newly chosen period", async () =>
   const { result } = renderHook(() => useManagementCommandCenter());
   await waitFor(() => expect(result.current.projection).not.toBeNull());
   h.db.respondWith(() => ({ data: [], count: 0 }));
-  act(() => result.current.setFilters((f) => ({ ...f, periodStart: "2026-01-01T00:00:00.000Z" })));
+  void act(() => result.current.setFilters((f) => ({ ...f, periodStart: "2026-01-01T00:00:00.000Z" })));
   expect(result.current.projection).toBeNull();
   await waitFor(() => expect(result.current.projection).not.toBeNull());
 });

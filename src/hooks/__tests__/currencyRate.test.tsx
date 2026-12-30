@@ -7,9 +7,14 @@ const h = vi.hoisted(() => ({ rate: null as number | null }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: () => {
-      const c: Record<string, unknown> = {};
-      for (const m of ["select", "eq", "order", "limit"]) c[m] = () => c;
-      c.maybeSingle = async () => ({ data: h.rate === null ? null : { exchange_rate: h.rate }, error: null });
+      const chain = () => c;
+      const c = {
+        select: chain,
+        eq: chain,
+        order: chain,
+        limit: chain,
+        maybeSingle: async () => ({ data: h.rate === null ? null : { exchange_rate: h.rate }, error: null }),
+      };
       return c;
     },
   },
