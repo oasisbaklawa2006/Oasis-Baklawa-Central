@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { assertStaffInviteResponse } from "@/lib/staff-invite-response";
+import { assertStaffInviteResponse, staffInviteFailureMessage } from "@/lib/staff-invite-response";
 
 const ui = readFileSync("src/pages/admin/AdminUsers.tsx", "utf8");
 const resetPassword = readFileSync("src/pages/ResetPassword.tsx", "utf8");
@@ -55,5 +55,20 @@ describe("Core-governed employee invitation", () => {
     expect(ui).toContain("have not been independently confirmed");
     expect(ui).toContain("For an existing");
     expect(ui).toContain("staff profile process");
+  });
+});
+
+describe("staff invite failure message", () => {
+  it("shows Core's reason from a non-2xx reply", async () => {
+    const context = new Response(JSON.stringify({ ok: false, error: "not authorised to grant this role" }), { status: 403 });
+    await expect(staffInviteFailureMessage({ message: "Edge Function returned a non-2xx status code", context }))
+      .resolves.toBe("not authorised to grant this role");
+  });
+
+  it("falls back to the transport message when there is no readable reason", async () => {
+    await expect(staffInviteFailureMessage({ message: "Failed to send a request to the Edge Function", context: new Error("network") }))
+      .resolves.toBe("Failed to send a request to the Edge Function");
+    await expect(staffInviteFailureMessage({ message: "bad gateway", context: new Response("<html>", { status: 502 }) }))
+      .resolves.toBe("bad gateway");
   });
 });

@@ -25,3 +25,17 @@ export function assertStaffInviteResponse(payload: unknown): string {
   }
   return user.id;
 }
+
+/**
+ * supabase-js reports every non-2xx reply as "Edge Function returned a non-2xx
+ * status code" and leaves Core's reason in the unread response body.
+ */
+export async function staffInviteFailureMessage(error: unknown): Promise<string> {
+  const context = asRecord(error)?.context;
+  if (context instanceof Response) {
+    const body = asRecord(await context.json().catch(() => null));
+    if (typeof body?.error === "string" && body.error.trim()) return body.error;
+  }
+  const message = asRecord(error)?.message;
+  return typeof message === "string" && message ? message : "Secure staff invitation failed";
+}

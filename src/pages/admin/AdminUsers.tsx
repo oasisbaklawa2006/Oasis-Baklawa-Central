@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/hooks/useAuth";
 import type { Database } from "@/integrations/supabase/types";
-import { assertStaffInviteResponse } from "@/lib/staff-invite-response";
+import { assertStaffInviteResponse, staffInviteFailureMessage } from "@/lib/staff-invite-response";
 import { deactivateStaff, revokeStaffAccess, setStaffRole } from "@/lib/staffLifecycleClient";
 import { STAFF_ROLE_GROUPS, isAssignableStaffRole, staffRoleKey, staffRoleLabel } from "@/lib/staffRoles";
 import { assertMutationPersisted } from "@/lib/supabaseMutationGuard";
@@ -221,7 +221,7 @@ const AdminUsers = () => {
           designation: nf.designation.trim() || undefined,
         },
       });
-      if (error) throw new Error(error.message || "Secure staff invitation failed");
+      if (error) throw new Error(await staffInviteFailureMessage(error));
       assertStaffInviteResponse(data);
 
       setInvitedEmployee({ email: nf.email.trim(), role: nf.role });
