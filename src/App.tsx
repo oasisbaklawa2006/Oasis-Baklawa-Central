@@ -100,6 +100,7 @@ const OperationalGlobalSearch = lazy(() => import("./pages/admin/OperationalGlob
 const InventoryCommandCenter = lazy(() => import("./pages/admin/InventoryCommandCenter.tsx"));
 const InventoryReceiving = lazy(() => import("./pages/admin/InventoryReceiving.tsx"));
 const InventoryBins = lazy(() => import("./pages/admin/InventoryBins.tsx"));
+const DepartmentHead = lazy(() => import("./pages/admin/DepartmentHead.tsx"));
 const CartonExplorer = lazy(() => import("./pages/admin/CartonExplorer.tsx"));
 const ReservationBoard = lazy(() => import("./pages/admin/ReservationBoard.tsx"));
 const InventoryRiskBoard = lazy(() => import("./pages/admin/InventoryRiskBoard.tsx"));
@@ -170,6 +171,11 @@ const ADMIN_STAFF_ROLES = [
 /** Dispatch/packing floor roles must not access the production handheld war room by URL. */
 const OPERATIONS_CONTROLLER_ROLES = ADMIN_STAFF_ROLES.filter(
   (role) => !["DISPATCH_MANAGER", "DISPATCH_INCHARGE", "DISPATCH_HEAD", "PACKING_SUPERVISOR"].includes(role),
+);
+
+/** Heads of production departments and those over them. */
+const DEPARTMENT_HEAD_ROLES = OPERATIONS_CONTROLLER_ROLES.filter(
+  (role) => role.startsWith("HOD_") || ["SUPER_ADMIN", "ADMIN", "OPERATIONS_MANAGER", "PRODUCTION_MANAGER"].includes(role),
 );
 
 /** Mirrors Core's packing_floor_can('view') in migration 20261224200000. Core decides again on every call. */
@@ -267,6 +273,7 @@ const App = () => (
                 <Routes>
                   <Route path="/splash" element={<Splash />} />
                   <Route path="/operations-controller" element={<ProtectedRoute><RoleProtectedRoute allowedRoles={[...OPERATIONS_CONTROLLER_ROLES]}><OperationsController /></RoleProtectedRoute></ProtectedRoute>} />
+                  <Route path="/department-head" element={<ProtectedRoute><RoleProtectedRoute allowedRoles={[...DEPARTMENT_HEAD_ROLES]}><DepartmentHead /></RoleProtectedRoute></ProtectedRoute>} />
                   <Route path="/packing-floor" element={<ProtectedRoute><RoleProtectedRoute allowedRoles={PACKING_FLOOR_ROLES}><PackingFloor /></RoleProtectedRoute></ProtectedRoute>} />
                   <Route path="/security/mfa" element={<ProtectedRoute><RoleProtectedRoute allowedRoles={[...AUTHENTICATOR_ROLES]}><SecurityMfa /></RoleProtectedRoute></ProtectedRoute>} />
                   <Route path="/security/wa-exceptions" element={<ProtectedRoute><RoleProtectedRoute allowedRoles={["SUPER_ADMIN"]}><SecurityWaExceptions /></RoleProtectedRoute></ProtectedRoute>} />

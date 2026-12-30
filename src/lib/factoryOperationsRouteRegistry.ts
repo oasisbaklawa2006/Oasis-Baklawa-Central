@@ -148,6 +148,16 @@ export const FACTORY_OPERATIONS_ROUTES: FactoryRouteEntry[] = [
     evidence: "App.tsx line ~242: own RoleProtectedRoute allowedRoles=[...ADMIN_STAFF_ROLES]; auth-routing.ts defaults all Production Manager/HOD roles here.",
   },
   {
+    route: "/department-head",
+    label: "Department head",
+    subsystem: "PRODUCTION_EXECUTION",
+    technicallyAllowedRoles: ["SUPER_ADMIN", "ADMIN", "OPERATIONS_MANAGER", "PRODUCTION_MANAGER", "HOD_ARABIC", "HOD_CHOCOLATE", "HOD_DRAGEES", "HOD_FUSION", "HOD_DATES", "HOD_BAKERY", "HOD_NUTS", "HOD_ASSEMBLY"],
+    intendedPrimaryAudience: ["HOD_ARABIC", "HOD_CHOCOLATE", "HOD_DRAGEES", "HOD_FUSION", "HOD_DATES", "HOD_BAKERY", "HOD_NUTS", "PRODUCTION_MANAGER"],
+    status: "FACTORY_CURRENT",
+    deviceClass: "DESKTOP",
+    evidence: "App.tsx: RoleProtectedRoute allowedRoles=[...DEPARTMENT_HEAD_ROLES].",
+  },
+  {
     route: "/security-gate",
     label: "Security Gate Checkpoint",
     subsystem: "PRODUCTION_EXECUTION",

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, useRef } from "react";
+import TrayTags from "./TrayTags";
 import { supabase } from "@/integrations/supabase/client";
 import { productionGovernedRpc } from "@/lib/production-lifecycle";
 import { rgsGovernedRpc } from "@/lib/rgsGovernedRpc";
@@ -566,6 +567,7 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
         <div key={job.id} className="rounded-2xl border-l-[6px] border-amber-500 bg-white p-4 shadow-sm">
           <h4 className="text-sm font-semibold text-[#1C1915]">{job.product?.name}</h4>
           <p className="mt-1 text-sm text-[#6B6358]">{formatJobQuantity(job, job.produced_qty)} made. Waiting to leave for Ready Goods.</p>
+          {job.batch_number?.startsWith("OAS-") && <div className="mt-2"><TrayTags batchCode={job.batch_number} product={job.product?.name ?? ""} /></div>}
           <button
             onClick={() => { void handleSendUnsent(job); }}
             disabled={!!acting}

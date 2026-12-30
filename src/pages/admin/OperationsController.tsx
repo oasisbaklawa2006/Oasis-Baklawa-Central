@@ -2,6 +2,7 @@ import { formatJobQuantity, JOB_RESERVATION_SELECT } from "@/lib/production-life
 import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { Link } from "react-router-dom";
 import { Loader2, ClipboardList, Play, Camera, Zap, ClipboardCheck } from "lucide-react";
 import TopNavBar from "@/components/TopNavBar";
 import { normalizeRole } from "@/lib/auth-routing";
@@ -202,6 +203,7 @@ const OperationsController = () => {
           </div>
           <div className="flex shrink-0 flex-col items-end gap-2">
             <span className={`rounded-full px-3 py-1 text-xs font-semibold ${loadError ? "bg-[#5C1219] text-[#FFB7BC]" : "bg-[#1C4A31] text-[#A8E6C3]"}`}>{loadError ? "NOT UPDATING" : "LIVE"}</span>
+            {(normalizeRole(role)?.startsWith("HOD_") ?? false) && <Link to="/department-head" className="text-sm font-semibold text-[#E3BC6A] underline">Department head view</Link>}
             {!roleDepartment && (
               <select
                 aria-label="Department"
