@@ -643,6 +643,16 @@ describe("Buyer App governed commercial handoff", () => {
     expect(await screen.findByRole("heading", { name: "Your cart" })).toBeTruthy();
   });
 
+  it("says how many items were added when a reorder stops part way", async () => {
+    const [line] = await buyerMock.items();
+    buyerMock.items.mockResolvedValue([line, { ...line, id: "item-2", product_id: "product-2" }]);
+    buyerMock.addLine.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("stock"));
+    render(<MemoryRouter initialEntries={["/buyer/orders/order-1"]}><BuyerApp /></MemoryRouter>);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Reorder" }));
+    await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith("Only 1 of 2 items were added. Check your cart before trying again."));
+  });
+
   it("offers a retry state when a customer-safe read fails", async () => {
     buyerMock.orders.mockRejectedValueOnce(new Error("temporary network failure"));
     render(<MemoryRouter initialEntries={["/buyer/orders"]}><BuyerApp /></MemoryRouter>);

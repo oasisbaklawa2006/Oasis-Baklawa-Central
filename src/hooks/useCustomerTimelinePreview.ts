@@ -181,6 +181,12 @@ export function useCustomerTimelinePreview() {
     try {
       const data = await loadAllOrderEvents(operationalDb, trimmed, controller.signal);
       if (!isLatest()) return;
+      if (data.length === 0) {
+        setError("No recorded events for this order, so no status can be shown.");
+        setProjection(null);
+        setPublicContract(null);
+        return;
+      }
       const events = data.map(mapEventRow);
       const result = projectCustomerTimelineFromEvents({ orderId: trimmed, events });
       setProjection(result);

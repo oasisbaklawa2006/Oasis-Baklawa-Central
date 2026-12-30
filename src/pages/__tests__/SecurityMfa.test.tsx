@@ -220,6 +220,23 @@ describe("SecurityMfa page", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: /^Remove/ })).not.toBeInTheDocument());
   });
 
+  it("does not remove an authenticator until the removal is confirmed", async () => {
+    h.level = "aal2";
+    h.verified = [
+      { id: "f1", status: "verified", friendly_name: "phone" },
+      { id: "f2", status: "verified", friendly_name: "tablet" },
+    ];
+    const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Remove tablet" }));
+    expect(ask).toHaveBeenCalledWith(expect.stringContaining("tablet"));
+    expect(h.unenrollCalls).toBe(0);
+    ask.mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: "Remove tablet" }));
+    await waitFor(() => expect(h.unenrollCalls).toBe(1));
+    ask.mockRestore();
+  });
+
   it("a failed status read at load shows Try again, never the 'set up authenticator' screen", async () => {
     h.failAal = true;
     renderPage();

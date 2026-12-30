@@ -5,7 +5,7 @@ import { entityRef } from "./entityTypes";
 import { ownershipForEntityType } from "./entityOwnership";
 import { deriveEntityPriority } from "./entityPriority";
 import type { EntityReadinessProjection } from "./entityReadiness";
-import { readyReadiness } from "./entityReadiness";
+import { notApplicableReadiness } from "./entityReadiness";
 import type { OperationalSeverity } from "./entityEscalation";
 
 export interface EntityProjectionInput {
@@ -33,7 +33,7 @@ export interface EntityGraphProjection {
 
 export function projectEntityNode(input: EntityProjectionInput): ProjectedEntityNode {
   const ownership = ownershipForEntityType(input.ref.type);
-  const readiness = input.readiness ?? readyReadiness();
+  const readiness = input.readiness ?? notApplicableReadiness("Readiness not checked");
   const priorityBand = deriveEntityPriority({
     severity: input.severity,
     customerImpact: input.customerImpact,

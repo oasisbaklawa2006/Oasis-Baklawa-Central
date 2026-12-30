@@ -410,3 +410,11 @@ describe("useCustomerTimelinePreview — business outcomes beyond the original 5
     });
   });
 });
+
+it("shows no status for an order with no recorded events", async () => {
+  const { result } = renderHook(() => useCustomerTimelinePreview());
+  await act(async () => { await result.current.loadByOrderId(OTHER); });
+  expect(result.current.projection).toBeNull();
+  expect(result.current.publicContract).toBeNull();
+  expect(result.current.error).toMatch(/no recorded events/i);
+});

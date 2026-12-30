@@ -22,7 +22,8 @@ export function buildBlockerQueueFeed(ctx: OperationalFeedContext): LiveFeedResu
     inventory_verification: false,
   });
   const root = resolution.rootBlocker;
-  if (!root) {
+  // Without a finance hold the "root" is only an unchecked lane, not an observed blocker.
+  if (!financeBlocked || !root) {
     return successFeedResult(SOURCE, [], null, "live", ["No dependency blockers in current window"]);
   }
   const items = [

@@ -43,17 +43,22 @@ export function AddContactForm({ caseId, packetId, onSaved }: { caseId: string; 
     run(async () => {
       if (!company) return;
       await saveWhatsAppCompanyContact(supabase, { packetId, companyId: company.id, contactName: name });
-      await confirmWhatsAppCaseIdentity(supabase, {
-        caseId,
-        companyId: company.id,
-        verificationMethod: "OPERATOR_VERIFIED",
-        disclosureScope: [],
-        mayReceiveClarification: true,
-        mayConfirmCommercialScope: false,
-        validUntil: null,
-        identityEvidence: { note: "Saved as a contact", packet_id: packetId },
-        idempotencyKey: `add-contact:${caseId}:${company.id}`,
-      });
+      try {
+        await confirmWhatsAppCaseIdentity(supabase, {
+          caseId,
+          companyId: company.id,
+          verificationMethod: "OPERATOR_VERIFIED",
+          disclosureScope: [],
+          mayReceiveClarification: true,
+          mayConfirmCommercialScope: false,
+          validUntil: null,
+          identityEvidence: { note: "Saved as a contact", packet_id: packetId },
+          idempotencyKey: `add-contact:${caseId}:${company.id}`,
+        });
+      } catch (caught) {
+        const reason = caught instanceof Error ? caught.message : "please try again";
+        throw new Error(`Contact saved, but this case was not confirmed: ${reason}`);
+      }
       await onSaved();
     });
 

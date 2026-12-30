@@ -86,7 +86,7 @@ function sumVerifiedInPeriod(
   return { amount, hasTimestamps };
 }
 
-async function resolvePiId(orderId: string): Promise<string | null> {
+async function resolvePiId(orderId: string, onReadError?: () => void): Promise<string | null> {
   const { data, error } = await db
     .from("sales_order_proforma_invoice_authority_v1")
     .select("id, status")
@@ -94,7 +94,10 @@ async function resolvePiId(orderId: string): Promise<string | null> {
     .in("status", ["READY_FOR_ISSUE", "ISSUED"])
     .order("created_at", { ascending: false })
     .limit(2);
-  if (error) return null;
+  if (error) {
+    onReadError?.();
+    return null;
+  }
   const rows = Array.isArray(data) ? data : [];
   if (rows.length !== 1) return null;
   const id = (rows[0] as { id?: string }).id;
@@ -115,6 +118,7 @@ export async function fetchCoreFinance255CollectionsSnapshot(input: {
   let ordersWithCoreFacts = 0;
   let recoveryOrdersWithFacts = 0;
   let recoveryHasTimestampContract = false;
+  let recoveryReadFailures = 0;
   const periodStart = new Date(input.periodStartIso).getTime();
   const periodEnd = new Date(input.periodEndIso).getTime();
 
@@ -139,10 +143,11 @@ export async function fetchCoreFinance255CollectionsSnapshot(input: {
   }
 
   for (const orderId of boundedRecoveryIds) {
-    const piId = await resolvePiId(orderId);
+    const piId = await resolvePiId(orderId, () => { recoveryReadFailures += 1; });
     if (!piId) continue;
     const { data, error } = await db.rpc("get_order_payment_facts_v1", { p_pi_id: piId });
     if (error) {
+      recoveryReadFailures += 1;
       warnings.push(`Period recovery lookup failed for ${orderId.slice(0, 8)}…: ${error.message}`);
       continue;
     }
@@ -166,11 +171,13 @@ export async function fetchCoreFinance255CollectionsSnapshot(input: {
   }
 
   const recoveredInPeriodAvailable =
-    !recoveryLookupBounded && recoveryOrdersWithFacts > 0 && recoveryHasTimestampContract;
+    !recoveryLookupBounded && recoveryReadFailures === 0 && recoveryOrdersWithFacts > 0 && recoveryHasTimestampContract;
   const recoveredInPeriodBlocker = recoveredInPeriodAvailable
     ? null
     : recoveryLookupBounded
       ? `Period recovery lookup bounded to ${MAX_PAYMENT_FACT_ORDERS} orders — incomplete Core scan`
+      : recoveryReadFailures > 0
+        ? `Partial: payment facts read for ${boundedRecoveryIds.length - recoveryReadFailures} of ${boundedRecoveryIds.length} orders`
       : recoveryOrdersWithFacts === 0
         ? "No governed PI bindings returned timestamped payment facts for period recovery"
         : "get_order_payment_facts_v1 payments lack verified_at timestamps for period filtering";

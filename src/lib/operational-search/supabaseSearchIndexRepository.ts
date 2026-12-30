@@ -163,7 +163,7 @@ function createSupabaseSearchIndexStore(client: SupabaseClient): SearchIndexStor
       const { data, error } = await q;
       if (error) {
         if (error.message.includes("operational_search_index") || error.code === "42P01") {
-          return [];
+          throw new Error("Search index is unavailable, so results cannot be shown.");
         }
         throw new Error(error.message);
       }

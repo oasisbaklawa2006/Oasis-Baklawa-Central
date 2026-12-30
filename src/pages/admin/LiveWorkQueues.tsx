@@ -8,7 +8,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { groupQueueItemsByOwner } from "@/lib/work-queues/queueGrouping";
 import { interpretQueueReadiness } from "@/lib/work-queues/queueReadiness";
 import { formatOwnerRole } from "@/lib/entity-graph/entityOwnership";
-import { financeBlocksProductionProjection } from "@/lib/dependency-graph/dependencyProjection";
 import { useOperationalLiveFeeds } from "@/hooks/useOperationalLiveFeeds";
 import { OperationalReadOnlyBanner } from "@/components/admin/OperationalReadOnlyBanner";
 import { QueueItemDetailDrawer } from "@/components/admin/QueueItemDetailDrawer";
@@ -18,7 +17,6 @@ import { useOpenProductionJobsCount } from "@/hooks/useOpenProductionJobsCount";
 
 export default function LiveWorkQueues() {
   const { loading, error, feeds, refresh: refreshOperationalFeeds } = useOperationalLiveFeeds();
-  const dependency = useMemo(() => financeBlocksProductionProjection(), []);
   const openProductionJobs = useOpenProductionJobsCount();
 
   const [queueFilter, setQueueFilter] = useState<string>("all");
@@ -174,7 +172,7 @@ export default function LiveWorkQueues() {
         </CardHeader>
         <CardContent className="text-xs">
           <p>
-            <span className="font-medium">Root:</span> {feeds?.cmdPressure.unifiedRootBlocker ?? dependency.resolution.rootBlocker?.label ?? "—"}
+            <span className="font-medium">Root:</span> {error ? "Unavailable" : (feeds?.cmdPressure.unifiedRootBlocker ?? "No blocker found in current orders")}
           </p>
         </CardContent>
       </Card>

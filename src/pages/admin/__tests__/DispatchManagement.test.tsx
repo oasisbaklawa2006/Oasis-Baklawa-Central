@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import DispatchManagement from "../DispatchManagement";
@@ -158,6 +158,10 @@ async function selectScanLine() {
   fireEvent.click(screen.getByLabelText("Item"));
   fireEvent.click(await screen.findByRole("option", { name: /SKU-A/ }));
 }
+
+beforeEach(() => {
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+});
 
 afterEach(() => {
   vi.clearAllMocks();
@@ -386,6 +390,17 @@ describe("DispatchManagement (FACT-C3 governed operator workflow)", () => {
       ),
     );
     expect(screen.getByRole("button", { name: "Lock carton" })).toBeTruthy();
+  });
+
+  it("does not lock a carton until the lock is confirmed", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderPage();
+    await screen.findByText("SO-2026-000001-DC-01");
+    await selectWorkingConsignment();
+    await selectCarton();
+    fireEvent.click(screen.getByRole("button", { name: "Lock carton" }));
+    expect(window.confirm).toHaveBeenCalledWith("Lock carton CTN-0001? Check its contents first.");
+    expect(rpcMock).not.toHaveBeenCalledWith("lock_b2b_dispatch_carton", expect.anything());
   });
 
   it("locks a carton successfully, calling with the carton's current expected version", async () => {

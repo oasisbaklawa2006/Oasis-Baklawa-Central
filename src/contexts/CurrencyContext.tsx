@@ -7,14 +7,14 @@ interface CurrencyContextType {
   currency: Currency;
   setCurrency: (c: Currency) => void;
   formatPrice: (amountInInr: number) => string;
-  rate: number;
+  rate: number | null;
 }
 
 const CurrencyContext = createContext<CurrencyContextType>({
   currency: "INR",
   setCurrency: () => {},
   formatPrice: (n) => "₹" + n.toLocaleString("en-IN"),
-  rate: 1,
+  rate: null,
 });
 
 const CURRENCY_KEY = "app_currency";
@@ -26,7 +26,7 @@ export const CurrencyProvider = ({ children }: { children: ReactNode }) => {
     }
     return "INR";
   });
-  const [rate, setRate] = useState<number>(0.012); // fallback INR→USD
+  const [rate, setRate] = useState<number | null>(null); // unknown until read: amounts stay in rupees
 
   // Fetch exchange rate from Supabase
   useEffect(() => {
@@ -38,8 +38,8 @@ export const CurrencyProvider = ({ children }: { children: ReactNode }) => {
         .eq("target_currency", "USD")
         .limit(1)
         .maybeSingle();
-      if (data?.exchange_rate) {
-        setRate(Number(data.exchange_rate));
+      if (Number(data?.exchange_rate) > 0) {
+        setRate(Number(data?.exchange_rate));
       }
     };
     fetchRate();
@@ -54,7 +54,7 @@ export const CurrencyProvider = ({ children }: { children: ReactNode }) => {
   const formatPrice = useCallback(
     (amountInInr: number | null | undefined): string => {
       const safeAmount = (amountInInr == null || isNaN(Number(amountInInr))) ? 0 : Number(amountInInr);
-      if (currency === "USD") {
+      if (currency === "USD" && rate !== null) {
         const usd = safeAmount * rate;
         return "$" + usd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       }

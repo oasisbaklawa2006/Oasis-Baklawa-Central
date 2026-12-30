@@ -652,6 +652,7 @@ function ShipmentDesk() {
       toast.error("Select a carton first.");
       return;
     }
+    if (!window.confirm(`Lock carton ${selectedCarton.carton_code}? Check its contents first.`)) return;
     setLocking(true);
     try {
       const { error: rpcError } = await dispatchGovernedRpc.rpc("lock_b2b_dispatch_carton", {

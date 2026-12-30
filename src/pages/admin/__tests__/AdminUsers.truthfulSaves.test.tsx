@@ -32,6 +32,7 @@ beforeEach(() => {
   h.db.reset();
   h.db.client.rpc.mockReset();
   writeResult = () => undefined;
+  vi.spyOn(window, "confirm").mockReturnValue(true);
   h.db.respondWith((call) => (call.op === "select" ? { data: reads[call.table] ?? [] } : writeResult(call.op)));
 });
 
@@ -80,6 +81,20 @@ describe("AdminUsers reports only confirmed changes", () => {
     confirmAction("Revoke Access", "Revoke Access");
     await waitFor(() => expect(h.toast.error).toHaveBeenCalledWith("Revoke failed: denied"));
     expect(h.toast.success).not.toHaveBeenCalled();
+  });
+
+  it("does not change a role until the change is confirmed", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    await mount();
+    fireEvent.change(screen.getByLabelText("Role of Asha"), { target: { value: "packing_supervisor" } });
+    expect(window.confirm).toHaveBeenCalledWith("Change Asha's role from Store In-charge to Packing Supervisor?");
+    expect(h.db.client.rpc).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Role of Asha")).toHaveDisplayValue("Store In-charge");
+  });
+
+  it("names each sales switch for screen readers", async () => {
+    await mount();
+    expect(screen.getByRole("switch", { name: "Sales Exec: Asha" })).toBeInTheDocument();
   });
 
   it("leaves the displayed role unchanged when the role is not saved", async () => {

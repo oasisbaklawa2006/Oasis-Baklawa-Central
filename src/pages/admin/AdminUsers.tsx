@@ -488,6 +488,9 @@ const AdminUsers = () => {
                               disabled={savingStaffIds.has(u.id)}
                               onChange={(e) => {
                                 const newRole = e.target.value;
+                                const who = u.full_name || u.email || "this employee";
+                                const question = `Change ${who}'s role from ${staffRoleLabel(staffRoleKey(u.role))} to ${staffRoleLabel(newRole)}?`;
+                                if (!window.confirm(question)) return;
                                 void saveStaffRole(
                                   u,
                                   newRole,
@@ -518,6 +521,7 @@ const AdminUsers = () => {
                           </td>
                           <td className="px-5 py-4 text-center">
                             <Switch
+                              aria-label={`Sales Exec: ${u.full_name || u.email || "employee"}`}
                               checked={!!u.is_sales_executive}
                               disabled={savingStaffIds.has(u.id)}
                               onCheckedChange={(checked) => {

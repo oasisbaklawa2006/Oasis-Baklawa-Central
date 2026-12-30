@@ -26,6 +26,8 @@ const AdminExceptions = () => {
   const [cancelledOrders, setCancelledOrders] = useState<CancelledOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [ticketsError, setTicketsError] = useState<string | null>(null);
+  const [moqError, setMoqError] = useState<string | null>(null);
+  const [cancelError, setCancelError] = useState<string | null>(null);
   const [tab, setTab] = useState<"escalations" | "moq" | "cancellations">("escalations");
   const { t } = useLanguage();
 
@@ -38,6 +40,8 @@ const AdminExceptions = () => {
       ]);
       setTickets(ticketRes.error ? [] : (ticketRes.data as SupportTicket[]) ?? []);
       setTicketsError(ticketRes.error?.message ?? null);
+      setMoqError(moqRes.error?.message ?? null);
+      setCancelError(cancelRes.error?.message ?? null);
       setMoqRules((moqRes.data as MoqRule[]) ?? []);
       setCancelledOrders((cancelRes.data as CancelledOrder[]) ?? []);
       setLoading(false);
@@ -50,9 +54,9 @@ const AdminExceptions = () => {
   if (loading) return <div className="flex items-center justify-center py-20"><Loader2 size={24} className="animate-spin text-primary" /></div>;
 
   const categories = [
-    { key: "escalations" as const, label: "Support Escalations", icon: Headphones, count: tickets.length },
-    { key: "moq" as const, label: "MOQ Exceptions", icon: Scale, count: moqRules.filter(r => r.validation_mode === "warning").length },
-    { key: "cancellations" as const, label: "Cancellations", icon: Ban, count: cancelledOrders.length },
+    { key: "escalations" as const, label: "Support Escalations", icon: Headphones, count: ticketsError ? "—" : tickets.length },
+    { key: "moq" as const, label: "MOQ Exceptions", icon: Scale, count: moqError ? "—" : moqRules.filter(r => r.validation_mode === "warning").length },
+    { key: "cancellations" as const, label: "Cancellations", icon: Ban, count: cancelError ? "—" : cancelledOrders.length },
   ];
 
   return (
@@ -104,7 +108,7 @@ const AdminExceptions = () => {
 
       {tab === "moq" && (
         <div className="rounded-xl border border-border bg-card overflow-hidden" style={{ boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
-          {moqRules.length === 0 ? <p className="p-6 text-ui-label text-muted-foreground">No MOQ rules configured.</p> : (
+          {moqError ? <p className="p-6 text-ui-label text-destructive">Failed to load MOQ rules: {moqError}</p> : moqRules.length === 0 ? <p className="p-6 text-ui-label text-muted-foreground">No MOQ rules configured.</p> : (
             <table className="w-full text-sm">
               <thead><tr className="bg-muted/50">
                 <th className="text-left px-4 py-3 text-ui-label text-muted-foreground">Scope</th>
@@ -131,7 +135,7 @@ const AdminExceptions = () => {
 
       {tab === "cancellations" && (
         <div className="rounded-xl border border-border bg-card overflow-hidden" style={{ boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
-          {cancelledOrders.length === 0 ? <p className="p-6 text-ui-label text-muted-foreground">No cancelled orders.</p> : (
+          {cancelError ? <p className="p-6 text-ui-label text-destructive">Failed to load cancelled orders: {cancelError}</p> : cancelledOrders.length === 0 ? <p className="p-6 text-ui-label text-muted-foreground">No cancelled orders.</p> : (
             <table className="w-full text-sm">
               <thead><tr className="bg-muted/50">
                 <th className="text-left px-4 py-3 text-ui-label text-muted-foreground">Order ID</th>
