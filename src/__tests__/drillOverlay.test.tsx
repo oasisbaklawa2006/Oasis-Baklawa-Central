@@ -7,9 +7,21 @@ function Harness() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button onClick={() => setOpen(true)}>Exposure</button>
+      <button
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        Exposure
+      </button>
       {open && (
-        <DrillOverlay title="Finance holds" items={[{ label: "Orders", value: 2 }]} onClose={() => setOpen(false)} />
+        <DrillOverlay
+          title="Finance holds"
+          items={[{ label: "Orders", value: 2 }]}
+          onClose={() => {
+            setOpen(false);
+          }}
+        />
       )}
     </>
   );

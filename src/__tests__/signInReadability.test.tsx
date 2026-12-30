@@ -5,10 +5,17 @@ import { describe, expect, it } from "vitest";
 const css = readFileSync(resolve(process.cwd(), "src/index.css"), "utf8");
 const root = css.slice(css.indexOf(":root"), css.indexOf(".appverse-shell {"));
 
+const tokens = new Map(
+  [...root.matchAll(/--([\w-]+):\s*([\d.]+) ([\d.]+)% ([\d.]+)%/g)].map((match) => [
+    match[1],
+    [Number(match[2]), Number(match[3]) / 100, Number(match[4]) / 100],
+  ]),
+);
+
 function luminance(token: string): number {
-  const match = new RegExp(`--${token}:\\s*([\\d.]+) ([\\d.]+)% ([\\d.]+)%`).exec(root);
-  if (!match) throw new Error(`missing --${token}`);
-  const [h, s, l] = [Number(match[1]), Number(match[2]) / 100, Number(match[3]) / 100];
+  const hsl = tokens.get(token);
+  if (!hsl) throw new Error(`missing --${token}`);
+  const [h, s, l] = hsl;
   const channel = (n: number): number => {
     const k = (n + h / 30) % 12;
     const value = l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
