@@ -13,12 +13,13 @@ import {
   ShoppingCart, Factory, PackageCheck, Landmark, AlertCircle,
   UserCheck, Package, BarChart3, DollarSign, Users, Scale, Globe,
   Settings, Shield, Clock, TrendingUp, Gauge, Activity, Truck,
-  ChevronDown, ChevronRight, X, Zap, Heart
+  ChevronDown, ChevronRight, Zap, Heart
 } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
 import { isSupportTicketSlaBreached, type SupportTicketLifecycleFacts } from "@/lib/support/supportTicketPolicy";
 import { loadActiveSupportTicketsPaginated } from "@/lib/support/supportTicketQueries";
+import { DrillOverlay } from "@/components/admin/DrillOverlay";
 
 interface AlertItem { label: string; count: number; route: string; severity: "high" | "medium" | "info"; }
 interface AuditEntry { id: string; action_type: string | null; module_name: string | null; entity_name: string | null; created_at: string; }
@@ -134,26 +135,6 @@ const FlowStage = ({ label, count, isBottleneck, isLast, onClick }: {
       {!isLast && <ChevronRight size={14} className="text-muted-foreground mx-0.5 shrink-0" />}
     </div>
   </button>
-);
-
-/* ── Drill-down Overlay ── */
-const DrillOverlay = ({ title, items, onClose }: { title: string; items: { label: string; value: string | number }[]; onClose: () => void }) => (
-  <div className="fixed inset-0 z-[190] flex items-center justify-center bg-black/40 animate-fade-in" onClick={onClose}>
-    <div className="bg-card rounded-2xl shadow-2xl w-full max-w-md mx-4 p-6 animate-scale-in" onClick={e => e.stopPropagation()}>
-      <div className="flex items-center justify-between mb-4">
-        <h3 className="font-display text-lg text-foreground">{title}</h3>
-        <button onClick={onClose} className="p-1 rounded-lg hover:bg-muted"><X size={18} /></button>
-      </div>
-      <div className="space-y-2">
-        {items.map((item, i) => (
-          <div key={i} className="flex items-center justify-between py-2 px-3 rounded-lg bg-muted/50">
-            <span className="text-sm font-ui text-foreground">{item.label}</span>
-            <span className="text-sm font-number font-semibold text-primary">{item.value}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  </div>
 );
 
 /* ── Smart Cluster Card ── */
