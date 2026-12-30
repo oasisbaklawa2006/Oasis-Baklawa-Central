@@ -14,7 +14,7 @@
     --popover-foreground: 0 0% 13%;
 
     --primary: 36 30% 63%; /* #C6A87D Champagne Gold — now the PRIMARY */
-    --primary-foreground: 0 0% 100%;
+    --primary-foreground: 29 100% 7%; /* dark on gold: white is only 2.3:1 */
 
     --secondary: 170 50% 12%; /* #0F2F2F Deep Teal — demoted to secondary/sparse */
     --secondary-foreground: 0 0% 100%;
@@ -23,7 +23,7 @@
     --muted-foreground: 28 5% 47%; /* #7A746E taupe grey */
 
     --accent: 36 30% 63%; /* Gold accent */
-    --accent-foreground: 0 0% 100%;
+    --accent-foreground: 29 100% 7%; /* dark on gold: white is only 2.3:1 */
 
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;

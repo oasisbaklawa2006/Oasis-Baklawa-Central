@@ -245,7 +245,7 @@ const StaffLogin = () => {
 
             <p className="text-xs text-center text-muted-foreground">
               Forgot password?{" "}
-              <button onClick={() => void handleResetPassword()} className="text-primary font-semibold hover:underline">
+              <button onClick={() => void handleResetPassword()} className="text-foreground font-semibold underline">
                 Reset it
               </button>
             </p>
