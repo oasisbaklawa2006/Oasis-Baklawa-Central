@@ -2241,7 +2241,7 @@ export function WhatsAppInbox() {
                     <button
                       type="button"
                       className="mb-2 min-h-9 text-xs font-semibold text-green-800 underline underline-offset-2"
-                      onClick={() => setReplyText((draft) => withRequestFormMessage(draft, window.location.origin))}
+                      onClick={() => { setReplyText((draft) => withRequestFormMessage(draft, window.location.origin)); }}
                     >
                       New customer? Add the request form link
                     </button>
