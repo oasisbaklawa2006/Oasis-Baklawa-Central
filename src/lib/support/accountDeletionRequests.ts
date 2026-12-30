@@ -28,6 +28,7 @@ const FRIENDLY_ERRORS: Record<string, string> = {
   ACCOUNT_DELETION_NOTE_REQUIRED: "Enter an outcome note of up to 1,000 characters.",
   ACCOUNT_DELETION_REQUEST_NOT_FOUND: "This request no longer exists. Refresh the list.",
   ACCOUNT_DELETION_REQUEST_CLOSED: "This request is already closed. Refresh the list.",
+  ACCOUNT_DELETION_CUSTOMER_ONLY: "This login cannot be deleted from here. Staff logins are removed on the Users page.",
 };
 
 function friendlyError(error: { code?: string; message: string }, fallback: string) {
@@ -51,4 +52,15 @@ export async function decideAccountDeletionRequest(requestId: string, status: Ac
   if (error) throw friendlyError(error, unconfirmed);
   const saved = Array.isArray(data) ? (data[0] as { status?: string } | undefined) : undefined;
   if (saved?.status !== status) throw new Error(unconfirmed);
+}
+
+/** Deletes the customer's login and contact details. Cannot be undone. */
+export async function eraseCustomerAccount(requestId: string, note: string) {
+  const unconfirmed = "The deletion could not be confirmed. Refresh the list before trying again.";
+  const { data, error } = await client().rpc("erase_customer_account_v1", {
+    p_request_id: requestId, p_note: note.trim() || null,
+  });
+  if (error) throw friendlyError(error, unconfirmed);
+  const saved = Array.isArray(data) ? (data[0] as { status?: string } | undefined) : undefined;
+  if (saved?.status !== "completed") throw new Error(unconfirmed);
 }
