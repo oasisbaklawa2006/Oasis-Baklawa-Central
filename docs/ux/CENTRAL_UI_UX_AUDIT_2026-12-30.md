@@ -4,7 +4,7 @@
 **Baseline:** `main` @ `6c49502` (screenshots rebuilt on PR branch second pass)  
 **Scope:** Report only. No application code, migrations, or production data access.  
 **Standard:** Reduce staff thinking effort — every screen should answer: what is this for, what needs me now, what do I tap, did it work?  
-**Passes:** **v1** inventory; **v2** screenshots (all routes); **v3** daily-work deep dive; **v4** source-driven blocks for **all** routes (inventory, tap counts, save/destructive behaviour). Other routes retain v2 screenshot notes unless marked pass-3 deep.
+**Passes:** **v1** inventory; **v2** screenshots (all routes); **v3** fourteen daily-work pages (hand-authored depth); **v4** completed source-driven blocks for **every** route (no template leftovers).
 
 ## Methodology
 
@@ -123,7 +123,7 @@ Ordered for **orders → WhatsApp → production → packing → dispatch** thro
 
 ---
 
-## Page-by-page deep audit (second pass)
+## Page-by-page audit (all routes)
 
 One block per captured route. **All routes (v4)** include source-derived UI inventory from source, tap-count notes, and save/destructive behaviour. Screenshots: `docs/ux/screenshots/<slug>__390.png`, `__1440.png`, TV routes `__1920.png`. Dialog/sheet captures: `*__1440--dialog.png`, `clients__1440--sheet.png`.
 ### login — Buyer / staff entry (`/login`)
