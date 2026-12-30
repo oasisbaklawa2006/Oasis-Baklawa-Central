@@ -99,6 +99,7 @@ const CustomerTimelinePreview = lazy(() => import("./pages/admin/CustomerTimelin
 const OperationalGlobalSearch = lazy(() => import("./pages/admin/OperationalGlobalSearch.tsx"));
 const InventoryCommandCenter = lazy(() => import("./pages/admin/InventoryCommandCenter.tsx"));
 const InventoryReceiving = lazy(() => import("./pages/admin/InventoryReceiving.tsx"));
+const InventoryBins = lazy(() => import("./pages/admin/InventoryBins.tsx"));
 const CartonExplorer = lazy(() => import("./pages/admin/CartonExplorer.tsx"));
 const ReservationBoard = lazy(() => import("./pages/admin/ReservationBoard.tsx"));
 const InventoryRiskBoard = lazy(() => import("./pages/admin/InventoryRiskBoard.tsx"));
@@ -381,6 +382,7 @@ const App = () => (
                     <Route path="cmd-war-room" element={<Navigate to="/admin/central-pool" replace />} />
                     <Route path="inventory-command-center" element={<Navigate to="/admin/ready-goods" replace />} />
                     <Route path="inventory-receiving" element={<InventoryReceiving />} />
+                    <Route path="inventory-bins" element={<InventoryBins />} />
                     <Route path="carton-explorer" element={<CartonExplorer />} />
                     <Route path="reservation-board" element={<ReservationBoard />} />
                     <Route path="inventory-risk-board" element={<Navigate to="/admin/inventory" replace />} />
