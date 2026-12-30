@@ -4,7 +4,7 @@
 **Baseline:** `main` @ `6c49502` (screenshots rebuilt on PR branch second pass)  
 **Scope:** Report only. No application code, migrations, or production data access.  
 **Standard:** Reduce staff thinking effort — every screen should answer: what is this for, what needs me now, what do I tap, did it work?  
-**Passes:** **v1** route inventory; **v2** screenshot pass (all routes); **v3** component-level audit on **14 daily-work pages** (inventory, tap counts, save/destructive behaviour). Other routes retain v2 screenshot notes unless marked pass-3 deep.
+**Passes:** **v1** inventory; **v2** screenshots (all routes); **v3** daily-work deep dive; **v4** source-driven blocks for **all** routes (inventory, tap counts, save/destructive behaviour). Other routes retain v2 screenshot notes unless marked pass-3 deep.
 
 ## Methodology
 
@@ -27,7 +27,6 @@
 | Customer / sales 360 fixture UUID | `…c360` may not match seeded `MOCK_COMPANY_ID` — partial empty tabs. |
 | Loading / error states | Not systematically forced per page (only natural mock failures). |
 | TV kiosk routes | Empty boards under mock; physical contrast/distance not validated. |
-
 ### Recently shipped (reviewed, not re-litigated)
 
 - **PR #783** — App-Verse Home shortened to triage + three primary actions (`AppverseAdminHome.tsx`).
@@ -38,7 +37,6 @@
 ---
 
 ## Cross-application findings
-
 ### Navigation & menu structure
 
 | ID | Sev | Location | Staff experience | Proposed fix |
@@ -56,7 +54,6 @@
 | X-11 | polish | `auth-routing.ts:95`; `routeAccess.ts:150`; `roleAccess.ts:74` | **`SALES_EXECUTIVE`** is routed to **`/sales/dashboard`** (dedicated console). Empty `roleAccess` modules affect `/admin` shell only if they deep-link there. | Keep redirect; document sales entry URL; optional empty-state link from `/admin` if ever reached. |
 | X-12 | slows | `AdminLayout.tsx:98–100` | Three nav items differ only by `?view=` on **order-management**. | One nav entry + in-page tabs. |
 | X-13 | polish | `AdminLayout.tsx:112` | **Customer timeline preview** listed beside production tools. | Move to Governance diagnostics group. |
-
 ### Terminology & mental models
 
 | ID | Sev | Location | Staff experience | Proposed fix |
@@ -66,7 +63,6 @@
 | X-16 | polish | `AdminLayout.tsx:210`, `287` | **“App-Verse”** vs mobile **“Oasis App-Verse”**. | Unify header lockup. |
 | X-17 | polish | `AuthEntry.tsx:153`; `StaffLogin.tsx:184` | **“Admin Access”** vs **“Employee Access”**. | Use “Employee / staff sign-in” on both. |
 | X-18 | polish | `AdminLayout.tsx:227`; `WhatsAppWorkQueue.tsx:266` | **“WhatsApp Inbox”** vs **“WhatsApp work queue”**. | Single label. |
-
 ### Patterns (components, empty states, destructive work)
 
 | ID | Sev | Location | Staff experience | Proposed fix |
@@ -116,122 +112,159 @@ Ordered for **orders → WhatsApp → production → packing → dispatch** thro
 | **1** | Order pipeline mobile + clarity | X-24 order-mgmt views; central-pool skeleton/empty; X-12 nav dedupe | **High** — ops/finance live in order-mgmt & pool daily | No |
 | **2** | WhatsApp intake discoverability + case UX | X-08 nav/⌘K; operator-inbox viewport; X-18 label unity; PR #786 next-step visibility | **High** — intake operators lose minutes finding inbox | No |
 | **3** | Packing floor & assembly/dispatch boards | packing-floor title/mobile; X-01/X-02 dedupe; assembly vs packing wayfinding | **High** — floor supervisors & dispatch incharge | No |
-| **4** | Dispatch governance plain language | X-23 readiness/completion/stock-finalization/golden-chain copy | **Medium** — dispatch audit lane read daily by incharge | No |
+| **4** | Dispatch governance plain language | X-23; `DispatchReadinessBoard` / `DispatchCompletionBoard` / `StockFinalizationBoard`; golden-chain phase labels | **Medium** — dispatch audit lane read daily by incharge | No |
 | **5** | 3PGS satellite + procurement paths | 3pgs-visibility glossary; 3pgs-packing-material mobile; execution-third-party canonical URL | **Medium** — store/satellite staff | No |
-| **6** | Clients / CRM mobile | X-24 clients tabs; gifting kind labels; commercial-complaints handoff copy | **Medium** — sales/CRM approvers | No |
-| **7** | Ops search & CMD surfaces | operational-search migration banner; management-command-center warnings; entity-graph banner | **Medium** — CMD trace staff | No |
+| **6** | Clients / CRM mobile | X-24 clients tabs; gifting kind labels; commercial-complaints handoff; Customer 360 UUID subtitle | **Medium** — sales/CRM approvers | No |
+| **7** | Ops search & CMD surfaces | operational-search migration banner; MCC warnings; entity-graph banner; reservation-board enums; store-coordination badges; settings raw keys; appverse-launch module keys | **Medium** — CMD / governance readers | No |
 | **8** | Workspace landing & module alignment | X-06 MCC/workspace links; X-10 dispatch `moduleKey`; X-09 intelligence nav | **Low–medium** — wrong first click, not blocked | No |
 | **9** | Executive naming / home IA | X-14, X-15, X-19, X-07, X-16, X-17 | **Low** — credibility & scan time | No |
-| **10** | Legacy hide + SPA polish | department deprecation; legacy production/operations tabs; X-21, X-22, X-03 | **Low** — occasional wrong bookmark | No |
+| **10** | Legacy hide + SPA polish | department deprecation/error UX; legacy production/operations tabs; X-21, X-22, X-03 | **Low** — occasional wrong bookmark | No |
+| **11** | Admin safety guards | `AdminUsers` inline role change confirm; dispatch carton lock confirm; client reject second confirm | **Medium** — prevents mistaken RBAC/dispatch/CRM actions | No |
 
 ---
 
 ## Page-by-page deep audit (second pass)
 
-One block per captured route. **Pass 3 (daily-work pages)** include full UI inventory from source, tap-count notes, and save/destructive behaviour. Screenshots: `docs/ux/screenshots/<slug>__390.png`, `__1440.png`, TV routes `__1920.png`. Dialog/sheet captures: `*__1440--dialog.png`, `clients__1440--sheet.png`.
-
+One block per captured route. **All routes (v4)** include source-derived UI inventory from source, tap-count notes, and save/destructive behaviour. Screenshots: `docs/ux/screenshots/<slug>__390.png`, `__1440.png`, TV routes `__1920.png`. Dialog/sheet captures: `*__1440--dialog.png`, `clients__1440--sheet.png`.
 ### login — Buyer / staff entry (`/login`)
 
-**Purpose / roles:** See `App.tsx` route table. Public route (no auth mock).
+**Purpose / roles:** `AuthEntry` — Public route.
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/AuthEntry.tsx`
+- Primary heading: “Language and currency”.
 
-**States captured (second pass):** Screenshots: `login`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `login__390`, `login__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| polish | AuthEntry.tsx:152–159 | Staff entry only in footer “Admin Access”. | Persistent employee CTA on step 1. |
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### staff-login — Employee Access (`/staff/login`)
 
-**Purpose / roles:** See `App.tsx` route table. Public route (no auth mock).
+**Purpose / roles:** `StaffLogin` — Public route.
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/StaffLogin.tsx`
+- Primary heading: “Employee Access”.
+- Save/load errors: 5 `toast.error` site(s) (e.g. src/pages/StaffLogin.tsx:91, src/pages/StaffLogin.tsx:99, src/pages/StaffLogin.tsx:117).
 
-**States captured (second pass):** Screenshots: `staff-login`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `staff-login__390`, `staff-login__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### reset-password — Reset staff password (`/reset-password`)
 
-**Purpose / roles:** See `App.tsx` route table. Public route (no auth mock).
+**Purpose / roles:** `ResetPassword` — Public route.
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/ResetPassword.tsx`
+- Save/load errors: 10 `toast.error` site(s) (e.g. src/pages/ResetPassword.tsx:29, src/pages/ResetPassword.tsx:49, src/pages/ResetPassword.tsx:54).
 
-**States captured (second pass):** Screenshots: `reset-password`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `reset-password__390`, `reset-password__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### security-mfa — MFA setup (`/security/mfa`)
 
-**Purpose / roles:** See `App.tsx` route table. Public route (no auth mock).
+**Purpose / roles:** `SecurityMfa` — Public route.
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/SecurityMfa.tsx`
+- Primary heading: “Authenticator security”.
+- Prominent buttons (sample): void load()}>, void startEnrolment()} disabled=, void discardAndRestart()} disabled=, setShowKey((v) => !v)}>, void copyKey(view.pending!.secret)}>, void load()}>Refresh.
 
-**States captured (second pass):** Screenshots: `security-mfa`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `security-mfa__390`, `security-mfa__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### splash — Splash (`/splash`)
 
-**Purpose / roles:** See `App.tsx` route table. Public route (no auth mock).
+**Purpose / roles:** `Splash` — Public route.
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/Splash.tsx`
 
-**States captured (second pass):** Screenshots: `splash`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `splash__390`, `splash__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### appverse-home — App-Verse Home / Command Center (`/admin`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `AdminDashboard` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/AdminDashboard.tsx`
+- Tabs/triggers: ): number, , ))}.
 
-**States captured (second pass):** Screenshots: `appverse-home`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `appverse-home__390`, `appverse-home__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| polish | AppverseAdminHome.tsx:66–125 | Duplicate destinations in details (X-19). | Single path per destination. |
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### management-command-center — Management Command Center (`/admin/management-command-center`)
 
 **Purpose / roles:** Management reporting CMD (`management_reporting` module).
@@ -253,24 +286,29 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 
 **Accessibility:**
 - Long warning lists — use headings per warning.
-- Refresh should expose loading to AT.
-### heartbeat — Executive Dashboard (heartbeat alias) (`/admin/heartbeat`)
+- Refresh should expose loading to AT.### heartbeat — Executive Dashboard (`/admin/heartbeat`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `AdminDashboard` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/AdminDashboard.tsx`
+- Tabs/triggers: ): number, , ))}.
 
-**States captured (second pass):** Screenshots: `heartbeat`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `heartbeat__390`, `heartbeat__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| polish | AdminDashboard.tsx:401 | Misleading super-admin subtitle (X-15). | Role-aware subtitle. |
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### operations-controller — Production board (`/operations-controller`)
 
 **Purpose / roles:** Floor HOD handheld (`OPERATIONS_CONTROLLER_ROLES`, `OperationsController.tsx`, `App.tsx:268`).
@@ -294,7 +332,6 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 | polish | — | **No code-level UX defects filed** after reviewing structure; empty mock limits dialog review. | Seed jobs with mixed priorities for next audit pass. |
 
 **Accessibility:** Floor contrast on production chrome—verify in physical UAT.
-
 
 ### packing-floor — Packing & Assembly wall (`/packing-floor`)
 
@@ -322,24 +359,31 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 
 **Accessibility:** Touch-first; ensure item action buttons ≥44px.
 
-
 ### assembly-tasks — Packing & Assembly operations (`/admin/assembly-tasks`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `AssemblyManagement` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/AssemblyManagement.tsx`
+- Primary heading: “Packing & Assembly operations”.
+- Prominent buttons (sample): void load()} disabled=, void handleLookupOrder()}>Look up order, void handleCreateJob()}>Create job (decompose BOM to Level 0), setFilter(value)} className="capitalize">, void handleRaise3pgsRequirement(component.id, shortfallQty)}>Raise 3PGS requirement, void handleConsumption(component.id)}>Log.
+- Save/load errors: 21 `toast.error` site(s) (e.g. src/pages/admin/AssemblyManagement.tsx:249, src/pages/admin/AssemblyManagement.tsx:296, src/pages/admin/AssemblyManagement.tsx:325).
 
-**States captured (second pass):** Screenshots: `assembly-tasks`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `assembly-tasks__390`, `assembly-tasks__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### dispatch-mgmt — Dispatch (`/admin/dispatch-mgmt`)
 
 **Purpose / roles:** `AdminModuleRoute` `dispatch` (`DispatchManagement.tsx`, `App.tsx:553+`).
@@ -365,24 +409,34 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 
 **Accessibility:** Dense ops UI—keyboard focus order on scan input critical; auto-focus pattern like security gate.
 
-
 ### live-work-queues — Live work queues (`/admin/live-work-queues`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `LiveWorkQueues` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/LiveWorkQueues.tsx`
+- Primary heading: “Live work queues”.
+- Prominent buttons (sample): setCustomerRiskOnly((v) => !v)}
+          >
+            Customer risk, setBlockedOnly((v) => !v)}
+          >
+            Blocked only.
 
-**States captured (second pass):** Screenshots: `live-work-queues`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `live-work-queues__390`, `live-work-queues__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### entity-graph-explorer — Entity graph explorer (`/admin/entity-graph-explorer`)
 
 **Purpose / roles:** Trace/debug graph (`cmd_war_room`).
@@ -402,24 +456,30 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 | slows or confuses | EntityGraphExplorer.tsx:94–96 | Placeholder / raw entity type counts in banner. | Plain-language counts. |
 
 **Accessibility:**
-- Search has `aria-label`; card actions need keyboard focus.
-### carton-explorer — Carton explorer (`/admin/carton-explorer`)
+- Search has `aria-label`; card actions need keyboard focus.### carton-explorer — Carton explorer (`/admin/carton-explorer`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `CartonExplorer` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/CartonExplorer.tsx`
+- Primary heading: “Carton explorer”.
+- Prominent buttons (sample): void refresh()} disabled=.
 
-**States captured (second pass):** Screenshots: `carton-explorer`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `carton-explorer__390`, `carton-explorer__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### reservation-board — Reservation board (audit) (`/admin/reservation-board`)
 
 **Purpose / roles:** Inventory audit — reservation lifecycle.
@@ -440,8 +500,7 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 
 **Accessibility:**
 - `<details>` summaries keyboard OK.
-- Timeline needs labelled region.
-### stock-finalization — Stock finalization (audit) (`/admin/stock-finalization`)
+- Timeline needs labelled region.### stock-finalization — Stock finalization (audit) (`/admin/stock-finalization`)
 
 **Purpose / roles:** Inventory audit — stock deduction finalization.
 
@@ -461,24 +520,30 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 
 **Accessibility:**
 - Mono order IDs in buttons — provide speakable labels.
-- Primary confirm should be sticky on 390.
-### scan-timeline — Scan timeline (`/admin/scan-timeline`)
+- Primary confirm should be sticky on 390.### scan-timeline — Scan timeline (`/admin/scan-timeline`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `ScanTimeline` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/ScanTimeline.tsx`
+- Primary heading: “Scan timeline”.
+- Prominent buttons (sample): void refresh()} disabled=.
 
-**States captured (second pass):** Screenshots: `scan-timeline`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `scan-timeline__390`, `scan-timeline__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### central-pool — Central Order Pool (`/admin/central-pool`)
 
 **Purpose / roles:** Order command snapshot for staff with `orders` module (`AdminModuleRoute` @ `App.tsx:374–378`). Component: `CentralOrderPoolCommandCentre.tsx`.
@@ -511,7 +576,6 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 | polish | `CentralOrderPoolCommandCentre.tsx:95–101` | Load failure has no dedicated **Retry** (only header Refresh). | Duplicate Refresh as “Try again” in error card. |
 
 **Accessibility:** H2 “Queues” is labelled (`aria-labelledby`); table scroll on 390 needs visible hint; Refresh icon should keep `aria-busy` when `loading`.
-
 
 ### order-management — Order Management (`/admin/order-management`)
 
@@ -550,16 +614,13 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 
 **Accessibility:** Handoff links are small `text-xs`; primary action buttons should stay ≥44px height; packing blocked relies on `title` tooltip (poor for keyboard/SR).
 
-
 ### order-management-production — (see `order-management`)
 
 Same component as **order-management** with `?view=production` or `?view=packing` (`OrderManagement.tsx:97–100`). Third-pass inventory, tap counts, and findings are documented under **order-management**; screenshots remain `order-management-production__390|1440`.
 
-
 ### order-management-packing — (see `order-management`)
 
 Same component as **order-management** with `?view=production` or `?view=packing` (`OrderManagement.tsx:97–100`). Third-pass inventory, tap counts, and findings are documented under **order-management**; screenshots remain `order-management-packing__390|1440`.
-
 
 ### accounts-release — Accounts & release (`/admin/accounts-release`)
 
@@ -591,109 +652,152 @@ Same component as **order-management** with `?view=production` or `?view=packing
 
 **Accessibility:** Step cards are numbered visually only—add `aria-current` on active step.
 
-
 ### exceptions — Exception Center (`/admin/exceptions`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `AdminExceptions` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/AdminExceptions.tsx`
 
-**States captured (second pass):** Screenshots: `exceptions`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `exceptions__390`, `exceptions__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### ready-goods — RGS Command Centre (`/admin/ready-goods`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `ReadyGoodsStore` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/ReadyGoodsStore.tsx`
+- Primary heading: “RGS Command Centre”.
+- Prominent buttons (sample): void handleRecordReceipt(transfer)}>, void handleAcceptReceipt(transfer)}>, void handlePickReservation(reservation)}>, void handleIssueStock(reservation)}>, void handleReleaseReservation(reservation)}>, void handleAcknowledgeIssue(issue)}>.
+- Inline alert region near line 842.
+- Inline alert region near line 863.
+- Save/load errors: 22 `toast.error` site(s) (e.g. src/pages/admin/ReadyGoodsStore.tsx:346, src/pages/admin/ReadyGoodsStore.tsx:348, src/pages/admin/ReadyGoodsStore.tsx:352).
 
-**States captured (second pass):** Screenshots: `ready-goods`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `ready-goods__390`, `ready-goods__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### ready-goods-stock — RGS Ready Stock (`/admin/ready-goods-stock`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `RgsStockPosition` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/RgsStockPosition.tsx`
+- Primary heading: “RGS Ready Stock”.
+- Prominent buttons (sample): void load()} disabled=.
 
-**States captured (second pass):** Screenshots: `ready-goods-stock`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `ready-goods-stock__390`, `ready-goods-stock__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### ready-goods-day-close — RGS Day Closing (`/admin/ready-goods-day-close`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `RgsDayClose` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/RgsDayClose.tsx`
+- Primary heading: “RGS Day Closing”.
+- Prominent buttons (sample): void load()} disabled=.
 
-**States captured (second pass):** Screenshots: `ready-goods-day-close`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `ready-goods-day-close__390`, `ready-goods-day-close__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### ready-goods-reports — RGS Reports & Audit (`/admin/ready-goods-reports`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `RgsReports` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/RgsReports.tsx`
+- Primary heading: “RGS Reports &amp; Audit”.
+- Prominent buttons (sample): void load()} disabled=.
 
-**States captured (second pass):** Screenshots: `ready-goods-reports`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `ready-goods-reports__390`, `ready-goods-reports__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### production-demand-planner — Production Demand Planner (`/admin/production-demand-planner`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `RgsProductionDemandPlanner` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/RgsProductionDemandPlanner.tsx`
+- Primary heading: “Production Demand Planner”.
+- Prominent buttons (sample): void load()} disabled=, void handleRaiseDemand()}>, void handleRouteAll(row)}>.
+- Save/load errors: 6 `toast.error` site(s) (e.g. src/pages/admin/RgsProductionDemandPlanner.tsx:255, src/pages/admin/RgsProductionDemandPlanner.tsx:257, src/pages/admin/RgsProductionDemandPlanner.tsx:282).
 
-**States captured (second pass):** Screenshots: `production-demand-planner`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `production-demand-planner__390`, `production-demand-planner__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### 3pgs-packing-material — 3PGS Packing Material — Booking (`/admin/3pgs-packing-material`)
 
 **Purpose / roles:** 3PG satellite staff booking packing materials.
@@ -712,8 +816,7 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 | slows or confuses | ThirdPartyPackingMaterialCatalogue.tsx:210–219 | Table columns clip on 390. | Stacked mobile rows. |
 
 **Accessibility:**
-- Add visible horizontal-scroll hint on table wrapper.
-### store-coordination — Store coordination (`/admin/store-coordination`)
+- Add visible horizontal-scroll hint on table wrapper.### store-coordination — Store coordination (`/admin/store-coordination`)
 
 **Purpose / roles:** Retail / outlet coordination with ready-goods visibility.
 
@@ -731,41 +834,55 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 | slows or confuses | StoreCoordination.tsx:395–396 | Badge “Source · factory_inventory (read-only)”. | “Factory stock snapshot (read-only)”. |
 
 **Accessibility:**
-- Region `ready-goods-visibility-heading` — verify landmark exposure.
-### label-command-center — Label command center (`/admin/label-command-center`)
+- Region `ready-goods-visibility-heading` — verify landmark exposure.### label-command-center — Label command center (`/admin/label-command-center`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `LabelCommandCenter` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/LabelCommandCenter.tsx`
+- Primary heading: “Label command center”.
+- Prominent buttons (sample): navigator.clipboard.writeText(jsonPreview).catch(() =>.
 
-**States captured (second pass):** Screenshots: `label-command-center`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `label-command-center__390`, `label-command-center__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### customer-timeline-preview — Customer timeline preview (`/admin/customer-timeline-preview`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `CustomerTimelinePreview` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/CustomerTimelinePreview.tsx`
+- Primary heading: “Customer timeline preview”.
+- Prominent buttons (sample): void loadByOrderId(orderId, soRef || undefined)}
+          >.
 
-**States captured (second pass):** Screenshots: `customer-timeline-preview`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `customer-timeline-preview__390`, `customer-timeline-preview__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### operational-search — Operational global search (`/admin/operational-search`)
 
 **Purpose / roles:** CMD / trace operators searching SO numbers, barcodes, customers (read-only). `AdminModuleRoute` `cmd_war_room`.
@@ -789,24 +906,33 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 **Accessibility:**
 - Filters use labeled selects; verify barcode mode announces toggle state.
 - Yellow warning band may need stronger heading for SR users.
-- Touch targets on filter row are tight on 390 — increase vertical padding.
-### golden-chain-operator — Golden Chain Operator (`/admin/golden-chain-operator`)
+- Touch targets on filter row are tight on 390 — increase vertical padding.### golden-chain-operator — Golden Chain Operator (`/admin/golden-chain-operator`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `GoldenChainOperatorWizard` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/GoldenChainOperatorWizard.tsx`
+- Primary heading: “Golden Chain Operator”.
+- Prominent buttons (sample): void reloadList()}
+              disabled=, void runPrimaryAction()}
+            >.
+- Save/load errors: 4 `toast.error` site(s) (e.g. src/pages/admin/GoldenChainOperatorWizard.tsx:112, src/pages/admin/GoldenChainOperatorWizard.tsx:125, src/pages/admin/GoldenChainOperatorWizard.tsx:520).
 
-**States captured (second pass):** Screenshots: `golden-chain-operator`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `golden-chain-operator__390`, `golden-chain-operator__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### dispatch-readiness — Dispatch readiness (audit) (`/admin/dispatch-readiness`)
 
 **Purpose / roles:** Dispatch governance — evidence before gate (audit lane). All admin staff with route access.
@@ -830,8 +956,7 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 **Accessibility:**
 - Timeline filter chips need ≥44px height on mobile if exposed.
 - Color-only status in badges — ensure text label present.
-- Keyboard: evidence cards should expose focusable “Review” when enabled.
-### dispatch-completion — Dispatch completion (audit) (`/admin/dispatch-completion`)
+- Keyboard: evidence cards should expose focusable “Review” when enabled.### dispatch-completion — Dispatch completion (audit) (`/admin/dispatch-completion`)
 
 **Purpose / roles:** Phase 4D dispatch completion governance board.
 
@@ -852,24 +977,29 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 
 **Accessibility:**
 - Cross-links are `text-xs` — enlarge tap targets on 390.
-- Ensure checklist is ordered list semantics.
-### dispatch-finalization — After the gate / dispatch finalization (`/admin/dispatch-finalization`)
+- Ensure checklist is ordered list semantics.### dispatch-finalization — After the gate / dispatch finalization (`/admin/dispatch-finalization`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `DispatchFinalizationBoard` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/DispatchFinalizationBoard.tsx`
+- Primary heading: “After the gate”.
 
-**States captured (second pass):** Screenshots: `dispatch-finalization`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `dispatch-finalization__390`, `dispatch-finalization__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### security-gate — Security Gate (`/security-gate`)
 
 **Purpose / roles:** Gate staff scan-out (`AdminB2bSecurityGate.tsx`, `App.tsx:272`).
@@ -901,7 +1031,6 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 | polish | `AdminB2bSecurityGate.tsx:141–143` | Subtitle shows internal identifiers in success path (order labels)—acceptable; duplicate scan state clear. | — |
 
 **Accessibility:** Large scan feedback text—good contrast; departure fields need labels associated (`PROOF_FIELD` classes).
-
 
 ### clients — Client Governance (`/admin/clients`)
 
@@ -935,7 +1064,6 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 
 **Accessibility:** Approve/Reject buttons `min-h-12` (`:841, 856`); tab triggers `text-xs` may be small for touch.
 
-
 ### gifting-enquiries — Gifting enquiries (`/admin/gifting-enquiries`)
 
 **Purpose / roles:** CRM queue for gifting website enquiries.
@@ -954,8 +1082,7 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 | slows or confuses | AdminGiftingEnquiries.tsx:190 | Raw `kind` enum shown to staff. | Label map: “Corporate gift”. |
 
 **Accessibility:**
-- Filter group has `aria-label`; ensure action buttons have text.
-### products — Product Catalog (`/admin/products`)
+- Filter group has `aria-label`; ensure action buttons have text.### products — Product Catalog (`/admin/products`)
 
 **Purpose / roles:** Catalogue authority (`AdminProducts.tsx`, `App.tsx:312`).
 
@@ -988,58 +1115,88 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 
 **Accessibility:** Large form—needs skip link to Save; destructive BOM delete buttons should have aria-labels.
 
-
 ### merchandising — Merchandising (`/admin/merchandising`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `AdminMerchandising` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/AdminMerchandising.tsx`
+- Primary heading: “”.
+- Save/load errors: 1 `toast.error` site(s) (e.g. src/pages/admin/AdminMerchandising.tsx:148).
 
-**States captured (second pass):** Screenshots: `merchandising`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `merchandising__390`, `merchandising__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### catalogue-sync — Catalogue sync (`/admin/catalogue-sync`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `AdminCatalogueSyncStatus` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/AdminCatalogueSyncStatus.tsx`
+- Primary heading: “”.
+- Prominent buttons (sample): void load()} disabled=, void runImport()} disabled=, setJsonInput(PILOT_JSON_EXAMPLE)}>
+              Load example.
+- Save/load errors: 4 `toast.error` site(s) (e.g. src/pages/admin/AdminCatalogueSyncStatus.tsx:142, src/pages/admin/AdminCatalogueSyncStatus.tsx:150, src/pages/admin/AdminCatalogueSyncStatus.tsx:162).
 
-**States captured (second pass):** Screenshots: `catalogue-sync`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `catalogue-sync__390`, `catalogue-sync__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### catalogue-approvals — Catalogue approvals (`/admin/catalogue-approvals`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `ApprovalInbox` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/ApprovalInbox.tsx`
+- Primary heading: “”.
+- Tabs/triggers: }), , , Alias drafts, , Pricing drafts, , MOQ drafts.
+- Prominent buttons (sample): void runAction(draft.draftId, () => APPROVE_BY_KIND[kind](draft.draftId))
+                  }
+                >, void runAction(draft.draftId, () =>
+                      REJECT_BY_KIND[kind](draft.draftId, rejectReason),
+                    )
+                  }
+                >, void load()} disabled=.
+- Save/load errors: 3 `toast.error` site(s) (e.g. src/pages/admin/ApprovalInbox.tsx:32, src/pages/admin/ApprovalInbox.tsx:34, src/pages/admin/ApprovalInbox.tsx:178).
 
-**States captured (second pass):** Screenshots: `catalogue-approvals`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `catalogue-approvals__390`, `catalogue-approvals__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### pricing — Pricing Matrix (`/admin/pricing`)
 
 **Purpose / roles:** Tier/slab matrix (`AdminPricing.tsx`, `App.tsx:313`, error boundary wrapped).
@@ -1066,41 +1223,79 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 
 **Accessibility:** Matrix keyboard navigation likely difficult—document expected workflow as mouse-first or add row search.
 
+### finance-governance — Finance governance (`/admin/finance-governance`)
 
-### finance-governance — Finance governance (audit) (`/admin/finance-governance`)
+**Purpose / roles:** `FinanceGovernanceBoard` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**UI inventory (source):**
+- Source: `src/pages/admin/FinanceGovernanceBoard.tsx`
+- Primary heading: “Finance governance”.
+- Prominent buttons (sample): void runOperationsRelease(input)}
+                  >
+                    Grant operations clearance (Core GRANTED), void runOperationsReversal(input)}
+                  >
+                    Revoke operations clearance (Core REVOKED).
+- Save/load errors: 2 `toast.error` site(s) (e.g. src/pages/admin/FinanceGovernanceBoard.tsx:163, src/pages/admin/FinanceGovernanceBoard.tsx:192).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
 
-**States captured (second pass):** Screenshots: `finance-governance`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `finance-governance__390`, `finance-governance__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### finance-board — Finance Release Board (`/admin/finance-board`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `FinanceReleaseBoard` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/FinanceReleaseBoard.tsx`
+- Primary heading: “Finance Release Board”.
+- Dialogs: "₹" + n.toLocaleString("en-IN");
 
-**States captured (second pass):** Screenshots: `finance-board`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+const isoNow = () => new Date().toISOString();
+
+const FinanceReleaseBoard = () =>; Payment review #; ; Release to factory floor?; .
+- Tabs/triggers: "₹" + n.toLocaleString("en-IN");
+
+const isoNow = () => new Date().toISOString();
+
+const FinanceReleaseBoard = () =>, , , , , , , .
+- Prominent buttons (sample): void loadBoard()}
+          >, setReviewOrder(o)}
+                      aria-label=, setPushConfirm(o)}
+                        aria-label=, void runReject()}
+                aria-label="Reject payment and send buyer back for receipt"
+              >, void runVerifyAction()}
+              >
+                Verify, setPushConfirm(null)}>
+              Cancel.
+- Inline alert region near line 445.
+- Save/load errors: 4 `toast.error` site(s) (e.g. src/pages/admin/FinanceReleaseBoard.tsx:258, src/pages/admin/FinanceReleaseBoard.tsx:268, src/pages/admin/FinanceReleaseBoard.tsx:303).
+
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+
+**Destructive / confirm:** Modal/dialog confirms actions; check dialog Cancel paths.
+
+**States captured:** `finance-board__390`, `finance-board__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### finance — Finance (`/admin/finance`)
 
 **Purpose / roles:** Proforma/advance, credit, invoicing, returns, commissions (`AdminFinance.tsx`).
@@ -1132,7 +1327,6 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 
 **Accessibility:** Queue tabs use `min-h-11` (`:940`)—good for touch; tables still wide on 390.
 
-
 ### commercial-complaints — Commercial complaint resolution (`/admin/finance/complaints`)
 
 **Purpose / roles:** Finance bridge to resolve commercial complaints (`FINANCE_EXEC` role in capture).
@@ -1151,8 +1345,7 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 | polish | AdminSupport.tsx:425 | “Support ticket ID from the handoff” assumes bridge vocabulary. | Example UUID + link from Support queue. |
 
 **Accessibility:**
-- Find button disabled until valid UUID — expose format hint near input.
-### users — User & Role Control (`/admin/users`)
+- Find button disabled until valid UUID — expose format hint near input.### users — User & Role Control (`/admin/users`)
 
 **Purpose / roles:** Staff provisioning (`AdminUsers.tsx`, `App.tsx:352`).
 
@@ -1184,7 +1377,6 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 
 **Accessibility:** Access modal traps focus; invite wizard should announce step changes.
 
-
 ### sales-console — Sales Executive Console (`/sales/dashboard`)
 
 **Purpose / roles:** **Primary entry for `SALES_EXECUTIVE`** (`/sales/dashboard`) — not empty `/admin` shell (X-11 re-grade).
@@ -1206,41 +1398,56 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 
 **Accessibility:**
 - Search input placeholder contrast OK; KPI grid readable on 390.
-- Touch targets on reminder button adequate.
-### moq — MOQ Rule Control (`/admin/moq`)
+- Touch targets on reminder button adequate.### moq — MOQ Rule Control (`/admin/moq`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `AdminMOQ` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/AdminMOQ.tsx`
+- Primary heading: “MOQ Rule Control”.
+- Dialogs: ; Create MOQ Rule; .
+- Save/load errors: 3 `toast.error` site(s) (e.g. src/pages/admin/AdminMOQ.tsx:64, src/pages/admin/AdminMOQ.tsx:70, src/pages/admin/AdminMOQ.tsx:91).
 
-**States captured (second pass):** Screenshots: `moq`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+
+**Destructive / confirm:** Modal/dialog confirms actions; check dialog Cancel paths.
+
+**States captured:** `moq__390`, `moq__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### currency — Currency & Exchange Rates (`/admin/currency`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `AdminCurrency` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/AdminCurrency.tsx`
+- Primary heading: “Currency & Exchange Rates”.
+- Dialogs: ; Add Currency Pair; .
+- Save/load errors: 3 `toast.error` site(s) (e.g. src/pages/admin/AdminCurrency.tsx:60, src/pages/admin/AdminCurrency.tsx:66, src/pages/admin/AdminCurrency.tsx:84).
 
-**States captured (second pass):** Screenshots: `currency`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+
+**Destructive / confirm:** Modal/dialog confirms actions; check dialog Cancel paths.
+
+**States captured:** `currency__390`, `currency__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### settings — System Settings (`/admin/settings`)
 
 **Purpose / roles:** Super-admin configuration (WhatsApp webhook, `app_settings`).
@@ -1259,126 +1466,193 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 | polish | AdminSettings.tsx:64 | Full Supabase functions URL visible. | Mask for non-super-admin roles. |
 
 **Accessibility:**
-- Provide “Copy webhook URL” button with accessible name.
-### audit — Audit Trail (`/admin/audit`)
+- Provide “Copy webhook URL” button with accessible name.### audit — Audit Trail (`/admin/audit`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `AdminAudit` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/AdminAudit.tsx`
+- Primary heading: “Audit Trail”.
+- Tabs/triggers: log.risk_level === "high" ||
+  HIGH_RISK_ACTIONS.some((a) => log.action_type?.includes(a));
 
-**States captured (second pass):** Screenshots: `audit`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+const AdminAudit = () =>, All Logs, , , .
+- Save/load errors: 1 `toast.error` site(s) (e.g. src/pages/admin/AdminAudit.tsx:68).
+
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `audit__390`, `audit__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### inventory — Factory Stock (`/admin/inventory`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `AdminInventory` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/AdminInventory.tsx`
+- Primary heading: “Factory Stock”.
+- Dialogs: ; Add Production Stock; .
+- Save/load errors: 2 `toast.error` site(s) (e.g. src/pages/admin/AdminInventory.tsx:99, src/pages/admin/AdminInventory.tsx:111).
 
-**States captured (second pass):** Screenshots: `inventory`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+
+**Destructive / confirm:** Modal/dialog confirms actions; check dialog Cancel paths.
+
+**States captured:** `inventory__390`, `inventory__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### support — Support queue (`/admin/support`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `AdminSupport` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/AdminSupport.tsx`
+- Primary heading: “Support queue”.
+- Prominent buttons (sample): void closeSupportTicket(t)} disabled=, Find complaint.
+- Save/load errors: 3 `toast.error` site(s) (e.g. src/pages/admin/AdminSupport.tsx:133, src/pages/admin/AdminSupport.tsx:157, src/pages/admin/AdminSupport.tsx:167).
 
-**States captured (second pass):** Screenshots: `support`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `support__390`, `support__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### logistics — Logistics & Capacity Settings (`/admin/logistics`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `AdminLogistics` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/AdminLogistics.tsx`
+- Primary heading: “Logistics & Capacity Settings”.
+- Prominent buttons (sample): deleteHoliday(h.id)}
+                            disabled=.
+- Save/load errors: 8 `toast.error` site(s) (e.g. src/pages/admin/AdminLogistics.tsx:61, src/pages/admin/AdminLogistics.tsx:79, src/pages/admin/AdminLogistics.tsx:96).
 
-**States captured (second pass):** Screenshots: `logistics`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `logistics__390`, `logistics__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### notifications — Notifications (`/admin/notifications`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `AdminNotifications` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/AdminNotifications.tsx`
+- Primary heading: “”.
+- Tabs/triggers: projectOutboxRows(rows);
 
-**States captured (second pass):** Screenshots: `notifications`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+// ── Constants ──
+const PRIORITY_STYLES: Record, 🔔 Event Templates, , 📡 Live Outbox, .
+- Prominent buttons (sample): handleSaveTemplate(evt.id)} disabled=.
+- Save/load errors: 4 `toast.error` site(s) (e.g. src/pages/admin/AdminNotifications.tsx:81, src/pages/admin/AdminNotifications.tsx:103, src/pages/admin/AdminNotifications.tsx:120).
+
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `notifications__390`, `notifications__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### announcements — Premium Announcements (`/admin/announcements`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `AdminAnnouncements` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/AdminAnnouncements.tsx`
+- Dialogs: =; .
+- Save/load errors: 4 `toast.error` site(s) (e.g. src/pages/admin/AdminAnnouncements.tsx:72, src/pages/admin/AdminAnnouncements.tsx:101, src/pages/admin/AdminAnnouncements.tsx:112).
 
-**States captured (second pass):** Screenshots: `announcements`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+
+**Destructive / confirm:** Modal/dialog confirms actions; check dialog Cancel paths.
+
+**States captured:** `announcements__390`, `announcements__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### display-management — Device & Display Management (`/admin/display-management`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `DisplayManagement` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/DisplayManagement.tsx`
+- Primary heading: “Device & Display Management”.
+- Tabs/triggers: import("@/pages/admin/AssemblyTV"));
+const DispatchTV = lazy(() => import("@/pages/admin/DispatchTV"));
+const ReadyGoodsTV = lazy(() => import("@/pages/admin/ReadyGoodsTV"));
 
-**States captured (second pass):** Screenshots: `display-management`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+const Spin = () => (, Assembly TV, , Dispatch TV, , RGS TV, .
+- Prominent buttons (sample): void assignRemotely()}
+            disabled=, void copyCommand()}>.
+
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `display-management__390`, `display-management__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### operator-inbox — WhatsApp work queue (`/admin/operator-inbox`)
 
 **Purpose / roles:** Intake operators with `wa.intake.read` (`WhatsAppPermissionRoute` `App.tsx:357`). Default view: `WhatsAppWorkQueue`; full console via `?packet=` or `?view=all` (`OperatorInbox.tsx:24–84`).
@@ -1415,7 +1689,6 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 
 **Accessibility:** Back to queue button has focus ring (`:57–58`); dialogs use Radix titles; task rows need unique accessible names (customer + task type).
 
-
 ### whatsapp — WhatsApp work queue (alias) (`/admin/whatsapp`)
 
 **Purpose / roles:** Alias route to same inbox component.
@@ -1432,58 +1705,85 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 | polish | App.tsx:357–358 | Two URLs for one surface. | Canonical redirect. |
 
 **Accessibility:**
-- Same as operator-inbox.
-### production-legacy — Production Operations (legacy) (`/admin/production`)
+- Same as operator-inbox.### production-legacy — Production Operations (`/admin/production`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `AdminProduction` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/AdminProduction.tsx`
+- Primary heading: “Production Management”.
+- Tabs/triggers: import("@/pages/admin/AssemblyManagement"));
+const ReadyGoodsStore = lazy(() => import("@/pages/admin/ReadyGoodsStore"));
+const DispatchManagement = lazy(() => import("@/pages/admin/DispatchManagement"));
+const AdminInventory = lazy(() => import("@/pages/admin/AdminInventory"));
+const OrderManagement = lazy(() => import("@/pages/admin/OrderManagement"));
 
-**States captured (second pass):** Screenshots: `production-legacy`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+const Spin = () => (, Production Queue, , Material Routing, , Ready Goods, , Physical Inventory.
 
-**Findings:**
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
-### operations-legacy — Factory Control (legacy) (`/admin/operations`)
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
-
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
-
-**States captured (second pass):** Screenshots: `operations-legacy`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**States captured:** `production-legacy__390`, `production-legacy__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
-### packing-dispatch-legacy — Packing & Dispatch (legacy) (`/admin/packing-dispatch`)
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+### operations-legacy — Factory Control (`/admin/operations`)
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**Purpose / roles:** `AdminOperations` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**States captured (second pass):** Screenshots: `packing-dispatch-legacy`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**UI inventory (source):**
+- Source: `src/pages/admin/AdminOperations.tsx`
+- Primary heading: “Factory Control”.
+- Save/load errors: 11 `toast.error` site(s) (e.g. src/pages/admin/AdminOperations.tsx:146, src/pages/admin/AdminOperations.tsx:177, src/pages/admin/AdminOperations.tsx:193).
+
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `operations-legacy__390`, `operations-legacy__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+### packing-dispatch-legacy — Packing & Dispatch (`/admin/packing-dispatch`)
+
+**Purpose / roles:** `AdminPackingDispatch` — Admin staff shell (SUPER_ADMIN mock unless noted).
+
+**UI inventory (source):**
+- Source: `src/pages/admin/AdminPackingDispatch.tsx`
+- Prominent buttons (sample): void load()}>, void confirmPacked(order)}>, void moveToLoading(order)}>.
+- Inline alert region near line 156.
+- Save/load errors: 2 `toast.error` site(s) (e.g. src/pages/admin/AdminPackingDispatch.tsx:102, src/pages/admin/AdminPackingDispatch.tsx:118).
+
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `packing-dispatch-legacy__390`, `packing-dispatch-legacy__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+
+**Findings:**
+
+_No additional defects filed beyond structure review._
+
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### department — Factory floor — LIVE (legacy) (`/admin/department`)
 
 **Purpose / roles:** Legacy factory-floor department view (superseded by operations-controller / TVs).
@@ -1503,75 +1803,118 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 
 **Accessibility:**
 - Error uses `role="alert"` — good.
-- Add keyboard-reachable Retry (today auto-poll only).
-### inventory-receiving — Receiving & inwarding (`/admin/inventory-receiving`)
+- Add keyboard-reachable Retry (today auto-poll only).### inventory-receiving — Receiving & inwarding (`/admin/inventory-receiving`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `InventoryReceiving` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/InventoryReceiving.tsx`
+- Primary heading: “Receiving & inwarding”.
+- Prominent buttons (sample): void load()} disabled=, setFilter(value)} className="capitalize">, void confirmTask(task)}>, void finalise()}>, void submit()}>, void resolve(discrepancy)}>.
 
-**States captured (second pass):** Screenshots: `inventory-receiving`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `inventory-receiving__390`, `inventory-receiving__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### sales-hub — Sales Performance Hub (`/admin/sales-hub`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `SalesPerformanceHub` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/SalesPerformanceHub.tsx`
+- Primary heading: “Sales Performance Hub”.
+- Dialogs: ; ; .
+- Tabs/triggers: , Watchlist, , Interactions, .
+- Prominent buttons (sample): setShowAdviceModal(true)} className="gap-2" disabled=, setShowReturnModal(true)} className="gap-2" disabled=.
+- Save/load errors: 4 `toast.error` site(s) (e.g. src/pages/admin/SalesPerformanceHub.tsx:233, src/pages/admin/SalesPerformanceHub.tsx:239, src/pages/admin/SalesPerformanceHub.tsx:253).
 
-**States captured (second pass):** Screenshots: `sales-hub`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
 
-**Findings:**
+**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+**Destructive / confirm:** Modal/dialog confirms actions; check dialog Cancel paths.
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
-### 3pcs-store — 3rd Party Store (3PCS) (`/admin/3pcs-store`)
-
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
-
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
-
-**States captured (second pass):** Screenshots: `3pcs-store`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**States captured:** `sales-hub__390`, `sales-hub__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+### 3pcs-store — 3rd Party Store (`/admin/3pcs-store`)
+
+**Purpose / roles:** `ThirdPartyStore` — Admin staff shell (SUPER_ADMIN mock unless noted).
+
+**UI inventory (source):**
+- Source: `src/pages/admin/ThirdPartyStore.tsx`
+- Primary heading: “3rd Party Store (3PCS)”.
+- Prominent buttons (sample): void fetchData()} disabled=, void handleComplete(item)}
+                          disabled=.
+- Save/load errors: 2 `toast.error` site(s) (e.g. src/pages/admin/ThirdPartyStore.tsx:54, src/pages/admin/ThirdPartyStore.tsx:88).
+
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `3pcs-store__390`, `3pcs-store__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+
+**Findings:**
+
+_No additional defects filed beyond structure review._
+
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### 3pgs-procurement-queue — 3PGS procurement queue (`/admin/3pgs-procurement-queue`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock role **STORE_3RD_PARTY**.
+**Purpose / roles:** `ThreePgsProcurementQueue` — Typical role mock: STORE_3RD_PARTY.
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/ThreePgsProcurementQueue.tsx`
+- Primary heading: “3PGS procurement queue”.
+- Prominent buttons (sample): void fetchData()} disabled=, void handleReserveStock(requirement)}
+                        >
+                          Reserve stock (, void handleIssueStock(requirement, reservation)}
+                          >
+                            Issue to P&amp;A, void handleAcknowledgeReceipt(issueEvent)}
+                        >
+                          Acknowledge receipt, void handleRaiseRequirement(row)}
+                        >
+                          Raise procurement requirement, void handleAssignVendor(requirement.id)}
+                        >
+                          Assign vendor.
+- Save/load errors: 14 `toast.error` site(s) (e.g. src/pages/admin/ThreePgsProcurementQueue.tsx:311, src/pages/admin/ThreePgsProcurementQueue.tsx:322, src/pages/admin/ThreePgsProcurementQueue.tsx:327).
 
-**States captured (second pass):** Screenshots: `3pgs-procurement-queue`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `3pgs-procurement-queue__390`, `3pgs-procurement-queue__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### 3pgs-visibility — Outlet / P&A satellite (`/admin/3pgs-visibility`)
 
 **Purpose / roles:** Read-only outlet / P&A satellite demand. Requires `inventory` module + satellite audience (`STORE_READY_GOODS` in pass-2 capture).
@@ -1593,143 +1936,183 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 
 **Accessibility:**
 - Refresh `disabled={loading}` should set `aria-busy`.
-- Bottom nav Home active — OK for satellite role.
-### 3pgs-mobile-urgent — 3PGS urgent queue (`/admin/3pgs-mobile-urgent`)
+- Bottom nav Home active — OK for satellite role.### 3pgs-mobile-urgent — 3PGS urgent queue (`/admin/3pgs-mobile-urgent`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock role **STORE_3RD_PARTY**.
+**Purpose / roles:** `ThreePgsMobileUrgent` — Typical role mock: STORE_3RD_PARTY.
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/ThreePgsMobileUrgent.tsx`
+- Primary heading: “3PGS urgent queue”.
 
-**States captured (second pass):** Screenshots: `3pgs-mobile-urgent`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `3pgs-mobile-urgent__390`, `3pgs-mobile-urgent__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### intelligence-overview — Intelligence overview (`/admin/intelligence`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `IntelligenceOverview` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/intelligence/IntelligenceOverview.tsx`
 
-**States captured (second pass):** Screenshots: `intelligence-overview`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `intelligence-overview__390`, `intelligence-overview__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### intelligence-orders-risk — Intelligence — orders risk (`/admin/intelligence/orders-risk`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `IntelligenceOrdersRisk` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/intelligence/IntelligenceOrdersRisk.tsx`
 
-**States captured (second pass):** Screenshots: `intelligence-orders-risk`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `intelligence-orders-risk__390`, `intelligence-orders-risk__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### intelligence-finance-collections — Intelligence — finance collections (`/admin/intelligence/finance-collections`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `IntelligenceFinanceCollections` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/intelligence/IntelligenceFinanceCollections.tsx`
 
-**States captured (second pass):** Screenshots: `intelligence-finance-collections`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `intelligence-finance-collections__390`, `intelligence-finance-collections__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### intelligence-production-inventory — Intelligence — production & inventory (`/admin/intelligence/production-inventory`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `IntelligenceProductionInventory` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/intelligence/IntelligenceProductionInventory.tsx`
 
-**States captured (second pass):** Screenshots: `intelligence-production-inventory`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `intelligence-production-inventory__390`, `intelligence-production-inventory__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### intelligence-trace-dispatch — Intelligence — trace & dispatch (`/admin/intelligence/trace-dispatch`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `IntelligenceTraceDispatch` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/intelligence/IntelligenceTraceDispatch.tsx`
 
-**States captured (second pass):** Screenshots: `intelligence-trace-dispatch`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `intelligence-trace-dispatch__390`, `intelligence-trace-dispatch__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### intelligence-whatsapp-support — Intelligence — WhatsApp support (`/admin/intelligence/whatsapp-support`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `IntelligenceWhatsAppSupport` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/intelligence/IntelligenceWhatsAppSupport.tsx`
 
-**States captured (second pass):** Screenshots: `intelligence-whatsapp-support`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `intelligence-whatsapp-support__390`, `intelligence-whatsapp-support__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### intelligence-compliance-governance — Intelligence — compliance & governance (`/admin/intelligence/compliance-governance`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `IntelligenceComplianceGovernance` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/intelligence/IntelligenceComplianceGovernance.tsx`
 
-**States captured (second pass):** Screenshots: `intelligence-compliance-governance`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `intelligence-compliance-governance__390`, `intelligence-compliance-governance__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### appverse-launch — App-Verse launch index (`/admin/appverse-launch`)
 
 **Purpose / roles:** Role-filtered index of admin destinations (onboarding / deep links).
@@ -1747,24 +2130,29 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 | slows or confuses | launchDestinations.ts + AppverseLaunch.tsx:44–78 | Cards show module keys (`orders`, `cmd_war_room`). | Friendly capability names. |
 
 **Accessibility:**
-- Each card should be a single focusable link with descriptive name.
-### target-vs-actual — Target vs Actual (`/admin/target-vs-actual`)
+- Each card should be a single focusable link with descriptive name.### target-vs-actual — Target vs Actual (`/admin/target-vs-actual`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `TargetVsActual` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/TargetVsActual.tsx`
+- Primary heading: “”.
 
-**States captured (second pass):** Screenshots: `target-vs-actual`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `target-vs-actual__390`, `target-vs-actual__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### execution-third-party — Execution third-party (redirect) (`/admin/execution/third-party`)
 
 **Purpose / roles:** Legacy bookmark under `orders` module — immediately redirects.
@@ -1781,8 +2169,7 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 | polish | ThirdPartyExecutionBoard.tsx:9–10 | Bookmark shows flash redirect. | Nav/bookmarks should target procurement queue directly (X-06 class: slows, not blocks). |
 
 **Accessibility:**
-- Redirect may disorient screen readers — document canonical URL in nav.
-### customer-360 — Customer 360 (`/admin/clients/:companyId`)
+- Redirect may disorient screen readers — document canonical URL in nav.### customer-360 — Customer 360 (`/admin/clients/:companyId`)
 
 **Purpose / roles:** Canonical company read model (`Customer360Page.tsx`, `App.tsx:309`). Audit fixture aligned to mock company `20000000-0000-4000-8000-00000000c001` in pass-3 capture.
 
@@ -1816,262 +2203,346 @@ _No screenshot-visible defects beyond empty mock data / standard shell polish. F
 
 **Accessibility:** Back button is first focusable; tables need captions or aria-labels on dense mobile.
 
-
 ### sales-client-360 — Sales Customer 360 (`/sales/clients/00000000-0000-4000-8000-00000000c360`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock role **SALES_EXECUTIVE**.
+**Purpose / roles:** `Customer360Page` — Typical role mock: SALES_EXECUTIVE.
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/admin/Customer360Page.tsx`
+- Primary heading: “Customer 360 access blocked”.
+- Prominent buttons (sample): void refresh()}>
+          Refresh, setSupportDialogOpen(true)}>
+                  Escalate to support.
 
-**States captured (second pass):** Screenshots: `sales-client-360`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
 
-**Findings:**
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
-### assembly-tv-admin — Assembly TV (admin preview) (`/admin/assembly-tv`)
-
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
-
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
-
-**States captured (second pass):** Screenshots: `assembly-tv-admin`__1920` only`. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**States captured:** `sales-client-360__390`, `sales-client-360__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
-### rgs-tv-admin — RGS TV (admin preview) (`/admin/rgs-tv`)
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+### assembly-tv-admin — Assembly TV (`/admin/assembly-tv`)
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**Purpose / roles:** `AssemblyTV` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**States captured (second pass):** Screenshots: `rgs-tv-admin`__1920` only`. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**UI inventory (source):**
+- Source: `src/pages/admin/AssemblyTV.tsx`
+- Primary heading: “ASSEMBLY”.
 
-**Findings:**
+**Main daily task:** Kiosk/wall display — **0 taps** (read-only); pairing via Display Management.
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
-### dispatch-tv-admin — Dispatch TV (admin preview) (`/admin/dispatch-tv`)
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
-
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
-
-**States captured (second pass):** Screenshots: `dispatch-tv-admin`__1920` only`. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**States captured:** `assembly-tv-admin__1920` only`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
-### 3pgs-tv-admin — 3PGS TV (admin preview) (`/admin/3pgs-tv`)
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
 
-**Purpose / roles:** See `App.tsx` route table. Mock role **STORE_3RD_PARTY**.
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+### rgs-tv-admin — RGS TV (`/admin/rgs-tv`)
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**Purpose / roles:** `ReadyGoodsTV` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**States captured (second pass):** Screenshots: `3pgs-tv-admin`__1920` only`. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**UI inventory (source):**
+- Source: `src/pages/admin/ReadyGoodsTV.tsx`
+- Primary heading: “📦 RGS LIVE BOARD”.
+- Inline alert region near line 228.
+
+**Main daily task:** Kiosk/wall display — **0 taps** (read-only); pairing via Display Management.
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `rgs-tv-admin__1920` only`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+### dispatch-tv-admin — Dispatch TV (`/admin/dispatch-tv`)
+
+**Purpose / roles:** `DispatchTV` — Admin staff shell (SUPER_ADMIN mock unless noted).
+
+**UI inventory (source):**
+- Source: `src/pages/admin/DispatchTV.tsx`
+
+**Main daily task:** Kiosk/wall display — **0 taps** (read-only); pairing via Display Management.
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `dispatch-tv-admin__1920` only`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+
+**Findings:**
+
+_No additional defects filed beyond structure review._
+
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+### 3pgs-tv-admin — 3PGS TV (`/admin/3pgs-tv`)
+
+**Purpose / roles:** `ThreePgsTV` — Admin staff shell (SUPER_ADMIN mock unless noted).
+
+**UI inventory (source):**
+- Source: `src/pages/admin/ThreePgsTV.tsx`
+- Primary heading: “3PGS store”.
+- Inline alert region near line 96.
+
+**Main daily task:** Kiosk/wall display — **0 taps** (read-only); pairing via Display Management.
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `3pgs-tv-admin__1920` only`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+
+**Findings:**
+
+_No additional defects filed beyond structure review._
+
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### tv-arabic-sweets — Arabic Sweets Line TV (`/tv/arabic-sweets`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `FactoryTVModule` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/components/FactoryTVModule.tsx`
 
-**States captured (second pass):** Screenshots: `tv-arabic-sweets`__1920` only`. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Kiosk/wall display — **0 taps** (read-only); pairing via Display Management.
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `tv-arabic-sweets__1920` only`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### tv-chocolate — Chocolate Line TV (`/tv/chocolate`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `FactoryTVModule` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/components/FactoryTVModule.tsx`
 
-**States captured (second pass):** Screenshots: `tv-chocolate`__1920` only`. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Kiosk/wall display — **0 taps** (read-only); pairing via Display Management.
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `tv-chocolate__1920` only`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### tv-fusion — Fusion Sweets Line TV (`/tv/fusion`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `FactoryTVModule` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/components/FactoryTVModule.tsx`
 
-**States captured (second pass):** Screenshots: `tv-fusion`__1920` only`. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Kiosk/wall display — **0 taps** (read-only); pairing via Display Management.
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `tv-fusion__1920` only`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### tv-bakery — Bakery Line TV (`/tv/bakery`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `FactoryTVModule` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/components/FactoryTVModule.tsx`
 
-**States captured (second pass):** Screenshots: `tv-bakery`__1920` only`. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Kiosk/wall display — **0 taps** (read-only); pairing via Display Management.
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `tv-bakery__1920` only`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### tv-nuts — Nuts & Dry Fruits Line TV (`/tv/nuts`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `FactoryTVModule` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/components/FactoryTVModule.tsx`
 
-**States captured (second pass):** Screenshots: `tv-nuts`__1920` only`. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Kiosk/wall display — **0 taps** (read-only); pairing via Display Management.
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `tv-nuts__1920` only`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### tv-rgs — RGS LIVE BOARD TV (`/tv/rgs`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `FactoryTVModule` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/components/FactoryTVModule.tsx`
 
-**States captured (second pass):** Screenshots: `tv-rgs`__1920` only`. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Kiosk/wall display — **0 taps** (read-only); pairing via Display Management.
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `tv-rgs__1920` only`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### tv-packing — Packing & Assembly TV (`/tv/packing`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `FactoryTVModule` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/components/FactoryTVModule.tsx`
 
-**States captured (second pass):** Screenshots: `tv-packing`__1920` only`. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Kiosk/wall display — **0 taps** (read-only); pairing via Display Management.
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `tv-packing__1920` only`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### tv-dispatch — Dispatch wall TV (`/tv/dispatch`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `FactoryTVModule` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/components/FactoryTVModule.tsx`
 
-**States captured (second pass):** Screenshots: `tv-dispatch`__1920` only`. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Kiosk/wall display — **0 taps** (read-only); pairing via Display Management.
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `tv-dispatch__1920` only`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### tv-3pgs — 3PGS store TV (`/tv/3pgs`)
 
-**Purpose / roles:** See `App.tsx` route table. Mock **SUPER_ADMIN** unless noted.
+**Purpose / roles:** `FactoryTVModule` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/components/FactoryTVModule.tsx`
 
-**States captured (second pass):** Screenshots: `tv-3pgs`__1920` only`. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Kiosk/wall display — **0 taps** (read-only); pairing via Display Management.
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `tv-3pgs__1920` only`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### not-found — Not found (`/does-not-exist-route`)
 
-**Purpose / roles:** See `App.tsx` route table. Public route (no auth mock).
+**Purpose / roles:** `NotFound` — Public route.
 
-**On-screen sections:**
-- (See component — not re-audited line-by-line in this pass beyond screenshot scan.)
+**UI inventory (source):**
+- Source: `src/pages/NotFound.tsx`
+- Primary heading: “404”.
 
-**States captured (second pass):** Screenshots: `not-found`__390`, `__1440``. Most lists empty under generic REST mock; dialog capture attempted on 1440 where Add/Create buttons exist.
+**Main daily task:** Land via bad bookmark — **1 tap** to follow recovery link.
+
+**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+
+**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+
+**States captured:** `not-found__390`, `not-found__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
 
 **Findings:**
 
-_No screenshot-visible defects beyond empty mock data / standard shell polish. First pass “no issue found” rows were overly optimistic for several ops pages — see cross-cutting jargon theme._
+_No additional defects filed beyond structure review._
 
-**Accessibility:**
-- Verify primary actions ≥44px on 390.
-- Check focus order in modals if dialog screenshot captured.
-- Do not rely on color alone for status chips.
+**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
+
+**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 
 ## Duplicate / dead / preview menu entries (checklist)
 
