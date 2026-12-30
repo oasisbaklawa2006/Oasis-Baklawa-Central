@@ -294,3 +294,14 @@ describe("AdminModuleRoute finance surface gate (UAT-005)", () => {
     expect(screen.queryByText("Dispatch landing")).not.toBeInTheDocument();
   });
 });
+
+describe("AdminModuleRoute 3PGS visibility for operator roles", () => {
+  it.each(["SUPER_ADMIN", "ADMIN", "OPERATIONS_MANAGER", "STORE_3RD_PARTY"])(
+    "takes %s to the full 3PGS queue instead of silently home",
+    (role) => {
+      mockRole = role;
+      renderAt("/admin/3pgs-visibility");
+      expect(screen.getByText("3PGS queue content")).toBeTruthy();
+    },
+  );
+});

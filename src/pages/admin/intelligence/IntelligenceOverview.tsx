@@ -40,7 +40,7 @@ export default function IntelligenceOverview() {
           />
         </div>
       ) : (
-        <p className="text-sm text-ops-olive-grey">No governed projection available.</p>
+        <p className="text-sm text-ops-olive-grey">No figures available.</p>
       )}
     </IntelligenceShell>
   );

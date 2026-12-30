@@ -58,7 +58,7 @@ export default function InventoryCommandCenter() {
       <header className="flex items-center justify-between gap-2 border-b border-border pb-4">
         <div className="flex items-center gap-2">
         <Warehouse className="h-7 w-7 text-primary" aria-hidden />
-        <div><h1 className="text-xl font-bold tracking-tight">B2B fulfilment command center</h1><p className="text-xs text-muted-foreground">Live operational read model · customer-order fulfilment only</p></div>
+        <div><h1 className="text-xl font-bold tracking-tight">B2B fulfilment command center</h1><p className="text-xs text-muted-foreground">Live stock view · customer-order fulfilment only</p></div>
         </div><div className="flex gap-2"><Button size="sm" variant="outline" asChild><Link to="/admin/inventory-receiving">Receiving <ArrowRight className="ml-2 h-4 w-4" /></Link></Button><Button size="sm" variant="outline" onClick={() => void load()} disabled={loading}><RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />Refresh</Button></div>
       </header>
       {error && <Card className="border-destructive/40"><CardContent className="flex items-center gap-2 p-4 text-sm text-destructive"><AlertTriangle className="h-4 w-4" />Live contract could not be read: {error}</CardContent></Card>}

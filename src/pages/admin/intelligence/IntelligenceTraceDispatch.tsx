@@ -14,7 +14,7 @@ export default function IntelligenceTraceDispatch() {
     <IntelligenceShell
       activeKey="I05"
       title="Trace & dispatch"
-      subtitle="Dispatch volume and bottleneck signal. Carton-level Trace identity and gate scans live in the separate Oasis Trace application and are not duplicated here."
+      subtitle="Dispatch volume and packed orders still waiting. Carton-level Trace identity and gate scans live in the separate Oasis Trace application and are not duplicated here."
       allowedModules={allowedModules}
     >
       {loading ? (
@@ -22,13 +22,13 @@ export default function IntelligenceTraceDispatch() {
       ) : error ? (
         <p className="text-sm text-ops-copperwood">{error}</p>
       ) : !projection ? (
-        <p className="text-sm text-ops-olive-grey">No governed projection available.</p>
+        <p className="text-sm text-ops-olive-grey">No figures available.</p>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <GovernedMetricTile label="Dispatched" metric={projection.operational.dispatchedCount} />
           {delayRisk ? (
             <div className="rounded-xl border border-ops-border bg-ops-panel p-4">
-              <p className="text-xs font-medium text-ops-olive-grey">Dispatch bottlenecks</p>
+              <p className="text-xs font-medium text-ops-olive-grey">Packed, awaiting dispatch</p>
               <p className="mt-2 text-xl font-semibold tabular-nums text-ops-espresso">
                 {delayRisk.orderDerivedSemantics === "unavailable" || delayRisk.dispatchBottleneckCount === null
                   ? "Unavailable"

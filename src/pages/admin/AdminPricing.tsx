@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Loader2, Search, CheckCircle2, AlertTriangle } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useScopedRealtimeSubscription } from "@/hooks/useScopedRealtimeSubscription";
 import { buyerPriceLabels } from "@/lib/pricing/buyerPrice";
@@ -18,6 +19,8 @@ interface ProductPriceRow {
   /** What the buyer app charges: the approved B2B rule, never the list price stored on the product. */
   buyer_price: string | null;
 }
+
+const PAGE_SIZE = 50;
 
 const toEditableValue = (value: number | null | undefined) =>
   value === null || value === undefined ? "" : String(value);
@@ -108,6 +111,7 @@ const AdminPricing = () => {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [showMissingOnly, setShowMissingOnly] = useState(false);
+  const [page, setPage] = useState(0);
 
   const [buyerPricesFailed, setBuyerPricesFailed] = useState(false);
 
@@ -196,6 +200,10 @@ const AdminPricing = () => {
     });
   }, [products, searchQuery, showMissingOnly]);
 
+  const pageCount = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount - 1);
+  const pageProducts = filteredProducts.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
+
   const calcBulk = (mrp: number | null) => (mrp && mrp > 0 ? (mrp * 0.8).toFixed(0) : "—");
   const calcWholesale = (mrp: number | null) => (mrp && mrp > 0 ? (mrp * 0.7).toFixed(0) : "—");
 
@@ -220,7 +228,10 @@ const AdminPricing = () => {
             <button
               type="button"
               aria-pressed={showMissingOnly}
-              onClick={() => setShowMissingOnly((current) => !current)}
+              onClick={() => {
+                setShowMissingOnly((current) => !current);
+                setPage(0);
+              }}
               className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
                 showMissingOnly
                   ? "border-primary/30 bg-primary/10 text-primary"
@@ -236,7 +247,10 @@ const AdminPricing = () => {
               <Input
                 placeholder="Search product or category..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setPage(0);
+                }}
                 className="pl-9 rounded-xl border-input"
               />
             </div>
@@ -285,7 +299,7 @@ const AdminPricing = () => {
                     </td>
                   </tr>
                 ) : (
-                  filteredProducts.map((product) => {
+                  pageProducts.map((product) => {
                     const hasMissing = !product.buyer_price;
 
                     return (
@@ -365,6 +379,17 @@ const AdminPricing = () => {
               </tbody>
             </table>
           </div>
+          {pageCount > 1 && (
+            <div className="flex items-center justify-between gap-3 border-t p-3">
+              <Button variant="outline" disabled={currentPage === 0} onClick={() => { setPage(currentPage - 1); }}>
+                Previous
+              </Button>
+              <p className="text-sm text-muted-foreground">Page {currentPage + 1} of {pageCount}</p>
+              <Button variant="outline" disabled={currentPage === pageCount - 1} onClick={() => { setPage(currentPage + 1); }}>
+                Next
+              </Button>
+            </div>
+          )}
         </div>
       </div>
     </div>

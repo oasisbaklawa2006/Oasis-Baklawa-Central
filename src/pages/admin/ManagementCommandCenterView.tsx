@@ -511,7 +511,7 @@ export default function ManagementCommandCenter() {
                         "/admin/support",
                       ],
                       [
-                        "Dispatch bottleneck",
+                        "Packed, awaiting dispatch",
                         p.delayRisk.dispatchBottleneckCount,
                         p.delayRisk.orderDerivedSemantics,
                         p.delayRisk.orderDerivedBlocker,

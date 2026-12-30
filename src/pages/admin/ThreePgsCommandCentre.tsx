@@ -83,7 +83,7 @@ export default function ThreePgsCommandCentre() {
 
       <div className="grid gap-4 xl:grid-cols-2">
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm">Priority demand</CardTitle><CardDescription className="text-xs">Canonical order: P&amp;A → Outlet → B2B → Internal.</CardDescription></CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-sm">Priority demand</CardTitle><CardDescription className="text-xs">Served in this order: P&amp;A → Outlet → B2B → Internal.</CardDescription></CardHeader>
           <CardContent className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Rank</TableHead><TableHead>Source</TableHead><TableHead>SKU</TableHead><TableHead className="text-right">Outstanding</TableHead></TableRow></TableHeader><TableBody>
             {snapshot.demand.map((row) => <TableRow key={row.demand_id}><TableCell>{row.priority_rank}</TableCell><TableCell className="uppercase">{row.demand_source_type}</TableCell><TableCell>{row.sku}</TableCell><TableCell className="text-right">{fmt(row.outstanding_qty)}</TableCell></TableRow>)}
           </TableBody></Table></CardContent>
@@ -113,7 +113,7 @@ export default function ThreePgsCommandCentre() {
       </div>
 
       <Card>
-        <CardHeader className="pb-2"><CardTitle className="text-sm">Inbound / GRN control</CardTitle><CardDescription className="text-xs">Recent 3PGS receipts with finalisation state derived from canonical GRNs.</CardDescription></CardHeader>
+        <CardHeader className="pb-2"><CardTitle className="text-sm">Inbound / GRN control</CardTitle><CardDescription className="text-xs">Recent 3PGS receipts with finalisation status taken from their goods receipt notes.</CardDescription></CardHeader>
         <CardContent className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Receipt</TableHead><TableHead>Status</TableHead><TableHead>GRN</TableHead><TableHead>Finalised</TableHead></TableRow></TableHeader><TableBody>
           {snapshot.receipts.map((receipt) => {
             const grn = receiptDisplayGrn(receipt.id, snapshot.grns);

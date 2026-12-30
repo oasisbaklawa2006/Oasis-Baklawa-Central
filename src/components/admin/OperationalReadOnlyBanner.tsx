@@ -9,10 +9,9 @@ export function OperationalReadOnlyBanner({ warnings = [] }: OperationalReadOnly
   return (
     <Alert className="border-amber-200/80 bg-amber-50/40 dark:bg-amber-950/20">
       <Shield className="h-4 w-4" aria-hidden />
-      <AlertTitle className="text-sm">Read-only operational projection</AlertTitle>
+      <AlertTitle className="text-sm">View only</AlertTitle>
       <AlertDescription className="text-xs text-muted-foreground">
-        No approve, release, dispatch, notify, stock deduction, or queue claim actions. Data is loaded with select-only
-        reads.
+        Nothing on this screen changes orders, stock or dispatch, and no messages are sent from it.
         {warnings.length > 0 ? (
           <ul className="mt-2 list-inside list-disc">
             {warnings.slice(0, 5).map((w) => (
