@@ -151,97 +151,100 @@ One block per captured route. **All routes (v4)** include source-derived UI inve
 **Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### staff-login — Employee Access (`/staff/login`)
 
-**Purpose / roles:** `StaffLogin` — Public route.
+**Purpose / roles:** Staff email/password entry (`StaffLogin.tsx`); magic-link hash handler when `manual_auth=true`.
 
-**UI inventory (source):**
-- Source: `src/pages/StaffLogin.tsx`
-- Primary heading: “Employee Access”.
-- Save/load errors: 5 `toast.error` site(s) (e.g. src/pages/StaffLogin.tsx:91, src/pages/StaffLogin.tsx:99, src/pages/StaffLogin.tsx:117).
+**UI inventory:** Logo + H1 **Employee Access** (`:184`); amber restricted banner; email + password fields with show/hide (`:201–234`); **Login** (`:237–244`); **Reset it** link (`:248`); minting overlay **Securing your Oasis session…** (`:174–178`); inline `statusMessage` panel (`:254–257`).
 
-**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+**Main daily task:** Email **type** → password **type** → **Login** **1** → **~3 interactions**.
 
-**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+**Save failure:** Validation `toast.error` (`:117`); magic link / auth errors (`:91`, `:99`); failures also copy to `statusMessage` border panel.
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** N/A.
 
-**States captured:** `staff-login__390`, `staff-login__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `staff-login__390|1440`.
+
+**Checked:** `requiredMembership: "staff"` redirect path; Enter key submits password field.
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `StaffLogin.tsx:174–178` | Full-screen minting overlay blocks reading error if redirect stalls. | Timeout + “Continue to dashboard” escape hatch. |
+| polish | `StaffLogin.tsx:248` | Reset triggers email flow without explaining invite-only staff. | “Admin sends invite link” helper text. |
 
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+**Accessibility:** Password toggle has `aria-label` (`:228`); minting overlay needs `aria-busy`.
 ### reset-password — Reset staff password (`/reset-password`)
 
-**Purpose / roles:** `ResetPassword` — Public route.
+**Purpose / roles:** Invite/recovery password set (`ResetPassword.tsx`); `invite=1` affects success copy only (`:11`).
 
-**UI inventory (source):**
-- Source: `src/pages/ResetPassword.tsx`
-- Save/load errors: 10 `toast.error` site(s) (e.g. src/pages/ResetPassword.tsx:29, src/pages/ResetPassword.tsx:49, src/pages/ResetPassword.tsx:54).
+**UI inventory:** Password + confirm fields; **Set password** / sign-out finish flow; success state with redirect to `/staff/login` (`:57–59`); session binding via `session_id` claims (`:42–50`).
 
-**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+**Main daily task:** Password **type** ×2 → submit **1** → auto redirect **0** → **~3 interactions**.
 
-**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+**Save failure:** Mismatch/length toasts (`:69–74`); invalid link (`:86`); password saved but sign-out failed (`:29`, `:54`, `:61`)—explicit “do not reset again” copy (`:54`).
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** Password overwrite on valid session—no second confirm field beyond match check.
 
-**States captured:** `reset-password__390`, `reset-password__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `reset-password__390|1440`.
+
+**Checked:** `sessionReplaced` guard when another tab changes session (`:46–50`).
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `ResetPassword.tsx:54` | Sign-out failure after save panics staff into retrying password. | Prominent “Password is set—use Retry sign-out only” panel. |
+| polish | `ResetPassword.tsx:11` | `invite=1` query only changes strings—not authorization. | Hide flag from URL after load (cosmetic). |
 
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+**Accessibility:** Success `CheckCircle2` path should move focus to status message.
 ### security-mfa — MFA setup (`/security/mfa`)
 
-**Purpose / roles:** `SecurityMfa` — Public route.
+**Purpose / roles:** TOTP enrolment / AAL2 step-up for finance/admin roles (`SecurityMfa.tsx`, `/security/mfa`).
 
-**UI inventory (source):**
-- Source: `src/pages/SecurityMfa.tsx`
-- Primary heading: “Authenticator security”.
-- Prominent buttons (sample): void load()}>, void startEnrolment()} disabled=, void discardAndRestart()} disabled=, setShowKey((v) => !v)}>, void copyKey(view.pending!.secret)}>, void load()}>Refresh.
+**UI inventory:** Role gate alert if disallowed (`:99–107`); views: loading, session-expired, enrol (QR + manual key + verify code), unfinished setup count, verify existing factor, done proof; **Start setup**, **Discard and restart**, **Copy key**, **Refresh**; `MESSAGES` map for failures (`:33–43`).
 
-**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+**Main daily task:** Scan QR → enter 6-digit code **type** → verify **1** → **~2 taps** after setup.
 
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+**Save failure:** Inline `error` state from `MfaFailure` codes—no toast; session-expired view prompts re-login.
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** **Discard and restart** drops pending enrolment—button label only, no confirm dialog.
 
-**States captured:** `security-mfa__390`, `security-mfa__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `security-mfa__390|1440`.
+
+**Checked:** QR `onError` → manual key path (`qrFailed`); WhatsApp close note for SUPER_ADMIN (`:59`).
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `SecurityMfa.tsx:33–43` | Technical failures (“factor_missing”) shown verbatim via map. | Staff heading + “Start new setup” CTA always visible. |
+| polish | `SecurityMfa.tsx:99–107` | Blocked users see destructive alert—no link back to admin home. | Link to `/admin` or staff login. |
 
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+**Accessibility:** 6-digit input should use `inputMode="numeric"` and labelled purpose.
 ### splash — Splash (`/splash`)
 
-**Purpose / roles:** `Splash` — Public route.
+**Purpose / roles:** Branded 2.5s interstitial then redirect (`Splash.tsx` → `SPLASH_POST_DELAY_DESTINATION`).
 
-**UI inventory (source):**
-- Source: `src/pages/Splash.tsx`
+**UI inventory:** Dark `#1c1c1c` full screen; logo + **Premium B2B Portal** tagline; desktop uses `framer-motion`; mobile uses static `animate-fade-in` only (`:20–46` comment—avoid WebView crash).
 
-**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+**Main daily task:** **0 taps**—auto navigate after timer (`:12–15`).
 
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+**Save failure:** N/A.
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** N/A.
 
-**States captured:** `splash__390`, `splash__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `splash__390|1440`.
+
+**Checked:** No skip control; no progress indicator for 2.5s wait.
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| polish | `Splash.tsx:12–15` | Fixed 2.5s delay on every cold open. | Skip when session already warm / reduce on repeat visit. |
+| polish | `Splash.tsx:20–46` | Mobile loses motion polish vs desktop—acceptable tradeoff but uneven brand beat. | Document intentional static splash in release notes only. |
 
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+**Accessibility:** Logo has `alt`; no focusable elements—screen readers hear static page until redirect.
 ### appverse-home — App-Verse Home / Command Center (`/admin`)
 
 **Purpose / roles:** `AdminDashboard` — Admin staff shell (SUPER_ADMIN mock unless noted).
@@ -453,24 +456,28 @@ _No additional defects filed beyond structure review._
 
 ### entity-graph-explorer — Entity graph explorer (`/admin/entity-graph-explorer`)
 
-**Purpose / roles:** Trace/debug graph (`cmd_war_room`).
+**Purpose / roles:** CMD trace graph lookup (`EntityGraphExplorer.tsx`, `cmd_war_room` module).
 
-**On-screen sections:**
-- Search
-- Node/edge stats
-- Graph cards
-- Entity drawer
+**UI inventory:** Search input; summary banner with node/edge counts; graph relationship cards; entity detail drawer on card action.
 
-**States captured (second pass):** `entity-graph-explorer__390|1440`.
+**Main daily task:** Type entity id/SO ref **1** → open card **1** → **~2 interactions** + typing.
+
+**Save failure:** Read-only explorer—errors in empty results / load state only.
+
+**Destructive:** None.
+
+**States captured:** `entity-graph-explorer__390|1440`.
+
+**Checked:** Raw entity type tokens in banner (`:94–96`).
 
 **Findings:**
 
 | Sev | Location | Staff experience | Fix |
 |-----|----------|------------------|-----|
-| slows or confuses | EntityGraphExplorer.tsx:94–96 | Placeholder / raw entity type counts in banner. | Plain-language counts. |
+| slows or confuses | `EntityGraphExplorer.tsx:94–96` | Banner shows raw entity type counts. | Plain-language counts (“12 orders, 4 cartons”). |
+| polish | `EntityGraphExplorer.tsx` (drawer) | Drawer opens on card only—no deep link from search hit. | Highlight matching node after search. |
 
-**Accessibility:**
-- Search has `aria-label`; card actions need keyboard focus.### carton-explorer — Carton explorer (`/admin/carton-explorer`)
+**Accessibility:** Search `aria-label` present; ensure drawer returns focus to triggering card.### carton-explorer — Carton explorer (`/admin/carton-explorer`)
 
 **Purpose / roles:** `CartonExplorer` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
@@ -891,29 +898,28 @@ _No additional defects filed beyond structure review._
 **Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### customer-timeline-preview — Customer timeline preview (`/admin/customer-timeline-preview`)
 
-**Purpose / roles:** `CustomerTimelinePreview` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** Internal preview of buyer-visible order timeline (`CustomerTimelinePreview.tsx`).
 
-**UI inventory (source):**
-- Source: `src/pages/admin/CustomerTimelinePreview.tsx`
-- Primary heading: “Customer timeline preview”.
-- Prominent buttons (sample): void loadByOrderId(orderId, soRef || undefined)}
-          >.
+**UI inventory:** H1 **Customer timeline preview**; order id / SO reference inputs; **Load** action; rendered timeline component below (read-only).
 
-**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+**Main daily task:** Paste order id **type** → **Load** **1** → **~2 interactions**.
 
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+**Save failure:** Inline alert on failed fetch—no toast in preview shell.
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** None.
 
-**States captured:** `customer-timeline-preview__390`, `customer-timeline-preview__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `customer-timeline-preview__390|1440`; often empty without valid order id seed.
+
+**Checked:** Labelled as preview in nav—risk staff confuse with production support tool.
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `CustomerTimelinePreview.tsx` (header) | “Preview” in title but no banner that events may differ from buyer app. | Amber “internal preview only” strip. |
+| polish | `CustomerTimelinePreview.tsx` (inputs) | Expects UUID—support staff think in SO#. | SO# lookup first, UUID advanced. |
 
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+**Accessibility:** Load button should disable with `aria-busy` while fetching.
 ### operational-search — Operational global search (`/admin/operational-search`)
 
 **Purpose / roles:** CMD / trace operators searching SO numbers, barcodes, customers (read-only). `AdminModuleRoute` `cmd_war_room`.
@@ -1681,83 +1687,76 @@ _No additional defects filed beyond structure review._
 
 ### production-legacy — Production Operations (`/admin/production`)
 
-**Purpose / roles:** `AdminProduction` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** Legacy tab shell embedding five production modules (`AdminProduction.tsx`, buyer `TopNavBar`).
 
-**UI inventory (source):**
-- Source: `src/pages/admin/AdminProduction.tsx`
-- Primary heading: “Production Management”.
-- Tabs/triggers: import("@/pages/admin/AssemblyManagement"));
-const ReadyGoodsStore = lazy(() => import("@/pages/admin/ReadyGoodsStore"));
-const DispatchManagement = lazy(() => import("@/pages/admin/DispatchManagement"));
-const AdminInventory = lazy(() => import("@/pages/admin/AdminInventory"));
-const OrderManagement = lazy(() => import("@/pages/admin/OrderManagement"));
+**UI inventory:** H1 **Production Management** (`:24–25`); tabs **Production Queue** (`OrderManagement`), **Material Routing** (`AssemblyManagement`), **Ready Goods**, **Physical Inventory** (`AdminInventory`), **Dispatch** (`:28–40`); lazy `Suspense` spinners.
 
-const Spin = () => (, Production Queue, , Material Routing, , Ready Goods, , Physical Inventory.
+**Main daily task:** Open tab **1** → work inside embedded page (**varies**—see dedicated route audits).
 
-**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+**Save failure:** Delegated to child tabs (toasts inside each lazy page).
 
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+**Destructive:** Delegated to child tabs.
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**States captured:** `production-legacy__390|1440`.
 
-**States captured:** `production-legacy__390`, `production-legacy__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**Checked:** Duplicate destinations vs App-Verse nav; buyer chrome on admin tool.
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `AdminProduction.tsx:22` | Buyer `TopNavBar` on internal production hub. | Admin layout + breadcrumb to App-Verse production lane. |
+| slows or confuses | `AdminProduction.tsx:28–40` | Five tabs duplicate first-class routes—staff unsure canonical URL. | Deprecation banner + deep links only. |
 
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+**Accessibility:** Tab list wraps on 390—verify roving tabindex across five triggers.
 ### operations-legacy — Factory Control (`/admin/operations`)
 
-**Purpose / roles:** `AdminOperations` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** Legacy floor control surface (`AdminOperations.tsx`) superseded by **operations-controller** / TVs.
 
-**UI inventory (source):**
-- Source: `src/pages/admin/AdminOperations.tsx`
-- Primary heading: “Factory Control”.
-- Save/load errors: 11 `toast.error` site(s) (e.g. src/pages/admin/AdminOperations.tsx:146, src/pages/admin/AdminOperations.tsx:177, src/pages/admin/AdminOperations.tsx:193).
+**UI inventory:** H1 **Factory Control**; department/job controls with frequent `toast.error` sites (`:146`, `:177`, `:193`); dense operator actions (assign, pause, complete—see file).
 
-**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+**Main daily task:** Pick job row **1** → primary action **1** → **~2 taps** (role-dependent).
 
-**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+**Save failure:** `toast.error` on RPC deny / validation across handlers.
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** Status transitions (complete/pause) generally one-tap without confirm.
 
-**States captured:** `operations-legacy__390`, `operations-legacy__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `operations-legacy__390|1440`; may be sparse under mock.
+
+**Checked:** Overlap with `operations-controller` and assembly management routes.
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `AdminOperations.tsx` (nav context) | Legacy URL still in bookmarks/nav. | Redirect banner to operations-controller. |
+| polish | `AdminOperations.tsx:146+` | Generic error toasts on floor actions. | Map RLS errors to “Not your department”. |
 
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+**Accessibility:** High-density tables—verify action buttons have accessible names beyond icon-only cells.
 ### packing-dispatch-legacy — Packing & Dispatch (`/admin/packing-dispatch`)
 
-**Purpose / roles:** `AdminPackingDispatch` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** Legacy packing floor + loading bay (`AdminPackingDispatch.tsx`); canonical flows live under **order-management** / **dispatch-mgmt**.
 
-**UI inventory (source):**
-- Source: `src/pages/admin/AdminPackingDispatch.tsx`
-- Prominent buttons (sample): void load()}>, void confirmPacked(order)}>, void moveToLoading(order)}>.
-- Inline alert region near line 156.
-- Save/load errors: 2 `toast.error` site(s) (e.g. src/pages/admin/AdminPackingDispatch.tsx:102, src/pages/admin/AdminPackingDispatch.tsx:118).
+**UI inventory:** Order lists with **Confirm packed** (`confirmPacked`) and **Move to loading** (`moveToLoading`); inline alert region (`:156`); refresh/load control.
 
-**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+**Main daily task:** Select order **1** → **Confirm packed** **1** → **~2 taps**.
 
-**Save failure:** Failures surface via `toast.error` in component (see inventory line refs).
+**Save failure:** `toast.error` on load/update (`:102`, `:118`).
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** **Confirm packed** / **Move to loading** are one-tap—no confirm dialog.
 
-**States captured:** `packing-dispatch-legacy__390`, `packing-dispatch-legacy__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `packing-dispatch-legacy__390|1440`.
+
+**Checked:** Cross-link to dispatch management TV queue.
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `AdminPackingDispatch.tsx` (actions) | “Confirm packed” sounds reversible—no undo. | Confirm dialog + carton scan gate. |
+| polish | `AdminPackingDispatch.tsx:156` | Alert region easy to miss above long lists. | Sticky outcome banner per order row. |
 
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+**Accessibility:** Alert `role`—verify associated with failing order id in text.
 ### department — Factory floor — LIVE (legacy) (`/admin/department`)
 
 **Purpose / roles:** Legacy per-department urgent queue with buyer chrome (`AdminDepartment.tsx`, `App.tsx:360`).
@@ -1920,176 +1919,196 @@ _No additional defects filed beyond structure review._
 **Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### intelligence-overview — Intelligence overview (`/admin/intelligence`)
 
-**Purpose / roles:** `IntelligenceOverview` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** Management snapshot tiles (`IntelligenceOverview.tsx` + `IntelligenceShell`).
 
-**UI inventory (source):**
-- Source: `src/pages/admin/intelligence/IntelligenceOverview.tsx`
+**UI inventory:** Shell nav pills (Overview + six competencies); aside **Tools** links; six `GovernedMetricTile` cards (sales orders, value, production in flight, packed awaiting dispatch, dispatched, collections pending); loading/error/empty copy (`:21–44`).
 
-**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
+**Main daily task:** Read tiles **0 taps**; switch competency pill **1** if needed.
 
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+**Save failure:** Copperwood error string from `useManagementCommandCenter`—no toast (`:23–24`).
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** Read-only.
 
-**States captured:** `intelligence-overview__390`, `intelligence-overview__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `intelligence-overview__390|1440`; projection often empty under mock.
 
-**Findings:**
-
-_No additional defects filed beyond structure review._
-
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
-### intelligence-orders-risk — Intelligence — orders risk (`/admin/intelligence/orders-risk`)
-
-**Purpose / roles:** `IntelligenceOrdersRisk` — Admin staff shell (SUPER_ADMIN mock unless noted).
-
-**UI inventory (source):**
-- Source: `src/pages/admin/intelligence/IntelligenceOrdersRisk.tsx`
-
-**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
-
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
-
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
-
-**States captured:** `intelligence-orders-risk__390`, `intelligence-orders-risk__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
-
-**Findings:**
-
-_No additional defects filed beyond structure review._
-
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
-### intelligence-finance-collections — Intelligence — finance collections (`/admin/intelligence/finance-collections`)
-
-**Purpose / roles:** `IntelligenceFinanceCollections` — Admin staff shell (SUPER_ADMIN mock unless noted).
-
-**UI inventory (source):**
-- Source: `src/pages/admin/intelligence/IntelligenceFinanceCollections.tsx`
-
-**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
-
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
-
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
-
-**States captured:** `intelligence-finance-collections__390`, `intelligence-finance-collections__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
-
-**Findings:**
-
-_No additional defects filed beyond structure review._
-
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
-### intelligence-production-inventory — Intelligence — production & inventory (`/admin/intelligence/production-inventory`)
-
-**Purpose / roles:** `IntelligenceProductionInventory` — Admin staff shell (SUPER_ADMIN mock unless noted).
-
-**UI inventory (source):**
-- Source: `src/pages/admin/intelligence/IntelligenceProductionInventory.tsx`
-
-**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
-
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
-
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
-
-**States captured:** `intelligence-production-inventory__390`, `intelligence-production-inventory__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
-
-**Findings:**
-
-_No additional defects filed beyond structure review._
-
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
-### intelligence-trace-dispatch — Intelligence — trace & dispatch (`/admin/intelligence/trace-dispatch`)
-
-**Purpose / roles:** `IntelligenceTraceDispatch` — Admin staff shell (SUPER_ADMIN mock unless noted).
-
-**UI inventory (source):**
-- Source: `src/pages/admin/intelligence/IntelligenceTraceDispatch.tsx`
-
-**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
-
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
-
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
-
-**States captured:** `intelligence-trace-dispatch__390`, `intelligence-trace-dispatch__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
-
-**Findings:**
-
-_No additional defects filed beyond structure review._
-
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
-### intelligence-whatsapp-support — Intelligence — WhatsApp support (`/admin/intelligence/whatsapp-support`)
-
-**Purpose / roles:** `IntelligenceWhatsAppSupport` — Admin staff shell (SUPER_ADMIN mock unless noted).
-
-**UI inventory (source):**
-- Source: `src/pages/admin/intelligence/IntelligenceWhatsAppSupport.tsx`
-
-**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
-
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
-
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
-
-**States captured:** `intelligence-whatsapp-support__390`, `intelligence-whatsapp-support__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
-
-**Findings:**
-
-_No additional defects filed beyond structure review._
-
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
-### intelligence-compliance-governance — Intelligence — compliance & governance (`/admin/intelligence/compliance-governance`)
-
-**Purpose / roles:** `IntelligenceComplianceGovernance` — Admin staff shell (SUPER_ADMIN mock unless noted).
-
-**UI inventory (source):**
-- Source: `src/pages/admin/intelligence/IntelligenceComplianceGovernance.tsx`
-
-**Main daily task:** Open route from workspace nav → use primary list/action on page; **~2–4 taps** before typed input (varies by role).
-
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
-
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
-
-**States captured:** `intelligence-compliance-governance__390`, `intelligence-compliance-governance__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
-
-**Findings:**
-
-_No additional defects filed beyond structure review._
-
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
-### appverse-launch — App-Verse launch index (`/admin/appverse-launch`)
-
-**Purpose / roles:** Role-filtered index of admin destinations (onboarding / deep links).
-
-**On-screen sections:**
-- Grouped destination cards
-- Module `requirement` strings per card
-
-**States captured (second pass):** `appverse-launch__390|1440`.
+**Checked:** Long subtitle on provenance (`:18`); metric semantics on each tile.
 
 **Findings:**
 
 | Sev | Location | Staff experience | Fix |
 |-----|----------|------------------|-----|
-| slows or confuses | launchDestinations.ts + AppverseLaunch.tsx:44–78 | Cards show module keys (`orders`, `cmd_war_room`). | Friendly capability names. |
+| slows or confuses | `IntelligenceOverview.tsx:18` | Subtitle repeats “provenance / observed / forecast” jargon. | One-line “Numbers come from live orders, not guesses”. |
+| polish | `IntelligenceShell.tsx:39–73` | Competency pills wrap into 3+ lines on 390. | Horizontal scroll nav with snap. |
 
-**Accessibility:**
-- Each card should be a single focusable link with descriptive name.### target-vs-actual — Target vs Actual (`/admin/target-vs-actual`)
+**Accessibility:** Shell nav has `aria-label="Intelligence competencies"`; tiles need visible semantics label beyond color.
+### intelligence-orders-risk — Intelligence — orders risk (`/admin/intelligence/orders-risk`)
+
+**Purpose / roles:** Delay/credit risk counts (`IntelligenceOrdersRisk.tsx`, activeKey `I02`).
+
+**UI inventory:** Four stat cards: finance holds, awaiting final payment, dispatch bottlenecks, disputed ledger; values use `cellValue()` → **Unavailable** in copperwood when semantics block (`:6–68`).
+
+**Main daily task:** Scan four cards **0 taps**.
+
+**Save failure:** Error paragraph or per-cell Unavailable—no toast.
+
+**Destructive:** Read-only.
+
+**States captured:** `intelligence-orders-risk__390|1440`.
+
+**Checked:** Blocker text from `orderDerivedBlocker` / `disputedLedgerBlocker`.
+
+**Findings:**
+
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `IntelligenceOrdersRisk.tsx:6–9` | “Unavailable” does not say whether to fix data or wait on backend. | Action hint: “Wire finance holds slice” vs “No open holds”. |
+| polish | `IntelligenceOrdersRisk.tsx:33–70` | Four equal-weight cards—no sort by severity. | Highlight highest non-null risk first. |
+
+**Accessibility:** Unavailable state should not rely on color alone—word “Unavailable” is present.
+### intelligence-finance-collections — Intelligence — finance collections (`/admin/intelligence/finance-collections`)
+
+**Purpose / roles:** Finance-only collections grid (`IntelligenceFinanceCollections.tsx`, `canViewFinance` gate).
+
+**UI inventory:** Role gate message (`:26–27`); six `GovernedMetricTile` (recoverable outstanding, recovered, disputed/held, wallet, credit, profitability); unavailable copy cites Core #255 (`:19`, `:29`).
+
+**Main daily task:** Read metrics **0 taps** (finance roles).
+
+**Save failure:** Inline error / gated / unavailable paragraphs.
+
+**Destructive:** Read-only.
+
+**States captured:** `intelligence-finance-collections__390|1440`.
+
+**Checked:** Non-finance roles see static gate—not redirect.
+
+**Findings:**
+
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `IntelligenceFinanceCollections.tsx:19` | Subtitle names “Core #255” programme id. | Staff-facing “Finance data feed” label. |
+| polish | `IntelligenceFinanceCollections.tsx:26–27` | Gate text only—no link to request access. | Link to finance governance / owner contact. |
+
+**Accessibility:** Currency formatted tiles should expose currency in accessible name when using `formatValue`.
+### intelligence-production-inventory — Intelligence — production & inventory (`/admin/intelligence/production-inventory`)
+
+**Purpose / roles:** Production jobs vs orders-derived snapshot (`IntelligenceProductionInventory.tsx`, activeKey `I04`).
+
+**UI inventory:** `GovernedMetricTile` grid comparing authoritative `production_jobs` counts with orders-derived production/packing figures (see file tiles `:26–44`).
+
+**Main daily task:** Scan for mismatch between job count and orders snapshot **0 taps**.
+
+**Save failure:** Loading/error/empty strings like overview.
+
+**Destructive:** Read-only.
+
+**States captured:** `intelligence-production-inventory__390|1440`.
+
+**Checked:** Subtitle explains dual sources (`:18`).
+
+**Findings:**
+
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `IntelligenceProductionInventory.tsx:18` | Two sources named without “which to trust on the floor”. | Badge “Use production_jobs for shop floor”. |
+| polish | Tiles | No drill-through to production-demand-planner / RGS. | Link tile to operational route. |
+
+**Accessibility:** Grid reflows to 1-col on 390—reading order follows DOM (OK).
+### intelligence-trace-dispatch — Intelligence — trace & dispatch (`/admin/intelligence/trace-dispatch`)
+
+**Purpose / roles:** Dispatch volume / bottleneck signal only (`IntelligenceTraceDispatch.tsx`, activeKey `I05`).
+
+**UI inventory:** Metric tiles for dispatch counts/bottlenecks; subtitle states carton-level Trace lives in Oasis Trace app (`:17`).
+
+**Main daily task:** Read dispatch bottleneck tile **0 taps**; open Trace app externally if needed (out of scope here).
+
+**Save failure:** Unavailable cells when projection slice missing.
+
+**Destructive:** Read-only.
+
+**States captured:** `intelligence-trace-dispatch__390|1440`.
+
+**Checked:** Expectation setting vs Trace product boundary.
+
+**Findings:**
+
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `IntelligenceTraceDispatch.tsx:17` | Staff may expect carton scans here. | Prominent “Open Trace” external link when module granted. |
+| polish | Tiles | No link to dispatch-readiness / dispatch-mgmt. | Cross-link operational dispatch board. |
+
+**Accessibility:** Subtitle is long—consider `aria-describedby` on evidence section.
+### intelligence-whatsapp-support — Intelligence — WhatsApp support (`/admin/intelligence/whatsapp-support`)
+
+**Purpose / roles:** Inbox pressure + support SLA signal (`IntelligenceWhatsAppSupport.tsx`, activeKey `I06`).
+
+**UI inventory:** Card **Needs action (inbox)** from `useWhatsAppNeedsActionCount` with permission footnote (`Gated by wa.intake.read`, `:34–41`); card **SLA-breached support tickets** from projection (`:44–55`).
+
+**Main daily task:** See count **0 taps** → open operator-inbox **1** (if permitted).
+
+**Save failure:** “Unavailable” when permission check fails (`:37–38`).
+
+**Destructive:** Read-only.
+
+**States captured:** `intelligence-whatsapp-support__390|1440`.
+
+**Checked:** Permission loading shows “Loading…” on main number—could be confused with zero.
+
+**Findings:**
+
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `IntelligenceWhatsAppSupport.tsx:40` | Footnote exposes permission slug `wa.intake.read`. | “You don’t have inbox access”. |
+| polish | `IntelligenceWhatsAppSupport.tsx:25–33` | Inbox count not clickable. | Wrap count in link to operator-inbox. |
+
+**Accessibility:** Footnote at 10px may fail legibility on 390—bump to 12px minimum.
+### intelligence-compliance-governance — Intelligence — compliance & governance (`/admin/intelligence/compliance-governance`)
+
+**Purpose / roles:** Compliance exception list with drill links (`IntelligenceComplianceGovernance.tsx`, activeKey `I07`).
+
+**UI inventory:** List rows: entity label, message, severity pill, **Review** `Link` when `isAuthorizedForAdminPath` (`:53–84`); label exceptions route to `productId` query (`:23–27`).
+
+**Main daily task:** **Review** on exception **1** → **~1 tap**.
+
+**Save failure:** Registry read failure → copperwood unavailable paragraph (`:48–49`).
+
+**Destructive:** Read-only list.
+
+**States captured:** `intelligence-compliance-governance__390|1440`; empty “No open compliance exceptions” common.
+
+**Checked:** Role-blocked rows show static text (`:80`).
+
+**Findings:**
+
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `IntelligenceComplianceGovernance.tsx:80` | “Your role cannot open this record” with no escalation path. | Request access / owner contact. |
+| polish | `IntelligenceComplianceGovernance.tsx:64–74` | Severity only by colored pill. | Include severity word in row title. |
+
+**Accessibility:** `ShowFirst` truncates long lists—verify keyboard reach to “show more” if present.
+### appverse-launch — App-Verse launch index (`/admin/appverse-launch`)
+
+**Purpose / roles:** Role-filtered onboarding grid of admin destinations (`AppverseLaunch.tsx` + `launchDestinations.ts`).
+
+**UI inventory:** Grouped cards with title, description, route link; each card may show raw module requirement key (`:44–78`).
+
+**Main daily task:** Scan group **0 taps** → open destination card **1**.
+
+**Save failure:** N/A (static index).
+
+**Destructive:** N/A.
+
+**States captured:** `appverse-launch__390|1440`.
+
+**Checked:** Cards vs sidebar duplication; requirement strings as primary subtitle.
+
+**Findings:**
+
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `launchDestinations.ts` + `AppverseLaunch.tsx:44–78` | Module keys (`orders`, `cmd_war_room`) visible on cards. | Friendly capability names; keys in dev tooltip only. |
+| polish | `AppverseLaunch.tsx` | No search across ~100 destinations. | Filter box for launch index. |
+
+**Accessibility:** Each card should be one focusable link with destination title + role hint.### target-vs-actual — Target vs Actual (`/admin/target-vs-actual`)
 
 **Purpose / roles:** `TargetVsActual` — Admin staff shell (SUPER_ADMIN mock unless noted).
 
@@ -2480,27 +2499,28 @@ _No additional defects filed beyond structure review._
 **Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
 ### not-found — Not found (`/does-not-exist-route`)
 
-**Purpose / roles:** `NotFound` — Public route.
+**Purpose / roles:** Global 404 (`NotFound.tsx`); logs pathname to `console.error` (`:7–8`).
 
-**UI inventory (source):**
-- Source: `src/pages/NotFound.tsx`
-- Primary heading: “404”.
+**UI inventory:** Centered **404** heading; **Oops! Page not found**; `<a href="/">` **Return to Home** (`:16–18`)—full page navigation, not React Router.
 
-**Main daily task:** Land via bad bookmark — **1 tap** to follow recovery link.
+**Main daily task:** **Return to Home** **1 tap** (buyer root `/`, not staff admin).
 
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+**Save failure:** N/A.
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** N/A.
 
-**States captured:** `not-found__390`, `not-found__1440`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `not-found__390|1440`.
+
+**Checked:** Staff bad links land on buyer home—may confuse operators.
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `NotFound.tsx:16–18` | Recovery goes to buyer `/` not `/admin` or staff login. | Split links: “Admin home” + “Buyer portal”. |
+| polish | `NotFound.tsx:16` | `<a href>` causes full reload. | `Link` component + preserve history. |
 
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+**Accessibility:** Single recovery link—OK; heading level jumps from h1 to paragraph without landmark nav.
 
 ## Duplicate / dead / preview menu entries (checklist)
 
