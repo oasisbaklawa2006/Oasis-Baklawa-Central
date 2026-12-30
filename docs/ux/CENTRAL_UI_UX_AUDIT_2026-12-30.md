@@ -4,7 +4,7 @@
 **Baseline:** `main` @ `6c49502` (screenshots rebuilt on PR branch second pass)  
 **Scope:** Report only. No application code, migrations, or production data access.  
 **Standard:** Reduce staff thinking effort — every screen should answer: what is this for, what needs me now, what do I tap, did it work?  
-**Passes:** **v1** inventory; **v2** screenshots; **v3** fourteen daily-work pages; **v4** automated blocks (rejected—boilerplate); **v4b** hand-written batches (this push: RGS suite + ops/sales slice, 16 routes).
+**Passes:** **v1** inventory; **v2** screenshots; **v3** fourteen daily-work pages; **v4** automated blocks (rejected—boilerplate); **v4b** hand-written batches — **batch 1** (16 RGS/ops/sales routes), **batch 2** (17 settings/3PGS/satellite), **batch 3** (auth/legacy/intelligence, 13 routes), **batch 4** (all `tv-*` / `*-tv-admin` walls, 14 routes). Nine ancillary routes outside those lists still carry v4 template text (e.g. `carton-explorer`, `audit`, `target-vs-actual`) pending a future scoped pass.
 
 ## Methodology
 
@@ -112,20 +112,21 @@ Ordered for **orders → WhatsApp → production → packing → dispatch** thro
 | **1** | Order pipeline mobile + clarity | X-24 order-mgmt views; central-pool skeleton/empty; X-12 nav dedupe | **High** — ops/finance live in order-mgmt & pool daily | No |
 | **2** | WhatsApp intake discoverability + case UX | X-08 nav/⌘K; operator-inbox viewport; X-18 label unity; PR #786 next-step visibility | **High** — intake operators lose minutes finding inbox | No |
 | **3** | Packing floor & assembly/dispatch boards | packing-floor title/mobile; X-01/X-02 dedupe; assembly vs packing wayfinding | **High** — floor supervisors & dispatch incharge | No |
-| **4** | Dispatch governance plain language | X-23; `DispatchReadinessBoard` / `DispatchCompletionBoard` / `StockFinalizationBoard`; golden-chain phase labels | **Medium** — dispatch audit lane read daily by incharge | No |
-| **5** | 3PGS satellite + procurement paths | 3pgs-visibility glossary; 3pgs-packing-material mobile; execution-third-party canonical URL | **Medium** — store/satellite staff | No |
-| **6** | Clients / CRM mobile | X-24 clients tabs; gifting kind labels; commercial-complaints handoff; Customer 360 UUID subtitle | **Medium** — sales/CRM approvers | No |
-| **7** | Ops search & CMD surfaces | operational-search migration banner; MCC warnings; entity-graph banner; reservation-board enums; store-coordination badges; settings raw keys; appverse-launch module keys | **Medium** — CMD / governance readers | No |
+| **4** | Dispatch & finance governance safety | X-23; readiness/completion/finalization boards; **`FinanceGovernanceBoard` revoke confirm**; **`DispatchWallTV` stale queue on error**; golden-chain phase labels | **Medium** — dispatch incharge + finance exec | No |
+| **5** | 3PGS satellite + procurement paths | 3pgs-visibility glossary; packing-material mobile; **procurement queue single primary CTA**; **3PCS legacy complete qty**; execution-third-party canonical URL | **Medium** — store/satellite staff | No |
+| **6** | Clients / CRM mobile | X-24 clients tabs; gifting kind labels; commercial-complaints handoff; Customer 360 UUID subtitle; **sales-hub manager picker + return UUID fields** | **Medium** — sales/CRM approvers | No |
+| **7** | Ops search, CMD, intelligence plain language | operational-search migration banner; MCC warnings; entity-graph banner; reservation-board enums; settings/notifications; appverse-launch module keys; **intelligence subtitles (Core #255, provenance jargon); WhatsApp intel permission copy** | **Medium** — CMD / governance readers | No |
 | **8** | Workspace landing & module alignment | X-06 MCC/workspace links; X-10 dispatch `moduleKey`; X-09 intelligence nav | **Low–medium** — wrong first click, not blocked | No |
 | **9** | Executive naming / home IA | X-14, X-15, X-19, X-07, X-16, X-17 | **Low** — credibility & scan time | No |
-| **10** | Legacy hide + SPA polish | department deprecation/error UX; legacy production/operations tabs; X-21, X-22, X-03 | **Low** — occasional wrong bookmark | No |
-| **11** | Admin safety guards | `AdminUsers` inline role change confirm; dispatch carton lock confirm; client reject second confirm | **Medium** — prevents mistaken RBAC/dispatch/CRM actions | No |
+| **10** | Legacy hide + SPA polish | department deprecation/retry; legacy production/operations/packing-dispatch tabs; **`NotFound` staff recovery links**; staff-login minting timeout; X-21, X-22, X-03 | **Low** — occasional wrong bookmark | No |
+| **11** | Admin safety guards | `AdminUsers` inline role change confirm; dispatch carton lock confirm; client reject second confirm; **MOQ/currency toggle without confirm; logistics holiday delete** | **Medium** — prevents mistaken RBAC/dispatch/CRM/config actions | No |
+| **12** | TV wall readability @ distance | `RoleStrip` / next-step typography on `DepartmentWall` & `PackingTV`; assembly read-only footer size; dispatch **Hold** badge always verbal; preview vs device data labels in Display Management | **Medium** — floor staff at 3–5m | No |
 
 ---
 
 ## Page-by-page audit (all routes)
 
-One block per captured route. **All routes (v4)** include source-derived UI inventory from source, tap-count notes, and save/destructive behaviour. Screenshots: `docs/ux/screenshots/<slug>__390.png`, `__1440.png`, TV routes `__1920.png`. Dialog/sheet captures: `*__1440--dialog.png`, `clients__1440--sheet.png`.
+One block per captured route. **v4b-complete routes** (numbered user batches + prior daily-work/RGS batch) include hand-read UI inventory, tap-count notes, save/destructive behaviour, and route-specific findings. Remaining v4 template blocks are called out in the pass summary above. Screenshots: `docs/ux/screenshots/<slug>__390.png`, `__1440.png`, TV routes `__1920.png`. Dialog/sheet captures: `*__1440--dialog.png`, `clients__1440--sheet.png`.
 ### login — Buyer / staff entry (`/login`)
 
 **Purpose / roles:** `AuthEntry` — Public route.
@@ -2208,295 +2209,292 @@ _No additional defects filed beyond structure review._
 | polish | Audit capture | Screenshot may document gate only. | Re-capture with owned company for slice review. |
 ### assembly-tv-admin — Assembly TV (`/admin/assembly-tv`)
 
-**Purpose / roles:** `AssemblyTV` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** Assembly job kanban wall (`AssemblyTV.tsx`); preview route in Display Management.
 
-**UI inventory (source):**
-- Source: `src/pages/admin/AssemblyTV.tsx`
-- Primary heading: “ASSEMBLY”.
+**UI inventory:** Black full-bleed; H1 **ASSEMBLY** + IST clock (`:136–137`); **This screen is read only** badge (`:139–141`); three columns **Ready / Partial / Pending·In Progress** with `text-xl` headers (`:157–160`); cards show product name, SKU, qty progress bar, job number (`:108–118`); auto-refresh `ASSEMBLY_TV_REFRESH_MS`.
 
-**Main daily task:** Kiosk/wall display — **0 taps** (read-only); pairing via Display Management.
+**Wall task — what to do next:** Find your job in **Pending / In Progress** (amber) or **Partial** (purple); note product + qty fraction; execute accept/complete on **handheld assembly app** (wall does not accept taps).
 
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+**Save failure:** Red error banner **Failed to load assembly jobs** (`:143–147`); amber cap warning when job list truncated (`:150–155`).
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** Read-only.
 
-**States captured:** `assembly-tv-admin__1920` only`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `assembly-tv-admin__1920`.
+
+**Checked:** Column color conveys state—text labels also present on headers.
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `AssemblyTV.tsx:139–141` | Read-only badge small (`text-[10px]`). | Larger footer strip: “Use phone to scan & complete”. |
+| polish | `AssemblyTV.tsx:115–117` | Job number mono-xs—hard at 3m. | Show last 4 chars large + full id in corner. |
 
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+**Accessibility (distance):** Product `text-lg font-bold` OK at ~2m; progress bar needs numeric qty always visible (present).
 ### rgs-tv-admin — RGS TV (`/admin/rgs-tv`)
 
-**Purpose / roles:** `ReadyGoodsTV` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** Ready Goods store wall (`ReadyGoodsTV.tsx`); uses `DepartmentWall` + `storeRoles` on packing snapshot.
 
-**UI inventory (source):**
-- Source: `src/pages/admin/ReadyGoodsTV.tsx`
-- Primary heading: “📦 RGS LIVE BOARD”.
-- Inline alert region near line 228.
+**UI inventory:** `DepartmentWall` header (~38px title), queue cards (154px band, 24px product lines), SKU table column, **RoleStrip** (Picker / Handover / Store head), low-stock table section; device mode uses `tv_rgs_stock_snapshot` only (`:54–79`).
 
-**Main daily task:** Kiosk/wall display — **0 taps** (read-only); pairing via Display Management.
+**Wall task — what to do next:** Read **RoleStrip** top line—e.g. **Prepare {SO}**, **Give out {ready ref}**, or **Chase late / Get stock** (`storeRoles` in `roleActions.ts`); act on handheld RGS / packing floor app.
 
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+**Save failure:** `deviceError` / packing errors keep last good board with stale dot (`DepartmentWall` header `:52`); inline alert ~line 228 on admin preview path.
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** Read-only.
 
-**States captured:** `rgs-tv-admin__1920` only`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `rgs-tv-admin__1920`.
+
+**Checked:** 15s card paging—jobs off-screen still in DOM (`hidden` attr) for lookup.
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `ReadyGoodsTV.tsx:54–79` | Device vs staff session show different data shapes—staff preview may mislead wall install check. | Label preview “Staff snapshot—pair TV for live RPC”. |
+| polish | `DepartmentWall.tsx:60` | Page indicator `page 2 of n` is 18px—readable at desk, marginal at 4m. | Bump to 24px on wall-only CSS. |
 
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+**Accessibility (distance):** RoleStrip lines are the primary actionable copy—verify 20px+ and high contrast on `#141B25` panel.
 ### dispatch-tv-admin — Dispatch TV (`/admin/dispatch-tv`)
 
-**Purpose / roles:** `DispatchTV` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** Admin preview of dispatch queue TV (`DispatchTV.tsx`—`DepartmentWall` + finance release checks).
 
-**UI inventory (source):**
-- Source: `src/pages/admin/DispatchTV.tsx`
+**UI inventory:** Orders in `packed_ready` / `cleared_for_dispatch`; wall cards with company name, finance hold vs cleared; `dispatchRoles` strip (**Loader** / **Dispatch head** / **Finance hold**); 30s refresh (`REFRESH_MS`).
 
-**Main daily task:** Kiosk/wall display — **0 taps** (read-only); pairing via Display Management.
+**Wall task — what to do next:** **Loader** line: **Load {SO}** when cleared; **Finance hold** line: **Do not load** when held; confirm on dispatch handheld / gate app.
 
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+**Save failure:** Error banner + empty queue on failed read (`:46+`); coverage warning when >200 orders.
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** Read-only.
 
-**States captured:** `dispatch-tv-admin__1920` only`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `dispatch-tv-admin__1920`.
+
+**Checked:** Payment fields used only for release logic—not printed as amounts on `DispatchWallTV` public route.
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `DispatchTV.tsx` vs `DispatchWallTV.tsx` | Two dispatch wall implementations—preview may differ from `/tv/dispatch`. | Single component or “preview matches wall” test. |
+| polish | Finance hold cards | Badge color alone for hold. | Always show “DO NOT LOAD” words on hold cards. |
 
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+**Accessibility (distance):** **NEEDS ATTENTION** bar (`DepartmentWall` `:54–56`) uses 20px—good for floor; ensure hold state triggers bar.
 ### 3pgs-tv-admin — 3PGS TV (`/admin/3pgs-tv`)
 
-**Purpose / roles:** `ThreePgsTV` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** 3PGS satellite store wall (`ThreePgsTV.tsx` + `StoreWall`).
 
-**UI inventory (source):**
-- Source: `src/pages/admin/ThreePgsTV.tsx`
-- Primary heading: “3PGS store”.
-- Inline alert region near line 96.
+**UI inventory:** Governed snapshot load with 20s deadline (`LOAD_DEADLINE_MS`); status **Live / Stale / Unavailable**; demand rows merged with packing floor board; yellow `role="alert"` strip on error (`:95–99`); expected arrivals panel.
 
-**Main daily task:** Kiosk/wall display — **0 taps** (read-only); pairing via Display Management.
+**Wall task — what to do next:** Read top demand cards + arrivals—replenish or acknowledge on **3PGS procurement queue** handheld; wall does not capture taps.
 
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+**Save failure:** Keeps last good snapshot when refresh fails (`:25–27` comment); **Unavailable** when never loaded (`:87`).
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** Read-only.
 
-**States captured:** `3pgs-tv-admin__1920` only`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `3pgs-tv-admin__1920`.
+
+**Checked:** `threePgsReadLimitNotice` when Core caps rows.
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `ThreePgsTV.tsx:87–88` | “Stale / error” vs “Unavailable” subtle difference on floor. | Full-width red/green status word under title. |
+| polish | `ThreePgsTV.tsx:95–99` | Yellow alert competes with brand dark theme. | High-contrast black/red bar for errors only. |
 
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+**Accessibility (distance):** Alert text 20px—adequate; card titles should stay ≥24px (verify `StoreWall` tokens).
 ### tv-arabic-sweets — Arabic Sweets Line TV (`/tv/arabic-sweets`)
 
-**Purpose / roles:** `FactoryTVModule` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** Department production wall (`FactoryTVModule`, title **Arabic Sweets Line**, filter Arabic Sweets, `TvDeviceRoute`).
 
-**UI inventory (source):**
-- Source: `src/components/FactoryTVModule.tsx`
+**UI inventory:** `DepartmentWall` (~38px H1), left job cards (24px titles, urgent red border + `dueNow`), right SKU table (24px cells), `RoleStrip` three lines, footer read-only (`FactoryTVModule.tsx:371`); 30s refresh / 15s page rotation.
 
-**Main daily task:** Kiosk/wall display — **0 taps** (read-only); pairing via Display Management.
+**Wall task — what to do next:** **Department head**—accept pending or clear pauses; **Makers**—**Make {product}**; **Send to store**—hand off completed job to RGS (`productionRoles`).
 
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+**Save failure:** Full-width alert bar; stale clock dot when fetch hangs (`FETCH_DEADLINE_MS` 20s); keeps last good page until superseded.
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** Read-only—handheld executes jobs.
 
-**States captured:** `tv-arabic-sweets__1920` only`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `tv-arabic-sweets__1920`.
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| polish | `DepartmentWall.tsx:66` | Tone badge color only at distance. | Badge text always includes status word (URGENT/OK). |
+| polish | `FactoryTVModule.tsx:371` | Footer small vs job cards. | Duplicate footer as top ticker. |
 
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+**Accessibility (distance):** RoleStrip is primary “do this now” copy—target 22px+ on wall CSS.
 ### tv-chocolate — Chocolate Line TV (`/tv/chocolate`)
 
-**Purpose / roles:** `FactoryTVModule` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** Chocolate / dragees group wall (`FactoryTVModule`, title **Chocolate Line**, filter Chocolates).
 
-**UI inventory (source):**
-- Source: `src/components/FactoryTVModule.tsx`
+**UI inventory / refresh:** Same `DepartmentWall` + `RoleStrip` pattern as arabic-sweets; reads `production_jobs` for department group (not orders-only).
 
-**Main daily task:** Kiosk/wall display — **0 taps** (read-only); pairing via Display Management.
+**Wall task — what to do next:** Follow `RoleStrip`—accept jobs → make on line → send finished qty to Ready Goods when “Send to store” names your SKU.
 
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+**Save failure:** Alert banner + stale indicator; aborted reads must not overwrite newer data (`latestRequest` guard).
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** Read-only.
 
-**States captured:** `tv-chocolate__1920` only`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `tv-chocolate__1920`.
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `App.tsx` dragees redirect | `/tv/dragees` redirects here—floor may label screen “Dragees”. | Subtitle on wall names combined lines. |
 
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+**Accessibility (distance):** Card `note` line 20px amber/green—ensure contrast on `#141B25`.
 ### tv-fusion — Fusion Sweets Line TV (`/tv/fusion`)
 
-**Purpose / roles:** `FactoryTVModule` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** Fusion (+ dates group roles) wall (`FactoryTVModule`, title **Fusion Sweets Line**).
 
-**UI inventory (source):**
-- Source: `src/components/FactoryTVModule.tsx`
+**UI inventory / wall behaviour:** `DepartmentWall` job queue + `productionRoles` strip; normal-priority jobs still listed (RGS shortage jobs visible—see module header comment).
 
-**Main daily task:** Kiosk/wall display — **0 taps** (read-only); pairing via Display Management.
+**Wall task — what to do next:** If strip shows **Accept N new jobs**, head accepts on handheld first; makers then **Make {name}** for top `in_production` row.
 
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+**Save failure:** Same stale/alert pattern as other `FactoryTVModule` routes.
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** Read-only.
 
-**States captured:** `tv-fusion__1920` only`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `tv-fusion__1920`.
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| polish | Urgent jobs | Pulse/banner for urgent priority—verify reduced-motion (`prefers-reduced-motion` in packing TV, not here). | Respect reduced motion on urgent flash. |
 
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+**Accessibility (distance):** Due-today jobs use thick red border (`dueNow`)—pair with “DUE TODAY” text on card.
 ### tv-bakery — Bakery Line TV (`/tv/bakery`)
 
-**Purpose / roles:** `FactoryTVModule` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** Bakery department wall (`FactoryTVModule`, title **Bakery Line**).
 
-**UI inventory (source):**
-- Source: `src/components/FactoryTVModule.tsx`
+**UI inventory / wall behaviour:** Standard production wall; SKU table columns PRODUCT / QTY / STATUS / DUE at 24px.
 
-**Main daily task:** Kiosk/wall display — **0 taps** (read-only); pairing via Display Management.
+**Wall task — what to do next:** Read **Makers** line for active SKU; paused jobs surface on **Department head** line first.
 
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+**Save failure:** Query timeout → alert string “Query timed out” pattern (`withTimeout`).
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** Read-only.
 
-**States captured:** `tv-bakery__1920` only`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `tv-bakery__1920`.
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| polish | Empty queue | “Nothing to make now” on strip but empty left column—OK. | Show bakery shift greeting when idle >10m. |
 
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+**Accessibility (distance):** Table numeric cells use tabular nums—good for qty at distance.
 ### tv-nuts — Nuts & Dry Fruits Line TV (`/tv/nuts`)
 
-**Purpose / roles:** `FactoryTVModule` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** Nuts roasting wall (`FactoryTVModule`, title **Nuts & Dry Fruits Line**, filter Nuts Roasting).
 
-**UI inventory (source):**
-- Source: `src/components/FactoryTVModule.tsx`
+**UI inventory / wall behaviour:** Same wall shell; department group `SEASONED_NUTS_MIXES` device roles in route.
 
-**Main daily task:** Kiosk/wall display — **0 taps** (read-only); pairing via Display Management.
+**Wall task — what to do next:** **Send to store** when roasted batch complete; wall lists SKU with qty remaining in `note` line.
 
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+**Save failure:** Stale header dot + alert text on failed refresh.
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** Read-only.
 
-**States captured:** `tv-nuts__1920` only`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `tv-nuts__1920`.
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| polish | Long SKU names | Truncate on card title at 24px. | Marquee or two-line wrap for long nut mix names. |
 
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+**Accessibility (distance):** Image thumbnails 116px aid recognition at 2–3m; optional for dark roasts—keep SKU monospace sidecar.
 ### tv-rgs — RGS LIVE BOARD TV (`/tv/rgs`)
 
-**Purpose / roles:** `FactoryTVModule` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** Device-route Ready Goods wall (`ReadyGoodsTV` under `TvDeviceRoute` group RGS).
 
-**UI inventory (source):**
-- Source: `src/components/FactoryTVModule.tsx`
+**UI inventory / behaviour:** Same as **rgs-tv-admin**—`DepartmentWall` + `storeRoles`; paired TVs use RPC snapshot without order-item demand (`deviceSession` branch).
 
-**Main daily task:** Kiosk/wall display — **0 taps** (read-only); pairing via Display Management.
+**Wall task — what to do next:** **Picker** prepares SO; **Handover** gives ready lines to dispatch/assembly; **Store head** chases late or chases stock for **AWAITING STOCK** rows.
 
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+**Save failure:** Device RPC errors surface in header stale state—last snapshot retained.
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** Read-only.
 
-**States captured:** `tv-rgs__1920` only`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `tv-rgs__1920`.
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `ReadyGoodsTV.tsx:52–54` | Device session cannot show order demand—wall may look “empty” while phones are busy. | Footer explains device vs staff data scope. |
 
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+**Accessibility (distance):** Late orders use `dueNow` thick border—must pair with audible alert on floor (out of UI scope).
 ### tv-packing — Packing & Assembly TV (`/tv/packing`)
 
-**Purpose / roles:** `FactoryTVModule` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** Packing floor multi-column wall (`PackingTV.tsx`, `usePackingFloor` board).
 
-**UI inventory (source):**
-- Source: `src/components/FactoryTVModule.tsx`
+**UI inventory:** `TvStage` with four filter columns, 916px slips showing product photo, status pill, **`nextStep` line** (`:16–17`, `nextTableJob`); `RoleStrip` from `roleActions()`; 15s paging; stale if board >45s (`STALE_MS`); glowing urgent animation (`pf-glow`, respects reduced motion `:52`).
 
-**Main daily task:** Kiosk/wall display — **0 taps** (read-only); pairing via Display Management.
+**Wall task — what to do next:** Read **next-step** text on glowing slip—execute that step on packing handheld (BOM send, pick, pack, send); column filters (`FLOOR_FILTERS`) segment work by state.
 
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+**Save failure:** Stale board styling when `usePackingFloor` stops updating; no silent empty—verify hook error surfacing.
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** Read-only (`PackingTV.tsx:13–15`).
 
-**States captured:** `tv-packing__1920` only`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `tv-packing__1920`.
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `PackingTV.tsx:46–50` | `pf-glow` animation draws eye but may distract from next-step text. | Static bold border instead of pulse for urgent. |
+| polish | Four columns | Dense at 1080p—may need 4K for far viewing. | Test legibility at 5m on 55" TV. |
 
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+**Accessibility (distance):** Next-step strip 36px band (`NEXT`)—primary actionable copy; status pills include icon + text via `FloorIcon`.
 ### tv-dispatch — Dispatch wall TV (`/tv/dispatch`)
 
-**Purpose / roles:** `FactoryTVModule` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** Public dispatch loader wall (`DispatchWallTV.tsx`—no payment amounts, `:11`).
 
-**UI inventory (source):**
-- Source: `src/components/FactoryTVModule.tsx`
+**UI inventory:** `DepartmentWall` cards **Load** vs **Hold** badges; note **Cleared to load** / **Do not load** (`:48–50`); side table ORDER/CARTONS/ITEMS/DUE; late-order alert bar; 30s refresh.
 
-**Main daily task:** Kiosk/wall display — **0 taps** (read-only); pairing via Display Management.
+**Wall task — what to do next:** Only load orders with **Load** badge and note “Cleared to load”; ignore **Hold** / finance-blocked cards; match cartons column before scanning on loader app.
 
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+**Save failure:** Clears board on read failure—never shows stale queue (`:22–24`); **Not updating** in header.
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** Read-only.
 
-**States captured:** `tv-dispatch__1920` only`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `tv-dispatch__1920`.
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | `DispatchWallTV.tsx:22–24` | Blank wall on error—loaders think queue empty. | Keep last cards greyed + “Retrying” banner. |
+| polish | `DispatchWallTV.tsx:48–50` | Instructions field optional—blank note on hold. | Default hold text “Finance check—do not load”. |
 
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+**Accessibility (distance):** Empty state 30px font—good; **Hold** badge must include words not only amber tone.
 ### tv-3pgs — 3PGS store TV (`/tv/3pgs`)
 
-**Purpose / roles:** `FactoryTVModule` — Admin staff shell (SUPER_ADMIN mock unless noted).
+**Purpose / roles:** Satellite store wall (`ThreePgsTV.tsx`, roles `STORE_3RD_PARTY` / `TV_3PGS`).
 
-**UI inventory (source):**
-- Source: `src/components/FactoryTVModule.tsx`
+**UI inventory / behaviour:** Matches **3pgs-tv-admin**—governed snapshot, `StoreWall` demand cards, expected arrivals, bounded read notice.
 
-**Main daily task:** Kiosk/wall display — **0 taps** (read-only); pairing via Display Management.
+**Wall task — what to do next:** Triage top demand rows → raise/reserve/issue on **3pgs-procurement-queue** phone UI; arrivals panel tells what stock is inbound.
 
-**Save failure:** Errors use inline `role="alert"` or empty state; verify in live UAT.
+**Save failure:** Timeout at 20s; stale snapshot kept; yellow alert bar.
 
-**Destructive / confirm:** No confirm dialog found — primary actions may be one-tap; verify irreversible steps in UAT.
+**Destructive:** Read-only.
 
-**States captured:** `tv-3pgs__1920` only`; mock seeding per v2/v3 harness (lists may still be empty if table not mocked).
+**States captured:** `tv-3pgs__1920`.
 
 **Findings:**
 
-_No additional defects filed beyond structure review._
+| Sev | Location | Staff experience | Fix |
+|-----|----------|------------------|-----|
+| slows or confuses | Snapshot unavailable | Greenfield store sees **Unavailable** until first successful Core read. | Pairing QR flow in satellite onboarding. |
 
-**What we checked:** headings, dialogs/sheets, `toast.error` / `window.confirm` / AlertDialog usage, tab layout, and screenshot empty vs seeded state.
-
-**Accessibility:** Keyboard focus on primary inputs/buttons; touch targets ≥44px on floor/TV where applicable; avoid color-only status (use text badges).
+**Accessibility (distance):** Status word under title should be ≥28px for satellite staff at 3–4m.
 ### not-found — Not found (`/does-not-exist-route`)
 
 **Purpose / roles:** Global 404 (`NotFound.tsx`); logs pathname to `console.error` (`:7–8`).
