@@ -11,6 +11,7 @@ import {
 import { loadActiveStaff, type StaffOption } from "@/lib/staff/activeStaff";
 
 const TEAM_LABELS: Record<TriageTeam, string> = {
+  ADMIN: "Admin (escalated)",
   CUSTOMER_SERVICE: "Customer service",
   FINANCE: "Finance",
   LOGISTICS: "Logistics",

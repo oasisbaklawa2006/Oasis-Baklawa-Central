@@ -11,10 +11,10 @@ const NOT_STAFF = /buyer|customer|client|pending|tv_display|system_service|catal
 export async function loadActiveStaff(): Promise<StaffOption[]> {
   const { data, error } = await supabase
     .from("users")
-    .select("id, full_name, name, role")
+    .select("id, full_name, name, email, role")
     .eq("is_active", true)
     .is("deleted_at", null)
     .order("full_name");
   if (error) throw new Error(error.message);
-  return data.filter((row) => row.role && !NOT_STAFF.test(row.role)).map((row) => ({ id: row.id, name: `${row.full_name || row.name || row.id.slice(0, 8)} (${row.role})` }));
+  return data.filter((row) => row.role && !NOT_STAFF.test(row.role)).map((row) => ({ id: row.id, name: `${row.full_name || row.name || row.email || row.id.slice(0, 8)} (${row.role})` }));
 }

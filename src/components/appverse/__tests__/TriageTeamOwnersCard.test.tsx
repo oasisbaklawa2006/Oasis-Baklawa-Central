@@ -44,4 +44,20 @@ describe("TriageTeamOwnersCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Refresh queue" }));
     expect(await screen.findByText(/2 new, 1 finished/)).toHaveTextContent("3 have no owner");
   });
+
+  it("shows the admin box once Core lists it", async () => {
+    const rows = [...TEAMS, "ADMIN"].map((team) => ({ team, owner_id: null, owner_name: null }));
+    const c = client({ list_ops_triage_team_owners_v1: { data: rows, error: null } });
+    render(<TriageTeamOwnersCard client={c} loadStaff={loadStaff} />);
+    fireEvent.change(await screen.findByLabelText("Admin (escalated)"), { target: { value: OWNER } });
+    await waitFor(() => {
+      expect((c as { rpc: ReturnType<typeof vi.fn> }).rpc).toHaveBeenCalledWith("set_ops_triage_team_owner_v1", { p_team: "ADMIN", p_owner_id: OWNER });
+    });
+  });
+
+  it("works against a Core that has no admin box yet", async () => {
+    render(<TriageTeamOwnersCard client={client()} loadStaff={loadStaff} />);
+    expect(await screen.findByLabelText("Sales")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Admin (escalated)")).not.toBeInTheDocument();
+  });
 });

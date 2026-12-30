@@ -6,7 +6,9 @@ import { callCoreRpc, errorHas, isRpcUnavailable, isUuid, type CoreRpcClient, ty
  * Team owners and the refresh are for ADMIN and SUPER_ADMIN; Core decides.
  */
 export const TRIAGE_TEAMS = ["CUSTOMER_SERVICE", "FINANCE", "LOGISTICS", "OPERATIONS", "SALES"] as const;
-export type TriageTeam = (typeof TRIAGE_TEAMS)[number];
+/** Core lists ADMIN, the owner of escalated records, from migration 20261231110000. */
+const OWNER_BOXES = [...TRIAGE_TEAMS, "ADMIN"] as const;
+export type TriageTeam = (typeof OWNER_BOXES)[number];
 
 const SOURCES = new Map<string, { label: string; to: string }>([
   ["wa_case", { label: "WhatsApp case", to: "/admin/whatsapp" }],
@@ -60,7 +62,7 @@ function classify(error: CoreRpcError): TriageProducerFailure {
 function parseOwner(raw: unknown): TriageTeamOwner | null {
   if (!raw || typeof raw !== "object") return null;
   const row = raw as Record<string, unknown>;
-  const team = TRIAGE_TEAMS.find((candidate) => candidate === row.team);
+  const team = OWNER_BOXES.find((candidate) => candidate === row.team);
   const ownerId = isUuid(row.owner_id) ? row.owner_id : null;
   if (!team || (row.owner_id !== null && ownerId === null)) return null;
   return { team, ownerId, ownerName: typeof row.owner_name === "string" ? row.owner_name : null };
@@ -71,7 +73,7 @@ export async function listTriageTeamOwners(client: CoreRpcClient): Promise<Triag
   if (error) return { ok: false, failure: classify(error) };
   const owners = Array.isArray(data) ? data.map(parseOwner).filter((row) => row !== null) : [];
   // Every team must be present once: a missing row would hide a team that has no owner.
-  if (!Array.isArray(data) || owners.length !== data.length || !TRIAGE_TEAMS.every((team) => owners.filter((row) => row.team === team).length === 1)) {
+  if (!Array.isArray(data) || owners.length !== data.length || !TRIAGE_TEAMS.every((team) => owners.filter((row) => row.team === team).length === 1) || owners.filter((row) => row.team === "ADMIN").length > 1) {
     return { ok: false, failure: "unknown" };
   }
   return { ok: true, value: owners };
