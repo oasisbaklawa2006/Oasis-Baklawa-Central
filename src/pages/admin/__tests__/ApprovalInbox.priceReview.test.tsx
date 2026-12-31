@@ -1,9 +1,10 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   drafts: new Map<string, unknown[]>(),
   products: { data: [] as unknown[] | null, error: null as { message: string } | null },
+  rpc: vi.fn(async (_name: string, _args: unknown) => ({ data: { ok: true }, error: null })),
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
@@ -14,7 +15,7 @@ vi.mock("@/integrations/supabase/client", () => ({
         in: async () => state.products,
       }),
     }),
-    rpc: vi.fn(),
+    rpc: state.rpc,
   },
 }));
 
@@ -90,5 +91,22 @@ describe("ApprovalInbox price and MOQ review", () => {
     expect(await panel.findByText("p-9")).toBeTruthy();
     expect(panel.getByText("10 INR, no unit")).toBeTruthy();
     expect(panel.getByText("GST not set")).toBeTruthy();
+  });
+});
+
+describe("ApprovalInbox approve all from the menu upload", () => {
+  it("approves only the upload's drafts, after one confirmation", async () => {
+    state.drafts.set("catalogue_pricing_drafts", [
+      draft("up-1", { product_id: "p-1", calculated_price: 10, notes: "From menu import" }),
+      draft("old-1", { product_id: "p-2", calculated_price: 20 }),
+    ]);
+    const panel = await openTab(/pricing drafts/i);
+    fireEvent.click(await panel.findByRole("button", { name: "Approve all 1 from the menu upload" }));
+    expect(state.rpc).not.toHaveBeenCalled();
+    fireEvent.click(panel.getByRole("button", { name: "Yes, approve 1" }));
+    await waitFor(() => expect(state.rpc).toHaveBeenCalled());
+    const approved = state.rpc.mock.calls.map(([, args]) => JSON.stringify(args));
+    expect(approved).toHaveLength(1);
+    expect(approved[0]).toContain("up-1");
   });
 });

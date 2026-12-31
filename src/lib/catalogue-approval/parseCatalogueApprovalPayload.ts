@@ -82,6 +82,7 @@ export function parsePricingDraftView(row: CatalogueDraftRow): CataloguePricingD
     tax_inclusive: readBoolean(payload, "tax_inclusive"),
     valid_from: readString(payload, "valid_from"),
     valid_until: readString(payload, "valid_until"),
+    notes: readString(payload, "notes"),
     submitted_at: row.submitted_at,
   };
 }
@@ -102,6 +103,7 @@ export function parseMoqDraftView(row: CatalogueDraftRow): CatalogueMoqDraftView
     increment_value: readNumber(payload, "increment_value"),
     increment_uom: readString(payload, "increment_uom"),
     min_carton_qty: readNumber(payload, "min_carton_qty"),
+    notes: readString(payload, "notes"),
     submitted_at: row.submitted_at,
   };
 }
