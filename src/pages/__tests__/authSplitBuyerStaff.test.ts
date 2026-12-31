@@ -10,8 +10,9 @@ const gatewaySource = readFileSync("supabase/functions/buyer-login-gateway/index
 const emailBridgeSource = readFileSync("supabase/functions/msg91-email-session/index.ts", "utf8");
 
 describe("public and staff auth surface split", () => {
-  it("keeps /login as the public Buyer welcome entry", () => {
-    expect(appSource).toContain('<Route path="/login" element={<AuthEntry />} />');
+  it("opens Central on the staff sign-in, with the Buyer welcome at /welcome", () => {
+    expect(appSource).toContain('<Route path="/login" element={<StaffLogin />} />');
+    expect(appSource).toContain('<Route path="/welcome" element={<AuthEntry />} />');
     expect(authEntry).toContain('navigate("/buyer/login")');
     expect(authEntry).toContain('navigate("/staff/login")');
     expect(authEntry).not.toContain("signInWithPassword");

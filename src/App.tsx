@@ -291,7 +291,8 @@ const App = () => (
                       </ProtectedRoute>
                     }
                   />
-                  <Route path="/login" element={<AuthEntry />} />
+                  <Route path="/login" element={<StaffLogin />} />
+                  <Route path="/welcome" element={<AuthEntry />} />
                   <Route path="/buyer/login" element={<BuyerLogin />} />
                   <Route path="/staff/login" element={<StaffLogin />} />
                   <Route path="/reset-password" element={<ResetPassword />} />
