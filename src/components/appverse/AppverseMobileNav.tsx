@@ -2,26 +2,25 @@ import { useState } from "react";
 import { MoreHorizontal } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
-  APPVERSE_WORKSPACES,
-  canAccessWorkspace,
   getWorkspaceForPath,
   type AppVerseWorkspace,
 } from "@/lib/appverse/workspaces";
+import { getVisibleWorkspaces } from "@/lib/appverse/workspaceLanding";
 import type { AppVerseGrantedModule } from "@/lib/appverse/roleAccess";
 import AppverseMobileWorkspaceMenu from "./AppverseMobileWorkspaceMenu";
 
-type AppverseMobileNavProps = { allowedModules: readonly AppVerseGrantedModule[] };
+type AppverseMobileNavProps = { allowedModules: readonly AppVerseGrantedModule[]; role?: string | null };
 
 function scoreWorkspace(workspace: AppVerseWorkspace) {
   const preferredOrder = ["home", "customers-sales", "orders-finance", "operations", "products-catalogue", "trace-dispatch", "governance"];
   return preferredOrder.indexOf(workspace.key);
 }
 
-export default function AppverseMobileNav({ allowedModules }: AppverseMobileNavProps) {
+export default function AppverseMobileNav({ allowedModules, role }: AppverseMobileNavProps) {
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const activeWorkspace = getWorkspaceForPath(location.pathname);
-  const visible = APPVERSE_WORKSPACES.filter((workspace) => canAccessWorkspace(workspace, allowedModules)).sort((a, b) => scoreWorkspace(a) - scoreWorkspace(b));
+  const visible = getVisibleWorkspaces(allowedModules, role).sort((a, b) => scoreWorkspace(a) - scoreWorkspace(b));
   const primary = visible.slice(0, 4);
   const governance = visible.find((workspace) => workspace.key === "governance");
   const items = governance && !primary.some((workspace) => workspace.key === governance.key) ? [...primary, governance] : visible.slice(0, 5);
@@ -54,7 +53,7 @@ export default function AppverseMobileNav({ allowedModules }: AppverseMobileNavP
         </div>
       </nav>
       {hasHiddenWorkspaces && (
-        <AppverseMobileWorkspaceMenu allowedModules={allowedModules} open={menuOpen} onOpenChange={setMenuOpen} />
+        <AppverseMobileWorkspaceMenu role={role} allowedModules={allowedModules} open={menuOpen} onOpenChange={setMenuOpen} />
       )}
     </>
   );

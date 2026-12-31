@@ -68,8 +68,10 @@ export default function OperatorInbox() {
     );
   }
 
+  // Fixed height only beside the desktop sidebar. On a phone the page scrolls as one: a box of fixed
+  // height inside a scrolling page left a blank band under a list cut to one card.
   return (
-    <div className={cn("flex min-h-0 flex-col", SHELL_HEIGHT)}>
+    <div className="flex min-h-0 flex-col lg:h-[calc(100dvh-4.75rem)]">
       {!wa.loading && wa.has("wa.intake.read") && wa.has("wa.intake.triage") && (
         <OperatorInboxSourceHandoff />
       )}

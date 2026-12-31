@@ -1,9 +1,8 @@
 import { NavLink, useLocation } from "react-router-dom";
 import {
-  APPVERSE_WORKSPACES,
-  canAccessWorkspace,
   getWorkspaceForPath,
 } from "@/lib/appverse/workspaces";
+import { getVisibleWorkspaces } from "@/lib/appverse/workspaceLanding";
 import type { AppVerseGrantedModule } from "@/lib/appverse/roleAccess";
 import {
   Sheet,
@@ -15,7 +14,7 @@ import {
 import { useAppverseShellContainer } from "./AppverseShellContainer";
 
 interface AppverseMobileWorkspaceMenuProps {
-  allowedModules: readonly AppVerseGrantedModule[];
+  allowedModules: readonly AppVerseGrantedModule[]; role?: string | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
@@ -28,12 +27,13 @@ interface AppverseMobileWorkspaceMenuProps {
  */
 export default function AppverseMobileWorkspaceMenu({
   allowedModules,
+  role,
   open,
   onOpenChange,
 }: AppverseMobileWorkspaceMenuProps) {
   const location = useLocation();
   const activeWorkspace = getWorkspaceForPath(location.pathname);
-  const visible = APPVERSE_WORKSPACES.filter((workspace) => canAccessWorkspace(workspace, allowedModules));
+  const visible = getVisibleWorkspaces(allowedModules, role);
   const shellContainer = useAppverseShellContainer();
 
   return (

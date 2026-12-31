@@ -261,9 +261,9 @@ const StaffLogin = () => {
         <button
           type="button"
           onClick={() => navigate("/buyer/login")}
-          className="w-full rounded-xl border border-border bg-card py-3 text-sm font-semibold text-foreground"
+          className="w-full py-2 text-center text-xs font-semibold text-muted-foreground hover:text-foreground"
         >
-          Return to B2B Login
+          Customer? Sign in to buy
         </button>
       </div>
     </div>

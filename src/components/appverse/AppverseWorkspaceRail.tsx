@@ -1,25 +1,23 @@
 import { NavLink, useLocation } from "react-router-dom";
 import {
-  APPVERSE_WORKSPACES,
-  canAccessWorkspace,
   getWorkspaceForPath,
 } from "@/lib/appverse/workspaces";
+import { getVisibleWorkspaces } from "@/lib/appverse/workspaceLanding";
 import type { AppVerseGrantedModule } from "@/lib/appverse/roleAccess";
 
 type AppverseWorkspaceRailProps = {
-  allowedModules: readonly AppVerseGrantedModule[];
+  allowedModules: readonly AppVerseGrantedModule[]; role?: string | null;
   onNavigate?: () => void;
 };
 
 export default function AppverseWorkspaceRail({
   allowedModules,
+  role,
   onNavigate,
 }: AppverseWorkspaceRailProps) {
   const location = useLocation();
   const activeWorkspace = getWorkspaceForPath(location.pathname);
-  const visibleWorkspaces = APPVERSE_WORKSPACES.filter((workspace) =>
-    canAccessWorkspace(workspace, allowedModules),
-  );
+  const visibleWorkspaces = getVisibleWorkspaces(allowedModules, role);
 
   return (
     <nav aria-label="App-Verse workspaces" className="space-y-1">
