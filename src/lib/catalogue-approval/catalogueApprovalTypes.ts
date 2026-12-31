@@ -61,6 +61,7 @@ export interface CataloguePricingDraftView {
   tax_inclusive: boolean | null;
   valid_from: string | null;
   valid_until: string | null;
+  notes: string | null;
   submitted_at: string | null;
 }
 
@@ -76,6 +77,7 @@ export interface CatalogueMoqDraftView {
   increment_value: number | null;
   increment_uom: string | null;
   min_carton_qty: number | null;
+  notes: string | null;
   submitted_at: string | null;
 }
 

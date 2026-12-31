@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
+import { ApproveAllImported } from "./approveAllImported";
 
 function outcomeToast(outcome: CatalogueApprovalOutcome) {
   if (outcome.success) {
@@ -216,6 +217,10 @@ export default function ApprovalInbox() {
     pricing: (draftId, reason) => approval.rejectPricingDraft(draftId, reason),
     moq: (draftId, reason) => approval.rejectMoqDraft(draftId, reason),
   };
+  const nameOfDraft = (draft: CatalogueDraftView) => {
+    const productId = draft.kind === "pricing" || draft.kind === "moq" ? draft.product_id : null;
+    return (productId && products.get(productId)?.name) || (productId ?? draft.draftId);
+  };
   const TARGET_TABLE_LABEL: Record<CatalogueDraftKind, string> = {
     tag: "public.product_tags",
     alias: "public.product_aliases",
@@ -402,12 +407,28 @@ export default function ApprovalInbox() {
         </TabsContent>
         <TabsContent value="pricing" className="mt-4">
           <Card>
-            <CardContent className="pt-6">{renderDraftTable("pricing", pricingDrafts)}</CardContent>
+            <CardContent className="pt-6">
+              <ApproveAllImported
+                drafts={pricingDrafts}
+                nameOf={nameOfDraft}
+                approve={APPROVE_BY_KIND.pricing}
+                onDone={load}
+              />
+              {renderDraftTable("pricing", pricingDrafts)}
+            </CardContent>
           </Card>
         </TabsContent>
         <TabsContent value="moq" className="mt-4">
           <Card>
-            <CardContent className="pt-6">{renderDraftTable("moq", moqDrafts)}</CardContent>
+            <CardContent className="pt-6">
+              <ApproveAllImported
+                drafts={moqDrafts}
+                nameOf={nameOfDraft}
+                approve={APPROVE_BY_KIND.moq}
+                onDone={load}
+              />
+              {renderDraftTable("moq", moqDrafts)}
+            </CardContent>
           </Card>
         </TabsContent>
       </Tabs>
