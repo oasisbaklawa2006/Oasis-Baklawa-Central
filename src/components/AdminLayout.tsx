@@ -1,4 +1,5 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
+import OtherAppLinks from "@/components/appverse/OtherAppLinks";
 import { isAuthorizedForAdminPath } from "@/lib/appverse/routeAccess";
 import {
   LayoutDashboard, UserCheck, ClipboardList, Truck, DollarSign, LogOut, Menu, X, Loader2,
@@ -239,6 +240,9 @@ const AdminLayout = () => {
           )}
           <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Workspaces</p>
           <AppverseWorkspaceRail role={role} allowedModules={allowedModules} onNavigate={() => { setSidebarOpen(false); }} />
+          <div className="mt-3">
+            <OtherAppLinks />
+          </div>
 
           <div className="mt-5 border-t border-border/70 pt-3">
             <button type="button" onClick={() => setShowAllTools((value) => !value)} className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" aria-expanded={showAllTools}>

@@ -20,6 +20,8 @@ vi.mock("@/components/appverse/AttentionStrip", () => ({ default: () => null }))
 vi.mock("@/components/appverse/TriageTeamOwnersCard", () => ({ default: () => <p>team owners</p> }));
 vi.mock("@/components/appverse/StaffAlertRecipientsCard", () => ({ default: () => <p>staff alerts</p> }));
 
+vi.mock("@/components/appverse/OtherAppLinks", () => ({ default: () => null }));
+
 const show = () =>
   render(
     <MemoryRouter>

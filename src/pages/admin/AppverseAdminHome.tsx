@@ -5,6 +5,7 @@ import AttentionStrip from "@/components/appverse/AttentionStrip";
 import CoreTriageQueue from "@/components/appverse/CoreTriageQueue";
 import StaffAlertRecipientsCard from "@/components/appverse/StaffAlertRecipientsCard";
 import TriageTeamOwnersCard from "@/components/appverse/TriageTeamOwnersCard";
+import OtherAppLinks from "@/components/appverse/OtherAppLinks";
 import { useAuth } from "@/hooks/useAuth";
 import { useAttentionItems } from "@/hooks/useAttentionItems";
 import { useMyTriageItems } from "@/hooks/useMyTriageItems";
@@ -76,6 +77,8 @@ export default function AppverseAdminHome() {
           ))}
         </nav>
       )}
+
+      <OtherAppLinks />
 
       <details className="rounded-2xl border border-border/80 bg-background">
         <summary className="min-h-12 cursor-pointer px-4 py-3 text-sm font-semibold">
