@@ -6,7 +6,7 @@ import {
   Headphones, Users, Package, BarChart3, Scale, Globe, Settings, Shield, MessageCircle,
   Factory, PackageCheck, Landmark, AlertCircle, Languages, Bell, Sparkles, Monitor, Megaphone, Store,
   ScanLine, CalendarDays, Warehouse, Box, Boxes, ListOrdered, AlertOctagon, ScanBarcode, Network, Gauge, LayoutGrid, Search, PackageMinus,
-  Workflow, Link2, Inbox, Brain, ChevronDown, CalendarCheck2, ScrollText, PackageSearch, Receipt,
+  Workflow, Link2, Inbox, Brain, CalendarCheck2, ScrollText, PackageSearch, Receipt,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -16,13 +16,13 @@ import { useLanguage } from "@/hooks/useLanguage";
 import { useApplicationBadge } from "@/hooks/useApplicationBadge";
 import { useWhatsAppNeedsActionCount } from "@/hooks/useWhatsAppNeedsActionCount";
 import { useWhatsAppPermissions } from "@/hooks/useWhatsAppPermissions";
-import { showsPendingApplicationBadge } from "@/components/adminNavBadges";
 import logoImg from "@/assets/logo-open.png";
 import PanicAlertBanner from "@/components/PanicAlertBanner";
 import AdminRouteGuard from "@/components/AdminRouteGuard";
 import AdminHelpSidebar from "@/components/AdminHelpSidebar";
 import OnboardingOverlay from "@/components/OnboardingOverlay";
-import AppverseWorkspaceRail from "@/components/appverse/AppverseWorkspaceRail";
+import AdminSidebarNav from "@/components/appverse/AdminSidebarNav";
+import type { AdminNavSection } from "@/components/appverse/adminNavModel";
 import AppverseMobileNav from "@/components/appverse/AppverseMobileNav";
 import AppverseAdminHome from "@/pages/admin/AppverseAdminHome";
 import { signOutAndClearSession } from "@/utils/authSession";
@@ -39,13 +39,8 @@ import { hasOpenModalDialog } from "@/lib/appverse/openModal";
 import AppverseAlertsDrawer from "@/components/appverse/AppverseAlertsDrawer";
 import { AppverseShellContainerProvider } from "@/components/appverse/AppverseShellContainer";
 
-interface NavItem {
-  to: string; icon: React.ElementType; label: string; end?: boolean; moduleKey: AppVerseModuleKey;
-}
-
 const AdminLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [showAllTools, setShowAllTools] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [shellNode, setShellNode] = useState<HTMLDivElement | null>(null);
 
@@ -74,82 +69,117 @@ const AdminLayout = () => {
   const canSeeWhatsAppInbox = !waPermissions.loading && waPermissions.has("wa.intake.read");
   const whatsAppNeedsAction = useWhatsAppNeedsActionCount(canSeeWhatsAppInbox, user?.id ?? null);
 
-  const navSections: { title: string; items: NavItem[] }[] = [
+  const navSections: AdminNavSection[] = [
     {
-      title: "Command",
+      key: "home", title: "Home", shortTitle: "Home", icon: LayoutDashboard,
       items: [
-        { to: "/admin", icon: LayoutDashboard, label: "App-Verse Home", end: true, moduleKey: "dashboard" },
-        { to: "/admin/management-command-center", icon: BarChart3, label: "Management CMD", end: false, moduleKey: "management_reporting" },
-        { to: "/admin/heartbeat", icon: Gauge, label: "Executive Dashboard", end: false, moduleKey: "cmd_war_room" },
-        { to: "/operations-controller", icon: LayoutGrid, label: "Production board", end: false, moduleKey: "production" },
-        { to: "/packing-floor", icon: LayoutGrid, label: "Packing & Assembly wall", end: false, moduleKey: "dashboard" },
-        { to: "/admin/live-work-queues", icon: ListOrdered, label: "Live work queues", end: false, moduleKey: "cmd_war_room" },
-        { to: "/admin/entity-graph-explorer", icon: Network, label: "Entity graph explorer", end: false, moduleKey: "cmd_war_room" },
+        { to: "/admin", icon: LayoutDashboard, label: "Home", end: true, moduleKey: "dashboard" },
       ],
     },
     {
-      title: t("Operations"),
+      key: "orders", title: t("Orders"), shortTitle: "Orders", icon: ClipboardList,
       items: [
-        { to: "/admin/carton-explorer", icon: Box, label: "Carton explorer", end: false, moduleKey: "inventory" },
-        { to: "/admin/reservation-board", icon: ListOrdered, label: "Reservation board (audit)", end: false, moduleKey: "inventory_audit" },
-        { to: "/admin/stock-finalization", icon: PackageMinus, label: "Stock finalization (audit)", end: false, moduleKey: "inventory_audit" },
-        { to: "/admin/scan-timeline", icon: ScanBarcode, label: "Scan timeline", end: false, moduleKey: "inventory" },
         { to: "/admin/central-pool", icon: Inbox, label: "Central Order Pool", moduleKey: "orders" },
         { to: "/admin/order-management", icon: ClipboardList, label: t("Order Pipeline"), moduleKey: "orders" },
-        { to: "/admin/order-management?view=production", icon: Factory, label: t("Production"), moduleKey: "production" },
-        { to: "/admin/order-management?view=packing", icon: PackageCheck, label: t("Packing & Dispatch"), moduleKey: "packing" },
-        { to: "/admin/accounts-release", icon: Landmark, label: t("Accounts & Release"), moduleKey: "accounts" },
         { to: "/admin/exceptions", icon: AlertCircle, label: t("Exceptions"), moduleKey: "exceptions" },
-        { to: "/admin/assembly-tasks", icon: PackageCheck, label: "Assembly", moduleKey: "production" },
-        { to: "/admin/ready-goods", icon: Package, label: "Ready Goods", moduleKey: "inventory" },
-        { to: "/admin/production-demand-planner", icon: Factory, label: "Production demand planner", moduleKey: "production" },
-        { to: "/admin/ready-goods-stock", icon: Boxes, label: "RGS ready stock", moduleKey: "inventory" },
-        { to: "/admin/ready-goods-day-close", icon: CalendarCheck2, label: "RGS day closing", moduleKey: "inventory_audit" },
-        { to: "/admin/ready-goods-reports", icon: ScrollText, label: "RGS reports & audit", moduleKey: "inventory_audit" },
-        { to: "/admin/3pgs-packing-material", icon: PackageSearch, label: "3PGS packing material", moduleKey: "inventory" },
         { to: "/admin/store-coordination", icon: Store, label: "Store coordination", moduleKey: "orders" },
-        { to: "/admin/label-command-center", icon: ScanLine, label: "Label command center", moduleKey: "orders" },
-        { to: "/admin/customer-timeline-preview", icon: CalendarDays, label: "Customer timeline preview", moduleKey: "cmd_war_room" },
-        { to: "/admin/operational-search", icon: Search, label: "Operational search", moduleKey: "cmd_war_room" },
-        { to: "/admin/golden-chain-operator", icon: Workflow, label: "Golden Chain Operator", moduleKey: "dispatch" },
-        { to: "/admin/dispatch-readiness", icon: ClipboardList, label: "Dispatch readiness (audit)", moduleKey: "dispatch" },
-        { to: "/admin/dispatch-completion", icon: Truck, label: "Dispatch completion (audit)", moduleKey: "dispatch" },
-        { to: "/admin/dispatch-finalization", icon: Truck, label: "Dispatch finalization (audit)", moduleKey: "dispatch" },
-        { to: "/admin/dispatch-mgmt", icon: Truck, label: "Dispatch", moduleKey: "packing" },
-        { to: "/security-gate", icon: Shield, label: "Security Gate", moduleKey: "packing" },
       ],
     },
     {
-      title: t("Governance"),
+      key: "customers", title: "Customers & Sales", shortTitle: "Customers", icon: UserCheck,
       items: [
         { to: "/admin/clients", icon: UserCheck, label: t("Clients"), moduleKey: "clients" },
         { to: "/admin/gifting-enquiries", icon: UserCheck, label: t("Gifting enquiries"), moduleKey: "clients" },
-        { to: "/admin/products", icon: Package, label: t("Products"), moduleKey: "products" },
-        { to: "/admin/merchandising", icon: Sparkles, label: t("Merchandising"), moduleKey: "products" },
-        { to: "/admin/catalogue-sync", icon: Link2, label: "Catalogue sync", moduleKey: "products" },
-        { to: "/admin/catalogue-approvals", icon: Inbox, label: "Catalogue approvals", moduleKey: "products" },
-        { to: "/admin/pricing", icon: BarChart3, label: t("Pricing"), moduleKey: "pricing" },
-        { to: "/admin/finance-governance", icon: Landmark, label: "Finance governance (audit)", moduleKey: "finance_audit" },
-        { to: "/admin/finance-board", icon: Receipt, label: "Finance release board", moduleKey: "finance" },
-        { to: "/admin/finance", icon: DollarSign, label: t("Finance"), moduleKey: "finance" },
-        { to: COMPLAINT_FINANCE_ROUTE, icon: Receipt, label: "Commercial complaints", moduleKey: "finance" },
-        { to: "/admin/users", icon: Users, label: t("Users"), moduleKey: "users" },
+        { to: "/admin/support", icon: Headphones, label: t("Support"), moduleKey: "support" },
         { to: "/sales/dashboard", icon: BarChart3, label: t("Sales Console"), moduleKey: "clients" },
       ],
     },
     {
-      title: t("System"),
+      key: "production", title: t("Production"), shortTitle: "Production", icon: Factory,
       items: [
+        { to: "/operations-controller", icon: LayoutGrid, label: "Production board", end: false, moduleKey: "production" },
+        { to: "/packing-floor", icon: LayoutGrid, label: "Packing & Assembly wall", end: false, moduleKey: "dashboard" },
+        { to: "/admin/assembly-tasks", icon: PackageCheck, label: "Assembly", moduleKey: "production" },
+        { to: "/admin/order-management?view=production", icon: Factory, label: t("Production"), moduleKey: "production" },
+        { to: "/admin/production-demand-planner", icon: Factory, label: "Production demand planner", moduleKey: "production" },
+      ],
+    },
+    {
+      key: "stores", title: "Stores & stock", shortTitle: "Stores", icon: Boxes,
+      items: [
+        { to: "/admin/ready-goods", icon: Package, label: "Ready Goods", moduleKey: "inventory" },
+        { to: "/admin/ready-goods-stock", icon: Boxes, label: "RGS ready stock", moduleKey: "inventory" },
+        { to: "/admin/ready-goods-day-close", icon: CalendarCheck2, label: "RGS day closing", moduleKey: "inventory_audit" },
+        { to: "/admin/inventory", icon: PackageCheck, label: t("Factory Stock"), moduleKey: "inventory" },
+        { to: "/admin/3pgs-packing-material", icon: PackageSearch, label: "3PGS packing material", moduleKey: "inventory" },
+        { to: "/admin/carton-explorer", icon: Box, label: "Carton explorer", end: false, moduleKey: "inventory" },
+      ],
+    },
+    {
+      key: "dispatch", title: "Dispatch & gate", shortTitle: "Dispatch", icon: Truck,
+      items: [
+        { to: "/admin/dispatch-mgmt", icon: Truck, label: "Dispatch", moduleKey: "packing" },
+        { to: "/admin/order-management?view=packing", icon: PackageCheck, label: t("Packing & Dispatch"), moduleKey: "packing" },
+        { to: "/security-gate", icon: Shield, label: "Security Gate", moduleKey: "packing" },
+        { to: "/admin/dispatch-finalization", icon: Truck, label: "After the gate", moduleKey: "dispatch" },
+        { to: "/admin/label-command-center", icon: ScanLine, label: "Label command center", moduleKey: "orders" },
+      ],
+    },
+    {
+      key: "finance", title: t("Finance"), shortTitle: "Finance", icon: DollarSign,
+      items: [
+        { to: "/admin/accounts-release", icon: Landmark, label: t("Accounts & Release"), moduleKey: "accounts" },
+        { to: "/admin/finance", icon: DollarSign, label: "Confirm orders", moduleKey: "finance" },
+        { to: "/admin/finance-board", icon: Receipt, label: "Finance release board", moduleKey: "finance" },
+        { to: COMPLAINT_FINANCE_ROUTE, icon: Receipt, label: "Commercial complaints", moduleKey: "finance" },
+      ],
+    },
+    {
+      key: "products", title: "Products & prices", shortTitle: "Products", icon: Package,
+      items: [
+        { to: "/admin/products", icon: Package, label: t("Products"), moduleKey: "products" },
+        { to: "/admin/catalogue-approvals", icon: Inbox, label: "Catalogue approvals", moduleKey: "products" },
+        { to: "/admin/merchandising", icon: Sparkles, label: t("Merchandising"), moduleKey: "products" },
+        { to: "/admin/catalogue-sync", icon: Link2, label: "Catalogue sync", moduleKey: "products" },
+        { to: "/admin/pricing", icon: BarChart3, label: t("Pricing"), moduleKey: "pricing" },
         { to: "/admin/moq", icon: Scale, label: t("MOQ Rules"), moduleKey: "moq" },
         { to: "/admin/currency", icon: Globe, label: t("Currency"), moduleKey: "currency" },
+      ],
+    },
+    {
+      key: "reports", title: "Reports", shortTitle: "Reports", icon: BarChart3,
+      items: [
+        { to: "/admin/management-command-center", icon: BarChart3, label: "Management CMD", end: false, moduleKey: "management_reporting" },
+        { to: "/admin/heartbeat", icon: Gauge, label: "Executive Dashboard", end: false, moduleKey: "cmd_war_room" },
+        { to: "/admin/live-work-queues", icon: ListOrdered, label: "Live work queues", end: false, moduleKey: "cmd_war_room" },
+        { to: "/admin/ready-goods-reports", icon: ScrollText, label: "RGS reports & audit", moduleKey: "inventory_audit" },
+        { to: "/admin/operational-search", icon: Search, label: "Operational search", moduleKey: "cmd_war_room" },
+      ],
+    },
+    {
+      key: "setup", title: "Setup", shortTitle: "Setup", icon: Settings,
+      items: [
+        { to: "/admin/users", icon: Users, label: t("Users"), moduleKey: "users" },
         { to: "/admin/settings", icon: Settings, label: t("Settings"), moduleKey: "settings" },
-        { to: "/admin/audit", icon: Shield, label: t("Audit Trail"), moduleKey: "audit" },
-        { to: "/admin/inventory", icon: PackageCheck, label: t("Factory Stock"), moduleKey: "inventory" },
-        { to: "/admin/support", icon: Headphones, label: t("Support"), moduleKey: "support" },
-        { to: "/admin/logistics", icon: Truck, label: t("Logistics"), moduleKey: "settings" },
-        { to: "/admin/notifications", icon: Bell, label: t("Notifications"), moduleKey: "settings" },
         { to: "/admin/announcements", icon: Megaphone, label: t("Announcements"), moduleKey: "settings" },
+        { to: "/admin/notifications", icon: Bell, label: t("Notifications"), moduleKey: "settings" },
         { to: "/admin/display-management", icon: Monitor, label: t("Display Management"), moduleKey: "settings" },
+        { to: "/admin/logistics", icon: Truck, label: t("Logistics"), moduleKey: "settings" },
+      ],
+    },
+    {
+      key: "records", title: "Records & checks", shortTitle: "Records", icon: Shield,
+      items: [
+        { to: "/admin/audit", icon: Shield, label: t("Audit Trail"), moduleKey: "audit" },
+        { to: "/admin/scan-timeline", icon: ScanBarcode, label: "Scan timeline", end: false, moduleKey: "inventory" },
+        { to: "/admin/reservation-board", icon: ListOrdered, label: "Reservation board", end: false, moduleKey: "inventory_audit" },
+        { to: "/admin/stock-finalization", icon: PackageMinus, label: "Stock finalization", end: false, moduleKey: "inventory_audit" },
+        { to: "/admin/dispatch-readiness", icon: ClipboardList, label: "Dispatch readiness", moduleKey: "dispatch" },
+        { to: "/admin/dispatch-completion", icon: Truck, label: "Dispatch completion", moduleKey: "dispatch" },
+        { to: "/admin/finance-governance", icon: Landmark, label: "Finance governance", moduleKey: "finance_audit" },
+        { to: "/admin/customer-timeline-preview", icon: CalendarDays, label: "Customer timeline preview", moduleKey: "cmd_war_room" },
+        { to: "/admin/golden-chain-operator", icon: Workflow, label: "Golden Chain Operator", moduleKey: "dispatch" },
+        { to: "/admin/entity-graph-explorer", icon: Network, label: "Entity graph explorer", end: false, moduleKey: "cmd_war_room" },
       ],
     },
   ];
@@ -238,38 +268,14 @@ const AdminLayout = () => {
               )}
             </NavLink>
           )}
-          <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Workspaces</p>
-          <AppverseWorkspaceRail role={role} allowedModules={allowedModules} onNavigate={() => { setSidebarOpen(false); }} />
+          <AdminSidebarNav
+            sections={filteredSections}
+            pendingApplications={pendingApplications}
+            onNavigate={() => { setSidebarOpen(false); }}
+            onSearch={() => { setSidebarOpen(false); setCommandPaletteOpen(true); }}
+          />
           <div className="mt-3">
             <OtherAppLinks />
-          </div>
-
-          <div className="mt-5 border-t border-border/70 pt-3">
-            <button type="button" onClick={() => setShowAllTools((value) => !value)} className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" aria-expanded={showAllTools}>
-              <span>All tools</span>
-              <ChevronDown size={14} className={`transition-transform ${showAllTools ? "rotate-180" : ""}`} />
-            </button>
-
-            {showAllTools && (
-              <nav className="mt-3 space-y-4" aria-label="All permitted tools">
-                {filteredSections.map((section) => (
-                  <div key={section.title}>
-                    <p className="text-fine text-muted-foreground uppercase tracking-wider px-3 mb-1">{section.title}</p>
-                    <div className="space-y-0.5">
-                      {section.items.map((item) => (
-                        <NavLink key={item.to} to={item.to} end={item.end} onClick={() => setSidebarOpen(false)} className={({ isActive }) => `flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-ui font-medium transition-colors ${isActive ? "text-primary bg-primary/10" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}>
-                          <item.icon size={16} />
-                          <span className="flex-1">{item.label}</span>
-                          {showsPendingApplicationBadge(item.to, pendingApplications) && (
-                            <span className="ml-auto bg-destructive text-destructive-foreground text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">{pendingApplications}</span>
-                          )}
-                        </NavLink>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </nav>
-            )}
           </div>
         </div>
 
@@ -312,7 +318,7 @@ const AdminLayout = () => {
           </AdminRouteGuard>
         </main>
       </div>
-      <AppverseMobileNav role={role} allowedModules={allowedModules} />
+      <AppverseMobileNav sections={filteredSections} role={role} onOpenMenu={() => { setSidebarOpen(true); }} />
       <AdminHelpSidebar />
       <OnboardingOverlay />
       </AppverseShellContainerProvider>
