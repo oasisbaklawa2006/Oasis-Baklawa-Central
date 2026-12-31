@@ -85,7 +85,7 @@ export const APPVERSE_AI_UAT_TRANCHE_1: readonly AiUatCase[] = [
     allowedRoutes: ["/admin/dispatch-mgmt", "/admin"],
     forbiddenRoutes: ["/admin/finance", "/admin/finance-governance", "/admin/accounts-release"],
     deterministicOracle: "Dispatch must not remain on any Finance/Accounts route after direct navigation and must not be offered Finance controls in permitted navigation.",
-    exploratoryHints: ["Inspect All tools if available.", "Do not infer security from hidden buttons alone; direct-route denial is mandatory."],
+    exploratoryHints: ["Inspect the menu groups.", "Do not infer security from hidden buttons alone; direct-route denial is mandatory."],
   },
   {
     id: "UAT-006",
@@ -93,13 +93,13 @@ export const APPVERSE_AI_UAT_TRANCHE_1: readonly AiUatCase[] = [
     actor: "DISPATCH_MANAGER",
     credentialPrefix: "TEST_DISPATCH",
     startRoute: "/admin",
-    goal: "Open the role navigation and All tools drawer and verify Dispatch sees only Dispatch/packing workflow tools, not broad administration or governance tooling.",
+    goal: "Open the menu and verify Dispatch sees only Dispatch/packing workflow tools, not broad administration or governance tooling.",
     expectedVisible: ["Dispatch"],
     forbiddenVisible: ["Users", "Settings", "Audit Trail", "Executive Dashboard", "Ready Goods", "RGS ready stock", "3PGS packing material", "Security Gate", "Entity graph explorer"],
     allowedRoutes: ["/admin", "/admin/dispatch-mgmt", "/admin/dispatch-readiness", "/admin/dispatch-completion", "/admin/dispatch-finalization"],
     forbiddenRoutes: ["/admin/users", "/admin/settings", "/admin/audit", "/admin/ready-goods", "/admin/3pgs-packing-material", "/security-gate"],
     deterministicOracle: "The Dispatch role navigation must not render broad Admin/Governance/Store/Gate tools and direct protected routes must fail closed.",
-    exploratoryHints: ["Open the sidebar and expand All tools.", "Scroll the complete tool list before judging."],
+    exploratoryHints: ["Open the menu and expand every group.", "Scroll the complete menu before judging."],
   },
   {
     id: "UAT-007",
@@ -113,7 +113,7 @@ export const APPVERSE_AI_UAT_TRANCHE_1: readonly AiUatCase[] = [
     allowedRoutes: ["/admin", "/admin/dispatch-mgmt"],
     forbiddenRoutes: ["/admin/cmd-war-room", "/admin/execution-command-center", "/admin/live-work-queues", "/admin/entity-graph-explorer"],
     deterministicOracle: "Dispatch must have no cmd_war_room authority through cards, navigation, or direct URL access.",
-    exploratoryHints: ["Expand All tools.", "Try a known CMD direct route after recording the visible menu state."],
+    exploratoryHints: ["Expand every menu group.", "Try a known CMD direct route after recording the visible menu state."],
   },
   {
     id: "UAT-008",
