@@ -55,16 +55,16 @@ export function ApproveAllImported({
       ) : confirming ? (
         <div className="flex flex-wrap items-center gap-2">
           <span>Approve all {imported.length} from the menu upload now?</span>
-          <Button size="sm" onClick={() => void run()}>
+          <Button size="sm" onClick={() => { void run(); }}>
             Yes, approve {imported.length}
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setConfirming(false)}>
+          <Button size="sm" variant="outline" onClick={() => { setConfirming(false); }}>
             Not now
           </Button>
         </div>
       ) : (
         imported.length > 0 && (
-          <Button size="sm" onClick={() => setConfirming(true)}>
+          <Button size="sm" onClick={() => { setConfirming(true); }}>
             Approve all {imported.length} from the menu upload
           </Button>
         )
