@@ -6,10 +6,11 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: { from: () => ({ select: () => ({ order: () => Promise.resolve({ data: [], error: null }) }) }) },
 }));
 
-afterEach(() => { vi.unstubAllEnvs(); });
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 describe("WhatsApp webhook address", () => {
   it("is offered on the live database", async () => {
+    vi.stubGlobal("__LIVE_DEPLOYMENT__", true);
     vi.stubEnv("VITE_SUPABASE_URL", "https://tcxvcatsqqertcnycuop.supabase.co");
     render(<AdminSettings />);
     expect(await screen.findByDisplayValue("https://tcxvcatsqqertcnycuop.supabase.co/functions/v1/whatsapp-webhook")).toBeInTheDocument();

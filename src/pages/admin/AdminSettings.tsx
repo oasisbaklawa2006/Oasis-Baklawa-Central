@@ -10,8 +10,6 @@ interface Setting {
   updated_at: string;
 }
 
-const LIVE_DATABASE_URL = "https://tcxvcatsqqertcnycuop.supabase.co";
-
 const AdminSettings = () => {
   const [settings, setSettings] = useState<Setting[]>([]);
   const [loading, setLoading] = useState(true);
@@ -37,7 +35,7 @@ const AdminSettings = () => {
 
   // Only the live database has a webhook. A test copy must not offer an address that answers nothing.
   const databaseUrl = import.meta.env.VITE_SUPABASE_URL;
-  const webhookUrl = databaseUrl === LIVE_DATABASE_URL ? `${databaseUrl}/functions/v1/whatsapp-webhook` : null;
+  const webhookUrl = typeof __LIVE_DEPLOYMENT__ !== "undefined" && __LIVE_DEPLOYMENT__ ? `${databaseUrl}/functions/v1/whatsapp-webhook` : null;
 
   if (loading) return <div className="flex justify-center py-20"><Loader2 size={24} className="animate-spin text-primary" /></div>;
 
