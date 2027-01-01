@@ -1,13 +1,15 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { TvStage } from "@/components/packing/TvStage";
 import { RoleStrip } from "@/components/tv/RoleStrip";
+import { WallHeader } from "@/components/tv/WallHeader";
 import type { RoleLine } from "@/lib/tv/roleActions";
+import { WALL, WALL_STATUS } from "@/lib/tv/wallTheme";
 
 /** The owner's department TV design: queue on the left, SKU table and floor status on the right. Read only. */
 export type WallTone = "urgent" | "partial" | "ok" | "idle";
-const BADGE: Record<WallTone, string> = { urgent: "#B72C37", partial: "#96650F", ok: "#176B4A", idle: "#3A4556" };
-const NOTE: Record<WallTone, string> = { urgent: "#F2B45C", partial: "#F2B45C", ok: "#7FE0B0", idle: "#B9C2CF" };
-const DOT: Record<WallTone, string> = { urgent: "#FF6470", partial: "#F0A530", ok: "#2BC48A", idle: "#8A94A3" };
+const BADGE: Record<WallTone, string> = { urgent: WALL_STATUS.urgent.fill, partial: WALL_STATUS.partial.fill, ok: WALL_STATUS.ok.fill, idle: WALL_STATUS.idle.fill };
+const NOTE: Record<WallTone, string> = { urgent: WALL_STATUS.partial.mark, partial: WALL_STATUS.partial.mark, ok: WALL_STATUS.ok.mark, idle: WALL_STATUS.idle.mark };
+const DOT: Record<WallTone, string> = { urgent: WALL_STATUS.urgent.mark, partial: WALL_STATUS.partial.mark, ok: WALL_STATUS.ok.mark, idle: WALL_STATUS.idle.mark };
 const CARDS = 4;
 const ROWS = 6;
 const PAGE_MS = 15_000;
@@ -42,18 +44,17 @@ export function DepartmentWall({ title, subtitle, clock, updated, stale, alert, 
   const right = page(rows, ROWS, tick);
   const grid = { gridTemplateColumns: columns.length > 2 ? "2.4fr 1fr 0.7fr 0.8fr" : "1fr 130px" };
   const heading = "text-[20px] font-semibold uppercase tracking-wide text-[#A9B3C1]";
-  const panel = "rounded-xl border border-[#253041] bg-[#141B25]";
+  const panel = "rounded-xl border border-[#2A3342] bg-[#171C24]";
   return (
     <div data-testid={testId} className="fixed inset-0 z-[100]">
-      <TvStage className="bg-[#090C11] text-white">
-        <header className="flex h-[92px] shrink-0 items-center justify-between bg-[#111823] px-[50px]">
-          <div><p className="text-[20px] font-semibold text-[#E3BC6A]">OASIS BAKLAWA</p><h1 className="text-[38px] font-bold uppercase leading-tight" style={{ fontFamily: "inherit" }}>{title}</h1></div>
-          <p className="max-w-[640px] truncate text-[20px] text-[#A9B3C1]">{subtitle}</p>
-          <div className="text-right"><p className="flex items-center justify-end gap-2 text-[20px] font-medium"><i className="h-3 w-3 rounded-full" style={{ background: stale ? DOT.partial : DOT.ok }} />{updated}</p><p className="text-[34px] font-semibold tabular-nums">{clock}</p></div>
-        </header>
+      <TvStage className="text-white" style={{ background: WALL.shell }}>
+        <WallHeader title={title} clock={clock}
+          middle={<p className="max-w-[640px] truncate text-[20px] text-[#A9B3C1]">{subtitle}</p>}
+          meta={<p className="flex items-center justify-end gap-2"><i className="h-3 w-3 rounded-full" style={{ background: stale ? DOT.partial : DOT.ok }} />{updated}</p>}
+        />
         {alert ? (
           <div role="status" className="flex h-[44px] shrink-0 items-center gap-10 bg-[#5C1219] px-11 text-[20px]"><b className="font-semibold text-[#FFB7BC]">NEEDS ATTENTION</b><span className="truncate font-semibold">{alert}</span></div>
-        ) : <div className="h-[44px] shrink-0 border-b border-[#1C2531]" />}
+        ) : <div className="h-[44px] shrink-0 border-b border-[#2A3342]" />}
         {roles && <RoleStrip lines={roles} className="px-11 pt-3" />}
         <div className="grid min-h-0 flex-1 grid-cols-[1000px_1fr] gap-[46px] px-11 pb-4 pt-4">
           <section className="flex min-h-0 flex-col">
@@ -88,7 +89,7 @@ export function DepartmentWall({ title, subtitle, clock, updated, stale, alert, 
             </div>
           </section>
         </div>
-        <footer className="mx-11 mb-4 flex h-[52px] shrink-0 items-center rounded-xl bg-[#111823] px-[26px] text-[20px] font-medium text-[#C6CEDA]">{footer}</footer>
+        <footer className="mx-11 mb-4 flex h-[52px] shrink-0 items-center rounded-xl bg-[#171C24] px-[26px] text-[20px] font-medium text-[#C6CEDA]">{footer}</footer>
       </TvStage>
     </div>
   );

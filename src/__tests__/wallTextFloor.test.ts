@@ -5,6 +5,7 @@ import { source } from "./sources";
 const WALL_FILES = [
   "components/tv/DepartmentWall.tsx",
   "components/tv/RoleStrip.tsx",
+  "components/tv/WallHeader.tsx",
   "components/stores/StoreWall.tsx",
   "components/FactoryTVModule.tsx",
   "components/TvDeviceRoute.tsx",

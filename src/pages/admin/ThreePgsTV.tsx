@@ -3,6 +3,7 @@ import { AlertTriangle } from "lucide-react";
 import { TvStage } from "@/components/packing/TvStage";
 import { StoreWall, StoreWallCard } from "@/components/stores/StoreWall";
 import { usePackingFloor } from "@/hooks/usePackingFloor";
+import { WALL } from "@/lib/tv/wallTheme";
 import { factoryDay, factoryTime, formatQty } from "@/lib/packingFloor/packingFloor";
 import { demandRows, expectedArrivals, packingRows } from "@/lib/packingFloor/storeWork";
 import { loadThreePgsCommandCentreSnapshotSafe, type ThreePgsSnapshotLoadResult } from "@/lib/threePgsSnapshotLoader";
@@ -101,7 +102,7 @@ export default function ThreePgsTV() {
 
   if (snapshot === null) {
     return (
-      <TvStage className="items-center justify-center gap-6 bg-[#0F1115] p-10 text-center text-white">
+      <TvStage className="items-center justify-center gap-6 p-10 text-center text-white" style={{ background: WALL.shell }}>
         <h1 className="text-[40px] font-semibold" style={{ fontFamily: "inherit" }}>3PGS store</h1>
         <p className="text-[22px]">{status}</p>
         {alert}
@@ -125,8 +126,8 @@ export default function ThreePgsTV() {
         </>}
         notice={<>
           {alert}
-          {readLimitNotice ? <p role="status" data-testid="three-pgs-read-limit" className="shrink-0 rounded-lg bg-[#FFE3AE] px-5 py-2 text-[20px]">{readLimitNotice}</p> : null}
-          {packing.error ? <p className="shrink-0 rounded-lg bg-[#FFE3AE] px-5 py-2 text-[20px]">Packing requests: {packing.error}{packing.board ? " Showing the last update." : ""}</p> : null}
+          {readLimitNotice ? <p role="status" data-testid="three-pgs-read-limit" className="shrink-0 rounded-lg bg-[#FFE3AE] px-5 py-2 text-[20px] text-black">{readLimitNotice}</p> : null}
+          {packing.error ? <p className="shrink-0 rounded-lg bg-[#FFE3AE] px-5 py-2 text-[20px] text-black">Packing requests: {packing.error}{packing.board ? " Showing the last update." : ""}</p> : null}
         </>}
         rows={rows}
         empty="No orders need third-party goods right now."

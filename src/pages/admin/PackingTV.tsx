@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { FloorIcon, type FloorIconName } from "@/components/packing/FloorIcon";
 import { TvStage } from "@/components/packing/TvStage";
+import { WALL } from "@/lib/tv/wallTheme";
 import { RoleStrip } from "@/components/tv/RoleStrip";
 import { usePackingFloor } from "@/hooks/usePackingFloor";
 import {
@@ -210,9 +211,9 @@ export default function PackingTV() {
 
   let free = 0;
   return (
-    <TvStage className="pf-stage bg-black text-white">
+    <TvStage className="pf-stage text-white" style={{ background: WALL.shell }}>
       <style>{CSS}</style>
-        <header className="flex h-16 shrink-0 items-center bg-[#1B2429] pr-4">
+        <header className="flex h-16 shrink-0 items-center pr-4" style={{ background: WALL.header }}>
           <h1 className="whitespace-nowrap px-5 text-[25px] font-semibold" style={{ fontFamily: "inherit" }}>Packing &amp; Assembly</h1>
           {FLOOR_FILTERS.map((tab) => {
             const count = board?.orders.filter((o) => matchesFilter(o, tab.key, now, board.emergency_minutes)).length ?? 0;
