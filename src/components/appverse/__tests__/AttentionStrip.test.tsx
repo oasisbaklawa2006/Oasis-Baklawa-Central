@@ -118,6 +118,13 @@ describe("AttentionStrip", () => {
     expect(screen.getAllByText("Hard stop")).toHaveLength(5);
   });
 
+  it("keeps a pinned card visible when more urgent items fill the strip", () => {
+    const urgent = Array.from({ length: 6 }, (_, i) => item({ id: `u-${i}`, hardStop: true }));
+    renderStrip([...urgent, item({ id: "queue", pinned: true })]);
+    expect(screen.getByTestId("attention-card-queue")).toBeInTheDocument();
+    expect(screen.getAllByText("Hard stop")).toHaveLength(4);
+  });
+
   it("H02: shows a loading skeleton instead of the strip while still fetching", () => {
     renderStripWithProps({ items: [item({ id: "a" })], isLoading: true });
     expect(screen.getByTestId("attention-strip-loading")).toBeInTheDocument();

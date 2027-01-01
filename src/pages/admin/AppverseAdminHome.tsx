@@ -33,7 +33,7 @@ export default function AppverseAdminHome() {
     !waPermissions.loading &&
     waPermissions.has("wa.intake.read");
   const whatNeedsMeNow = useWhatNeedsMeNow(role, user?.id ?? null, canSeeWhatsAppInbox);
-  const attention = useAttentionItems();
+  const attention = useAttentionItems(role);
   const triage = useTriageSnoozes();
   const coreTriage = useMyTriageItems(user?.id ?? null);
   const triageNames = useTriageItemNames(coreTriage.items);
