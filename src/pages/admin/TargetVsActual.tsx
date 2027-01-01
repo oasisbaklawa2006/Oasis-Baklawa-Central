@@ -120,7 +120,7 @@ export default function TargetVsActual() {
   }));
 
   if (loading) return <div className="flex justify-center py-20"><Loader2 className="animate-spin text-primary" size={28} /></div>;
-  if (loadFailed) return <LoadFailed what="the production figures" onRetry={() => void fetchStats()} />;
+  if (loadFailed) return <LoadFailed page="Target vs Actual" what="the production figures" onRetry={() => void fetchStats()} />;
 
   return (
     <div className="space-y-4">

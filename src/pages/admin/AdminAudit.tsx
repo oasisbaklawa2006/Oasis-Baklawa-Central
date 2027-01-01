@@ -89,7 +89,7 @@ const AdminAudit = () => {
 
   if (loading) return <div className="flex justify-center py-20"><Loader2 size={24} className="animate-spin text-primary" /></div>;
 
-  if (loadFailed) return <LoadFailed what="the audit trail" onRetry={() => void fetchLogs()} />;
+  if (loadFailed) return <LoadFailed page="Audit Trail" what="the audit trail" onRetry={() => void fetchLogs()} />;
 
   const renderTable = (rows: AuditLog[], showRiskBadge = false) => (
     rows.length === 0 ? (

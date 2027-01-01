@@ -850,7 +850,7 @@ const AdminProducts = () => {
         <Loader2 size={28} className="animate-spin text-primary" />
       </div>
     );
-  if (loadFailed) return <LoadFailed what="the products" onRetry={() => void fetchProducts()} />;
+  if (loadFailed) return <LoadFailed page="Product Catalog" what="the products" onRetry={() => void fetchProducts()} />;
   const activeCount = products.filter((p) => p.is_active).length;
 
   return (

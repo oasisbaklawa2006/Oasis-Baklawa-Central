@@ -96,7 +96,7 @@ const AdminCurrency = () => {
       </div>
     );
 
-  if (loadFailed) return <LoadFailed what="the exchange rates" onRetry={() => void fetchRates()} />;
+  if (loadFailed) return <LoadFailed page="Currency & Exchange Rates" what="the exchange rates" onRetry={() => void fetchRates()} />;
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto pt-8 px-4">

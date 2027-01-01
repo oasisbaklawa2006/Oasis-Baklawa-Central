@@ -194,7 +194,7 @@ const AdminSupport = () => {
 
   if (loading) return <div className="flex items-center justify-center py-20"><Loader2 size={24} className="animate-spin text-primary" /></div>;
 
-  if (loadFailed) return <LoadFailed what="the support tickets" onRetry={() => void fetchAll()} />;
+  if (loadFailed) return <LoadFailed page="Support queue" what="the support tickets" onRetry={() => void fetchAll()} />;
 
   const tabs = [
     { key: "active" as const, label: `Active (${activeTickets.length})` },

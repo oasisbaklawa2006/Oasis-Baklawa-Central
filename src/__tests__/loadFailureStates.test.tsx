@@ -63,5 +63,6 @@ describe("a failed read is shown as a failure", () => {
     );
     expect(await screen.findByText(/^Could not load .+\.$/, {}, { timeout: 5000 })).toBeTruthy();
     expect(screen.getByRole("button", { name: /try again/i })).toBeTruthy();
+    expect(screen.getAllByRole("heading").length).toBeGreaterThan(0);
   }, 20000);
 });

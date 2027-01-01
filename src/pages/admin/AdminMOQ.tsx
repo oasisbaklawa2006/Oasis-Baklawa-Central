@@ -103,7 +103,7 @@ const AdminMOQ = () => {
       </div>
     );
 
-  if (loadFailed) return <LoadFailed what="the MOQ rules" onRetry={() => void fetchRules()} />;
+  if (loadFailed) return <LoadFailed page="MOQ Rule Control" what="the MOQ rules" onRetry={() => void fetchRules()} />;
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto pt-8 px-4">

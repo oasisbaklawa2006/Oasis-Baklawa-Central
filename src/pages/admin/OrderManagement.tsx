@@ -390,7 +390,7 @@ const OrderManagement = ({ embedded = false }: { embedded?: boolean }) => {
     return <div className="flex items-center justify-center py-20"><Loader2 size={24} className="animate-spin text-primary" /></div>;
   }
 
-  if (loadFailed) return <LoadFailed what="the orders" onRetry={() => void fetchOrders()} />;
+  if (loadFailed) return <LoadFailed page={embedded ? undefined : "Order Management"} what="the orders" onRetry={() => void fetchOrders()} />;
 
   return (
     <div className="space-y-4">

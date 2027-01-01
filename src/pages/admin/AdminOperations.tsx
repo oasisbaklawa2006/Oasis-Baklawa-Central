@@ -318,7 +318,7 @@ const AdminOperations = () => {
     );
   }
 
-  if (loadFailed) return <LoadFailed what="the factory work" onRetry={() => void fetchOpsData()} />;
+  if (loadFailed) return <LoadFailed page="Factory Control" what="the factory work" onRetry={() => void fetchOpsData()} />;
 
   return (
     <div className="min-h-screen bg-background pb-20">

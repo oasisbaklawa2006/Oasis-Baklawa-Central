@@ -129,7 +129,7 @@ const AdminInventory = () => {
     );
   }
 
-  if (loadFailed) return <LoadFailed what="the factory stock" onRetry={() => void fetchStock()} />;
+  if (loadFailed) return <LoadFailed page="Factory Stock" what="the factory stock" onRetry={() => void fetchStock()} />;
 
   return (
     <div className="space-y-6">

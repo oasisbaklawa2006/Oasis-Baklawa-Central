@@ -166,7 +166,7 @@ const AdminMerchandising = () => {
     </div>
   );
 
-  if (loadFailed) return <LoadFailed what="the merchandising lists" onRetry={() => { setReload((n) => n + 1); if (selectedTag) void loadMappedProducts(selectedTag); }} />;
+  if (loadFailed) return <LoadFailed page="Merchandising Controller" what="the merchandising lists" onRetry={() => { setReload((n) => n + 1); if (selectedTag) void loadMappedProducts(selectedTag); }} />;
 
   return (
     <div className="max-w-5xl mx-auto space-y-8">
