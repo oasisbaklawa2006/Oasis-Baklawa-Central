@@ -613,7 +613,7 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
               </div>
               <div className="flex flex-col items-center gap-1">
                 <span className={`text-xs font-semibold uppercase px-1.5 py-0.5 rounded ${
-                  job.status === "paused" ? "bg-amber-100 text-amber-800" : "bg-blue-100 text-blue-600"
+                  job.status === "paused" ? "bg-amber-100 text-amber-800" : "bg-blue-100 text-blue-700"
                 }`}>
                   {job.status === "paused" ? "⏸ PAUSED" : job.status === "accepted" ? "READY" : "▶ ACTIVE"}
                 </span>

@@ -74,7 +74,7 @@ export default function ScanTimeline() {
         <Card className="border-destructive/40">
           <CardContent className="flex items-center gap-2 p-4 text-sm text-destructive">
             <AlertTriangle className="h-4 w-4 shrink-0" />
-            Could not read operational_scan_records: {error}
+            Could not load the scan records: {error}
           </CardContent>
         </Card>
       )}
@@ -93,7 +93,7 @@ export default function ScanTimeline() {
           <CardHeader>
             <CardTitle className="text-base">No operational scan window</CardTitle>
             <CardDescription className="text-sm leading-relaxed">
-              No rows in <code className="text-xs">operational_scan_records</code> yet. Verified scans from the
+              No scan records yet. Verified scans from the
               barcode-scan-ingest edge function or governed gate flows will appear here — never fabricated events.
             </CardDescription>
           </CardHeader>
