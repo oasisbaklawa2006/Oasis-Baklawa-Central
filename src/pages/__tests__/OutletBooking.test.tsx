@@ -10,12 +10,13 @@ const rpc = vi.fn();
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: (...args: unknown[]) => rpc(...args) } }));
 vi.mock("@/utils/authSession", () => ({ signOutAndClearSession: vi.fn() }));
 
-const own = { outlet_code: "saket", outlet_name: "Select Citywalk, Saket", is_store_operator: false, can_assign_logins: false };
-const item = { product_id: "p1", sku: "BOX-1", product_name: "Gift box", available_qty: 4 };
+const own = { outlet_code: "saket", outlet_name: "Select Citywalk, Saket", is_sales_booker: false, is_store_operator: false, can_assign_logins: false };
+const item = { product_id: "p1", sku: "BOX-1", product_name: "Gift box", available_qty: 4, is_packing: true };
 const booking: Booking = {
   reservation_id: "r1", outlet_code: "saket", outlet_name: "Saket", product_id: "p1", sku: "BOX-1", product_name: "Gift box",
   requested_qty: 6, held_qty: 1, sent_qty: 3, cancelled_qty: 0, waiting_qty: 2, status: "partially_reserved",
   booked_at: "2027-01-01T10:00:00Z", unconfirmed: [{ issue_id: "i1", qty: 3 }],
+  needed_by: null, note: null, requirement_status: "open", expected_at: null, is_mine: true,
 };
 let answers: Record<string, { data: unknown; error: { message: string } | null }>;
 const ok = (data: unknown) => ({ data, error: null });
@@ -25,23 +26,23 @@ const calls = (name: string) => rpc.mock.calls.filter(([called]) => called === n
 beforeEach(() => {
   rpc.mockReset();
   answers = {
-    outlet_3pgs_context_v1: ok(own), outlet_3pgs_items_v1: ok([item]), list_outlet_3pgs_bookings_v1: ok([booking]),
-    book_outlet_3pgs_v1: ok({}), cancel_outlet_3pgs_booking_v1: ok({}), confirm_outlet_3pgs_receipt_v1: ok({}),
+    booking_3pgs_context_v1: ok(own), booking_3pgs_items_v1: ok([item]), list_3pgs_bookings_v1: ok([booking]),
+    book_3pgs_stock_v1: ok({}), cancel_3pgs_booking_v1: ok({}), confirm_3pgs_receipt_v1: ok({}),
   };
   rpc.mockImplementation((name: string) => Promise.resolve(new Map(Object.entries(answers)).get(name)));
 });
 
 describe("outlet booking screen", () => {
   it("books the typed quantity and keeps the same key when a failed request is retried", async () => {
-    answers.book_outlet_3pgs_v1 = { data: null, error: { message: "Network lost" } };
+    answers.book_3pgs_stock_v1 = { data: null, error: { message: "Network lost" } };
     show();
     fireEvent.change(await screen.findByLabelText("Quantity of Gift box"), { target: { value: "6" } });
     fireEvent.click(screen.getByRole("button", { name: "Book" }));
-    await waitFor(() => expect(calls("book_outlet_3pgs_v1")).toHaveLength(1));
+    await waitFor(() => expect(calls("book_3pgs_stock_v1")).toHaveLength(1));
     await waitFor(() => expect(screen.getByRole("button", { name: "Book" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Book" }));
-    await waitFor(() => expect(calls("book_outlet_3pgs_v1")).toHaveLength(2));
-    const [first, second] = calls("book_outlet_3pgs_v1");
+    await waitFor(() => expect(calls("book_3pgs_stock_v1")).toHaveLength(2));
+    const [first, second] = calls("book_3pgs_stock_v1");
     expect(first).toMatchObject({ p_product_id: "p1", p_sku: "BOX-1", p_qty: 6 });
     expect(second.p_correlation_id).toBe(first.p_correlation_id);
   });
@@ -49,24 +50,24 @@ describe("outlet booking screen", () => {
   it("asks twice before cancelling and records what arrived", async () => {
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
-    expect(calls("cancel_outlet_3pgs_booking_v1")).toHaveLength(0);
+    expect(calls("cancel_3pgs_booking_v1")).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Tap again to cancel" }));
-    await waitFor(() => expect(calls("cancel_outlet_3pgs_booking_v1")).toHaveLength(1));
+    await waitFor(() => expect(calls("cancel_3pgs_booking_v1")).toHaveLength(1));
     await waitFor(() => expect(screen.getByRole("button", { name: "Confirm" })).toBeEnabled());
     fireEvent.change(screen.getByLabelText("Quantity received of Gift box"), { target: { value: "2" } });
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
-    await waitFor(() => expect(calls("confirm_outlet_3pgs_receipt_v1")[0]).toMatchObject({ p_issue_id: "i1", p_received_qty: 2 }));
+    await waitFor(() => expect(calls("confirm_3pgs_receipt_v1")[0]).toMatchObject({ p_issue_id: "i1", p_received_qty: 2 }));
   });
 
   it("says so when the login has no outlet, and never asks for stock", async () => {
-    answers.outlet_3pgs_context_v1 = ok({ ...own, outlet_code: null, outlet_name: null });
+    answers.booking_3pgs_context_v1 = ok({ ...own, outlet_code: null, outlet_name: null });
     show();
-    expect(await screen.findByText(/not linked to an outlet/)).toBeInTheDocument();
-    expect(calls("outlet_3pgs_items_v1")).toHaveLength(0);
+    expect(await screen.findByText(/has to be linked to its outlet/)).toBeInTheDocument();
+    expect(calls("booking_3pgs_items_v1")).toHaveLength(0);
   });
 
   it("shows a failed read as an error, not as an empty store", async () => {
-    answers.outlet_3pgs_items_v1 = { data: null, error: { message: "Could not reach the server" } };
+    answers.booking_3pgs_items_v1 = { data: null, error: { message: "Could not reach the server" } };
     show();
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not reach the server");
     expect(screen.queryByText(/no stock recorded/)).not.toBeInTheDocument();
@@ -94,5 +95,30 @@ describe("outlet rules", () => {
     keys.done("send:r1:2");
     expect(keys.for("send:r1:2")).not.toBe(first);
     expect(bookingSummary(booking)).toBe("Asked 6 · held 1 · waiting 2 · sent 3");
+  });
+});
+
+describe("sales booking of packing material", () => {
+  it("sends the date and note, and shows the requirement", async () => {
+    answers.booking_3pgs_context_v1 = ok({ ...own, outlet_code: null, outlet_name: null, is_sales_booker: true });
+    answers.booking_3pgs_items_v1 = ok([{ ...item, available_qty: 0 }]);
+    show();
+    expect(await screen.findByText(/none free, a requirement will be raised/)).toBeInTheDocument();
+    expect(screen.getByText("requirement raised")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to sales" })).toHaveAttribute("href", "/sales/dashboard");
+    fireEvent.change(screen.getByLabelText("Quantity of Gift box"), { target: { value: "50" } });
+    fireEvent.change(screen.getByLabelText("Needed by"), { target: { value: "2027-01-09" } });
+    fireEvent.change(screen.getByLabelText("Note"), { target: { value: " Wedding order " } });
+    fireEvent.click(screen.getByRole("button", { name: "Book" }));
+    await waitFor(() => expect(calls("book_3pgs_stock_v1")).toHaveLength(1));
+    expect(calls("book_3pgs_stock_v1")[0]).toMatchObject({ p_qty: 50, p_needed_by: "2027-01-09", p_note: "Wedding order" });
+  });
+
+  it("does not ask a sales manager to confirm someone else's delivery", async () => {
+    answers.booking_3pgs_context_v1 = ok({ ...own, outlet_code: null, is_sales_booker: true });
+    answers.list_3pgs_bookings_v1 = ok([{ ...booking, is_mine: false, outlet_name: "Sales: A colleague" }]);
+    show();
+    expect(await screen.findByText("Sales: A colleague")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Confirm" })).not.toBeInTheDocument();
   });
 });

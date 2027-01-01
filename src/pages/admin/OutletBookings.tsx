@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import OutletLoginsPanel from "@/components/outlet3pgs/OutletLoginsPanel";
+import PackingItemsPanel from "@/components/outlet3pgs/PackingItemsPanel";
 import { card, goldButton, plainButton, qtyInput } from "@/components/outlet3pgs/styles";
-import { actionKeys, bookingSummary, isOpenBooking, outletApi, parseQty, type Booking } from "@/lib/outlet3pgs/outletBooking";
+import { actionKeys, bookingDetails, bookingSummary, isOpenBooking, outletApi, parseQty, type Booking } from "@/lib/outlet3pgs/outletBooking";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : "Something went wrong. Please try again.");
 
-/** The 3PGS store's list of what the outlets have booked: hold, send, cancel. */
+/** The 3PGS store's list of what outlets and sales have booked: hold, send, cancel. */
 export default function OutletBookings() {
   const [bookings, setBookings] = useState<Booking[] | null>(null);
   const [canAssign, setCanAssign] = useState(false);
+  const [isStore, setIsStore] = useState(false);
   const [sendQty, setSendQty] = useState<Partial<Record<string, string>>>({});
   const [confirming, setConfirming] = useState<string | null>(null);
   const [showClosed, setShowClosed] = useState(false);
@@ -21,6 +23,7 @@ export default function OutletBookings() {
     try {
       const [context, rows] = await Promise.all([outletApi.context(), outletApi.bookings()]);
       setCanAssign(context.can_assign_logins);
+      setIsStore(context.is_store_operator);
       setBookings(rows);
       setError(null);
     } catch (e) {
@@ -56,8 +59,8 @@ export default function OutletBookings() {
   return (
     <div className="mx-auto grid max-w-4xl gap-4 p-4">
       <header>
-        <h1 className="text-2xl font-bold text-[#1C1915]">Outlet bookings</h1>
-        <p className="text-sm text-[#6B6358]">3PGS stock the outlets have asked for</p>
+        <h1 className="text-2xl font-bold text-[#1C1915]">3PGS bookings</h1>
+        <p className="text-sm text-[#6B6358]">Stock and packing material that outlets and sales have asked for</p>
       </header>
 
       {error && (
@@ -67,7 +70,7 @@ export default function OutletBookings() {
         </div>
       )}
       {!bookings && !error && <p className="text-sm text-[#6B6358]">Loading…</p>}
-      {bookings && open.length === 0 && <p className={`${card} text-sm text-[#6B6358]`}>No outlet is waiting for stock.</p>}
+      {bookings && open.length === 0 && <p className={`${card} text-sm text-[#6B6358]`}>Nobody is waiting for stock.</p>}
 
       {open.map((booking) => {
         const typed = sendQty[booking.reservation_id] ?? String(booking.held_qty);
@@ -79,6 +82,7 @@ export default function OutletBookings() {
               <p className="font-semibold text-[#1C1915]">{booking.outlet_name}</p>
               <p className="text-sm text-[#1C1915]">{name} <span className="text-[#6B6358]">{booking.sku}</span></p>
               <p className="text-sm text-[#5D564B]">{bookingSummary(booking)}</p>
+              {bookingDetails(booking) && <p className="text-sm text-[#5D564B]">{bookingDetails(booking)}</p>}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {booking.waiting_qty > 0 && (
@@ -122,12 +126,13 @@ export default function OutletBookings() {
           {showClosed && closed.map((booking) => (
             <p key={booking.reservation_id} className={`${card} text-sm`}>
               <span className="font-semibold">{booking.outlet_name}</span> · {booking.product_name ?? booking.sku} · {bookingSummary(booking)}
-              {booking.unconfirmed.length > 0 ? " · not yet confirmed by the outlet" : ""}
+              {booking.unconfirmed.length > 0 ? " · delivery not yet confirmed" : ""}
             </p>
           ))}
         </section>
       )}
 
+      {isStore && <PackingItemsPanel />}
       {canAssign && <OutletLoginsPanel />}
     </div>
   );

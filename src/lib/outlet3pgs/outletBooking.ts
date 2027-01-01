@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 
-/** Outlet booking of 3PGS stock. Core owns every rule; these are its only doors for the outlet and the 3PGS store. */
+/** Booking of 3PGS stock and packing material. Core owns every rule; these are its only doors for outlets, sales and the 3PGS store. */
 interface RpcResult { data: unknown; error: { message?: string } | null }
 const db = supabase as unknown as { rpc: (name: string, args?: Record<string, unknown>) => PromiseLike<RpcResult> };
 
@@ -10,27 +10,34 @@ async function call<T>(name: string, args?: Record<string, unknown>): Promise<T>
   return data as T;
 }
 
-export interface OutletContext { outlet_code: string | null; outlet_name: string | null; is_store_operator: boolean; can_assign_logins: boolean }
-export interface StockItem { product_id: string; sku: string; product_name: string; available_qty: number }
+export interface OutletContext { outlet_code: string | null; outlet_name: string | null; is_sales_booker: boolean; is_store_operator: boolean; can_assign_logins: boolean }
+export interface StockItem { product_id: string; sku: string; product_name: string; available_qty: number; is_packing: boolean }
+export interface PackingCandidate { product_id: string; sku: string; product_name: string }
 export interface Delivery { issue_id: string; qty: number }
 export interface Booking {
   reservation_id: string; outlet_code: string; outlet_name: string; product_id: string; sku: string; product_name: string | null;
   requested_qty: number; held_qty: number; sent_qty: number; cancelled_qty: number; waiting_qty: number;
   status: string; booked_at: string; unconfirmed: Delivery[];
+  needed_by: string | null; note: string | null; requirement_status: string | null; expected_at: string | null; is_mine: boolean;
 }
 export interface OutletLogins { outlets: { code: string; name: string }[]; logins: { user_id: string; email: string; outlet_code: string | null }[] }
 
 export const outletApi = {
-  context: () => call<OutletContext>("outlet_3pgs_context_v1"),
-  items: () => call<StockItem[]>("outlet_3pgs_items_v1"),
-  bookings: () => call<Booking[]>("list_outlet_3pgs_bookings_v1"),
-  book: (item: StockItem, qty: number, key: string) =>
-    call("book_outlet_3pgs_v1", { p_product_id: item.product_id, p_sku: item.sku, p_qty: qty, p_correlation_id: key }),
-  cancel: (id: string, key: string) => call("cancel_outlet_3pgs_booking_v1", { p_reservation_id: id, p_correlation_id: key }),
-  hold: (id: string, key: string) => call("hold_outlet_3pgs_booking_v1", { p_reservation_id: id, p_correlation_id: key }),
-  send: (id: string, qty: number, key: string) => call("send_outlet_3pgs_booking_v1", { p_reservation_id: id, p_qty: qty, p_correlation_id: key }),
+  context: () => call<OutletContext>("booking_3pgs_context_v1"),
+  items: () => call<StockItem[]>("booking_3pgs_items_v1"),
+  bookings: () => call<Booking[]>("list_3pgs_bookings_v1"),
+  book: (item: StockItem, qty: number, key: string, details: { neededBy: string; note: string }) =>
+    call("book_3pgs_stock_v1", {
+      p_product_id: item.product_id, p_sku: item.sku, p_qty: qty, p_correlation_id: key,
+      p_needed_by: details.neededBy || null, p_note: details.note.trim() || null,
+    }),
+  packingCandidates: (search: string) => call<PackingCandidate[]>("list_3pgs_packing_candidates_v1", { p_search: search }),
+  addPackingItem: (productId: string) => call("add_3pgs_packing_item_v1", { p_product_id: productId }),
+  cancel: (id: string, key: string) => call("cancel_3pgs_booking_v1", { p_reservation_id: id, p_correlation_id: key }),
+  hold: (id: string, key: string) => call("hold_3pgs_booking_v1", { p_reservation_id: id, p_correlation_id: key }),
+  send: (id: string, qty: number, key: string) => call("send_3pgs_booking_v1", { p_reservation_id: id, p_qty: qty, p_correlation_id: key }),
   confirm: (issueId: string, qty: number, key: string) =>
-    call("confirm_outlet_3pgs_receipt_v1", { p_issue_id: issueId, p_received_qty: qty, p_correlation_id: key }),
+    call("confirm_3pgs_receipt_v1", { p_issue_id: issueId, p_received_qty: qty, p_correlation_id: key }),
   logins: () => call<OutletLogins>("list_outlet_logins_v1"),
   assign: (userId: string, code: string | null) => call("assign_outlet_login_v1", { p_user_id: userId, p_outlet_code: code }),
 };
@@ -52,6 +59,24 @@ export function bookingSummary(booking: Booking): string {
   if (booking.waiting_qty > 0) parts.push(`waiting ${booking.waiting_qty}`);
   if (booking.sent_qty > 0) parts.push(`sent ${booking.sent_qty}`);
   if (booking.cancelled_qty > 0) parts.push(`cancelled ${booking.cancelled_qty}`);
+  return parts.join(" · ");
+}
+
+const day = (value: string) =>
+  new Date(value).toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" });
+
+/** Date needed, the note, and where the procurement requirement for the shortfall stands. */
+export function bookingDetails(booking: Booking): string {
+  const parts: string[] = [];
+  if (booking.needed_by) parts.push(`needed by ${day(booking.needed_by)}`);
+  if (booking.requirement_status === "open") parts.push("requirement raised");
+  if (booking.requirement_status === "vendor_assigned") parts.push("on order from vendor");
+  if (booking.requirement_status === "partially_received") parts.push("partly received");
+  if (booking.requirement_status === "received") parts.push("received at 3PGS");
+  if (booking.expected_at && booking.requirement_status !== "received" && booking.requirement_status !== "cancelled") {
+    parts.push(`expected ${day(booking.expected_at)}`);
+  }
+  if (booking.note) parts.push(booking.note);
   return parts.join(" · ");
 }
 

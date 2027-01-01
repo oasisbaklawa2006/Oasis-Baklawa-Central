@@ -284,6 +284,7 @@ const App = () => (
                   <Route path="/operations-controller" element={<ProtectedRoute><RoleProtectedRoute allowedRoles={[...OPERATIONS_CONTROLLER_ROLES]}><OperationsController /></RoleProtectedRoute></ProtectedRoute>} />
                   <Route path="/department-head" element={<ProtectedRoute><RoleProtectedRoute allowedRoles={[...DEPARTMENT_HEAD_ROLES]}><DepartmentHead /></RoleProtectedRoute></ProtectedRoute>} />
                   <Route path="/outlet" element={<ProtectedRoute><RoleProtectedRoute allowedRoles={["OUTLET_MANAGER"]}><OutletBooking /></RoleProtectedRoute></ProtectedRoute>} />
+                  <Route path="/sales/packing-booking" element={<ProtectedRoute><RoleProtectedRoute allowedRoles={["SALES_EXECUTIVE", "SALES_MANAGER", "SALES_EXEC", "SALES"]}><OutletBooking /></RoleProtectedRoute></ProtectedRoute>} />
                   <Route path="/packing-floor" element={<ProtectedRoute><RoleProtectedRoute allowedRoles={PACKING_FLOOR_ROLES}><PackingFloor /></RoleProtectedRoute></ProtectedRoute>} />
                   <Route path="/security/mfa" element={<ProtectedRoute><RoleProtectedRoute allowedRoles={[...AUTHENTICATOR_ROLES]}><SecurityMfa /></RoleProtectedRoute></ProtectedRoute>} />
                   <Route path="/security/wa-exceptions" element={<ProtectedRoute><RoleProtectedRoute allowedRoles={["SUPER_ADMIN"]}><SecurityWaExceptions /></RoleProtectedRoute></ProtectedRoute>} />
