@@ -841,7 +841,7 @@ function ShipmentDesk() {
             />
           </div>
           {!loading && rows.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No shipments yet.</p>
+            <p className="text-sm text-muted-foreground">{error ? "Shipments could not be read. Refresh to try again." : "No shipments yet."}</p>
           ) : (
             <div className="overflow-x-auto">
               <Table>
