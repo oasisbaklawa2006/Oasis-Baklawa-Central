@@ -122,6 +122,7 @@ const AdminLayout = () => {
         { to: "/admin/inventory-receiving", icon: PackageCheck, label: "Goods receiving", moduleKey: "inventory" },
         { to: "/admin/inventory-bins", icon: Boxes, label: "Racks and bins", moduleKey: "inventory" },
         { to: "/admin/3pgs-procurement-queue", icon: PackageSearch, label: "3PGS procurement", moduleKey: "inventory" },
+        { to: "/admin/3pgs-outlet-bookings", icon: Store, label: "Outlet bookings", moduleKey: "inventory" },
         { to: "/admin/3pgs-visibility", icon: PackageSearch, label: "3PGS satellite stores", moduleKey: "inventory" },
         { to: "/admin/3pgs-mobile-urgent", icon: AlertCircle, label: "3PGS urgent", moduleKey: "inventory" },
         { to: "/admin/3pcs-store", icon: Store, label: "3PCS booking", moduleKey: "inventory" },

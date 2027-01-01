@@ -100,6 +100,8 @@ const InventoryCommandCenter = lazy(() => import("./pages/admin/InventoryCommand
 const InventoryReceiving = lazy(() => import("./pages/admin/InventoryReceiving.tsx"));
 const InventoryBins = lazy(() => import("./pages/admin/InventoryBins.tsx"));
 const DepartmentHead = lazy(() => import("./pages/admin/DepartmentHead.tsx"));
+const OutletBooking = lazy(() => import("./pages/OutletBooking.tsx"));
+const OutletBookings = lazy(() => import("./pages/admin/OutletBookings.tsx"));
 const CartonExplorer = lazy(() => import("./pages/admin/CartonExplorer.tsx"));
 const ReservationBoard = lazy(() => import("./pages/admin/ReservationBoard.tsx"));
 const InventoryRiskBoard = lazy(() => import("./pages/admin/InventoryRiskBoard.tsx"));
@@ -281,6 +283,7 @@ const App = () => (
                   <Route path="/splash" element={<Splash />} />
                   <Route path="/operations-controller" element={<ProtectedRoute><RoleProtectedRoute allowedRoles={[...OPERATIONS_CONTROLLER_ROLES]}><OperationsController /></RoleProtectedRoute></ProtectedRoute>} />
                   <Route path="/department-head" element={<ProtectedRoute><RoleProtectedRoute allowedRoles={[...DEPARTMENT_HEAD_ROLES]}><DepartmentHead /></RoleProtectedRoute></ProtectedRoute>} />
+                  <Route path="/outlet" element={<ProtectedRoute><RoleProtectedRoute allowedRoles={["OUTLET_MANAGER"]}><OutletBooking /></RoleProtectedRoute></ProtectedRoute>} />
                   <Route path="/packing-floor" element={<ProtectedRoute><RoleProtectedRoute allowedRoles={PACKING_FLOOR_ROLES}><PackingFloor /></RoleProtectedRoute></ProtectedRoute>} />
                   <Route path="/security/mfa" element={<ProtectedRoute><RoleProtectedRoute allowedRoles={[...AUTHENTICATOR_ROLES]}><SecurityMfa /></RoleProtectedRoute></ProtectedRoute>} />
                   <Route path="/security/wa-exceptions" element={<ProtectedRoute><RoleProtectedRoute allowedRoles={["SUPER_ADMIN"]}><SecurityWaExceptions /></RoleProtectedRoute></ProtectedRoute>} />
@@ -585,6 +588,14 @@ const App = () => (
                       element={
                         <AdminModuleRoute moduleKey="inventory">
                           <ThreePgsProcurementQueue />
+                        </AdminModuleRoute>
+                      }
+                    />
+                    <Route
+                      path="3pgs-outlet-bookings"
+                      element={
+                        <AdminModuleRoute moduleKey="inventory">
+                          <OutletBookings />
                         </AdminModuleRoute>
                       }
                     />
