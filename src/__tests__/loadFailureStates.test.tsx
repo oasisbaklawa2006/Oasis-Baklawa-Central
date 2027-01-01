@@ -76,6 +76,7 @@ const NEVER_BESIDE_A_FAILURE: [string, () => Promise<{ default: ComponentType }>
   ["settings", () => import("@/pages/admin/AdminSettings"), [/No company settings have been saved/]],
   ["pricing", () => import("@/pages/admin/AdminPricing"), [/0 of 0 products/, /No products found/, /Every product has a buyer price/]],
   ["procurement queue", () => import("@/pages/admin/ThreePgsProcurementQueue"), [/No open P&A assembly requirements/, /No pending demand/, /No procurement requirements yet/]],
+  ["procurement queue with its command centre", () => import("@/pages/admin/ThreePgsProcurementQueueComposition"), [/No procurement requirements/, /No open P&A requirements/, /0Available/, /0Open procurement/]],
   ["sales console", () => import("@/pages/sales/SalesDashboard"), [/No approved companies found/]],
 ];
 
@@ -87,8 +88,8 @@ describe("a failed read never reads as empty", () => {
         <Page />
       </MemoryRouter>,
     );
-    expect(await screen.findByText(/^Could not load .+\.$/, {}, { timeout: 5000 })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /try again/i })).toBeTruthy();
+    expect((await screen.findAllByText(/^Could not load .+\.$/, {}, { timeout: 5000 })).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("button", { name: /try again/i }).length).toBeGreaterThan(0);
     for (const text of forbidden) expect(container.textContent).not.toMatch(text);
   }, 20000);
 });

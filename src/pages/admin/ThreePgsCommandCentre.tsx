@@ -36,6 +36,8 @@ export default function ThreePgsCommandCentre() {
     void load();
   }, [load]);
 
+  // Until a read succeeds the figures are unknown, not zero.
+  const unknown = error !== null && snapshot === EMPTY_THREE_PGS_SNAPSHOT;
   const readLimitNotice = threePgsReadLimitNotice(snapshot);
   const metrics = useMemo(() => threePgsCommandCentreMetrics(snapshot), [snapshot]);
   const filteredBalances = useMemo(() => {
@@ -73,12 +75,12 @@ export default function ThreePgsCommandCentre() {
       {readLimitNotice ? <p role="status" data-testid="three-pgs-read-limit" className="rounded-md border border-amber-500/50 p-3 text-sm">{readLimitNotice}</p> : null}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
-        <Metric icon={<Boxes className="h-4 w-4" />} label="Available" value={metrics.available} />
-        <Metric icon={<PackageCheck className="h-4 w-4" />} label="Reserved" value={metrics.reserved} />
-        <Metric icon={<AlertTriangle className="h-4 w-4" />} label="Exception qty" value={metrics.exceptions} />
-        <Metric icon={<Truck className="h-4 w-4" />} label="Open procurement" value={metrics.openProcurement} />
-        <Metric icon={<ClipboardList className="h-4 w-4" />} label="Open P&A demand" value={metrics.openAssembly} />
-        <Metric icon={<PackageCheck className="h-4 w-4" />} label="Awaiting GRN" value={metrics.receiptsAwaitingGrn} />
+        <Metric icon={<Boxes className="h-4 w-4" />} label="Available" value={unknown ? null : metrics.available} />
+        <Metric icon={<PackageCheck className="h-4 w-4" />} label="Reserved" value={unknown ? null : metrics.reserved} />
+        <Metric icon={<AlertTriangle className="h-4 w-4" />} label="Exception qty" value={unknown ? null : metrics.exceptions} />
+        <Metric icon={<Truck className="h-4 w-4" />} label="Open procurement" value={unknown ? null : metrics.openProcurement} />
+        <Metric icon={<ClipboardList className="h-4 w-4" />} label="Open P&A demand" value={unknown ? null : metrics.openAssembly} />
+        <Metric icon={<PackageCheck className="h-4 w-4" />} label="Awaiting GRN" value={unknown ? null : metrics.receiptsAwaitingGrn} />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
@@ -102,12 +104,12 @@ export default function ThreePgsCommandCentre() {
       <div className="grid gap-4 xl:grid-cols-2">
         <Card><CardHeader className="pb-2"><CardTitle className="text-sm">Procurement requirements</CardTitle></CardHeader><CardContent className="space-y-2">
           {snapshot.procurement.map((row) => <div key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-xs"><span>{row.requirement_number} · {row.sku} · {fmt(row.fulfilled_qty)} / {fmt(row.shortage_qty)}</span><Badge variant="secondary">{row.status.replace(/_/g, " ")}</Badge></div>)}
-          {!loading && snapshot.procurement.length === 0 ? <p className="text-sm text-muted-foreground">No procurement requirements.</p> : null}
+          {!loading && !error && snapshot.procurement.length === 0 ? <p className="text-sm text-muted-foreground">No procurement requirements.</p> : null}
         </CardContent></Card>
 
         <Card><CardHeader className="pb-2"><CardTitle className="text-sm">P&amp;A requirements awaiting 3PGS</CardTitle></CardHeader><CardContent className="space-y-2">
           {snapshot.assembly.map((row) => <div key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-xs"><span>{row.requirement_number} · {row.sku} · {fmt(row.fulfilled_qty)} / {fmt(row.requested_qty)}</span><Badge variant="secondary">{row.status.replace(/_/g, " ")}</Badge></div>)}
-          {!loading && snapshot.assembly.length === 0 ? <p className="text-sm text-muted-foreground">No open P&amp;A requirements.</p> : null}
+          {!loading && !error && snapshot.assembly.length === 0 ? <p className="text-sm text-muted-foreground">No open P&amp;A requirements.</p> : null}
         </CardContent></Card>
       </div>
 
@@ -129,6 +131,6 @@ function fmt(value: number) {
   return value.toLocaleString("en-IN", { maximumFractionDigits: 3 });
 }
 
-function Metric({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
-  return <Card><CardContent className="flex items-center gap-2 p-4"><span className="text-primary">{icon}</span><div><p className="text-xl font-bold">{fmt(value)}</p><p className="text-[11px] text-muted-foreground">{label}</p></div></CardContent></Card>;
+function Metric({ icon, label, value }: { icon: React.ReactNode; label: string; value: number | null }) {
+  return <Card><CardContent className="flex items-center gap-2 p-4"><span className="text-primary">{icon}</span><div><p className="text-xl font-bold">{value === null ? "—" : fmt(value)}</p><p className="text-[11px] text-muted-foreground">{label}</p></div></CardContent></Card>;
 }
