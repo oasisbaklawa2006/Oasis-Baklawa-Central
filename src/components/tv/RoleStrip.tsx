@@ -12,7 +12,7 @@ export function RoleStrip({ lines, light, className = "" }: { lines: RoleLine[];
     <div className={`flex shrink-0 gap-3 ${className}`}>
       {lines.map((line) => (
         <section key={line.role} aria-label={line.role} className="h-[76px] min-w-0 flex-1 rounded-md px-4 py-1.5" style={{ background: theme.box }}>
-          <div className="flex items-baseline justify-between gap-3 text-[17px] font-semibold leading-6">
+          <div className="flex items-baseline justify-between gap-3 text-[20px] font-semibold leading-6">
             <h2 className="whitespace-nowrap uppercase" style={{ color: theme.role, fontFamily: "inherit" }}>{line.role}</h2>
             <span className="truncate font-medium" style={{ color: theme.detail }}>{line.detail}</span>
           </div>

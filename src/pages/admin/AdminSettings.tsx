@@ -33,14 +33,16 @@ const AdminSettings = () => {
     void fetchAll();
   }, []);
 
-  const webhookUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/whatsapp-webhook`;
+  // Only the live database has a webhook. A test copy must not offer an address that answers nothing.
+  const databaseUrl = import.meta.env.VITE_SUPABASE_URL;
+  const webhookUrl = typeof __LIVE_DEPLOYMENT__ !== "undefined" && __LIVE_DEPLOYMENT__ ? `${databaseUrl}/functions/v1/whatsapp-webhook` : null;
 
   if (loading) return <div className="flex justify-center py-20"><Loader2 size={24} className="animate-spin text-primary" /></div>;
 
   return (
     <div className="space-y-6">
       <h1 className="text-display-h2 text-foreground">System Settings</h1>
-      <p className="text-body-p2 text-muted-foreground">Company defaults, numbering rules, status labels, dispatch rules, support settings</p>
+      <p className="text-body-p2 text-muted-foreground">WhatsApp connection and saved company settings</p>
 
       {/* WhatsApp Configuration */}
       <div className="bg-card border border-border rounded-xl p-6" style={{ boxShadow: "0 2px 10px rgba(0,0,0,0.04)" }}>
@@ -54,15 +56,19 @@ const AdminSettings = () => {
               <div>
                 <p className="font-semibold" data-testid="whatsapp-secrets-server-managed">Secrets are server-managed</p>
                 <p className="mt-1 text-emerald-900">
-                  Click2API keys, access tokens, and webhook secrets are never loaded into browser state.
-                  Replacement and rotation are performed only through the staging Edge Function secret store.
+                  Click2API keys and passwords are never shown here. They are changed only in the database's
+                  server settings.
                 </p>
               </div>
             </div>
-            <div>
-              <label className="text-sm font-semibold text-muted-foreground block mb-1">Webhook URL (paste in Click2API)</label>
-              <Input value={webhookUrl} readOnly className="bg-muted/50 font-mono text-xs" />
-            </div>
+            {webhookUrl ? (
+              <div>
+                <label htmlFor="whatsapp-webhook-url" className="text-sm font-semibold text-muted-foreground block mb-1">Webhook URL (paste in Click2API)</label>
+                <Input id="whatsapp-webhook-url" value={webhookUrl} readOnly className="bg-muted/50 font-mono text-xs" />
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">This is a test copy, so there is no WhatsApp webhook address to register.</p>
+            )}
           </div>
       </div>
 
@@ -74,7 +80,7 @@ const AdminSettings = () => {
 
       {settings.length === 0 ? (
         <div className="bg-card border border-border rounded-xl p-8 text-center" style={{ boxShadow: "0 2px 10px rgba(0,0,0,0.04)" }}>
-          <p className="text-ui-label text-muted-foreground">No system settings configured. Settings will appear here once added to the app_settings table.</p>
+          <p className="text-ui-label text-muted-foreground">No company settings have been saved yet.</p>
         </div>
       ) : (
         <div className="bg-card border border-border rounded-xl overflow-hidden" style={{ boxShadow: "0 2px 10px rgba(0,0,0,0.04)" }}>

@@ -576,7 +576,7 @@ const AdminOrders = () => {
                                 handleAdvance(order);
                               }}
                               disabled={updating === order.id}
-                              className="w-full flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-bold transition-colors disabled:opacity-50 bg-primary/10 text-primary hover:bg-primary hover:text-white"
+                              className="w-full flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-bold transition-colors disabled:opacity-50 bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground"
                             >
                               {updating === order.id ? <Loader2 size={12} className="animate-spin" /> : "Advance Order"}
                               {updating !== order.id && <ArrowRight size={12} />}

@@ -127,7 +127,8 @@ type PackingReqRow = {
   store_requisition_items?: { requested_qty: number; fulfilled_qty: number | null }[];
 };
 
-const OrderManagement = () => {
+const OrderManagement = ({ embedded = false }: { embedded?: boolean }) => {
+  const Heading = embedded ? "h2" : "h1";
   const [searchParams] = useSearchParams();
   const currentRole = normalizeRole(useAuth().role);
   const pipelineView = parsePipelineViewParam(searchParams.get("view"));
@@ -390,7 +391,7 @@ const OrderManagement = () => {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-foreground">Order Management</h1>
+          <Heading className="text-xl font-semibold text-foreground">Order Management</Heading>
           <p className="text-sm text-muted-foreground">
             {displayOrders.length} orders
             {pipelineView === "production" ? " · Production" : pipelineView === "packing" ? " · Packing & Dispatch" : ""}

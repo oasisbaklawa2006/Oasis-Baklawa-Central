@@ -205,11 +205,11 @@ export default function ReadyGoodsTV() {
             <div key={item.id} className={`bg-ops-inverse/10 rounded-xl p-4 border border-ops-inverse/10 ${blink ? "animate-pulse" : ""}`}>
               <p className="font-ui text-ops-inverse text-xl font-semibold truncate overflow-hidden">{item.product?.name || "Unknown"}</p>
               <div className="flex justify-between mt-1">
-                <span className="font-ui text-ops-inverse/60 text-base">SKU: {item.product?.sku || "N/A"}</span>
+                <span className="font-ui text-ops-inverse/60 text-xl">SKU: {item.product?.sku || "N/A"}</span>
                 <span className="font-ui tabular-nums text-ops-inverse text-xl font-semibold">{item.actual_packed_qty ?? 0}/{item.quantity}</span>
               </div>
               <Progress value={pct} className="h-2 mt-2" />
-              <p className="font-ui tabular-nums text-ops-inverse/40 text-sm mt-1">SO#{item.order_id?.slice(0, 8).toUpperCase()}</p>
+              <p className="font-ui tabular-nums text-ops-inverse/40 text-xl mt-1">SO#{item.order_id?.slice(0, 8).toUpperCase()}</p>
             </div>
           );
         })}
@@ -239,7 +239,7 @@ export default function ReadyGoodsTV() {
           >
             <Package size={40} className="text-ops-inverse/40" />
             <p className="font-ui text-2xl font-semibold">Order demand is not available on this display</p>
-            <p className="font-ui text-base text-ops-inverse/50">
+            <p className="font-ui text-xl text-ops-inverse/50">
               This screen shows finished-goods stock only. Ready, partial and pending orders and the SKU demand summary need a staff view.
             </p>
           </div>
@@ -264,7 +264,7 @@ export default function ReadyGoodsTV() {
               <div key={item.id} className="bg-ops-copperwood/25 rounded-xl p-4 border border-ops-copperwood/40 animate-pulse">
                 <p className="font-ui text-ops-inverse text-xl font-semibold truncate">{item.name}</p>
                 <div className="flex justify-between mt-1">
-                  <span className="font-ui text-ops-inverse/60 text-base">SKU: {item.sku || "N/A"}</span>
+                  <span className="font-ui text-ops-inverse/60 text-xl">SKU: {item.sku || "N/A"}</span>
                   <span className="font-ui tabular-nums text-ops-sunlit-clay text-2xl font-semibold">{item.computed_stock} left</span>
                 </div>
               </div>
@@ -285,12 +285,12 @@ export default function ReadyGoodsTV() {
           <table className="w-full text-left">
             <thead className="sticky top-0 bg-ops-espresso/80">
               <tr className="border-b border-ops-inverse/10">
-                <th className="px-5 py-3 font-ui text-base font-semibold text-ops-inverse/60">Product</th>
-                <th className="px-5 py-3 font-ui text-base font-semibold text-ops-inverse/60">SKU</th>
-                <th className="px-5 py-3 font-ui text-base font-semibold text-ops-inverse/60 text-right">Total Needed</th>
-                <th className="px-5 py-3 font-ui text-base font-semibold text-ops-inverse/60 text-right">Ready</th>
-                <th className="px-5 py-3 font-ui text-base font-semibold text-ops-inverse/60 text-right">Gap</th>
-                <th className="px-5 py-3 font-ui text-base font-semibold text-ops-inverse/60 text-right">Orders</th>
+                <th className="px-5 py-3 font-ui text-xl font-semibold text-ops-inverse/60">Product</th>
+                <th className="px-5 py-3 font-ui text-xl font-semibold text-ops-inverse/60">SKU</th>
+                <th className="px-5 py-3 font-ui text-xl font-semibold text-ops-inverse/60 text-right">Total Needed</th>
+                <th className="px-5 py-3 font-ui text-xl font-semibold text-ops-inverse/60 text-right">Ready</th>
+                <th className="px-5 py-3 font-ui text-xl font-semibold text-ops-inverse/60 text-right">Gap</th>
+                <th className="px-5 py-3 font-ui text-xl font-semibold text-ops-inverse/60 text-right">Orders</th>
               </tr>
             </thead>
             <tbody>
@@ -298,12 +298,12 @@ export default function ReadyGoodsTV() {
                 const gap = s.totalNeeded - s.totalReady;
                 return (
                   <tr key={s.sku || s.name} className="border-b border-ops-inverse/5 hover:bg-ops-inverse/5">
-                    <td className="px-5 py-3 font-ui text-ops-inverse text-lg font-semibold">{s.name}</td>
-                    <td className="px-5 py-3 font-ui text-ops-inverse/50 text-base">{s.sku || "N/A"}</td>
-                    <td className="px-5 py-3 font-ui tabular-nums text-ops-inverse text-lg font-semibold text-right">{s.totalNeeded}</td>
-                    <td className="px-5 py-3 font-ui tabular-nums text-ops-inverse text-lg font-semibold text-right">{s.totalReady}</td>
-                    <td className={`px-5 py-3 font-ui tabular-nums text-lg font-semibold text-right ${gap > 0 ? "text-ops-copperwood" : "text-ops-gold-highlight"}`}>{gap}</td>
-                    <td className="px-5 py-3 font-ui text-ops-inverse/50 text-base text-right">{s.orderCount}</td>
+                    <td className="px-5 py-3 font-ui text-ops-inverse text-xl font-semibold">{s.name}</td>
+                    <td className="px-5 py-3 font-ui text-ops-inverse/50 text-xl">{s.sku || "N/A"}</td>
+                    <td className="px-5 py-3 font-ui tabular-nums text-ops-inverse text-xl font-semibold text-right">{s.totalNeeded}</td>
+                    <td className="px-5 py-3 font-ui tabular-nums text-ops-inverse text-xl font-semibold text-right">{s.totalReady}</td>
+                    <td className={`px-5 py-3 font-ui tabular-nums text-xl font-semibold text-right ${gap > 0 ? "text-ops-copperwood" : "text-ops-gold-highlight"}`}>{gap}</td>
+                    <td className="px-5 py-3 font-ui text-ops-inverse/50 text-xl text-right">{s.orderCount}</td>
                   </tr>
                 );
               })}

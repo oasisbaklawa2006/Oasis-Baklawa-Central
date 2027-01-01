@@ -305,13 +305,14 @@ export const FACTORY_OPERATIONS_ROUTES: FactoryRouteEntry[] = [
   },
   {
     route: "/admin/assembly-tv",
-    label: "Assembly Packing TV",
+    label: "Assembly Packing TV (old address)",
     subsystem: "ASSEMBLY_PACKING",
     technicallyAllowedRoles: ADMIN_STAFF_ROLES_REFERENCE,
     intendedPrimaryAudience: [],
-    status: "FACTORY_CURRENT",
+    status: "LEGACY_REDIRECT",
+    legacyRedirectTarget: "/tv/packing",
     deviceClass: "BOTH",
-    evidence: "Read-only kanban over governed b2b_assembly_jobs via assemblyJobReadBoundary (Point90). No mutation paths. TV_ASSEMBLY/TV_DISPLAY still land on /admin/cmd-war-room until physical TV UAT certifies default landing.",
+    evidence: "App.tsx redirects this old address to the Packing and Assembly wall, /tv/packing.",
   },
 
   {
@@ -705,7 +706,7 @@ export const FACTORY_OPERATIONS_ROUTES: FactoryRouteEntry[] = [
     intendedPrimaryAudience: [],
     status: "FACTORY_RELATED_BUT_OUT_OF_SCOPE",
     deviceClass: "DESKTOP",
-    evidence: "App.tsx: StoreCoordination. Uses readyGoodsVisibility (RGS-adjacent) but also retailLaunchFeed/storeFeed -- a broader multi-department store-coordination screen, not a narrow Factory Operations execution surface.",
+    evidence: "App.tsx: StoreCoordination. Shows factory ready goods grouped by store (readyGoodsVisibility, RGS-adjacent); a view-only store screen, not a narrow Factory Operations execution surface.",
   },
 ];
 

@@ -133,7 +133,7 @@ export default function AssemblyTV() {
   return (
     <div className="min-h-screen bg-black text-white p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-        <h1 className="text-3xl font-black tracking-tight">ASSEMBLY</h1>
+        <h2 className="text-3xl font-black tracking-tight">ASSEMBLY</h2>
         <span className="text-white/50 text-lg font-mono">{now.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })}</span>
       </div>
       <Badge variant="outline" className="mb-4 border-white/30 text-white/70 text-[10px] uppercase">

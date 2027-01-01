@@ -25,6 +25,10 @@ export default {
       },
     },
     extend: {
+      // Champagne stays the fill and border colour; as words it needs the darker gold to be readable.
+      textColor: {
+        primary: { DEFAULT: "hsl(var(--primary-text))", foreground: "hsl(var(--primary-foreground))" },
+      },
       fontFamily: {
         display: ["var(--font-display)", "Georgia", "serif"],
         body: ["var(--font-body)", "sans-serif"],

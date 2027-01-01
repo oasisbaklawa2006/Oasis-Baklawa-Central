@@ -262,7 +262,7 @@ const FactoryTVModule = ({ category, departmentFilter, title }: FactoryTVModuleP
             "No successful refresh yet"
           )}
         </p>
-        <p className="font-ui text-lg text-ops-inverse/60">Reconnecting · resumes automatically</p>
+        <p className="font-ui text-xl text-ops-inverse/60">Reconnecting · resumes automatically</p>
       </div>
     );
   }

@@ -155,7 +155,7 @@ const AdminAudit = () => {
 
       <div className="relative max-w-sm">
         <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-        <Input placeholder="Search by action, module, entity…" className="pl-9 rounded-xl" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <Input aria-label="Search the audit trail" placeholder="Search by action, module, entity…" className="pl-9 rounded-xl" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
 
       <Tabs defaultValue="all">

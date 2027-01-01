@@ -89,7 +89,7 @@ const DisplayManagement = () => {
             Device & Display Management
           </h1>
           <p className="text-[11px] text-muted-foreground">
-            Operations TV walls, Oasis Display APK enrollment, and governed surface assignment.
+            Operations TV walls, Oasis Display APK enrollment, and which screen each TV shows.
           </p>
         </div>
       </div>
@@ -102,22 +102,22 @@ const DisplayManagement = () => {
           <h2 className="text-sm font-semibold text-foreground">Oasis Display APK — TV enrollment</h2>
         </div>
         <p className="text-xs text-muted-foreground">
-          TVs show an enrollment code on first launch. Assign a governed read-only surface remotely; the ADB command remains an explicit fallback for commissioning and recovery.
+          TVs show an enrollment code on first launch. Enter it here to choose what the TV shows. Setting up by cable is only needed if that fails.
         </p>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
             <label className="text-[11px] text-muted-foreground">Enrollment code (from TV)</label>
-            <Input value={enrollCode} onChange={(e) => setEnrollCode(e.target.value.toUpperCase())} placeholder="AB12CD34" />
+            <Input aria-label="Enrollment code" value={enrollCode} onChange={(e) => setEnrollCode(e.target.value.toUpperCase())} placeholder="AB12CD34" />
           </div>
           <div>
             <label className="text-[11px] text-muted-foreground">Device ID (optional cross-check)</label>
-            <Input value={deviceId} onChange={(e) => setDeviceId(e.target.value)} placeholder="tv-..." />
+            <Input aria-label="Device ID" value={deviceId} onChange={(e) => setDeviceId(e.target.value)} placeholder="tv-..." />
           </div>
           <div>
             <label className="text-[11px] text-muted-foreground">Assigned surface</label>
             <select
               className="w-full h-10 rounded-md border border-border bg-background px-3 text-sm"
-              value={surfaceKey}
+              aria-label="Assigned surface" value={surfaceKey}
               onChange={(e) => setSurfaceKey(e.target.value)}
             >
               {OASIS_DISPLAY_SURFACES.map((surface) => (
@@ -131,11 +131,11 @@ const DisplayManagement = () => {
           </div>
           <div>
             <label className="text-[11px] text-muted-foreground">Friendly name</label>
-            <Input value={friendlyName} onChange={(e) => setFriendlyName(e.target.value)} placeholder="FACTORY-RGS-TV-01" />
+            <Input aria-label="Screen name" value={friendlyName} onChange={(e) => setFriendlyName(e.target.value)} placeholder="FACTORY-RGS-TV-01" />
           </div>
           <div className="md:col-span-2">
             <label className="text-[11px] text-muted-foreground">Location</label>
-            <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Ready Goods Store — Wall 1" />
+            <Input aria-label="Screen location" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Ready Goods Store — Wall 1" />
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -152,20 +152,21 @@ const DisplayManagement = () => {
           ) : null}
         </div>
         <div className="rounded-lg border border-border bg-muted/30 p-3">
-          <p className="text-[11px] font-semibold text-foreground mb-2">Provisioning fallback (ADB)</p>
+          <p className="text-[11px] font-semibold text-foreground mb-2">Setting up a screen by cable (for IT)</p>
           <pre className="text-[10px] whitespace-pre-wrap break-all font-mono text-muted-foreground">{provisioningCommand}</pre>
           <Button size="sm" variant="outline" className="mt-3 gap-2" onClick={() => void copyCommand()}>
             {copied ? <Check size={14} /> : <Copy size={14} />}
             {copied ? "Copied" : "Copy command"}
           </Button>
         </div>
-        <p className="text-[10px] text-muted-foreground">
-          Remote assignment API: `{`GET ${"{bootstrap}"}/v1/devices/{deviceId}/assignment`}` — Task 4 Central dependency. PREVIEW surfaces load in the shell but must not be certified as production-ready.
+        <p className="text-xs text-muted-foreground">
+          Screens marked Preview can be opened, but are not ready for use on the floor.
         </p>
       </section>
 
-      <section className="bg-card border border-border rounded-2xl p-4">
-        <h2 className="text-sm font-semibold text-foreground mb-3">Operations TV Walls</h2>
+      <details className="bg-card border border-border rounded-2xl p-4">
+        <summary className="min-h-10 cursor-pointer py-2 text-sm font-semibold text-foreground">Operations TV Walls</summary>
+        <div className="pt-3">
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="w-full">
             <TabsTrigger value="assembly" className="flex-1 gap-1">
@@ -184,10 +185,12 @@ const DisplayManagement = () => {
             <TabsContent value="rgs" className="mt-3"><ReadyGoodsTV /></TabsContent>
           </Suspense>
         </Tabs>
-      </section>
+        </div>
+      </details>
 
-      <section className="bg-card border border-border rounded-2xl p-4">
-        <h2 className="text-sm font-semibold text-foreground mb-3">Factory Line TVs</h2>
+      <details className="bg-card border border-border rounded-2xl p-4">
+        <summary className="min-h-10 cursor-pointer py-2 text-sm font-semibold text-foreground">Factory Line TVs</summary>
+        <div className="pt-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
           {FACTORY_TVS.map((tv) => (
             <button
@@ -200,7 +203,8 @@ const DisplayManagement = () => {
             </button>
           ))}
         </div>
-      </section>
+        </div>
+      </details>
     </div>
   );
 };

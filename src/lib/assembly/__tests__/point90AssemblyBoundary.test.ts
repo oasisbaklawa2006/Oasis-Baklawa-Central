@@ -16,7 +16,8 @@ describe("Point90 assembly canonical boundary", () => {
     const assemblyRoutes = FACTORY_OPERATIONS_ROUTES.filter((entry) => entry.subsystem === "ASSEMBLY_PACKING");
     const current = assemblyRoutes.filter((entry) => entry.status === "FACTORY_CURRENT");
     expect(current.map((entry) => entry.route)).toContain("/admin/assembly-tasks");
-    expect(current.filter((entry) => entry.route.includes("assembly")).length).toBe(2);
+    // /admin/assembly-tv is now a redirect to /tv/packing, so only the task screen remains.
+    expect(current.map((entry) => entry.route).filter((route) => route.includes("assembly"))).toEqual(["/admin/assembly-tasks"]);
   });
 
   it("redirects legacy /admin/execution/assembly to the canonical assembly tasks surface", () => {

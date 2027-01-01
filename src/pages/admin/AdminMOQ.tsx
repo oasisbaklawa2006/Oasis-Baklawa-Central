@@ -96,7 +96,7 @@ const AdminMOQ = () => {
   if (loading)
     return (
       <div className="flex justify-center py-20">
-        <Loader2 size={24} className="animate-spin text-[#C5A059]" />
+        <Loader2 size={24} className="animate-spin text-primary" />
       </div>
     );
 
@@ -111,7 +111,7 @@ const AdminMOQ = () => {
         </div>
         <button
           onClick={() => setShowModal(true)}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold bg-[#C5A059] text-white hover:bg-[#B38F48] transition-colors shadow-sm"
+          className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/90 transition-colors shadow-sm"
         >
           <Plus size={16} /> Create MOQ Rule
         </button>
@@ -129,7 +129,7 @@ const AdminMOQ = () => {
             <table className="w-full text-sm text-left">
               <thead>
                 <tr className="bg-[#FDFCF8] border-b border-[#C5A059]/20">
-                  <th className="px-6 py-4 text-[10px] font-bold text-[#C5A059] uppercase tracking-widest">Scope</th>
+                  <th className="px-6 py-4 text-[10px] font-bold text-primary uppercase tracking-widest">Scope</th>
                   <th className="px-6 py-4 text-[10px] font-bold text-gray-500 uppercase tracking-widest">
                     Target Client
                   </th>
@@ -164,7 +164,7 @@ const AdminMOQ = () => {
                       {r.pack_size || "Any Pack"} <br />
                       <span className="text-[10px] uppercase text-gray-400">{r.carton_type || "Any Carton"}</span>
                     </td>
-                    <td className="px-6 py-4 text-right font-black text-[#C5A059] text-base">
+                    <td className="px-6 py-4 text-right font-black text-primary text-base">
                       {r.min_quantity ?? "—"}
                     </td>
                     <td className="px-6 py-4">
@@ -264,7 +264,7 @@ const AdminMOQ = () => {
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label className="text-xs font-bold uppercase tracking-wider text-[#C5A059]">Minimum Qty</Label>
+                <Label className="text-xs font-bold uppercase tracking-wider text-primary">Minimum Qty</Label>
                 <Input
                   type="number"
                   value={newRule.min_quantity}

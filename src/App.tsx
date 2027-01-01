@@ -57,7 +57,6 @@ const AdminSupport = lazy(() => import("./pages/admin/AdminSupport.tsx"));
 const FinanceComplaintLookup = lazy(() => import("./pages/admin/AdminSupport.tsx").then((module) => ({ default: module.FinanceComplaintLookup })));
 const AdminSettings = lazy(() => import("./pages/admin/AdminSettings.tsx"));
 const AdminAudit = lazy(() => import("./pages/admin/AdminAudit.tsx"));
-const AdminDepartment = lazy(() => import("./pages/admin/AdminDepartment.tsx"));
 const OperationsController = lazy(() => import("./pages/admin/OperationsController.tsx"));
 const AdminSecurityGate = lazy(() => import("./pages/admin/AdminSecurityGate.tsx"));
 const AdminInventory = lazy(() => import("./pages/admin/AdminInventory.tsx"));
@@ -72,7 +71,6 @@ const ApprovalInbox = lazy(() => import("./pages/admin/ApprovalInbox.tsx"));
 const OrderManagement = lazy(() => import("./pages/admin/OrderManagement.tsx"));
 const FactoryTVModule = lazy(() => import("./components/FactoryTVModule.tsx"));
 const AssemblyManagement = lazy(() => import("./pages/admin/AssemblyManagement.tsx"));
-const AssemblyTV = lazy(() => import("./pages/admin/AssemblyTV.tsx"));
 const PackingTV = lazy(() => import("./pages/admin/PackingTV.tsx"));
 const DispatchWallTV = lazy(() => import("./pages/admin/DispatchWallTV.tsx"));
 const PackingFloor = lazy(() => import("./pages/admin/PackingFloor.tsx"));
@@ -84,7 +82,6 @@ const RgsStockPosition = lazy(() => import("./pages/admin/RgsStockPosition.tsx")
 const RgsProductionDemandPlanner = lazy(() => import("./pages/admin/RgsProductionDemandPlanner.tsx"));
 const ThirdPartyPackingMaterialCatalogue = lazy(() => import("./pages/admin/ThirdPartyPackingMaterialCatalogue.tsx"));
 const DispatchManagement = lazy(() => import("./pages/admin/DispatchManagement.tsx"));
-const DispatchTV = lazy(() => import("./pages/admin/DispatchTV.tsx"));
 const DisplayManagement = lazy(() => import("./pages/admin/DisplayManagement.tsx"));
 const TargetVsActual = lazy(() => import("./pages/admin/TargetVsActual.tsx"));
 const ThirdPartyStore = lazy(() => import("./pages/admin/ThirdPartyStore.tsx"));
@@ -367,7 +364,7 @@ const App = () => (
                     <Route path="whatsapp" element={<WhatsAppPermissionRoute permission="wa.intake.read"><OperatorInbox /></WhatsAppPermissionRoute>} />
                     <Route path="settings" element={<AdminSettings />} />
                     <Route path="audit" element={<AdminAudit />} />
-                    <Route path="department" element={<AdminDepartment />} />
+                    <Route path="department" element={<Navigate to="/department-head" replace />} />
                     <Route path="inventory" element={<AdminInventory />} />
                     <Route path="logistics" element={<AdminLogistics />} />
                     <Route path="sales-hub" element={<SalesPerformanceHub />} />
@@ -396,7 +393,7 @@ const App = () => (
                     <Route path="inventory-risk-board" element={<Navigate to="/admin/inventory" replace />} />
                     <Route path="scan-timeline" element={<ScanTimeline />} />
                     <Route path="assembly-tasks" element={<AssemblyManagement />} />
-                    <Route path="assembly-tv" element={<AssemblyTV />} />
+                    <Route path="assembly-tv" element={<Navigate to="/tv/packing" replace />} />
                     <Route path="ready-goods" element={<ReadyGoodsStore />} />
                     <Route path="ready-goods-day-close" element={<RgsDayClose />} />
                     <Route path="ready-goods-reports" element={<RgsReports />} />
@@ -554,7 +551,7 @@ const App = () => (
                     <Route
                       path="execution/complaints" element={<Navigate to="/admin/support" replace />}
                     />
-                    <Route path="rgs-tv" element={<ReadyGoodsTV />} />
+                    <Route path="rgs-tv" element={<Navigate to="/tv/rgs" replace />} />
                     <Route path="golden-chain-operator" element={<GoldenChainOperatorWizard />} />
                     <Route path="dispatch-readiness" element={<DispatchReadinessBoard />} />
                     <Route path="dispatch-completion" element={<DispatchCompletionBoard />} />
@@ -568,7 +565,7 @@ const App = () => (
                         </AdminModuleRoute>
                       }
                     />
-                    <Route path="dispatch-tv" element={<DispatchTV />} />
+                    <Route path="dispatch-tv" element={<Navigate to="/tv/dispatch" replace />} />
                     <Route path="target-vs-actual" element={<TargetVsActual />} />
                     <Route path="3pcs-store" element={<ThirdPartyStore />} />
                     <Route
@@ -595,14 +592,7 @@ const App = () => (
                         </AdminModuleRoute>
                       }
                     />
-                    <Route
-                      path="3pgs-tv"
-                      element={
-                        <AdminModuleRoute moduleKey="inventory">
-                          <ThreePgsTV />
-                        </AdminModuleRoute>
-                      }
-                    />
+                    <Route path="3pgs-tv" element={<Navigate to="/tv/3pgs" replace />} />
                     <Route path="verification" element={<Navigate to="/admin/live-work-queues" replace />} />
                     <Route path="announcements" element={<AdminAnnouncements />} />
                   </Route>
@@ -658,9 +648,9 @@ const App = () => (
                   {/* RGS is the sixth TV in the owner's six-TV estate (Central issue #368),
                       alongside the five production TVs above -- previously ReadyGoodsTV was
                       only reachable inside the full authenticated /admin shell
-                      (/admin/rgs-tv), which is not kiosk-appropriate for a wall-mounted
+                      (the old admin address), which is not kiosk-appropriate for a wall-mounted
                       dedicated display. This route gives it the same top-level, chrome-free
-                      pattern as /tv/arabic-sweets etc.; /admin/rgs-tv is left in place
+                      pattern as /tv/arabic-sweets etc.; /admin/rgs-tv now redirects here
                       unchanged for in-app admin navigation. */}
                   <Route path="/tv/rgs" element={<TvDeviceRoute group="RGS" staffRoles={["STORE_READY_GOODS", "RGS_ADMIN", "TV_READY", "SUPER_ADMIN", "ADMIN"]}><ReadyGoodsTV /></TvDeviceRoute>} />
                   <Route path="/tv/packing" element={<TvDeviceRoute group="PACKING_ASSEMBLY" staffRoles={["HOD_ASSEMBLY", "ASSEMBLY_MANAGER", "PACKING_SUPERVISOR", "OPERATIONS_MANAGER", "SUPER_ADMIN", "ADMIN"]}><PackingTV /></TvDeviceRoute>} />

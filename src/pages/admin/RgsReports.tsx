@@ -1,3 +1,4 @@
+import { PhoneCards } from "@/components/admin/PhoneCards";
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, RefreshCw, ScrollText } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -75,7 +76,7 @@ export default function RgsReports() {
           <p className="text-xs text-muted-foreground">Append-only inventory movement ledger — every reservation, pick, issue and release, as it happened</p>
         </div>
         <div className="flex items-center gap-2">
-          <Input placeholder="Filter by SKU" className="h-8 w-40 text-xs" value={skuFilter} onChange={(e) => setSkuFilter(e.target.value)} />
+          <Input aria-label="Filter by SKU" placeholder="Filter by SKU" className="h-8 w-40 text-xs" value={skuFilter} onChange={(e) => { setSkuFilter(e.target.value); }} />
           <Button size="sm" variant="outline" onClick={() => void load()} disabled={loading}>
             <RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />Refresh
           </Button>
@@ -87,7 +88,7 @@ export default function RgsReports() {
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2 text-base"><ScrollText className="h-4 w-4 text-primary" />Movement ledger</CardTitle></CardHeader>
         <CardContent className="overflow-x-auto">
-          <Table>
+          <PhoneCards><Table>
             <TableHeader><TableRow><TableHead>When</TableHead><TableHead>Type</TableHead><TableHead>SKU</TableHead><TableHead className="text-right">Qty</TableHead><TableHead>From</TableHead><TableHead>To</TableHead><TableHead>Correlation</TableHead></TableRow></TableHeader>
             <TableBody>
               {movements.map((movement) => (
@@ -102,7 +103,7 @@ export default function RgsReports() {
                 </TableRow>
               ))}
             </TableBody>
-          </Table>
+          </Table></PhoneCards>
           {!loading && !movements.length && <p className="py-8 text-center text-sm text-muted-foreground">No movements match this filter.</p>}
         </CardContent>
       </Card>

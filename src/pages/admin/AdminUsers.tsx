@@ -1,3 +1,4 @@
+import { PhoneCards } from "@/components/admin/PhoneCards";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -399,12 +400,12 @@ const AdminUsers = () => {
               <Input
                 value={empSearch}
                 onChange={(e) => setEmpSearch(e.target.value)}
-                placeholder="Search by name, email, role, dept…"
+                aria-label="Search users" placeholder="Search by name, email, role, dept…"
                 className="pl-8 h-9 text-sm rounded-lg"
               />
             </div>
             <select
-              value={roleFilter}
+              aria-label="Filter by role" value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
               className="h-9 rounded-lg border border-border bg-card px-3 text-sm focus:ring-1 focus:ring-primary focus:outline-none cursor-pointer"
             >
@@ -430,7 +431,7 @@ const AdminUsers = () => {
           ) : (
             <div className="rounded-xl overflow-hidden border border-border bg-card shadow-sm">
               <div className="overflow-x-auto">
-                <table className="w-full">
+                <PhoneCards><table className="w-full">
                   <thead>
                     <tr className="bg-muted/30 whitespace-nowrap">
                       <th className="text-left px-5 py-4 text-xs font-bold uppercase tracking-wider text-muted-foreground">
@@ -610,7 +611,7 @@ const AdminUsers = () => {
                       );
                     })}
                   </tbody>
-                </table>
+                </table></PhoneCards>
               </div>
             </div>
           )}

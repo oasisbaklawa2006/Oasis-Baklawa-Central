@@ -102,7 +102,7 @@ export default function AdminGiftingEnquiries({ client }: Props = {}) {
     <div className="space-y-4 p-4 md:p-6">
       <Card>
         <CardHeader>
-          <CardTitle>Gifting enquiries</CardTitle>
+          <h1 className="text-2xl font-semibold leading-none tracking-tight">Gifting enquiries</h1>
           <CardDescription>
             Contact, corporate, wedding and partnership enquiries received from
             the Gifting website. Contains personal data: administrators only.

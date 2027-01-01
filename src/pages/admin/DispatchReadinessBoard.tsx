@@ -8,7 +8,6 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import {
   DISPATCH_EXCEPTION_LABELS,
-  FORBIDDEN_DISPATCH_ACTIONS,
   projectDispatchReadiness,
   type DispatchReadinessInput,
   type DispatchReadinessProjection,
@@ -218,13 +217,8 @@ export default function DispatchReadinessBoard() {
         <Truck className="h-7 w-7 text-primary" aria-hidden />
         <h1 className="text-xl font-bold tracking-tight">Dispatch readiness</h1>
         <Badge variant="outline" className="text-[10px] uppercase">
-          Gate eligibility only
+          Readiness check only
         </Badge>
-        {bundle && (
-          <Badge variant="outline" className="text-[10px]">
-            {bundle.persistenceMode}
-          </Badge>
-        )}
         <Link to="/admin/dispatch-mgmt" className="text-xs text-primary underline-offset-2 hover:underline">
           Dispatch operations
         </Link>
@@ -232,7 +226,7 @@ export default function DispatchReadinessBoard() {
           to="/admin/dispatch-completion"
           className="text-xs text-primary underline-offset-2 hover:underline"
         >
-          Completion governance (4D)
+          Dispatch completion
         </Link>
       </header>
 
@@ -249,9 +243,8 @@ export default function DispatchReadinessBoard() {
         <CardContent className="flex gap-2 pt-4 text-sm">
           <ShieldCheck className="h-5 w-5 shrink-0 text-amber-600" aria-hidden />
           <p>
-            <strong>gate_eligible</strong> is not dispatched. Record packing photo, document placeholder, and gate
-            scan evidence below, then run readiness review. Writes{" "}
-            <code className="text-[11px]">dispatch_readiness_evidence</code> only.
+            Ready at the gate does not mean dispatched. Record the packing photo, documents and gate scan below, then
+            run the readiness review.
           </p>
         </CardContent>
       </Card>
@@ -281,11 +274,11 @@ export default function DispatchReadinessBoard() {
           </CardTitle>
         </CardHeader>
         <CardContent className="text-xs text-muted-foreground">
-          Exceptions are queue/event projections only — see{" "}
+          Problems are listed in{" "}
           <Link to="/admin/live-work-queues" className="text-primary underline">
             Live work queues
           </Link>
-          . Forbidden actions: {FORBIDDEN_DISPATCH_ACTIONS.join(", ")}.
+          .
         </CardContent>
       </Card>
 
@@ -306,9 +299,6 @@ export default function DispatchReadinessBoard() {
         </CardContent>
       </Card>
 
-      <p className="text-[10px] text-muted-foreground">
-        UI guard: no {FORBIDDEN_DISPATCH_UI_LABELS.join(", ")} controls rendered.
-      </p>
     </div>
   );
 }

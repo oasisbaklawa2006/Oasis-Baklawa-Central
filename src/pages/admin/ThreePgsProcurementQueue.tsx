@@ -623,8 +623,7 @@ export default function ThreePgsProcurementQueue() {
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
         <div className="flex flex-wrap items-center gap-2">
           <PackageSearch className="h-7 w-7 text-primary" aria-hidden />
-          <h1 className="text-xl font-bold tracking-tight">3PGS procurement queue</h1>
-          <Badge variant="outline" className="text-[10px] uppercase">Vendor-shortage bridge</Badge>
+          <h2 className="text-xl font-bold tracking-tight">3PGS procurement queue</h2>
         </div>
         <Button type="button" variant="outline" size="sm" onClick={() => void fetchData()} disabled={loading}>
           <RefreshCw className={`mr-1 h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden />
@@ -636,11 +635,11 @@ export default function ThreePgsProcurementQueue() {
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-sm text-amber-900 dark:text-amber-100">
             <AlertTriangle className="h-4 w-4" aria-hidden />
-            Governed 3PGS vendor shortage and inward
+            Vendor shortages and goods arriving
           </CardTitle>
           <CardDescription className="text-xs">
             Vendor arrival is recorded separately from accepted stock. Accepted, damaged and rejected quantities must
-            reconcile to what physically arrived; accepted stock remains held until governed put-away and GRN.
+            reconcile to what physically arrived; accepted stock remains held until it is put away and a goods receipt is made.
           </CardDescription>
         </CardHeader>
       </Card>
@@ -651,8 +650,8 @@ export default function ThreePgsProcurementQueue() {
         <CardHeader className="pb-2">
           <CardTitle className="text-sm">P&amp;A assembly shortfalls awaiting 3PGS fulfilment</CardTitle>
           <CardDescription className="text-xs">
-            Reserve stock, issue it, then have a different receiving actor acknowledge receipt. Core credits the
-            assembly component and resumes eligible P&amp;A work only after the governed acknowledgement.
+            Reserve stock, issue it, then have a different receiving actor acknowledge receipt. The assembly
+            item is counted as received, and the work resumes, only after that acknowledgement.
           </CardDescription>
         </CardHeader>
         <CardContent>

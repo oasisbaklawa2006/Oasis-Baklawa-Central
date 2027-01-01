@@ -49,10 +49,9 @@ export default function ThreePgsCommandCentre() {
           <div className="flex items-center gap-2">
             <Boxes className="h-6 w-6 text-primary" aria-hidden />
             <h1 className="text-xl font-bold tracking-tight">3PGS Command Centre</h1>
-            <Badge variant="outline">R4.5 governed composition</Badge>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            One read-only operational picture over Core stock, demand, procurement, P&amp;A handoff and inward/GRN truth.
+            Stock, demand, purchasing, assembly hand-over and goods received, in one view.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -72,7 +71,7 @@ export default function ThreePgsCommandCentre() {
 
       {readLimitNotice ? <p role="status" data-testid="three-pgs-read-limit" className="rounded-md border border-amber-500/50 p-3 text-sm">{readLimitNotice}</p> : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
         <Metric icon={<Boxes className="h-4 w-4" />} label="Available" value={metrics.available} />
         <Metric icon={<PackageCheck className="h-4 w-4" />} label="Reserved" value={metrics.reserved} />
         <Metric icon={<AlertTriangle className="h-4 w-4" />} label="Exception qty" value={metrics.exceptions} />
@@ -90,13 +89,12 @@ export default function ThreePgsCommandCentre() {
         </Card>
 
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm">Stock position</CardTitle><CardDescription className="text-xs">No direct stock writes; buckets are read from inventory_stock_balances.</CardDescription></CardHeader>
-          <CardContent>
-            <Input className="mb-3 h-8 max-w-xs text-xs" placeholder="Filter SKU" value={skuFilter} onChange={(event) => { setSkuFilter(event.target.value); }} />
+          <CardHeader className="pb-2"><CardTitle className="text-sm">Stock position</CardTitle><CardDescription className="text-xs">View only.</CardDescription></CardHeader>
+          <CardContent><details><summary className="min-h-10 cursor-pointer py-2 text-sm font-medium">Show</summary>
+            <Input className="mb-3 h-8 max-w-xs text-xs" aria-label="Filter by SKU" placeholder="Filter SKU" value={skuFilter} onChange={(event) => { setSkuFilter(event.target.value); }} />
             <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>SKU</TableHead><TableHead>Location</TableHead><TableHead className="text-right">Available</TableHead><TableHead className="text-right">Reserved</TableHead><TableHead className="text-right">Quarantine</TableHead></TableRow></TableHeader><TableBody>
               {filteredBalances.map((row) => <TableRow key={row.id}><TableCell>{row.sku}</TableCell><TableCell>{row.location_code}</TableCell><TableCell className="text-right">{fmt(row.available_qty)}</TableCell><TableCell className="text-right">{fmt(row.reserved_qty)}</TableCell><TableCell className="text-right">{fmt(row.quarantine_qty)}</TableCell></TableRow>)}
-            </TableBody></Table></div>
-          </CardContent>
+            </TableBody></Table></div></details></CardContent>
         </Card>
       </div>
 
@@ -114,13 +112,13 @@ export default function ThreePgsCommandCentre() {
 
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-sm">Inbound / GRN control</CardTitle><CardDescription className="text-xs">Recent 3PGS receipts with finalisation status taken from their goods receipt notes.</CardDescription></CardHeader>
-        <CardContent className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Receipt</TableHead><TableHead>Status</TableHead><TableHead>GRN</TableHead><TableHead>Finalised</TableHead></TableRow></TableHeader><TableBody>
+        <CardContent className="overflow-x-auto"><details><summary className="min-h-10 cursor-pointer py-2 text-sm font-medium">Show</summary><Table><TableHeader><TableRow><TableHead>Receipt</TableHead><TableHead>Status</TableHead><TableHead>GRN</TableHead><TableHead>Finalised</TableHead></TableRow></TableHeader><TableBody>
           {snapshot.receipts.map((receipt) => {
             const grn = receiptDisplayGrn(receipt.id, snapshot.grns);
             const finalised = receiptHasFinalisedGrn(receipt.id, snapshot.grns);
             return <TableRow key={receipt.id}><TableCell>{receipt.receipt_number}</TableCell><TableCell><Badge variant="outline">{receipt.status.replace(/_/g, " ")}</Badge></TableCell><TableCell>{grn?.grn_number ?? "—"}</TableCell><TableCell>{finalised ? "Yes" : "No"}</TableCell></TableRow>;
           })}
-        </TableBody></Table></CardContent>
+        </TableBody></Table></details></CardContent>
       </Card>
     </div>
   );

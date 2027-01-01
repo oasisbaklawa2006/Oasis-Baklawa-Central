@@ -77,7 +77,7 @@ export default function RgsStockPosition() {
           <p className="text-xs text-muted-foreground">Live governed stock-on-hand position across every RGS location</p>
         </div>
         <div className="flex items-center gap-2">
-          <Input placeholder="Filter by SKU" className="h-8 w-40 text-xs" value={skuFilter} onChange={(e) => setSkuFilter(e.target.value)} />
+          <Input aria-label="Filter by SKU" placeholder="Filter by SKU" className="h-8 w-40 text-xs" value={skuFilter} onChange={(e) => setSkuFilter(e.target.value)} />
           <Button size="sm" variant="outline" onClick={() => void load()} disabled={loading}>
             <RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />Refresh
           </Button>

@@ -6,8 +6,7 @@ import {
   Headphones, Users, Package, BarChart3, Scale, Globe, Settings, Shield, MessageCircle,
   Factory, PackageCheck, Landmark, AlertCircle, Languages, Bell, Sparkles, Monitor, Megaphone, Store,
   ScanLine, CalendarDays, Warehouse, Box, Boxes, ListOrdered, AlertOctagon, ScanBarcode, Network, Gauge, LayoutGrid, Search, PackageMinus,
-  Workflow, Link2, Inbox, Brain, CalendarCheck2, ScrollText, PackageSearch, Receipt,
-} from "lucide-react";
+  Workflow, Link2, Inbox, Brain, CalendarCheck2, ScrollText, PackageSearch, Receipt, HelpCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { canResolveCommercialComplaint, COMPLAINT_FINANCE_ROUTE } from "@/lib/support/complaintBridge";
@@ -38,11 +37,15 @@ import AppverseCommandPalette from "@/components/appverse/AppverseCommandPalette
 import { hasOpenModalDialog } from "@/lib/appverse/openModal";
 import AppverseAlertsDrawer from "@/components/appverse/AppverseAlertsDrawer";
 import { AppverseShellContainerProvider } from "@/components/appverse/AppverseShellContainer";
+import { useTitleFromHeading } from "@/hooks/useTitleFromHeading";
 
 const AdminLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [shellNode, setShellNode] = useState<HTMLDivElement | null>(null);
+  const [mainNode, setMainNode] = useState<HTMLElement | null>(null);
+  useTitleFromHeading(mainNode);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -113,6 +116,12 @@ const AdminLayout = () => {
         { to: "/admin/inventory", icon: PackageCheck, label: t("Factory Stock"), moduleKey: "inventory" },
         { to: "/admin/3pgs-packing-material", icon: PackageSearch, label: "3PGS packing material", moduleKey: "inventory" },
         { to: "/admin/carton-explorer", icon: Box, label: "Carton explorer", end: false, moduleKey: "inventory" },
+        { to: "/admin/inventory-receiving", icon: PackageCheck, label: "Goods receiving", moduleKey: "inventory" },
+        { to: "/admin/inventory-bins", icon: Boxes, label: "Racks and bins", moduleKey: "inventory" },
+        { to: "/admin/3pgs-procurement-queue", icon: PackageSearch, label: "3PGS procurement", moduleKey: "inventory" },
+        { to: "/admin/3pgs-visibility", icon: PackageSearch, label: "3PGS satellite stores", moduleKey: "inventory" },
+        { to: "/admin/3pgs-mobile-urgent", icon: AlertCircle, label: "3PGS urgent", moduleKey: "inventory" },
+        { to: "/admin/3pcs-store", icon: Store, label: "3PCS booking", moduleKey: "inventory" },
       ],
     },
     {
@@ -154,6 +163,9 @@ const AdminLayout = () => {
         { to: "/admin/live-work-queues", icon: ListOrdered, label: "Live work queues", end: false, moduleKey: "cmd_war_room" },
         { to: "/admin/ready-goods-reports", icon: ScrollText, label: "RGS reports & audit", moduleKey: "inventory_audit" },
         { to: "/admin/operational-search", icon: Search, label: "Operational search", moduleKey: "cmd_war_room" },
+        { to: "/admin/intelligence", icon: Gauge, label: "Intelligence", moduleKey: "management_reporting" },
+        { to: "/admin/target-vs-actual", icon: BarChart3, label: "Target vs actual", moduleKey: "cmd_war_room" },
+        { to: "/admin/sales-hub", icon: BarChart3, label: "Sales performance", moduleKey: "cmd_war_room" },
       ],
     },
     {
@@ -298,15 +310,21 @@ const AdminLayout = () => {
             <span className="block text-ui-h5 text-primary">Oasis App-Verse</span>
             <span className="block text-[10px] text-muted-foreground">Role-based command view</span>
           </div>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-1">
+            <button type="button" aria-label="Help" onClick={() => { setHelpOpen(true); }} className="grid h-11 w-11 place-items-center rounded-md hover:bg-muted">
+              <HelpCircle size={20} aria-hidden />
+            </button>
             <AppverseAlertsDrawer />
           </div>
         </header>
-        <div className="hidden lg:flex items-center justify-end gap-3 px-5 h-7 bg-card/60 border-b border-border text-[10px] font-medium tracking-wide">
+        <div className="hidden lg:flex items-center justify-end gap-3 px-5 h-9 bg-card/60 border-b border-border text-[10px] font-medium tracking-wide">
+          <button type="button" aria-label="Help" onClick={() => { setHelpOpen(true); }} className="grid h-8 w-8 place-items-center rounded-md hover:bg-muted">
+            <HelpCircle size={16} aria-hidden />
+          </button>
           <AppverseAlertsDrawer />
         </div>
         <PanicAlertBanner />
-        <main className="flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:pb-6 overflow-y-auto overflow-x-hidden max-w-full">
+        <main ref={setMainNode} className="flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:pb-6 overflow-y-auto overflow-x-hidden max-w-full">
           <AdminRouteGuard>
             {isAppverseHome ? (
               <AppverseAdminHome />
@@ -319,7 +337,7 @@ const AdminLayout = () => {
         </main>
       </div>
       <AppverseMobileNav sections={filteredSections} role={role} onOpenMenu={() => { setSidebarOpen(true); }} />
-      <AdminHelpSidebar />
+      <AdminHelpSidebar open={helpOpen} onOpenChange={setHelpOpen} />
       <OnboardingOverlay />
       </AppverseShellContainerProvider>
     </div>

@@ -900,29 +900,29 @@ const AdminFinance = () => {
   return (
     <div className="bg-slate-50 min-h-screen pb-12">
       {/* HEADER */}
-      <div className="bg-slate-900 text-white pt-8 pb-16 px-6">
-        <div className="max-w-7xl mx-auto flex justify-between items-end mb-8">
+      <div className="px-4 pt-6 pb-4 sm:px-6">
+        <div className="max-w-7xl mx-auto flex flex-wrap justify-between items-end gap-4 ">
           <div>
             <h1 className="font-display text-3xl font-bold">Finance</h1>
-            <p className="text-sm text-slate-400 mt-1">Proformas, advances, credit, returns and commissions.</p>
+            <p className="text-sm text-muted-foreground mt-1">Proformas, advances, credit, returns and commissions.</p>
             <div className="mt-3 flex flex-wrap gap-2 text-xs">
-              <RouterLink to={getCanonicalFinanceIngressRoute()} className="rounded-lg bg-[#B8860B]/20 px-3 py-1.5 font-bold text-[#B8860B] hover:bg-[#B8860B]/30">
+              <RouterLink to={getCanonicalFinanceIngressRoute()} className="rounded-lg border border-border px-3 py-1.5 font-bold text-foreground hover:bg-muted">
                 Payment reviews
               </RouterLink>
-              <RouterLink to={getCanonicalFinanceEgressRoute()} className="rounded-lg bg-white/10 px-3 py-1.5 font-bold text-white hover:bg-white/20">
+              <RouterLink to={getCanonicalFinanceEgressRoute()} className="rounded-lg border border-border px-3 py-1.5 font-bold text-foreground hover:bg-muted">
                 Invoices and dispatch release
               </RouterLink>
             </div>
           </div>
           <div className="text-right">
-            <p className="text-xs text-slate-400 uppercase tracking-widest font-bold">Total order value</p>
-            <p className="text-2xl font-black text-[#B8860B]">{formatPrice(totalValueToday)}</p>
+            <p className="text-xs text-muted-foreground uppercase tracking-widest font-bold">Total order value</p>
+            <p className="text-2xl font-black text-foreground">{formatPrice(totalValueToday)}</p>
           </div>
         </div>
       </div>
 
       {/* QUEUE NAVIGATION */}
-        <div className="max-w-7xl mx-auto min-w-0 px-4 sm:px-6 -mt-6">
+        <div className="max-w-7xl mx-auto min-w-0 px-4 sm:px-6">
         <div className="flex min-h-0 gap-2 overflow-x-auto overscroll-x-contain rounded-2xl border border-slate-200 bg-white p-2 scrollbar-hide pb-[max(0.5rem,env(safe-area-inset-bottom))]">
           {[
             { id: "validation", label: "Proforma & advance", count: validationQueue.length, icon: Banknote },

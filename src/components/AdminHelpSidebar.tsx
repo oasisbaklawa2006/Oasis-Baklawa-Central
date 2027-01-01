@@ -57,8 +57,7 @@ const ROLE_TIPS: Record<string, { title: string; tips: { icon: string; label: st
 
 const DEFAULT_TIPS = ROLE_TIPS.admin;
 
-const AdminHelpSidebar = () => {
-  const [open, setOpen] = useState(false);
+const AdminHelpSidebar = ({ open, onOpenChange: setOpen }: { open: boolean; onOpenChange: (open: boolean) => void }) => {
   const [role, setRole] = useState<string | null>(null);
   const [manualEntries, setManualEntries] = useState<ManualEntry[]>([]);
   const { user } = useAuth();
@@ -84,22 +83,6 @@ const AdminHelpSidebar = () => {
 
   return (
     <>
-      {/* Floating help button */}
-      <motion.button
-        whileHover={{ scale: 1.08 }}
-        whileTap={{ scale: 0.95 }}
-        onClick={() => setOpen(true)}
-        data-help-fab
-        className="fixed bottom-24 right-4 lg:bottom-6 lg:right-6 z-[160] w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition-colors"
-        style={{
-          background: "linear-gradient(135deg, #C4A052, #D4B56A)",
-          color: "#0a0a0a",
-          boxShadow: "0 4px 20px rgba(196,160,82,0.35)",
-        }}
-      >
-        <HelpCircle size={20} />
-      </motion.button>
-
       {/* Slide-over */}
       <AnimatePresence>
         {open && (

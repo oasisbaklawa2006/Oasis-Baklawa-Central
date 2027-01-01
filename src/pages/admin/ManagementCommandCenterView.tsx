@@ -102,12 +102,11 @@ function MetricCard({
       <CardHeader className="pb-1">
         <CardTitle className="flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
           <span>{label}</span>
-          <SemanticsBadge semantics={metric.semantics} />
+          {metric.semantics === "observed" ? null : <SemanticsBadge semantics={metric.semantics} />}
         </CardTitle>
       </CardHeader>
       <CardContent>
         <p className="text-2xl font-semibold tabular-nums">{display}</p>
-        <p className="mt-1 text-[10px] text-muted-foreground">{metric.source}</p>
         {metric.blocker ? (
           <p className="mt-1 text-[10px] text-amber-700">{metric.blocker}</p>
         ) : null}
@@ -282,7 +281,7 @@ export default function ManagementCommandCenter() {
           <Gauge className="h-7 w-7 text-primary" aria-hidden />
           <h1 className="text-xl font-bold tracking-tight">Management Command Center</h1>
           <Badge variant="outline" className="text-[10px] uppercase">
-            Governed reporting
+            Reports
           </Badge>
           {criticalExceptions > 0 ? (
             <Badge variant="destructive" className="text-[10px]">
@@ -309,18 +308,11 @@ export default function ManagementCommandCenter() {
       {p?.sourceReadWarnings.length ? (
         <Card className="border-amber-200 bg-amber-50/40">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-amber-900">Source read degradation</CardTitle>
+            <CardTitle className="text-sm text-amber-900">Some figures could not be loaded</CardTitle>
             <CardDescription className="text-xs text-amber-800">
-              Affected metrics are unavailable or truncated — not reported as observed zero facts.
+              Affected figures are shown as unavailable or incomplete, not as zero.
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <ul className="list-disc space-y-1 pl-4 text-xs text-amber-900">
-              {p.sourceReadWarnings.map((warning) => (
-                <li key={warning}>{warning}</li>
-              ))}
-            </ul>
-          </CardContent>
         </Card>
       ) : null}
 
@@ -329,25 +321,12 @@ export default function ManagementCommandCenter() {
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-sm text-amber-900">
               <Shield className="h-4 w-4" aria-hidden />
-              Core Finance #255 — remaining unavailable macro metrics
+              Finance figures not available yet
             </CardTitle>
             <CardDescription className="text-xs text-amber-800">
-              Production anchor {p.finance255ProductionAnchor.slice(0, 7)}… — read-only bindings active for{" "}
-              {p.finance255AvailableContracts.join(", ")}. Metrics below remain fail-closed.
+              {p.finance255Blockers.length} figures are left blank rather than shown as zero.
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <ul className="list-disc space-y-1 pl-4 text-xs text-amber-900">
-              {p.finance255Blockers.map((b) => (
-                <li key={b}>{b}</li>
-              ))}
-            </ul>
-            {p.coreFinanceWarnings.length > 0 ? (
-              <p className="mt-3 text-[10px] text-amber-800">
-                Core read warnings: {p.coreFinanceWarnings.slice(0, 3).join(" · ")}
-              </p>
-            ) : null}
-          </CardContent>
         </Card>
       ) : null}
 
@@ -362,7 +341,7 @@ export default function ManagementCommandCenter() {
         <TabsContent value="overview" className="space-y-4">
           {p ? (
             <>
-              <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+              <section className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
                 <MetricCard label="Active orders" metric={p.operational.salesOrderCount} />
                 <MetricCard label="Order value" metric={p.operational.salesOrderValue} formatValue={format} />
                 <MetricCard label="In production" metric={p.operational.productionInFlight} />

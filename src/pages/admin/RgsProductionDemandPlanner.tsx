@@ -1,3 +1,4 @@
+import { PhoneCards } from "@/components/admin/PhoneCards";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Factory, PlusCircle, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -337,13 +338,13 @@ export default function RgsProductionDemandPlanner() {
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2 text-base"><PlusCircle className="h-4 w-4 text-primary" />Raise P&amp;A / outlet / internal demand</CardTitle></CardHeader>
         <CardContent className="flex flex-wrap items-center gap-2">
-          <Input placeholder="SKU" className="h-8 w-36 text-xs" value={raiseForm.sku} onChange={(e) => setRaiseForm((prev) => ({ ...prev, sku: e.target.value }))} />
-          <Input type="number" step="0.001" placeholder="Quantity" className="h-8 w-28 text-xs" value={raiseForm.qty} onChange={(e) => setRaiseForm((prev) => ({ ...prev, qty: e.target.value }))} />
+          <Input aria-label="SKU" placeholder="SKU" className="h-8 w-36 text-xs" value={raiseForm.sku} onChange={(e) => { setRaiseForm((prev) => ({ ...prev, sku: e.target.value })); }} />
+          <Input type="number" step="0.001" aria-label="Quantity" placeholder="Quantity" className="h-8 w-28 text-xs" value={raiseForm.qty} onChange={(e) => { setRaiseForm((prev) => ({ ...prev, qty: e.target.value })); }} />
           <Select value={raiseForm.demandSourceType} onValueChange={(value) => setRaiseForm((prev) => ({ ...prev, demandSourceType: value as (typeof nonB2bDemandSources)[number] }))}>
             <SelectTrigger className="h-8 w-28 text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>{nonB2bDemandSources.map((type) => <SelectItem key={type} value={type} className="uppercase">{type}</SelectItem>)}</SelectContent>
           </Select>
-          <Input placeholder="Reference (plan id / outlet code / requisition #)" className="h-8 w-64 text-xs" value={raiseForm.reference} onChange={(e) => setRaiseForm((prev) => ({ ...prev, reference: e.target.value }))} />
+          <Input aria-label="Reference" placeholder="Reference (plan id / outlet code / requisition #)" className="h-8 w-64 text-xs" value={raiseForm.reference} onChange={(e) => { setRaiseForm((prev) => ({ ...prev, reference: e.target.value })); }} />
           <Button size="sm" disabled={raising} onClick={() => void handleRaiseDemand()}>{raising ? "Working…" : "Raise demand"}</Button>
         </CardContent>
       </Card>
@@ -351,7 +352,7 @@ export default function RgsProductionDemandPlanner() {
       <Card>
         <CardHeader><CardTitle className="text-base">Consolidated demand by SKU</CardTitle></CardHeader>
         <CardContent className="overflow-x-auto">
-          <Table>
+          <PhoneCards><Table>
             <TableHeader><TableRow><TableHead>Product</TableHead><TableHead>SKU</TableHead><TableHead>Department</TableHead><TableHead className="text-right">Shortage</TableHead><TableHead className="text-right">Reservations</TableHead><TableHead /></TableRow></TableHeader>
             <TableBody>
               {skuDemand.map((row) => (
@@ -372,7 +373,7 @@ export default function RgsProductionDemandPlanner() {
                 </TableRow>
               ))}
             </TableBody>
-          </Table>
+          </Table></PhoneCards>
           {!loading && !error && !skuDemand.length && <p className="py-8 text-center text-sm text-muted-foreground">No open RGS shortage observed in this read. Live reservation states can change; refresh before planning.</p>}
         </CardContent>
       </Card>

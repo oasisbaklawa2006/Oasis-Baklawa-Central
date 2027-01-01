@@ -41,15 +41,15 @@ export function DepartmentWall({ title, subtitle, clock, updated, stale, alert, 
   const left = page(cards, CARDS, tick);
   const right = page(rows, ROWS, tick);
   const grid = { gridTemplateColumns: columns.length > 2 ? "2.4fr 1fr 0.7fr 0.8fr" : "1fr 130px" };
-  const heading = "text-[18px] font-semibold uppercase tracking-wide text-[#A9B3C1]";
+  const heading = "text-[20px] font-semibold uppercase tracking-wide text-[#A9B3C1]";
   const panel = "rounded-xl border border-[#253041] bg-[#141B25]";
   return (
     <div data-testid={testId} className="fixed inset-0 z-[100]">
       <TvStage className="bg-[#090C11] text-white">
         <header className="flex h-[92px] shrink-0 items-center justify-between bg-[#111823] px-[50px]">
-          <div><p className="text-[18px] font-semibold text-[#E3BC6A]">OASIS BAKLAWA</p><h1 className="text-[38px] font-bold uppercase leading-tight" style={{ fontFamily: "inherit" }}>{title}</h1></div>
+          <div><p className="text-[20px] font-semibold text-[#E3BC6A]">OASIS BAKLAWA</p><h1 className="text-[38px] font-bold uppercase leading-tight" style={{ fontFamily: "inherit" }}>{title}</h1></div>
           <p className="max-w-[640px] truncate text-[20px] text-[#A9B3C1]">{subtitle}</p>
-          <div className="text-right"><p className="flex items-center justify-end gap-2 text-[18px] font-medium"><i className="h-3 w-3 rounded-full" style={{ background: stale ? DOT.partial : DOT.ok }} />{updated}</p><p className="text-[34px] font-semibold tabular-nums">{clock}</p></div>
+          <div className="text-right"><p className="flex items-center justify-end gap-2 text-[20px] font-medium"><i className="h-3 w-3 rounded-full" style={{ background: stale ? DOT.partial : DOT.ok }} />{updated}</p><p className="text-[34px] font-semibold tabular-nums">{clock}</p></div>
         </header>
         {alert ? (
           <div role="status" className="flex h-[44px] shrink-0 items-center gap-10 bg-[#5C1219] px-11 text-[20px]"><b className="font-semibold text-[#FFB7BC]">NEEDS ATTENTION</b><span className="truncate font-semibold">{alert}</span></div>
@@ -63,7 +63,7 @@ export function DepartmentWall({ title, subtitle, clock, updated, stale, alert, 
               <article key={card.key} {...card.data} hidden={Math.floor(i / CARDS) !== left.at} className={`${panel} mb-4 [&:not([hidden])]:flex h-[154px] shrink-0 gap-5 px-[26px] py-4 ${card.tone === "urgent" ? "!border-[#B72C37]" : ""} ${card.dueNow ? "!border-4 !border-[#FF2D3C]" : ""}`}>
                 {card.image && <img src={card.image} alt="" className="h-[116px] w-[116px] shrink-0 self-center rounded-lg object-cover" />}
                 <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-5"><span className="min-w-[120px] rounded-full text-center px-4 py-1.5 text-[16px] font-semibold uppercase" style={{ background: BADGE[card.tone] }}>{card.badge}</span><b className="truncate text-[24px] font-semibold">{card.title}</b>{card.aside && <span className="ml-auto shrink-0 text-[18px] text-[#A9B3C1]">{card.aside}</span>}</div>
+                <div className="flex items-center gap-5"><span className="min-w-[120px] rounded-full text-center px-4 py-1.5 text-[20px] font-semibold uppercase" style={{ background: BADGE[card.tone] }}>{card.badge}</span><b className="truncate text-[24px] font-semibold">{card.title}</b>{card.aside && <span className="ml-auto shrink-0 text-[20px] text-[#A9B3C1]">{card.aside}</span>}</div>
                 <p className="mt-2.5 flex gap-3 text-[24px] font-medium text-[#E4E9F0]"><span className="truncate">{card.item}</span>{card.quantity && <b className="shrink-0 font-semibold tabular-nums">{card.quantity}</b>}</p>
                 <p className="mt-1 truncate text-[20px] font-medium" style={{ color: NOTE[card.tone] }}>{card.note}</p>
                 </div>
@@ -74,7 +74,7 @@ export function DepartmentWall({ title, subtitle, clock, updated, stale, alert, 
           <section className="flex min-h-0 flex-col">
             <h2 className={`${heading} mb-4`} style={{ fontFamily: "inherit" }}>{tableTitle}{right.pages > 1 && `, page ${right.at + 1} of ${right.pages}`}</h2>
             <div className={`${panel} h-[440px] shrink-0 px-[30px] py-5`}>
-              <div style={grid} className="grid pb-3 text-[17px] font-medium text-[#A9B3C1]">{columns.map((c) => <span key={c}>{c}</span>)}</div>
+              <div style={grid} className="grid pb-3 text-[20px] font-medium text-[#A9B3C1]">{columns.map((c) => <span key={c}>{c}</span>)}</div>
               {right.shown.map((row) => (
                 <div key={row.key} style={grid} className="grid h-[58px] items-center text-[24px] font-semibold tabular-nums">
                   {row.cells.map((cell, i) => <span key={i} className="truncate pr-3" style={i === 3 && row.alert ? { color: "#FF6470" } : undefined}>{cell}</span>)}
@@ -88,7 +88,7 @@ export function DepartmentWall({ title, subtitle, clock, updated, stale, alert, 
             </div>
           </section>
         </div>
-        <footer className="mx-11 mb-4 flex h-[52px] shrink-0 items-center rounded-xl bg-[#111823] px-[26px] text-[19px] font-medium text-[#C6CEDA]">{footer}</footer>
+        <footer className="mx-11 mb-4 flex h-[52px] shrink-0 items-center rounded-xl bg-[#111823] px-[26px] text-[20px] font-medium text-[#C6CEDA]">{footer}</footer>
       </TvStage>
     </div>
   );

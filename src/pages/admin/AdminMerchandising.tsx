@@ -163,7 +163,7 @@ const AdminMerchandising = () => {
     <div className="max-w-5xl mx-auto space-y-8">
       <div>
         <h1 className="text-2xl font-bold text-foreground tracking-tight flex items-center gap-3">
-          <Sparkles className="text-[#C5A059]" size={24} /> Merchandising Controller
+          <Sparkles className="text-primary" size={24} /> Merchandising Controller
         </h1>
         <p className="text-sm text-muted-foreground mt-1">Drag-and-drop to reorder products within each tag section.</p>
       </div>
@@ -176,7 +176,7 @@ const AdminMerchandising = () => {
             onClick={() => loadMappedProducts(tag.id)}
             className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all flex items-center gap-2 ${
               selectedTag === tag.id
-                ? "bg-[#C5A059] text-white border-[#C5A059] shadow-md"
+                ? "bg-primary text-primary-foreground border-primary shadow-md"
                 : "bg-card text-muted-foreground border-border hover:border-[#C5A059]/50"
             }`}
           >
@@ -212,7 +212,7 @@ const AdminMerchandising = () => {
                 <button
                   onClick={handleSaveOrder}
                   disabled={saving}
-                  className="px-6 py-2.5 rounded-xl font-bold text-sm bg-[#C5A059] text-white hover:bg-[#B38F48] transition-colors shadow-sm flex items-center gap-2 disabled:opacity-50"
+                  className="px-6 py-2.5 rounded-xl font-bold text-sm bg-primary text-primary-foreground hover:bg-primary/90 transition-colors shadow-sm flex items-center gap-2 disabled:opacity-50"
                 >
                   {saving && <Loader2 size={14} className="animate-spin" />}
                   Save Sort Order

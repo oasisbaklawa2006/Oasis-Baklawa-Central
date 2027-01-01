@@ -101,7 +101,7 @@ export default function ThreePgsTV() {
 
   if (snapshot === null) {
     return (
-      <TvStage className="items-center justify-center gap-6 bg-[#2D2420] p-10 text-center text-white">
+      <TvStage className="items-center justify-center gap-6 bg-[#0F1115] p-10 text-center text-white">
         <h1 className="text-[40px] font-semibold" style={{ fontFamily: "inherit" }}>3PGS store</h1>
         <p className="text-[22px]">{status}</p>
         {alert}
@@ -125,8 +125,8 @@ export default function ThreePgsTV() {
         </>}
         notice={<>
           {alert}
-          {readLimitNotice ? <p role="status" data-testid="three-pgs-read-limit" className="shrink-0 rounded-lg bg-[#FFE3AE] px-5 py-2 text-[18px]">{readLimitNotice}</p> : null}
-          {packing.error ? <p className="shrink-0 rounded-lg bg-[#FFE3AE] px-5 py-2 text-[18px]">Packing requests: {packing.error}{packing.board ? " Showing the last update." : ""}</p> : null}
+          {readLimitNotice ? <p role="status" data-testid="three-pgs-read-limit" className="shrink-0 rounded-lg bg-[#FFE3AE] px-5 py-2 text-[20px]">{readLimitNotice}</p> : null}
+          {packing.error ? <p className="shrink-0 rounded-lg bg-[#FFE3AE] px-5 py-2 text-[20px]">Packing requests: {packing.error}{packing.board ? " Showing the last update." : ""}</p> : null}
         </>}
         rows={rows}
         empty="No orders need third-party goods right now."

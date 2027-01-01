@@ -239,7 +239,7 @@ const AdminLogistics = () => {
               <Input
                 value={newReason}
                 onChange={(e) => setNewReason(e.target.value)}
-                placeholder="e.g. Diwali Closed, Oven Maintenance"
+                aria-label="Reason for blocking the date" placeholder="e.g. Diwali Closed, Oven Maintenance"
               />
             </div>
             <Button onClick={addHoliday} disabled={adding} size="sm">
