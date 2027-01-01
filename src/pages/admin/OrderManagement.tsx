@@ -1,3 +1,4 @@
+import { PhoneCards } from "@/components/admin/PhoneCards";
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
@@ -413,7 +414,8 @@ const OrderManagement = ({ embedded = false }: { embedded?: boolean }) => {
 
       <OrderLocatorPanel onOpenTrace={(id) => setTraceOrderId(id)} />
 
-      <div className="bg-card border border-border rounded-xl overflow-x-auto">
+      {/* On a phone each order is a card, so the next step is never off screen. */}
+      <PhoneCards><div className="bg-card border border-border rounded-xl overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/50">
@@ -448,15 +450,15 @@ const OrderManagement = ({ embedded = false }: { embedded?: boolean }) => {
                 : "";
               return (
                 <tr key={order.id} className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors">
-                  <td className="px-4 py-3 font-mono text-xs text-foreground">
+                  <td className="px-4 py-3 font-mono text-xs text-foreground max-sm:!block max-sm:!text-left">
                     <div className="flex items-center gap-2">
                       <StagnancyBadge createdAt={order.created_at} />
                       {formatSalesOrderLabel(order)}
                     </div>
                     <p className="mt-1 font-sans text-muted-foreground md:hidden">{companyName}</p>
                   </td>
-                  <td className="hidden md:table-cell px-4 py-3 text-foreground">{companyName}</td>
-                  <td className="hidden md:table-cell px-4 py-3 text-right font-mono text-foreground">
+                  <td className="hidden md:table-cell max-sm:!hidden px-4 py-3 text-foreground">{companyName}</td>
+                  <td className="hidden md:table-cell max-sm:!hidden px-4 py-3 text-right font-mono text-foreground">
                     ₹{(order.sales_order_value ?? 0).toLocaleString("en-IN")}
                   </td>
                   <td className="px-4 py-3 text-center">
@@ -464,7 +466,7 @@ const OrderManagement = ({ embedded = false }: { embedded?: boolean }) => {
                       {info.label}
                     </span>
                   </td>
-                  <td className="hidden md:table-cell px-4 py-3 text-left align-top">
+                  <td className="hidden md:table-cell max-sm:!hidden px-4 py-3 text-left align-top">
                     <FinanceReleaseChips
                       variant="compact"
                       className="max-w-md"
@@ -477,7 +479,7 @@ const OrderManagement = ({ embedded = false }: { embedded?: boolean }) => {
                       })}
                     />
                   </td>
-                  <td className="hidden md:table-cell px-4 py-3 text-center text-xs">
+                  <td className="hidden md:table-cell max-sm:!hidden px-4 py-3 text-center text-xs">
                     {order.status !== "packing" ? (
                       <span className="text-muted-foreground">—</span>
                     ) : packingGate === undefined ? (
@@ -495,7 +497,7 @@ const OrderManagement = ({ embedded = false }: { embedded?: boolean }) => {
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-center">
+                  <td className="px-4 py-3 text-center max-sm:flex-wrap">
                     {info.action && info.next && !actionUnavailable && roleCanAct(currentRole, order.status) ? (
                       <Button
                         size="sm"
@@ -522,7 +524,7 @@ const OrderManagement = ({ embedded = false }: { embedded?: boolean }) => {
                       <span className="text-xs text-muted-foreground">—</span>
                     )}
                     {order.status === "packing" && packingGate !== undefined && packingGate.length > 0 && (
-                      <p className="mt-1 text-xs font-medium text-destructive md:hidden">Packing check: blocked ({packingGate.length})</p>
+                      <p className="mt-1 text-xs font-medium text-destructive md:hidden max-sm:basis-full">Packing check: blocked ({packingGate.length})</p>
                     )}
                   </td>
                   <td className="px-4 py-3 text-center">
@@ -540,7 +542,7 @@ const OrderManagement = ({ embedded = false }: { embedded?: boolean }) => {
             })}
           </tbody>
         </table>
-      </div>
+      </div></PhoneCards>
 
       {/* Picking List Sidebar */}
       <Sheet open={!!selectedOrder} onOpenChange={(open) => { if (!open) setSelectedOrder(null); }}>

@@ -26,6 +26,7 @@ describe("phone table cards", () => {
     "pages/admin/ThirdPartyPackingMaterialCatalogue.tsx",
     "pages/admin/RgsProductionDemandPlanner.tsx",
     "pages/admin/RgsReports.tsx",
+    "pages/admin/OrderManagement.tsx",
   ])("%s stacks its table on a phone", (path) => {
     expect(source(path)).toMatch(/<PhoneCards\b/);
   });
