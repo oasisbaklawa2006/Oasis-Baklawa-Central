@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { LoadFailed } from "@/components/admin/LoadFailed";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -54,6 +55,7 @@ const AdminNotifications = () => {
   const [events, setEvents] = useState<NotificationEvent[]>([]);
   const [outbox, setOutbox] = useState<OutboxDeliveryRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [outboxLoading, setOutboxLoading] = useState(false);
   const [editedBodies, setEditedBodies] = useState<Record<string, string>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -61,10 +63,11 @@ const AdminNotifications = () => {
 
   const fetchEvents = async () => {
     setLoading(true);
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("notification_events")
       .select("*")
       .order("event_name");
+    setLoadFailed(Boolean(error));
     setEvents((data as NotificationEvent[]) || []);
     setLoading(false);
   };
@@ -200,7 +203,9 @@ const AdminNotifications = () => {
             </CardContent>
           </Card>
 
-          {events.length === 0 ? (
+          {loadFailed ? (
+            <LoadFailed what="the notification events" onRetry={() => void fetchEvents()} />
+          ) : events.length === 0 ? (
             <Card>
               <CardContent className="py-16 text-center text-muted-foreground">
                 No notification events configured yet.

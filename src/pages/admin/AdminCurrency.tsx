@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { LoadFailed } from "@/components/admin/LoadFailed";
 import { toast } from "sonner";
 import { assertMutationPersisted } from "@/lib/supabaseMutationGuard";
 import { Loader2, Save, Plus, ArrowRightLeft } from "lucide-react";
@@ -19,6 +20,7 @@ interface ExchangeRate {
 const AdminCurrency = () => {
   const [rates, setRates] = useState<ExchangeRate[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState<string | null>(null);
   const [editingRates, setEditingRates] = useState<Record<string, number>>({});
 
@@ -29,7 +31,8 @@ const AdminCurrency = () => {
 
   const fetchRates = async () => {
     setLoading(true);
-    const { data } = await supabase.from("exchange_rates").select("*").order("updated_at", { ascending: false });
+    const { data, error } = await supabase.from("exchange_rates").select("*").order("updated_at", { ascending: false });
+    setLoadFailed(Boolean(error));
     setRates((data as ExchangeRate[]) ?? []);
     setLoading(false);
   };
@@ -92,6 +95,8 @@ const AdminCurrency = () => {
         <Loader2 size={24} className="animate-spin text-primary" />
       </div>
     );
+
+  if (loadFailed) return <LoadFailed what="the exchange rates" onRetry={() => void fetchRates()} />;
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto pt-8 px-4">

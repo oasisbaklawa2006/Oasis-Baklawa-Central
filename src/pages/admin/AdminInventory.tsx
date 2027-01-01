@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { blockLegacyProductionMutation } from "@/lib/production-lifecycle";
 import { supabase } from "@/integrations/supabase/client";
+import { LoadFailed } from "@/components/admin/LoadFailed";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { Loader2, PackageOpen, Plus, Search, AlertTriangle } from "lucide-react";
@@ -24,6 +25,7 @@ const AdminInventory = () => {
   const { user } = useAuth();
   const [items, setItems] = useState<ProductStock[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [addStockProduct, setAddStockProduct] = useState<ProductStock | null>(null);
   const [addQty, setAddQty] = useState<number | string>("");
@@ -31,6 +33,7 @@ const AdminInventory = () => {
 
   const fetchStock = useCallback(async () => {
     setLoading(true);
+    setLoadFailed(false);
     try {
       // Fetch all active products
       const { data: products, error: pErr } = await supabase
@@ -96,6 +99,7 @@ const AdminInventory = () => {
 
       setItems(mapped);
     } catch (err: unknown) {
+      setLoadFailed(true);
       toast.error(err instanceof Error ? err.message : "Failed to load inventory");
     } finally {
       setLoading(false);
@@ -124,6 +128,8 @@ const AdminInventory = () => {
       </div>
     );
   }
+
+  if (loadFailed) return <LoadFailed what="the factory stock" onRetry={() => void fetchStock()} />;
 
   return (
     <div className="space-y-6">

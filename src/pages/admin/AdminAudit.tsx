@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { LoadFailed } from "@/components/admin/LoadFailed";
 import { Loader2, Search, ShieldAlert, Archive, RefreshCw } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -37,12 +38,14 @@ const isHighRisk = (log: AuditLog) =>
 const AdminAudit = () => {
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [search, setSearch] = useState("");
   const [archiving, setArchiving] = useState(false);
 
   const fetchLogs = async () => {
     setLoading(true);
-    const { data } = await supabase.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(200);
+    const { data, error } = await supabase.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(200);
+    setLoadFailed(Boolean(error));
     setLogs((data as AuditLog[]) ?? []);
     setLoading(false);
   };
@@ -85,6 +88,8 @@ const AdminAudit = () => {
   const highRiskLogs = filtered.filter(isHighRisk);
 
   if (loading) return <div className="flex justify-center py-20"><Loader2 size={24} className="animate-spin text-primary" /></div>;
+
+  if (loadFailed) return <LoadFailed what="the audit trail" onRetry={() => void fetchLogs()} />;
 
   const renderTable = (rows: AuditLog[], showRiskBadge = false) => (
     rows.length === 0 ? (

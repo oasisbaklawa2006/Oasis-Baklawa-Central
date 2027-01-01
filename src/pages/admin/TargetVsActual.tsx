@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { LoadFailed } from "@/components/admin/LoadFailed";
 import { Loader2, BarChart3, TrendingUp, TrendingDown, Factory } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -30,6 +31,7 @@ const DEPT_LABELS: Record<string, string> = {
 export default function TargetVsActual() {
   const [stats, setStats] = useState<DeptStats[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [dateRange, setDateRange] = useState<"today" | "week" | "month">("today");
 
   const fetchStats = useCallback(async () => {
@@ -49,16 +51,18 @@ export default function TargetVsActual() {
     }
 
     // Fetch production jobs
-    const { data: jobs } = await supabase
+    const { data: jobs, error: jobsError } = await supabase
       .from("production_jobs")
       .select("department, assigned_qty, produced_qty, wasted_qty, status, created_at")
       .gte("created_at", since);
 
     // Fetch daily logs
-    const { data: logs } = await supabase
+    const { data: logs, error: logsError } = await supabase
       .from("daily_production_logs")
       .select("department, produced_qty, wastage_qty, log_date")
       .gte("created_at", since);
+
+    setLoadFailed(Boolean(jobsError || logsError));
 
     const deptMap: Record<string, DeptStats> = {};
     Object.keys(DEPT_LABELS).forEach((dept) => {
@@ -116,6 +120,7 @@ export default function TargetVsActual() {
   }));
 
   if (loading) return <div className="flex justify-center py-20"><Loader2 className="animate-spin text-primary" size={28} /></div>;
+  if (loadFailed) return <LoadFailed what="the production figures" onRetry={() => void fetchStats()} />;
 
   return (
     <div className="space-y-4">

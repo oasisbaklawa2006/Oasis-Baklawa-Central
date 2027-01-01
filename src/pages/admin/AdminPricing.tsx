@@ -1,6 +1,7 @@
 import { PhoneCards } from "@/components/admin/PhoneCards";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { LoadFailed } from "@/components/admin/LoadFailed";
 import { toast } from "sonner";
 import { Loader2, Search, CheckCircle2, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -110,6 +111,7 @@ interface ProductPricingSourceRow {
 const AdminPricing = () => {
   const [products, setProducts] = useState<ProductPriceRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [showMissingOnly, setShowMissingOnly] = useState(false);
   const [page, setPage] = useState(0);
@@ -140,6 +142,8 @@ const AdminPricing = () => {
     ]);
     if (generation !== readGenerationRef.current) return;
     if (signal?.aborted) { setLoading(false); return; }
+
+    setLoadFailed(Boolean(error));
 
     if (error) {
       toast.error("Failed to load products: " + error.message);
@@ -291,6 +295,12 @@ const AdminPricing = () => {
                   <tr>
                     <td colSpan={8} className="p-10 text-center">
                       <Loader2 className="mx-auto animate-spin text-primary" size={24} />
+                    </td>
+                  </tr>
+                ) : loadFailed && products.length === 0 ? (
+                  <tr>
+                    <td colSpan={8}>
+                      <LoadFailed what="the prices" onRetry={() => void fetchProducts()} />
                     </td>
                   </tr>
                 ) : filteredProducts.length === 0 ? (

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { LoadFailed } from "@/components/admin/LoadFailed";
 import { toast } from "sonner";
 import { assertMutationPersisted } from "@/lib/supabaseMutationGuard";
 import { Loader2, Save, Plus, AlertTriangle, ShieldAlert } from "lucide-react";
@@ -24,6 +25,7 @@ interface MOQRule {
 const AdminMOQ = () => {
   const [rules, setRules] = useState<MOQRule[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState<string | null>(null);
 
   // New Rule Modal State
@@ -40,7 +42,8 @@ const AdminMOQ = () => {
 
   const fetchRules = async () => {
     setLoading(true);
-    const { data } = await supabase.from("moq_rules").select("*").order("created_at", { ascending: false });
+    const { data, error } = await supabase.from("moq_rules").select("*").order("created_at", { ascending: false });
+    setLoadFailed(Boolean(error));
     setRules((data as MOQRule[]) ?? []);
     setLoading(false);
   };
@@ -99,6 +102,8 @@ const AdminMOQ = () => {
         <Loader2 size={24} className="animate-spin text-primary" />
       </div>
     );
+
+  if (loadFailed) return <LoadFailed what="the MOQ rules" onRetry={() => void fetchRules()} />;
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto pt-8 px-4">

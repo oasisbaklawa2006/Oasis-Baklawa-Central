@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Inbox, Loader2, Tag, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { LoadFailed } from "@/components/admin/LoadFailed";
 import {
   createCatalogueApprovalService,
   type CatalogueApprovalOutcome,
@@ -157,6 +158,7 @@ export default function ApprovalInbox() {
   const [moqDrafts, setMoqDrafts] = useState<CatalogueDraftView[]>([]);
   const [products, setProducts] = useState<ProductLabels>(new Map());
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("Does not meet catalogue standards");
 
@@ -174,8 +176,10 @@ export default function ApprovalInbox() {
       setAliasDrafts(aliases);
       setPricingDrafts(pricing);
       setMoqDrafts(moq);
+      setLoadFailed(false);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to load approval inbox";
+      setLoadFailed(true);
       toast.error(message);
     } finally {
       setLoading(false);
@@ -241,6 +245,8 @@ export default function ApprovalInbox() {
         </div>
       );
     }
+
+    if (loadFailed) return <LoadFailed what="the pending drafts" onRetry={() => void load()} />;
 
     if (drafts.length === 0) {
       return (

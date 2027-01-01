@@ -5,6 +5,7 @@ import { normalizeRole } from "@/lib/roleNormalization";
 import { coreErrorText } from "@/lib/coreErrorText";
 import { statusWords } from "@/lib/statusWords";
 import { supabase } from "@/integrations/supabase/client";
+import { LoadFailed } from "@/components/admin/LoadFailed";
 import { toast } from "sonner";
 import { useScopedRealtimeSubscription } from "@/hooks/useScopedRealtimeSubscription";
 import { ORDERS_ALL_CHANGES } from "@/lib/realtime";
@@ -135,6 +136,7 @@ const OrderManagement = ({ embedded = false }: { embedded?: boolean }) => {
 
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<string | null>(null);
   const [orderItems, setOrderItems] = useState<OrderItem[]>([]);
@@ -156,6 +158,7 @@ const OrderManagement = ({ embedded = false }: { embedded?: boolean }) => {
     if (generation !== ordersGenerationRef.current) return;
     if (signal?.aborted) { setLoading(false); return; }
 
+    setLoadFailed(Boolean(error) && !signal?.aborted);
     if (error) {
       console.error("OrderManagement fetch error:", error);
       toast.error("Failed to load orders");
@@ -386,6 +389,8 @@ const OrderManagement = ({ embedded = false }: { embedded?: boolean }) => {
   if (loading) {
     return <div className="flex items-center justify-center py-20"><Loader2 size={24} className="animate-spin text-primary" /></div>;
   }
+
+  if (loadFailed) return <LoadFailed what="the orders" onRetry={() => void fetchOrders()} />;
 
   return (
     <div className="space-y-4">

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { LoadFailed } from "@/components/admin/LoadFailed";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { Calendar as CalendarIcon, Trash2, Save, Loader2, Plus, Settings2, CalendarOff } from "lucide-react";
@@ -35,6 +36,7 @@ const AdminLogistics = () => {
 
   const [holidays, setHolidays] = useState<FactoryHoliday[]>([]);
   const [holidaysLoading, setHolidaysLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [newDate, setNewDate] = useState<Date>();
   const [newReason, setNewReason] = useState("");
   const [adding, setAdding] = useState(false);
@@ -92,7 +94,9 @@ const AdminLogistics = () => {
         .order("holiday_date", { ascending: true });
       if (error) throw error;
       setHolidays(data || []);
+      setLoadFailed(false);
     } catch (e: unknown) {
+      setLoadFailed(true);
       toast.error(readErrorMessage(e, "Failed to load holidays"));
     } finally {
       setHolidaysLoading(false);
@@ -251,6 +255,8 @@ const AdminLogistics = () => {
           {/* Holidays list */}
           {holidaysLoading ? (
             <div className="flex items-center gap-2 text-muted-foreground py-4"><Loader2 size={16} className="animate-spin" /> Loading…</div>
+          ) : loadFailed ? (
+            <LoadFailed what="the blocked dates" onRetry={() => void fetchHolidays()} />
           ) : holidays.length === 0 ? (
             <p className="text-sm text-muted-foreground py-4 text-center">No upcoming blocked dates. Factory operates all days.</p>
           ) : (
