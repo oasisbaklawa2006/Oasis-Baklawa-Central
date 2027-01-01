@@ -11,14 +11,19 @@ async function call<T>(name: string, args?: Record<string, unknown>): Promise<T>
 }
 
 export interface OutletContext { outlet_code: string | null; outlet_name: string | null; is_sales_booker: boolean; is_store_operator: boolean; can_assign_logins: boolean }
-export interface StockItem { product_id: string; sku: string; product_name: string; available_qty: number; is_packing: boolean }
-export interface PackingCandidate { product_id: string; sku: string; product_name: string }
+export interface StockItem {
+  product_id: string; sku: string; product_name: string; available_qty: number;
+  item_kind: ItemKind; supply_type: SupplyType; lead_time_days: number | null; image_url: string | null;
+}
+export type ItemKind = "packing" | "gift";
+export type SupplyType = "limited" | "replenishable";
+export interface CatalogueCandidate { product_id: string; sku: string; product_name: string }
 export interface Delivery { issue_id: string; qty: number }
 export interface Booking {
   reservation_id: string; outlet_code: string; outlet_name: string; product_id: string; sku: string; product_name: string | null;
   requested_qty: number; held_qty: number; sent_qty: number; cancelled_qty: number; waiting_qty: number;
   status: string; booked_at: string; unconfirmed: Delivery[];
-  needed_by: string | null; note: string | null; requirement_status: string | null; expected_at: string | null; is_mine: boolean;
+  order_number: string | null; dispatch_date: string | null; note: string | null; requirement_status: string | null; expected_at: string | null; is_mine: boolean;
 }
 export interface OutletLogins { outlets: { code: string; name: string }[]; logins: { user_id: string; email: string; outlet_code: string | null }[] }
 
@@ -26,13 +31,15 @@ export const outletApi = {
   context: () => call<OutletContext>("booking_3pgs_context_v1"),
   items: () => call<StockItem[]>("booking_3pgs_items_v1"),
   bookings: () => call<Booking[]>("list_3pgs_bookings_v1"),
-  book: (item: StockItem, qty: number, key: string, details: { neededBy: string; note: string }) =>
+  book: (item: StockItem, qty: number, key: string, details: { orderNumber: string; dispatchDate: string; note: string }) =>
     call("book_3pgs_stock_v1", {
       p_product_id: item.product_id, p_sku: item.sku, p_qty: qty, p_correlation_id: key,
-      p_needed_by: details.neededBy || null, p_note: details.note.trim() || null,
+      p_order_number: details.orderNumber.trim(), p_dispatch_date: details.dispatchDate, p_note: details.note.trim() || null,
     }),
-  packingCandidates: (search: string) => call<PackingCandidate[]>("list_3pgs_packing_candidates_v1", { p_search: search }),
-  addPackingItem: (productId: string) => call("add_3pgs_packing_item_v1", { p_product_id: productId }),
+  catalogueCandidates: (search: string) => call<CatalogueCandidate[]>("list_3pgs_catalogue_candidates_v1", { p_search: search }),
+  saveCatalogueItem: (productId: string, kind: ItemKind, supply: SupplyType, leadDays: number | null) =>
+    call("save_3pgs_catalogue_item_v1", { p_product_id: productId, p_item_kind: kind, p_supply_type: supply, p_lead_time_days: leadDays }),
+  removeCatalogueItem: (productId: string, sku: string) => call("remove_3pgs_catalogue_item_v1", { p_product_id: productId, p_sku: sku }),
   cancel: (id: string, key: string) => call("cancel_3pgs_booking_v1", { p_reservation_id: id, p_correlation_id: key }),
   hold: (id: string, key: string) => call("hold_3pgs_booking_v1", { p_reservation_id: id, p_correlation_id: key }),
   send: (id: string, qty: number, key: string) => call("send_3pgs_booking_v1", { p_reservation_id: id, p_qty: qty, p_correlation_id: key }),
@@ -65,10 +72,22 @@ export function bookingSummary(booking: Booking): string {
 const day = (value: string) =>
   new Date(value).toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" });
 
-/** Date needed, the note, and where the procurement requirement for the shortfall stands. */
+/** Today in India as YYYY-MM-DD, moved on by some days. */
+export function istDate(addDays = 0): string {
+  return new Date(Date.now() + addDays * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+}
+
+export function supplyLabel(item: StockItem): string {
+  if (item.supply_type === "limited") return item.available_qty > 0 ? `Limited edition · ${item.available_qty} free` : "Limited edition · sold out";
+  const free = item.available_qty > 0 ? `${item.available_qty} free` : "none free";
+  return `Replenishable · ${free} · about ${item.lead_time_days} days to restock`;
+}
+
+/** Order number and dispatch date, the note, and where the procurement requirement for the shortfall stands. */
 export function bookingDetails(booking: Booking): string {
   const parts: string[] = [];
-  if (booking.needed_by) parts.push(`needed by ${day(booking.needed_by)}`);
+  if (booking.order_number) parts.push(`Order ${booking.order_number}`);
+  if (booking.dispatch_date) parts.push(`dispatch ${day(booking.dispatch_date)}`);
   if (booking.requirement_status === "open") parts.push("requirement raised");
   if (booking.requirement_status === "vendor_assigned") parts.push("on order from vendor");
   if (booking.requirement_status === "partially_received") parts.push("partly received");

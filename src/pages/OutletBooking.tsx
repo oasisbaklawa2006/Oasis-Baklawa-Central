@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { signOutAndClearSession } from "@/utils/authSession";
-import { actionKeys, bookingDetails, bookingSummary, isOpenBooking, outletApi, parseQty, type Booking, type OutletContext, type StockItem } from "@/lib/outlet3pgs/outletBooking";
+import { actionKeys, bookingDetails, bookingSummary, isOpenBooking, istDate, supplyLabel, outletApi, parseQty, type Booking, type OutletContext, type StockItem } from "@/lib/outlet3pgs/outletBooking";
 import { card, goldButton, plainButton, qtyInput } from "@/components/outlet3pgs/styles";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : "Something went wrong. Please try again.");
@@ -18,7 +18,8 @@ export default function OutletBooking() {
   const [received, setReceived] = useState<Partial<Record<string, string>>>({});
   const [confirming, setConfirming] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [neededBy, setNeededBy] = useState("");
+  const [orderNumber, setOrderNumber] = useState("");
+  const [dispatchDate, setDispatchDate] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -64,16 +65,24 @@ export default function OutletBooking() {
     const qty = parseQty(quantities[itemKey(item)] ?? "");
     return qty === null ? [] : [{ item, qty }];
   });
-  const invalid = items.some((item) => (quantities[itemKey(item)] ?? "").trim() !== "" && parseQty(quantities[itemKey(item)]) === null);
+  // A limited edition cannot be bought again, so it cannot be asked for beyond what is free.
+  const maxFor = (item: StockItem) => (item.supply_type === "limited" ? item.available_qty : undefined);
+  const invalid = items.some((item) => (quantities[itemKey(item)] ?? "").trim() !== "" && parseQty(quantities[itemKey(item)] ?? "", { max: maxFor(item) }) === null);
+  const missingOrder = !orderNumber.trim() || !dispatchDate || dispatchDate < istDate();
+  const tooSoon = dispatchDate
+    ? chosen.filter(({ item, qty }) => item.supply_type === "replenishable" && qty > item.available_qty && dispatchDate < istDate(item.lead_time_days ?? 0))
+    : [];
 
   const send = async () => {
     // One item at a time: a failure leaves the rest typed in, and what was booked is cleared.
     for (const { item, qty } of chosen) {
-      const ok = await run(`book:${itemKey(item)}:${qty}`, (key) => outletApi.book(item, qty, key, { neededBy, note }), `Booked ${item.product_name}`);
+      const ok = await run(`book:${itemKey(item)}:${qty}:${orderNumber.trim()}:${dispatchDate}`,
+        (key) => outletApi.book(item, qty, key, { orderNumber, dispatchDate, note }), `Booked ${item.product_name}`);
       if (!ok) return;
       setQuantities((current) => ({ ...current, [itemKey(item)]: "" }));
     }
-    setNeededBy("");
+    setOrderNumber("");
+    setDispatchDate("");
     setNote("");
   };
 
@@ -84,7 +93,7 @@ export default function OutletBooking() {
 
   return (
     <div className="appverse-shell min-h-screen bg-[#F7F5EF] font-ui">
-      <main className="mx-auto grid max-w-3xl gap-4 px-4 py-5 pb-44">
+      <main className="mx-auto grid max-w-3xl gap-4 px-4 py-5 pb-72 sm:pb-48">
         <header className="flex items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold text-[#1C1915]">{sales ? "Packing material" : context?.outlet_name ?? "Booking"}</h1>
@@ -109,21 +118,31 @@ export default function OutletBooking() {
         {canBook && (
           <>
             <section aria-label="Book stock" className="space-y-2">
-              <h2 className="text-sm font-semibold uppercase text-[#6B6358]">Book stock</h2>
-              {!error && items.length === 0 && <p className={`${card} text-sm text-[#6B6358]`}>The 3PGS store has not listed any items yet.</p>}
+              <h2 className="text-sm font-semibold uppercase text-[#6B6358]">Catalogue</h2>
+              {!error && items.length === 0 && <p className={`${card} text-sm text-[#6B6358]`}>The 3PGS store has not put any items in the catalogue yet.</p>}
               {items.length > 8 && (
                 <input type="search" aria-label="Search items" placeholder="Search items" value={search} onChange={(e) => { setSearch(e.target.value); }}
                   className="min-h-11 w-full rounded-lg border border-[#D5CCB7] bg-white px-3 text-sm" />
               )}
-              {shown.map((item) => (
-                <div key={itemKey(item)} className={`${card} flex items-center justify-between gap-3`}>
-                  <div>
-                    <p className="font-semibold text-[#1C1915]">{item.product_name}</p>
-                    <p className="text-sm text-[#6B6358]">{item.sku} · {item.available_qty > 0 ? `${item.available_qty} free` : "none free, a requirement will be raised"}</p>
+              {shown.map((item, index) => (
+                <Fragment key={itemKey(item)}>
+                  {shown[index - 1]?.item_kind !== item.item_kind && (
+                    <h3 className="pt-1 text-sm font-semibold text-[#1C1915]">{item.item_kind === "gift" ? "Gift products" : "Packing material"}</h3>
+                  )}
+                  <div className={`${card} flex items-center gap-3`}>
+                    {item.image_url
+                      ? <img src={item.image_url} alt="" loading="lazy" className="h-16 w-16 shrink-0 rounded-lg object-cover" />
+                      : <div aria-hidden="true" className="h-16 w-16 shrink-0 rounded-lg bg-[#F1ECDF]" />}
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-[#1C1915]">{item.product_name}</p>
+                      <p className="text-sm text-[#6B6358]">{item.sku}</p>
+                      <p className="text-sm text-[#6B6358]">{supplyLabel(item)}</p>
+                    </div>
+                    <input inputMode="decimal" aria-label={`Quantity of ${item.product_name}`} placeholder="Qty" className={qtyInput}
+                      disabled={item.supply_type === "limited" && item.available_qty <= 0}
+                      value={quantities[itemKey(item)] ?? ""} onChange={(e) => { setQuantities((current) => ({ ...current, [itemKey(item)]: e.target.value })); }} />
                   </div>
-                  <input inputMode="decimal" aria-label={`Quantity of ${item.product_name}`} placeholder="Qty" className={qtyInput}
-                    value={quantities[itemKey(item)] ?? ""} onChange={(e) => { setQuantities((current) => ({ ...current, [itemKey(item)]: e.target.value })); }} />
-                </div>
+                </Fragment>
               ))}
             </section>
 
@@ -177,16 +196,23 @@ export default function OutletBooking() {
 
       {chosen.length > 0 && (
         <div className="fixed inset-x-0 bottom-0 border-t border-[#E3DCCB] bg-white/90 p-3 backdrop-blur">
-          <div className="mx-auto mb-2 flex max-w-3xl flex-wrap gap-2">
-            <label className="flex items-center gap-2 text-sm text-[#5D564B]">Needed by
-              <input type="date" value={neededBy} onChange={(e) => { setNeededBy(e.target.value); }} className="min-h-11 rounded-lg border border-[#D5CCB7] bg-white px-3 text-sm" />
+          <div className="mx-auto mb-2 grid max-w-3xl gap-2 sm:grid-cols-3">
+            <input aria-label="Order number" maxLength={60} placeholder="Order number (required)" value={orderNumber}
+              onChange={(e) => { setOrderNumber(e.target.value); }} className="min-h-11 rounded-lg border border-[#D5CCB7] bg-white px-3 text-sm" />
+            <label className="flex items-center gap-2 text-sm text-[#5D564B]">Dispatch date
+              <input type="date" min={istDate()} value={dispatchDate} onChange={(e) => { setDispatchDate(e.target.value); }} className="min-h-11 flex-1 rounded-lg border border-[#D5CCB7] bg-white px-3 text-sm" />
             </label>
-            <input aria-label="Note" maxLength={500} placeholder={sales ? "Customer or order this is for" : "Note"} value={note}
-              onChange={(e) => { setNote(e.target.value); }} className="min-h-11 min-w-40 flex-1 rounded-lg border border-[#D5CCB7] bg-white px-3 text-sm" />
+            <input aria-label="Note" maxLength={500} placeholder={sales ? "Customer (optional)" : "Note (optional)"} value={note}
+              onChange={(e) => { setNote(e.target.value); }} className="min-h-11 rounded-lg border border-[#D5CCB7] bg-white px-3 text-sm" />
           </div>
+          {tooSoon.length > 0 && (
+            <p role="status" className="mx-auto mb-2 max-w-3xl text-sm font-semibold text-amber-700">
+              Restock may not arrive by the dispatch date: {tooSoon.map(({ item }) => item.product_name).join(", ")}.
+            </p>
+          )}
           <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
-            <p className="text-sm font-semibold text-[#1C1915]">{chosen.length} {chosen.length === 1 ? "item" : "items"}{invalid ? " · check the quantities" : ""}</p>
-            <button type="button" disabled={busy || invalid} className={goldButton} onClick={() => { void send(); }}>{busy ? "Booking…" : "Book"}</button>
+            <p className="text-sm font-semibold text-[#1C1915]">{chosen.length} {chosen.length === 1 ? "item" : "items"}{invalid ? " · check the quantities" : missingOrder ? " · add order number and date" : ""}</p>
+            <button type="button" disabled={busy || invalid || missingOrder} className={goldButton} onClick={() => { void send(); }}>{busy ? "Booking…" : "Book"}</button>
           </div>
         </div>
       )}

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import OutletBooking from "@/pages/OutletBooking";
-import { actionKeys, bookingSummary, parseQty, type Booking } from "@/lib/outlet3pgs/outletBooking";
+import { actionKeys, bookingSummary, istDate, parseQty, type Booking } from "@/lib/outlet3pgs/outletBooking";
 import { getRoleDestination, isStaffRole } from "@/lib/auth-routing";
 import { isThreePgsLinkRefused } from "@/lib/threePgsMenu";
 
@@ -11,15 +11,19 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: (...args: un
 vi.mock("@/utils/authSession", () => ({ signOutAndClearSession: vi.fn() }));
 
 const own = { outlet_code: "saket", outlet_name: "Select Citywalk, Saket", is_sales_booker: false, is_store_operator: false, can_assign_logins: false };
-const item = { product_id: "p1", sku: "BOX-1", product_name: "Gift box", available_qty: 4, is_packing: true };
+const item = { product_id: "p1", sku: "BOX-1", product_name: "Gift box", available_qty: 4, item_kind: "packing", supply_type: "replenishable", lead_time_days: 6, image_url: null };
 const booking: Booking = {
   reservation_id: "r1", outlet_code: "saket", outlet_name: "Saket", product_id: "p1", sku: "BOX-1", product_name: "Gift box",
   requested_qty: 6, held_qty: 1, sent_qty: 3, cancelled_qty: 0, waiting_qty: 2, status: "partially_reserved",
   booked_at: "2027-01-01T10:00:00Z", unconfirmed: [{ issue_id: "i1", qty: 3 }],
-  needed_by: null, note: null, requirement_status: "open", expected_at: null, is_mine: true,
+  order_number: "SO-7", dispatch_date: "2099-01-05", note: null, requirement_status: "open", expected_at: null, is_mine: true,
 };
 let answers: Record<string, { data: unknown; error: { message: string } | null }>;
 const ok = (data: unknown) => ({ data, error: null });
+const fillOrder = (date = "2099-01-09") => {
+  fireEvent.change(screen.getByLabelText("Order number"), { target: { value: " SO-1001 " } });
+  fireEvent.change(screen.getByLabelText("Dispatch date"), { target: { value: date } });
+};
 const show = () => render(<MemoryRouter><OutletBooking /></MemoryRouter>);
 const calls = (name: string) => rpc.mock.calls.filter(([called]) => called === name).map(([, args]) => args);
 
@@ -37,13 +41,15 @@ describe("outlet booking screen", () => {
     answers.book_3pgs_stock_v1 = { data: null, error: { message: "Network lost" } };
     show();
     fireEvent.change(await screen.findByLabelText("Quantity of Gift box"), { target: { value: "6" } });
+    expect(screen.getByRole("button", { name: "Book" })).toBeDisabled();
+    fillOrder();
     fireEvent.click(screen.getByRole("button", { name: "Book" }));
     await waitFor(() => expect(calls("book_3pgs_stock_v1")).toHaveLength(1));
     await waitFor(() => expect(screen.getByRole("button", { name: "Book" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Book" }));
     await waitFor(() => expect(calls("book_3pgs_stock_v1")).toHaveLength(2));
     const [first, second] = calls("book_3pgs_stock_v1");
-    expect(first).toMatchObject({ p_product_id: "p1", p_sku: "BOX-1", p_qty: 6 });
+    expect(first).toMatchObject({ p_product_id: "p1", p_sku: "BOX-1", p_qty: 6, p_order_number: "SO-1001", p_dispatch_date: "2099-01-09" });
     expect(second.p_correlation_id).toBe(first.p_correlation_id);
   });
 
@@ -103,15 +109,15 @@ describe("sales booking of packing material", () => {
     answers.booking_3pgs_context_v1 = ok({ ...own, outlet_code: null, outlet_name: null, is_sales_booker: true });
     answers.booking_3pgs_items_v1 = ok([{ ...item, available_qty: 0 }]);
     show();
-    expect(await screen.findByText(/none free, a requirement will be raised/)).toBeInTheDocument();
-    expect(screen.getByText("requirement raised")).toBeInTheDocument();
+    expect(await screen.findByText(/Replenishable · none free · about 6 days/)).toBeInTheDocument();
+    expect(screen.getByText(/Order SO-7 · dispatch 5 Jan · requirement raised/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back to sales" })).toHaveAttribute("href", "/sales/dashboard");
     fireEvent.change(screen.getByLabelText("Quantity of Gift box"), { target: { value: "50" } });
-    fireEvent.change(screen.getByLabelText("Needed by"), { target: { value: "2027-01-09" } });
+    fillOrder();
     fireEvent.change(screen.getByLabelText("Note"), { target: { value: " Wedding order " } });
     fireEvent.click(screen.getByRole("button", { name: "Book" }));
     await waitFor(() => expect(calls("book_3pgs_stock_v1")).toHaveLength(1));
-    expect(calls("book_3pgs_stock_v1")[0]).toMatchObject({ p_qty: 50, p_needed_by: "2027-01-09", p_note: "Wedding order" });
+    expect(calls("book_3pgs_stock_v1")[0]).toMatchObject({ p_qty: 50, p_order_number: "SO-1001", p_dispatch_date: "2099-01-09", p_note: "Wedding order" });
   });
 
   it("does not ask a sales manager to confirm someone else's delivery", async () => {
@@ -120,5 +126,28 @@ describe("sales booking of packing material", () => {
     show();
     expect(await screen.findByText("Sales: A colleague")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Confirm" })).not.toBeInTheDocument();
+  });
+});
+
+describe("limited editions and lead time", () => {
+  it("does not let a limited edition be asked for beyond what is free", async () => {
+    answers.booking_3pgs_items_v1 = ok([{ ...item, supply_type: "limited", lead_time_days: null }]);
+    show();
+    fireEvent.change(await screen.findByLabelText("Quantity of Gift box"), { target: { value: "5" } });
+    fillOrder();
+    expect(screen.getByText(/Limited edition · 4 free/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Book" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Quantity of Gift box"), { target: { value: "4" } });
+    expect(screen.getByRole("button", { name: "Book" })).toBeEnabled();
+  });
+
+  it("warns when a restock cannot arrive before dispatch, and refuses a past date", async () => {
+    show();
+    fireEvent.change(await screen.findByLabelText("Quantity of Gift box"), { target: { value: "9" } });
+    fillOrder(istDate(2));
+    expect(screen.getByRole("status")).toHaveTextContent("Restock may not arrive by the dispatch date: Gift box.");
+    expect(screen.getByRole("button", { name: "Book" })).toBeEnabled();
+    fillOrder(istDate(-1));
+    expect(screen.getByRole("button", { name: "Book" })).toBeDisabled();
   });
 });

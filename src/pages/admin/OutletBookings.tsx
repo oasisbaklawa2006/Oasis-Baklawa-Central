@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import OutletLoginsPanel from "@/components/outlet3pgs/OutletLoginsPanel";
-import PackingItemsPanel from "@/components/outlet3pgs/PackingItemsPanel";
+import CataloguePanel from "@/components/outlet3pgs/CataloguePanel";
 import { card, goldButton, plainButton, qtyInput } from "@/components/outlet3pgs/styles";
 import { actionKeys, bookingDetails, bookingSummary, isOpenBooking, outletApi, parseQty, type Booking } from "@/lib/outlet3pgs/outletBooking";
 
@@ -132,7 +132,7 @@ export default function OutletBookings() {
         </section>
       )}
 
-      {isStore && <PackingItemsPanel />}
+      {isStore && <CataloguePanel />}
       {canAssign && <OutletLoginsPanel />}
     </div>
   );
