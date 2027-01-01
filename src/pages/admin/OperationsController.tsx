@@ -259,11 +259,11 @@ const OperationsController = () => {
           <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-4">
             <section aria-label="Queue" className={activeTab === "intake" ? "block" : "hidden lg:block"}>
               <h2 className="mb-2 hidden text-sm font-semibold uppercase text-[#6B6358] lg:block">Queue</h2>
-              <JobIntakeTab jobs={jobs} userId={user?.id} onRefresh={() => { void fetchJobs(); }} />
+              <JobIntakeTab jobs={jobs} unavailable={Boolean(loadError)} userId={user?.id} onRefresh={() => { void fetchJobs(); }} />
             </section>
             <section aria-label="Active jobs" className={activeTab === "execution" ? "block" : "hidden lg:block"}>
               <h2 className="mb-2 hidden text-sm font-semibold uppercase text-[#6B6358] lg:block">Active</h2>
-              <JobExecutionTab key={myDepartment} jobs={jobs} userId={user?.id} department={myDepartment} onRefresh={() => { void fetchJobs(); }} />
+              <JobExecutionTab key={myDepartment} jobs={jobs} unavailable={Boolean(loadError)} userId={user?.id} department={myDepartment} onRefresh={() => { void fetchJobs(); }} />
             </section>
           </div>
         )}

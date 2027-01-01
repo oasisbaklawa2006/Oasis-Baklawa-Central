@@ -33,9 +33,11 @@ interface Props {
   userId: string | undefined;
   department: string;
   onRefresh: () => void;
+  /** The queue could not be read, so an empty list does not mean there are no jobs. */
+  unavailable?: boolean;
 }
 
-export default function JobExecutionTab({ jobs, userId, department, onRefresh }: Props) {
+export default function JobExecutionTab({ jobs, userId, department, onRefresh, unavailable }: Props) {
   const [acting, setActing] = useState<string | null>(null);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   // Always the live row: a copy kept from the tap would still offer "Start" after production had started.
@@ -312,8 +314,8 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
     return (
       <div className="text-center py-16">
         <Play size={48} className="mx-auto text-slate-300 mb-3" />
-        <p className="text-[#6B6358] font-bold uppercase  text-sm">No Active Jobs</p>
-        <p className="text-xs text-[#6B6358] mt-1">Accept jobs from the Intake tab first</p>
+        <p className="text-[#6B6358] font-bold uppercase  text-sm">{unavailable ? "Jobs could not be loaded" : "No Active Jobs"}</p>
+        {!unavailable && <p className="text-xs text-[#6B6358] mt-1">Accept jobs from the Intake tab first</p>}
       </div>
     );
   }

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
+import { LoadFailed } from "@/components/admin/LoadFailed";
 import { supabase } from "@/integrations/supabase/client";
 import { Loader2, MessageSquare, ShieldCheck } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -15,8 +16,9 @@ const AdminSettings = () => {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const fetchAll = async () => {
+  const fetchAll = useCallback(async () => {
+      setLoading(true);
+      setLoadError(null);
       try {
         const settingsRes = await supabase.from("app_settings").select("*").order("setting_key");
         if (settingsRes.error) {
@@ -29,9 +31,11 @@ const AdminSettings = () => {
       } finally {
         setLoading(false);
       }
-    };
-    void fetchAll();
   }, []);
+
+  useEffect(() => {
+    void fetchAll();
+  }, [fetchAll]);
 
   // Only the live database has a webhook. A test copy must not offer an address that answers nothing.
   const databaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -73,12 +77,8 @@ const AdminSettings = () => {
       </div>
 
       {loadError ? (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900" role="alert">
-          Unable to load system settings: {loadError}
-        </div>
-      ) : null}
-
-      {settings.length === 0 ? (
+        <LoadFailed what="the company settings" onRetry={() => void fetchAll()} />
+      ) : settings.length === 0 ? (
         <div className="bg-card border border-border rounded-xl p-8 text-center" style={{ boxShadow: "0 2px 10px rgba(0,0,0,0.04)" }}>
           <p className="text-ui-label text-muted-foreground">No company settings have been saved yet.</p>
         </div>
