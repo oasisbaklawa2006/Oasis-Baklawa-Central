@@ -7,7 +7,7 @@ vi.mock("@/integrations/supabase/client", () => {
   const failed = { data: null, error: { message: "read refused" } };
   const query: unknown = new Proxy(
     {},
-    { get: (_t, name) => (name === "then" ? (done: (value: unknown) => void) => done(failed) : () => query) },
+    { get: (_t, name) => (name === "then" ? (done: (value: unknown) => void) => { done(failed); } : () => query) },
   );
   const channel: unknown = new Proxy({}, { get: () => () => channel });
   return { supabase: { from: () => query, rpc: () => query, channel: () => channel, removeChannel: () => {} } };
