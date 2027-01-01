@@ -226,12 +226,12 @@ export default function ApprovalInbox() {
     return (productId && products.get(productId)?.name) || (productId ?? draft.draftId);
   };
   // Where an approval is written (data attribute for support), and what the page calls it.
-  const TARGETS: Record<CatalogueDraftKind, { table: string; label: string }> = {
-    tag: { table: "public.product_tags", label: "product tags" },
-    alias: { table: "public.product_aliases", label: "product aliases" },
-    pricing: { table: "public.product_pricing_rules", label: "pricing rules" },
-    moq: { table: "public.product_moq_rules", label: "minimum order rules" },
-  };
+  const TARGETS = new Map<CatalogueDraftKind, { table: string; label: string }>([
+    ["tag", { table: "public.product_tags", label: "product tags" }],
+    ["alias", { table: "public.product_aliases", label: "product aliases" }],
+    ["pricing", { table: "public.product_pricing_rules", label: "pricing rules" }],
+    ["moq", { table: "public.product_moq_rules", label: "minimum order rules" }],
+  ]);
 
   function renderDraftTable(
     kind: CatalogueDraftKind,
@@ -250,8 +250,8 @@ export default function ApprovalInbox() {
 
     if (drafts.length === 0) {
       return (
-        <p className="py-8 text-sm text-muted-foreground" data-target-table={TARGETS[kind].table}>
-          No pending {kind} drafts. Approved drafts update the {TARGETS[kind].label}.
+        <p className="py-8 text-sm text-muted-foreground" data-target-table={TARGETS.get(kind)?.table}>
+          No pending {kind} drafts. Approved drafts update the {TARGETS.get(kind)?.label}.
         </p>
       );
     }

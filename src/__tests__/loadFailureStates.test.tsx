@@ -9,7 +9,7 @@ vi.mock("@/integrations/supabase/client", () => {
   const query = (): unknown =>
     new Proxy(() => {}, {
       get: (_t, prop) =>
-        prop === "then" ? (resolve: (v: typeof failed) => void) => resolve(failed) : () => query(),
+        prop === "then" ? (resolve: (v: typeof failed) => void) => { resolve(failed); } : () => query(),
     });
   const channel = { on: () => channel, subscribe: () => channel, unsubscribe: () => {} };
   return {
