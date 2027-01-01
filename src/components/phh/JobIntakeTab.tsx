@@ -10,9 +10,11 @@ interface Props {
   jobs: ProductionJob[];
   userId: string | undefined;
   onRefresh: () => void;
+  /** The queue could not be read, so an empty list does not mean there are no jobs. */
+  unavailable?: boolean;
 }
 
-export default function JobIntakeTab({ jobs, userId, onRefresh }: Props) {
+export default function JobIntakeTab({ jobs, userId, onRefresh, unavailable }: Props) {
   const [acting, setActing] = useState<string | null>(null);
   const [rejectJobId, setRejectJobId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
@@ -60,7 +62,7 @@ export default function JobIntakeTab({ jobs, userId, onRefresh }: Props) {
     return (
       <div className="text-center py-16">
         <CheckCircle2 size={48} className="mx-auto text-emerald-400 mb-3 opacity-50" />
-        <p className="text-[#6B6358] font-bold uppercase  text-sm">No Pending Jobs</p>
+        <p className="text-[#6B6358] font-bold uppercase  text-sm">{unavailable ? "Jobs could not be loaded" : "No Pending Jobs"}</p>
       </div>
     );
   }

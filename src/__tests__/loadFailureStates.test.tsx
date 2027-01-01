@@ -27,9 +27,11 @@ vi.mock("@/integrations/supabase/client", () => {
     },
   };
 });
-vi.mock("@/hooks/useAuth", () => ({
-  useAuth: () => ({ user: { id: "u1" }, role: "SUPER_ADMIN", roles: ["SUPER_ADMIN"], profile: null, loading: false }),
-}));
+vi.mock("@/hooks/useAuth", () => {
+  // One object for every call, as in the app: a new user each render would make pages reload without end.
+  const auth = { user: { id: "u1" }, role: "SUPER_ADMIN", roles: ["SUPER_ADMIN"], profile: null, loading: false };
+  return { useAuth: () => auth };
+});
 vi.mock("@/components/TopNavBar", () => ({ default: () => null, TopNavBar: () => null }));
 
 const PAGES: [string, () => Promise<{ default: ComponentType }>][] = [
@@ -68,3 +70,39 @@ describe("a failed read is shown as a failure", () => {
     expect(screen.getAllByRole("heading").length).toBeGreaterThan(0);
   }, 20000);
 });
+
+/** The failure must not sit next to text or a count that says there is nothing there. */
+const NEVER_BESIDE_A_FAILURE: [string, () => Promise<{ default: ComponentType }>, RegExp[]][] = [
+  ["settings", () => import("@/pages/admin/AdminSettings"), [/No company settings have been saved/]],
+  ["pricing", () => import("@/pages/admin/AdminPricing"), [/0 of 0 products/, /No products found/, /Every product has a buyer price/]],
+  ["procurement queue", () => import("@/pages/admin/ThreePgsProcurementQueue"), [/No open P&A assembly requirements/, /No pending demand/, /No procurement requirements yet/]],
+  ["procurement queue with its command centre", () => import("@/pages/admin/ThreePgsProcurementQueueComposition"), [/No procurement requirements/, /No open P&A requirements/, /0Available/, /0Open procurement/]],
+  ["sales console", () => import("@/pages/sales/SalesDashboard"), [/No approved companies found/]],
+];
+
+describe("a failed read never reads as empty", () => {
+  it.each(NEVER_BESIDE_A_FAILURE)("%s", async (_name, load, forbidden) => {
+    const { default: Page } = await load();
+    const { container } = render(
+      <MemoryRouter>
+        <Page />
+      </MemoryRouter>,
+    );
+    expect((await screen.findAllByText(/^Could not load .+\.$/, {}, { timeout: 5000 })).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("button", { name: /try again/i }).length).toBeGreaterThan(0);
+    for (const text of forbidden) expect(container.textContent).not.toMatch(text);
+  }, 20000);
+});
+
+it("the production station says the queue is unavailable instead of \"No Pending Jobs\"", async () => {
+  const { default: Page } = await import("@/pages/admin/OperationsController");
+  const { container } = render(
+    <MemoryRouter>
+      <Page />
+    </MemoryRouter>,
+  );
+  expect(await screen.findByText("Production queue unavailable", {}, { timeout: 5000 })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+  expect(screen.getAllByText("Jobs could not be loaded").length).toBeGreaterThan(0);
+  expect(container.textContent).not.toMatch(/No Pending Jobs|No Active Jobs|Accept jobs from/);
+}, 20000);
