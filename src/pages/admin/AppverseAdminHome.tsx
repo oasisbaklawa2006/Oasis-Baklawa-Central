@@ -45,6 +45,7 @@ export default function AppverseAdminHome() {
 
   return (
     <div className="space-y-8">
+      <h1 className="sr-only">Home</h1>
       {whatNeedsMeNow.enabled ? (
         <WhatNeedsMeNowPanel
           status={whatNeedsMeNow.status}

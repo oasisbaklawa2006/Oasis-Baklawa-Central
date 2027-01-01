@@ -3,6 +3,7 @@ import { AlertTriangle, Boxes, ClipboardList, PackageCheck, RefreshCw, Truck } f
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PhoneCards } from "@/components/admin/PhoneCards";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -83,18 +84,18 @@ export default function ThreePgsCommandCentre() {
       <div className="grid gap-4 xl:grid-cols-2">
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm">Priority demand</CardTitle><CardDescription className="text-xs">Served in this order: P&amp;A → Outlet → B2B → Internal.</CardDescription></CardHeader>
-          <CardContent className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Rank</TableHead><TableHead>Source</TableHead><TableHead>SKU</TableHead><TableHead className="text-right">Outstanding</TableHead></TableRow></TableHeader><TableBody>
+          <CardContent className="overflow-x-auto"><PhoneCards><Table><TableHeader><TableRow><TableHead>Rank</TableHead><TableHead>Source</TableHead><TableHead>SKU</TableHead><TableHead className="text-right">Outstanding</TableHead></TableRow></TableHeader><TableBody>
             {snapshot.demand.map((row) => <TableRow key={row.demand_id}><TableCell>{row.priority_rank}</TableCell><TableCell className="uppercase">{row.demand_source_type}</TableCell><TableCell>{row.sku}</TableCell><TableCell className="text-right">{fmt(row.outstanding_qty)}</TableCell></TableRow>)}
-          </TableBody></Table></CardContent>
+          </TableBody></Table></PhoneCards></CardContent>
         </Card>
 
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm">Stock position</CardTitle><CardDescription className="text-xs">View only.</CardDescription></CardHeader>
           <CardContent><details><summary className="min-h-10 cursor-pointer py-2 text-sm font-medium">Show</summary>
             <Input className="mb-3 h-8 max-w-xs text-xs" aria-label="Filter by SKU" placeholder="Filter SKU" value={skuFilter} onChange={(event) => { setSkuFilter(event.target.value); }} />
-            <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>SKU</TableHead><TableHead>Location</TableHead><TableHead className="text-right">Available</TableHead><TableHead className="text-right">Reserved</TableHead><TableHead className="text-right">Quarantine</TableHead></TableRow></TableHeader><TableBody>
+            <div className="overflow-x-auto"><PhoneCards><Table><TableHeader><TableRow><TableHead>SKU</TableHead><TableHead>Location</TableHead><TableHead className="text-right">Available</TableHead><TableHead className="text-right">Reserved</TableHead><TableHead className="text-right">Quarantine</TableHead></TableRow></TableHeader><TableBody>
               {filteredBalances.map((row) => <TableRow key={row.id}><TableCell>{row.sku}</TableCell><TableCell>{row.location_code}</TableCell><TableCell className="text-right">{fmt(row.available_qty)}</TableCell><TableCell className="text-right">{fmt(row.reserved_qty)}</TableCell><TableCell className="text-right">{fmt(row.quarantine_qty)}</TableCell></TableRow>)}
-            </TableBody></Table></div></details></CardContent>
+            </TableBody></Table></PhoneCards></div></details></CardContent>
         </Card>
       </div>
 
@@ -112,13 +113,13 @@ export default function ThreePgsCommandCentre() {
 
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-sm">Inbound / GRN control</CardTitle><CardDescription className="text-xs">Recent 3PGS receipts with finalisation status taken from their goods receipt notes.</CardDescription></CardHeader>
-        <CardContent className="overflow-x-auto"><details><summary className="min-h-10 cursor-pointer py-2 text-sm font-medium">Show</summary><Table><TableHeader><TableRow><TableHead>Receipt</TableHead><TableHead>Status</TableHead><TableHead>GRN</TableHead><TableHead>Finalised</TableHead></TableRow></TableHeader><TableBody>
+        <CardContent className="overflow-x-auto"><details><summary className="min-h-10 cursor-pointer py-2 text-sm font-medium">Show</summary><PhoneCards><Table><TableHeader><TableRow><TableHead>Receipt</TableHead><TableHead>Status</TableHead><TableHead>GRN</TableHead><TableHead>Finalised</TableHead></TableRow></TableHeader><TableBody>
           {snapshot.receipts.map((receipt) => {
             const grn = receiptDisplayGrn(receipt.id, snapshot.grns);
             const finalised = receiptHasFinalisedGrn(receipt.id, snapshot.grns);
             return <TableRow key={receipt.id}><TableCell>{receipt.receipt_number}</TableCell><TableCell><Badge variant="outline">{receipt.status.replace(/_/g, " ")}</Badge></TableCell><TableCell>{grn?.grn_number ?? "—"}</TableCell><TableCell>{finalised ? "Yes" : "No"}</TableCell></TableRow>;
           })}
-        </TableBody></Table></details></CardContent>
+        </TableBody></Table></PhoneCards></details></CardContent>
       </Card>
     </div>
   );

@@ -88,9 +88,9 @@ export default function AppverseRoleHome({
           <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[hsl(var(--appverse-olive))]">
             {userName ? `Welcome, ${userName}` : "Oasis App-Verse"}
           </p>
-          <h1 id="appverse-role-home-title" className="mt-2 text-3xl text-[hsl(var(--appverse-espresso))] sm:text-4xl">
+          <h2 id="appverse-role-home-title" className="mt-2 text-3xl text-[hsl(var(--appverse-espresso))] sm:text-4xl">
             {definition.title}
-          </h1>
+          </h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
             {definition.subtitle}
           </p>

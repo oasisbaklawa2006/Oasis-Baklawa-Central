@@ -152,7 +152,7 @@ const ClusterCard = ({ title, icon: Icon, color, metrics, route }: {
             <Icon size={20} style={{ color }} />
           </div>
           <div>
-            <h4 className="font-display text-base text-foreground">{title}</h4>
+            <h3 className="font-display text-base text-foreground">{title}</h3>
             <p className="text-xs font-ui text-muted-foreground mt-0.5">{metrics.reduce((s, m) => s + m.v, 0)} total items</p>
           </div>
         </div>
@@ -521,7 +521,7 @@ const AdminDashboard = () => {
                       <g.icon size={20} className="text-primary" />
                     </div>
                     <div>
-                      <h4 className="font-display text-base text-foreground">{g.label}</h4>
+                      <h3 className="font-display text-base text-foreground">{g.label}</h3>
                       <p className="text-xs font-ui text-muted-foreground">{g.desc}</p>
                     </div>
                   </div>
@@ -557,7 +557,7 @@ const AdminDashboard = () => {
                   className="flex items-center gap-3 p-4 rounded-xl border border-border hover:border-primary/30 hover:shadow-md transition-all text-left group">
                   <tile.icon size={18} className="text-primary shrink-0" />
                   <div className="flex-1 min-w-0">
-                    <h5 className="text-sm font-ui font-medium text-foreground group-hover:text-primary transition-colors">{tile.label}</h5>
+                    <h4 className="text-sm font-ui font-medium text-foreground group-hover:text-primary transition-colors">{tile.label}</h4>
                   </div>
                   <span className="text-sm font-number font-semibold text-primary">{tile.count}</span>
                 </button>
