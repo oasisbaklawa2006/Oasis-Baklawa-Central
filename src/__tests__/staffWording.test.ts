@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { source } from "./sources";
 
 // Audit P1-02 / G3-12: staff screens must not show build notes, table or function names, or ticket numbers.
 const BANNED: Record<string, string[]> = {
@@ -19,7 +19,7 @@ const BANNED: Record<string, string[]> = {
 
 describe("staff screens use plain wording", () => {
   it.each(Object.entries(BANNED))("%s", (file, phrases) => {
-    const source = readFileSync(`src/${file}`, "utf8");
-    expect(phrases.filter((phrase) => source.includes(phrase))).toEqual([]);
+    const text = source(file);
+    expect(phrases.filter((phrase) => text.includes(phrase))).toEqual([]);
   });
 });

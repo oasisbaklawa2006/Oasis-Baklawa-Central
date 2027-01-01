@@ -3,8 +3,7 @@ import { render, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import { useTitleFromHeading } from "@/hooks/useTitleFromHeading";
-
-const source = (path: string) => readFileSync(`src/${path}`, "utf8");
+import { source } from "./sources";
 
 function Shell({ heading }: { heading: string }) {
   const [node, setNode] = useState<HTMLElement | null>(null);
@@ -22,19 +21,19 @@ describe("admin shell layout rules", () => {
   });
 
   it.each(["pages/admin/AdminAnnouncements.tsx", "pages/admin/AdminGiftingEnquiries.tsx"])("%s has a page heading", (path) => {
-    expect(source(path)).toContain("<h1");
+    expect(source(path)).toMatch(/<h1\b/);
   });
 
   it.each(["pages/admin/ThreePgsProcurementQueue.tsx", "pages/admin/AssemblyTV.tsx"])("%s adds no second h1 where it is embedded", (path) => {
-    expect(source(path)).not.toContain("<h1");
+    expect(source(path)).not.toMatch(/<h1\b/);
   });
 
   it("retires the old department screen", () => {
-    expect(source("App.tsx")).toContain('<Route path="department" element={<Navigate to="/department-head" replace />} />');
+    expect(source("App.tsx")).toMatch(/path="department" element=\{<Navigate to="\/department-head" replace \/>\}/);
   });
 
   it("gives Finance the standard light header", () => {
-    expect(source("pages/admin/AdminFinance.tsx")).not.toContain('<div className="bg-slate-900 text-white pt-8');
+    expect(source("pages/admin/AdminFinance.tsx")).not.toMatch(/bg-slate-900 text-white pt-8/);
   });
 
   it("names the help button", () => {
@@ -42,6 +41,6 @@ describe("admin shell layout rules", () => {
   });
 
   it("keeps staff text at 12px or more", () => {
-    expect(source("index.css")).toMatch(/\.appverse-shell :is\([^)]*text-\\\[9px\\\][^)]*\)\s*\{\s*font-size: 12px/);
+    expect(readFileSync("src/index.css", "utf8")).toMatch(/\.appverse-shell :is\([^)]*text-\\\[9px\\\][^)]*\)\s*\{\s*font-size: 12px/);
   });
 });

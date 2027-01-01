@@ -1,25 +1,31 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { source } from "./sources";
 
 /** Everything that draws on a factory wall. Text below 20px on the 1920 stage cannot be read from the floor. */
 const WALL_FILES = [
-  "src/components/tv/DepartmentWall.tsx",
-  "src/components/tv/RoleStrip.tsx",
-  "src/components/stores/StoreWall.tsx",
-  "src/components/FactoryTVModule.tsx",
-  "src/components/TvDeviceRoute.tsx",
-  "src/pages/admin/PackingTV.tsx",
-  "src/pages/admin/ThreePgsTV.tsx",
-  "src/pages/admin/ReadyGoodsTV.tsx",
-  "src/pages/admin/DispatchWallTV.tsx",
+  "components/tv/DepartmentWall.tsx",
+  "components/tv/RoleStrip.tsx",
+  "components/stores/StoreWall.tsx",
+  "components/FactoryTVModule.tsx",
+  "components/TvDeviceRoute.tsx",
+  "pages/admin/PackingTV.tsx",
+  "pages/admin/ThreePgsTV.tsx",
+  "pages/admin/ReadyGoodsTV.tsx",
+  "pages/admin/DispatchWallTV.tsx",
 ];
 
-const TOO_SMALL = /\btext-(?:xs|sm|base|lg)\b|\btext-\[(?:1?\d(?:\.\d+)?)px\]|fontSize:\s*["']?1?\d(?:px)?\b/g;
+const NAMED_SIZES = /\btext-(?:xs|sm|base|lg)\b/g;
+const PIXEL_SIZES = /\btext-\[([\d.]+)px\]|fontSize:\s*["']?(\d+)/g;
+
+function tooSmall(line: string): string[] {
+  const pixels = [...line.matchAll(PIXEL_SIZES)].filter((hit) => Number(hit[1] ?? hit[2]) < 20).map((hit) => hit[0]);
+  return [...(line.match(NAMED_SIZES) ?? []), ...pixels];
+}
 
 describe("wall screen text", () => {
   it.each(WALL_FILES)("%s has nothing under 20px", (file) => {
-    const found = readFileSync(file, "utf8").split("\n")
-      .flatMap((line, index) => (line.match(TOO_SMALL) ?? []).map((hit) => `${index + 1}: ${hit}`));
+    const found = source(file).split("\n")
+      .flatMap((line, index) => tooSmall(line).map((hit) => `${index + 1}: ${hit}`));
     expect(found).toEqual([]);
   });
 });

@@ -1,6 +1,6 @@
-import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { SOURCES } from "./sources";
 
 const css = readFileSync("src/index.css", "utf8");
 const rootStart = css.indexOf(":root");
@@ -8,9 +8,10 @@ const shellStart = css.indexOf(".appverse-shell {");
 const blocks = { buyer: css.slice(rootStart, shellStart), staff: css.slice(shellStart, css.indexOf("}", shellStart)) };
 
 function token(block: string, name: string): [number, number, number] {
-  const match = block.match(new RegExp(`--${name}:\\s*([\\d.]+) ([\\d.]+)% ([\\d.]+)%`));
+  const tokens = block.matchAll(/--([\w-]+):\s*([\d.]+) ([\d.]+)% ([\d.]+)%/g);
+  const match = [...tokens].find((found) => found[1] === name);
   if (!match) throw new Error(`missing --${name}`);
-  return [Number(match[1]), Number(match[2]) / 100, Number(match[3]) / 100];
+  return [Number(match[2]), Number(match[3]) / 100, Number(match[4]) / 100];
 }
 
 function luminance([h, s, l]: [number, number, number]): number {
@@ -20,14 +21,6 @@ function luminance([h, s, l]: [number, number, number]): number {
     return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
   };
   return 0.2126 * channel(0) + 0.7152 * channel(8) + 0.0722 * channel(4);
-}
-
-function sources(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) return name === "__tests__" ? [] : sources(path);
-    return /\.tsx$/.test(name) ? [path] : [];
-  });
 }
 
 describe("gold text", () => {
@@ -40,7 +33,9 @@ describe("gold text", () => {
 
   it("is never written as a raw light-gold colour, faded, or put under white", () => {
     const bad = /text-\[#C5A059\]|\btext-primary\/\d+|bg-\[#C5A059\](?![/\w])[^"'`]*\btext-white\b/gi;
-    const found = sources("src").flatMap((file) => (readFileSync(file, "utf8").match(bad) ?? []).map((hit) => `${file}: ${hit}`));
+    const found = [...SOURCES]
+      .filter(([file]) => file.endsWith(".tsx"))
+      .flatMap(([file, text]) => (text.match(bad) ?? []).map((hit) => `${file}: ${hit}`));
     expect(found).toEqual([]);
   });
 });
