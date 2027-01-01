@@ -6,7 +6,7 @@ const files = import.meta.glob(["../**/*.{ts,tsx}", "!../**/__tests__/**"], {
 }) as Record<string, string>;
 
 export const SOURCES: ReadonlyMap<string, string> = new Map(
-  Object.entries(files).map(([path, text]) => [path.replace("../", ""), text]),
+  Object.entries(files).map(([path, text]) => [path.replace(/^\.\.\//, ""), text]),
 );
 
 export function source(path: string): string {
