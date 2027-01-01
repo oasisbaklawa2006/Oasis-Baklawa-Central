@@ -65,6 +65,7 @@ const ADMIN_ROUTE_MODULES: Array<{ prefix: string; moduleKey: AppVerseModuleKey 
   { prefix: "/admin/rgs-tv", moduleKey: "inventory" },
   { prefix: "/admin/3pgs-packing-material", moduleKey: "inventory" },
   { prefix: "/admin/3pgs-procurement-queue", moduleKey: "inventory" },
+  { prefix: "/admin/3pgs-outlet-bookings", moduleKey: "inventory" },
   { prefix: "/admin/3pgs-visibility", moduleKey: "inventory" },
   { prefix: "/admin/3pgs-mobile-urgent", moduleKey: "inventory" },
   { prefix: "/admin/3pgs-tv", moduleKey: "inventory" },

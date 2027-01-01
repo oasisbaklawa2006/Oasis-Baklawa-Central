@@ -76,6 +76,9 @@ const STAFF_ROLE_DESTINATIONS: Record<string, string> = {
   // R4: land the dedicated 3PGS operator on the governed priority/procurement/custody queue.
   STORE_3RD_PARTY:          "/admin/3pgs-procurement-queue",
 
+  // Outlets: one screen, its own route. The database gives this role nothing else.
+  OUTLET_MANAGER:           "/outlet",
+
   // Dispatch
   DISPATCH_HEAD:            "/admin/dispatch-mgmt",
   DISPATCH_MANAGER:         "/admin/dispatch-mgmt",

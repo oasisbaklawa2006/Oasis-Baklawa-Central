@@ -162,7 +162,10 @@ const SalesDashboard = () => {
             <h1 className="text-xl font-semibold text-foreground">Sales Executive Console</h1>
             <p className="text-sm text-muted-foreground mt-0.5">Client management & credit operations</p>
           </div>
-          <Badge variant="outline" className="text-xs">SALES EXECUTIVE</Badge>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button asChild size="sm" variant="outline"><Link to="/sales/packing-booking">Book packing material</Link></Button>
+            <Badge variant="outline" className="text-xs">SALES EXECUTIVE</Badge>
+          </div>
         </div>
       </header>
 

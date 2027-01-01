@@ -28,6 +28,7 @@ export const STAFF_ROLE_GROUPS: ReadonlyArray<{ group: string; roles: ReadonlyAr
     ["dispatch_manager", "Dispatch Manager"], ["dispatch_incharge", "Dispatch In-charge"], ["security_control", "Security Control"],
     ["gate_security", "Gate Security"],
   ] },
+  { group: "Outlets", roles: [["outlet_manager", "Outlet Manager"]] },
   { group: "TV screens", roles: [["tv_display", "TV: Production"], ["tv_assembly", "TV: Assembly"], ["tv_ready", "TV: Ready Goods"]] },
 ];
 

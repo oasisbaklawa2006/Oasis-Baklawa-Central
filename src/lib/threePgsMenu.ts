@@ -8,6 +8,7 @@ export function isThreePgsLinkRefused(path: string, role: string | null | undefi
   switch (path) {
     case "/admin/3pgs-procurement-queue":
     case "/admin/3pcs-store":
+    case "/admin/3pgs-outlet-bookings":
       return !canAccessThreePgsOperator(role);
     case "/admin/3pgs-visibility":
       return !canAccessThreePgsSatelliteAdminShell(role);
