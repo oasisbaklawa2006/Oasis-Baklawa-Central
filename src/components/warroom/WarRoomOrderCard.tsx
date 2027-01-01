@@ -501,7 +501,7 @@ export default function WarRoomOrderCard({
                           {item.matched_alias && (
                             <span
                               title={`Matched on alias: "${item.matched_alias}"`}
-                              className="inline-flex items-center gap-0.5 text-[9px] font-semibold text-primary/80 bg-primary/5 border border-primary/20 px-1.5 py-0.5 rounded"
+                              className="inline-flex items-center gap-0.5 text-[9px] font-semibold text-primary bg-primary/5 border border-primary/20 px-1.5 py-0.5 rounded"
                             >
                               <Tag size={8} /> {item.matched_alias}
                             </span>
@@ -790,7 +790,7 @@ export default function WarRoomOrderCard({
                   Status: {STEPS[activeStep]?.label || "—"}
                 </span>
               </div>
-              <span className="text-[9px] font-bold text-primary/70 bg-primary/5 px-1.5 py-0.5 rounded flex-shrink-0">
+              <span className="text-[9px] font-bold text-primary bg-primary/5 px-1.5 py-0.5 rounded flex-shrink-0">
                 {activeStep + 1}/{STEPS.length}
               </span>
             </div>

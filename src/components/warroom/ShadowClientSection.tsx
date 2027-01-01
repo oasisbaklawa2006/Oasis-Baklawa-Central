@@ -325,7 +325,7 @@ export default function ShadowClientSection({ companies, onRefresh, onTriageOpen
                 <div className="flex items-center gap-1.5 flex-shrink-0">
                   <button
                     onClick={() => openEdit(c)}
-                    className="flex items-center gap-1.5 text-xs font-medium text-primary hover:text-primary/80 transition-colors px-2 py-1 rounded-md border border-primary/20 hover:bg-primary/5"
+                    className="flex items-center gap-1.5 text-xs font-medium text-primary hover:text-primary transition-colors px-2 py-1 rounded-md border border-primary/20 hover:bg-primary/5"
                   >
                     <Edit2 size={12} /> Triage
                   </button>

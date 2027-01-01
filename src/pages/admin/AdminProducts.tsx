@@ -844,7 +844,7 @@ const AdminProducts = () => {
   if (loading)
     return (
       <div className="flex justify-center items-center py-32">
-        <Loader2 size={28} className="animate-spin text-[#C5A059]" />
+        <Loader2 size={28} className="animate-spin text-primary" />
       </div>
     );
   const activeCount = products.filter((p) => p.is_active).length;
@@ -861,7 +861,7 @@ const AdminProducts = () => {
           <div className="flex items-center gap-2">
             <button
               onClick={() => openPanel()}
-              className="flex items-center gap-2 bg-[#C5A059] text-white px-5 py-2.5 rounded-lg font-semibold text-sm hover:bg-[#B38F48] transition-colors shadow-sm active:scale-[0.97]"
+              className="flex items-center gap-2 bg-primary text-primary-foreground px-5 py-2.5 rounded-lg font-semibold text-sm hover:bg-primary/90 transition-colors shadow-sm active:scale-[0.97]"
             >
               <Plus size={16} /> Add New Product
             </button>
@@ -881,7 +881,7 @@ const AdminProducts = () => {
               animate={{ opacity: 1, y: 0 }}
               className="bg-card border border-border rounded-xl p-5 flex items-center gap-4 shadow-sm"
             >
-              <kpi.icon size={20} className="text-[#C5A059]" />
+              <kpi.icon size={20} className="text-primary" />
               <div>
                 <p className="text-xl font-bold text-foreground tabular-nums">{kpi.value}</p>
                 <p className="text-xs text-muted-foreground">{kpi.label}</p>
@@ -969,7 +969,7 @@ const AdminProducts = () => {
                   <div className="flex justify-between items-start gap-2">
                     <h3 className="font-semibold text-foreground text-sm leading-snug truncate">{product.name}</h3>
                     {product.wholesale_price && (
-                      <p className="text-[#C5A059] font-bold text-sm tabular-nums shrink-0">
+                      <p className="text-primary font-bold text-sm tabular-nums shrink-0">
                         ₹{product.wholesale_price}
                       </p>
                     )}
@@ -989,7 +989,7 @@ const AdminProducts = () => {
                     </button>
                     <button
                       onClick={() => openTagModal(product)}
-                      className="flex-1 text-[10px] font-semibold bg-[#C5A059]/10 text-[#C5A059] hover:bg-[#C5A059]/20 py-1.5 rounded-md flex items-center justify-center gap-1 transition-colors"
+                      className="flex-1 text-[10px] font-semibold bg-[#C5A059]/10 text-primary hover:bg-[#C5A059]/20 py-1.5 rounded-md flex items-center justify-center gap-1 transition-colors"
                     >
                       <Tag size={10} /> Tags
                     </button>
@@ -1031,7 +1031,7 @@ const AdminProducts = () => {
             >
               <div className="flex items-center justify-between p-6 border-b border-border bg-card">
                 <h2 className="text-xl font-black text-foreground flex items-center gap-2">
-                  <Package className="text-[#C5A059]" size={20} /> {editingProduct ? "Edit Product" : "Build Product"}
+                  <Package className="text-primary" size={20} /> {editingProduct ? "Edit Product" : "Build Product"}
                 </h2>
                 <button onClick={closePanel} className="p-1.5 rounded-md hover:bg-muted transition-colors">
                   <X size={18} className="text-muted-foreground" />
@@ -1041,7 +1041,7 @@ const AdminProducts = () => {
               <div className="flex-1 overflow-y-auto p-6 space-y-8 relative">
                 {panelLoading && (
                   <div className="absolute inset-0 z-10 bg-background/70 flex items-center justify-center">
-                    <Loader2 size={28} className="animate-spin text-[#C5A059]" />
+                    <Loader2 size={28} className="animate-spin text-primary" />
                   </div>
                 )}
                 {loadFailure && (
@@ -1061,7 +1061,7 @@ const AdminProducts = () => {
                 {/* 1. IDENTITY & VISUALS + DEPARTMENTAL LOCK */}
                 <section className="space-y-4">
                   <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-widest border-b border-border pb-2 flex items-center gap-2">
-                    <ImageIcon size={14} className="text-[#C5A059]" /> 1. Identity & Department Lock
+                    <ImageIcon size={14} className="text-primary" /> 1. Identity & Department Lock
                   </h3>
 
                   <p className="text-[10px] font-semibold text-muted-foreground/70 uppercase tracking-wide">Media / Hero Image</p>
@@ -1098,9 +1098,9 @@ const AdminProducts = () => {
                         className={`flex flex-1 items-center justify-center gap-2 px-3 py-2 rounded-lg border border-border bg-background cursor-pointer hover:bg-muted/50 text-xs font-semibold ${uploadingImage ? "opacity-50 pointer-events-none" : ""}`}
                       >
                         {uploadingImage ? (
-                          <Loader2 size={14} className="animate-spin text-[#C5A059]" />
+                          <Loader2 size={14} className="animate-spin text-primary" />
                         ) : (
-                          <UploadCloud size={14} className="text-[#C5A059]" />
+                          <UploadCloud size={14} className="text-primary" />
                         )}{" "}
                         {uploadingImage ? "Uploading..." : "Upload Image"}
                         <input
@@ -1139,7 +1139,7 @@ const AdminProducts = () => {
                     </div>
                     <div>
                       <label className="block text-[10px] font-semibold text-muted-foreground uppercase tracking-wide mb-1.5 flex justify-between">
-                        SKU Code <span className="text-[#C5A059]">Auto</span>
+                        SKU Code <span className="text-primary">Auto</span>
                       </label>
                       <input
                         name="sku"
@@ -1209,7 +1209,7 @@ const AdminProducts = () => {
                         <button
                           onClick={handleAiDescription}
                           disabled={isAiLoading === "desc"}
-                          className="text-[10px] font-bold text-[#C5A059] hover:underline flex items-center gap-1"
+                          className="text-[10px] font-bold text-primary hover:underline flex items-center gap-1"
                         >
                           {isAiLoading === "desc" ? (
                             <Loader2 size={10} className="animate-spin" />
@@ -1408,7 +1408,7 @@ const AdminProducts = () => {
                 {/* 2. COMMERCIALS & LOGISTICS + PILLAR 3: SETTLEMENT UNIT */}
                 <section className="space-y-4">
                   <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-widest border-b border-border pb-2 flex items-center gap-2">
-                    <Calculator size={14} className="text-[#C5A059]" /> 2. Commercials & Logistics
+                    <Calculator size={14} className="text-primary" /> 2. Commercials & Logistics
                   </h3>
                   <div className="grid grid-cols-4 gap-4">
                     <div>
@@ -1451,7 +1451,7 @@ const AdminProducts = () => {
                     </div>
 
                     <div className="col-span-2">
-                      <label className="block text-[10px] font-bold text-[#C5A059] uppercase mb-1.5 flex items-center gap-1">
+                      <label className="block text-[10px] font-bold text-primary uppercase mb-1.5 flex items-center gap-1">
                         MOQ (No. of Packs) <Info size={12} />
                       </label>
                       <input
@@ -1488,7 +1488,7 @@ const AdminProducts = () => {
                       />
                     </div>
                     <div className="col-span-2">
-                      <label className="block text-[10px] font-bold text-[#C5A059] uppercase mb-1.5">
+                      <label className="block text-[10px] font-bold text-primary uppercase mb-1.5">
                         B2B Base (₹) / {formData.uom} *
                       </label>
                       <input
@@ -1673,7 +1673,7 @@ const AdminProducts = () => {
                   {/* Dynamic Unit Economics Summary */}
                   {(Number(formData.mrp) > 0 || Number(formData.mrp_per_pc) > 0) && (
                     <div className="bg-[#C5A059]/5 border border-[#C5A059]/20 rounded-xl p-5 mt-4">
-                      <p className="text-[10px] font-bold text-[#C5A059] uppercase tracking-widest mb-4 flex items-center gap-1">
+                      <p className="text-[10px] font-bold text-primary uppercase tracking-widest mb-4 flex items-center gap-1">
                         <Calculator size={12} /> Live Unit Economics (Piece vs {eco.uom})
                       </p>
                       <div className="grid grid-cols-4 gap-3 border-b border-[#C5A059]/20 pb-3 mb-3">
@@ -1690,8 +1690,8 @@ const AdminProducts = () => {
                           <p className="text-sm font-bold text-foreground">₹{eco.wholesalePerUom}</p>
                         </div>
                         <div>
-                          <p className="text-[10px] text-[#C5A059] font-bold uppercase">B2B Base / {eco.uom}</p>
-                          <p className="text-sm font-bold text-[#C5A059]">₹{eco.b2bPerUom}</p>
+                          <p className="text-[10px] text-primary font-bold uppercase">B2B Base / {eco.uom}</p>
+                          <p className="text-sm font-bold text-primary">₹{eco.b2bPerUom}</p>
                         </div>
                       </div>
                       <div className="grid grid-cols-4 gap-3">
@@ -1708,8 +1708,8 @@ const AdminProducts = () => {
                           <p className="text-sm font-bold text-foreground">₹{eco.wholesalePerPc}</p>
                         </div>
                         <div>
-                          <p className="text-[10px] text-[#C5A059] font-bold uppercase">B2B Cost / Piece</p>
-                          <p className="text-sm font-bold text-[#C5A059]">₹{eco.b2bPerPc}</p>
+                          <p className="text-[10px] text-primary font-bold uppercase">B2B Cost / Piece</p>
+                          <p className="text-sm font-bold text-primary">₹{eco.b2bPerPc}</p>
                         </div>
                       </div>
                     </div>
@@ -1720,8 +1720,8 @@ const AdminProducts = () => {
                 {formData.category === "Ready packs" && (
                   <section className="space-y-4">
                     <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-widest border-b border-border pb-2 flex items-center gap-2">
-                      <Package size={14} className="text-[#C5A059]" /> Private Label Config
-                      <span className="ml-auto text-[9px] font-semibold normal-case tracking-normal text-[#C5A059]">Shown for Ready Packs</span>
+                      <Package size={14} className="text-primary" /> Private Label Config
+                      <span className="ml-auto text-[9px] font-semibold normal-case tracking-normal text-primary">Shown for Ready Packs</span>
                     </h3>
                     <div className="grid grid-cols-2 gap-4">
                       <div>
@@ -1846,7 +1846,7 @@ const AdminProducts = () => {
                             key={tag}
                             type="button"
                             onClick={() => handleToggleDietaryTag(tag)}
-                            className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors border ${formData.dietary_tags.includes(tag) ? "bg-[#C5A059] text-white border-[#C5A059]" : "bg-card text-muted-foreground border-border hover:bg-muted"}`}
+                            className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors border ${formData.dietary_tags.includes(tag) ? "bg-primary text-primary-foreground border-primary" : "bg-card text-muted-foreground border-border hover:bg-muted"}`}
                           >
                             {tag}
                           </button>
@@ -1933,7 +1933,7 @@ const AdminProducts = () => {
                 {/* Governed product aliases are managed from the Alias Drawer, never this product row. */}
                 <section className="space-y-3">
                   <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-widest border-b border-border pb-2 flex items-center gap-2">
-                    <Sparkles size={14} className="text-[#C5A059]" /> Product aliases
+                    <Sparkles size={14} className="text-primary" /> Product aliases
                   </h3>
                   <p className="text-xs text-muted-foreground">
                     Alias changes must use Core’s audited alias workflow. This product form does not write alias fields.
@@ -2030,7 +2030,7 @@ const AdminProducts = () => {
                       id="is_active"
                       checked={formData.is_active}
                       onChange={(e) => updateFormData((prev) => ({ ...prev, is_active: e.target.checked }))}
-                      className="w-4 h-4 rounded border-border text-[#C5A059] focus:ring-[#C5A059]"
+                      className="w-4 h-4 rounded border-border text-primary focus:ring-[#C5A059]"
                     />
                     <label htmlFor="is_active" className="text-sm font-semibold text-foreground cursor-pointer">
                       Product is Active (Visible to Buyers)
@@ -2069,7 +2069,7 @@ const AdminProducts = () => {
                   type="button"
                   onClick={handleSaveProduct}
                   disabled={saving || uploadingImage || panelLoading || Boolean(loadFailure)}
-                  className="px-6 py-2.5 rounded-lg font-bold text-sm bg-[#C5A059] text-white hover:bg-[#B38F48] transition-colors shadow-sm flex items-center gap-2 active:scale-[0.97] disabled:opacity-50"
+                  className="px-6 py-2.5 rounded-lg font-bold text-sm bg-primary text-primary-foreground hover:bg-primary/90 transition-colors shadow-sm flex items-center gap-2 active:scale-[0.97] disabled:opacity-50"
                 >
                   {saving && <Loader2 size={14} className="animate-spin" />}
                   {saving ? "Saving…" : editingProduct ? "Save Changes" : "Publish Product"}
@@ -2101,7 +2101,7 @@ const AdminProducts = () => {
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
-                  <Tag size={18} className="text-[#C5A059]" /> Manage Tags
+                  <Tag size={18} className="text-primary" /> Manage Tags
                 </h3>
                 <button onClick={closeTagModal} className="p-1 hover:bg-muted rounded-md">
                   <X size={16} className="text-muted-foreground" />
@@ -2117,7 +2117,7 @@ const AdminProducts = () => {
                     onClick={() => toggleTagSelection(tag.id)}
                     className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all ${
                       selectedTagIds.includes(tag.id)
-                        ? "bg-[#C5A059] text-white border-[#C5A059]"
+                        ? "bg-primary text-primary-foreground border-primary"
                         : "bg-background text-muted-foreground border-border hover:border-[#C5A059]/50"
                     }`}
                   >
@@ -2136,7 +2136,7 @@ const AdminProducts = () => {
                 <button
                   onClick={saveTagMappings}
                   disabled={savingTags}
-                  className="px-5 py-2 rounded-lg font-bold text-sm bg-[#C5A059] text-white hover:bg-[#B38F48] transition-colors flex items-center gap-2 disabled:opacity-50"
+                  className="px-5 py-2 rounded-lg font-bold text-sm bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex items-center gap-2 disabled:opacity-50"
                 >
                   {savingTags && <Loader2 size={14} className="animate-spin" />} Save Tags
                 </button>
