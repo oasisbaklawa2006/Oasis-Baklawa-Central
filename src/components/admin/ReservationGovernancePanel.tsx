@@ -437,7 +437,7 @@ export function ReservationGovernancePanel() {
             <div className="space-y-2">
               <Label className="text-xs">Source location</Label>
               <Input
-                value={locationCode}
+                aria-label="Source location" value={locationCode}
                 onChange={(e) => {
                   setLocationCode(e.target.value);
                   clearReservationContext();
@@ -450,7 +450,7 @@ export function ReservationGovernancePanel() {
                 type="number"
                 min={0.001}
                 step={1}
-                value={reserveQty}
+                aria-label="Reserve quantity" value={reserveQty}
                 onChange={(e) => setReserveQty(e.target.value)}
               />
             </div>
@@ -560,7 +560,7 @@ export function ReservationGovernancePanel() {
                 <ScanLine className="h-3 w-3" /> Verified carton barcode
               </Label>
               <Input
-                placeholder="e.g. CTN-SO-2026-000002"
+                aria-label="Carton barcode" placeholder="e.g. CTN-SO-2026-000002"
                 value={scanBarcode}
                 onChange={(e) => setScanBarcode(e.target.value)}
               />
@@ -590,7 +590,7 @@ export function ReservationGovernancePanel() {
               <Input
                 type="number"
                 min={1}
-                value={seedAvailableQty}
+                aria-label="Opening quantity" value={seedAvailableQty}
                 onChange={(e) => setSeedAvailableQty(e.target.value)}
               />
               <Button

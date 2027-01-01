@@ -59,13 +59,13 @@ export default function CustomerTimelinePreview() {
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
           <Input
-            placeholder="Order UUID"
+            aria-label="Order ID" placeholder="Order UUID"
             value={orderId}
             onChange={(e) => setOrderId(e.target.value)}
             className="h-10 min-w-[240px] flex-1"
           />
           <Input
-            placeholder="SO / public ref (optional)"
+            aria-label="Order reference" placeholder="SO / public ref (optional)"
             value={soRef}
             onChange={(e) => setSoRef(e.target.value)}
             className="h-10 w-40"

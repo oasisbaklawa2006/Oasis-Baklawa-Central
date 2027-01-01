@@ -107,17 +107,17 @@ const DisplayManagement = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
             <label className="text-[11px] text-muted-foreground">Enrollment code (from TV)</label>
-            <Input value={enrollCode} onChange={(e) => setEnrollCode(e.target.value.toUpperCase())} placeholder="AB12CD34" />
+            <Input aria-label="Enrollment code" value={enrollCode} onChange={(e) => setEnrollCode(e.target.value.toUpperCase())} placeholder="AB12CD34" />
           </div>
           <div>
             <label className="text-[11px] text-muted-foreground">Device ID (optional cross-check)</label>
-            <Input value={deviceId} onChange={(e) => setDeviceId(e.target.value)} placeholder="tv-..." />
+            <Input aria-label="Device ID" value={deviceId} onChange={(e) => setDeviceId(e.target.value)} placeholder="tv-..." />
           </div>
           <div>
             <label className="text-[11px] text-muted-foreground">Assigned surface</label>
             <select
               className="w-full h-10 rounded-md border border-border bg-background px-3 text-sm"
-              value={surfaceKey}
+              aria-label="Assigned surface" value={surfaceKey}
               onChange={(e) => setSurfaceKey(e.target.value)}
             >
               {OASIS_DISPLAY_SURFACES.map((surface) => (
@@ -131,11 +131,11 @@ const DisplayManagement = () => {
           </div>
           <div>
             <label className="text-[11px] text-muted-foreground">Friendly name</label>
-            <Input value={friendlyName} onChange={(e) => setFriendlyName(e.target.value)} placeholder="FACTORY-RGS-TV-01" />
+            <Input aria-label="Screen name" value={friendlyName} onChange={(e) => setFriendlyName(e.target.value)} placeholder="FACTORY-RGS-TV-01" />
           </div>
           <div className="md:col-span-2">
             <label className="text-[11px] text-muted-foreground">Location</label>
-            <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Ready Goods Store — Wall 1" />
+            <Input aria-label="Screen location" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Ready Goods Store — Wall 1" />
           </div>
         </div>
         <div className="flex flex-wrap gap-2">

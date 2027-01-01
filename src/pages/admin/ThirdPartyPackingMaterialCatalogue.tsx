@@ -200,7 +200,7 @@ export default function ThirdPartyPackingMaterialCatalogue() {
             Catalogue
           </CardTitle>
           <Input
-            placeholder="Search SKU or name..."
+            aria-label="Search packing material" placeholder="Search SKU or name..."
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             className="max-w-xs"

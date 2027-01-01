@@ -104,7 +104,7 @@ export default function OperationalGlobalSearch() {
             <div className="space-y-1">
               <Label className="text-xs">Department</Label>
               <Input
-                placeholder="e.g. dispatch"
+                aria-label="Search orders and records" placeholder="e.g. dispatch"
                 value={department}
                 onChange={(e) => setDepartment(e.target.value)}
               />

@@ -91,7 +91,7 @@ export default function ThreePgsCommandCentre() {
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm">Stock position</CardTitle><CardDescription className="text-xs">View only.</CardDescription></CardHeader>
           <CardContent>
-            <Input className="mb-3 h-8 max-w-xs text-xs" placeholder="Filter SKU" value={skuFilter} onChange={(event) => { setSkuFilter(event.target.value); }} />
+            <Input className="mb-3 h-8 max-w-xs text-xs" aria-label="Filter by SKU" placeholder="Filter SKU" value={skuFilter} onChange={(event) => { setSkuFilter(event.target.value); }} />
             <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>SKU</TableHead><TableHead>Location</TableHead><TableHead className="text-right">Available</TableHead><TableHead className="text-right">Reserved</TableHead><TableHead className="text-right">Quarantine</TableHead></TableRow></TableHeader><TableBody>
               {filteredBalances.map((row) => <TableRow key={row.id}><TableCell>{row.sku}</TableCell><TableCell>{row.location_code}</TableCell><TableCell className="text-right">{fmt(row.available_qty)}</TableCell><TableCell className="text-right">{fmt(row.reserved_qty)}</TableCell><TableCell className="text-right">{fmt(row.quarantine_qty)}</TableCell></TableRow>)}
             </TableBody></Table></div>

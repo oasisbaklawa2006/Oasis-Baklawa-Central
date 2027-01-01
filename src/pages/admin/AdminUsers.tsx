@@ -399,12 +399,12 @@ const AdminUsers = () => {
               <Input
                 value={empSearch}
                 onChange={(e) => setEmpSearch(e.target.value)}
-                placeholder="Search by name, email, role, dept…"
+                aria-label="Search users" placeholder="Search by name, email, role, dept…"
                 className="pl-8 h-9 text-sm rounded-lg"
               />
             </div>
             <select
-              value={roleFilter}
+              aria-label="Filter by role" value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
               className="h-9 rounded-lg border border-border bg-card px-3 text-sm focus:ring-1 focus:ring-primary focus:outline-none cursor-pointer"
             >

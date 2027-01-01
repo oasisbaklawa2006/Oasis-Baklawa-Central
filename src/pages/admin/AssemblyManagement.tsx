@@ -588,7 +588,7 @@ export default function AssemblyManagement() {
         <CardHeader><CardTitle className="flex items-center gap-2 text-base"><PackagePlus className="h-4 w-4 text-primary" />Create assembly job from an order requirement</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           <div className="flex flex-wrap items-end gap-2">
-            <div className="space-y-1"><p className="text-[11px] uppercase text-muted-foreground">Order number</p><Input className="h-8 w-40" placeholder="SO-..." value={orderNumberDraft} onChange={(e) => setOrderNumberDraft(e.target.value)} /></div>
+            <div className="space-y-1"><p className="text-[11px] uppercase text-muted-foreground">Order number</p><Input className="h-8 w-40" aria-label="Order number" placeholder="SO-..." value={orderNumberDraft} onChange={(e) => setOrderNumberDraft(e.target.value)} /></div>
             <Button size="sm" variant="outline" onClick={() => void handleLookupOrder()}>Look up order</Button>
             {createLookupError && <p className="text-xs text-destructive">{createLookupError}</p>}
           </div>

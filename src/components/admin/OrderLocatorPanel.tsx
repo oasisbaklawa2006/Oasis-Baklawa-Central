@@ -613,7 +613,7 @@ export default function OrderLocatorPanel({ onOpenTrace }: OrderLocatorPanelProp
 
         <TabsContent value="so" className="space-y-2">
           <Input
-            placeholder="Order number, for example SO2026/12-0001"
+            aria-label="Order number" placeholder="Order number, for example SO2026/12-0001"
             value={soQuery}
             onChange={(e) => setSoQuery(e.target.value)}
             className="font-mono text-sm"

@@ -898,7 +898,7 @@ const AdminProducts = () => {
               type="text"
               value={catalogueSearch}
               onChange={(e) => setCatalogueSearch(e.target.value)}
-              placeholder="Search by name, SKU, or category..."
+              aria-label="Search products" placeholder="Search by name, SKU, or category..."
               className="w-full bg-card border border-border rounded-lg pl-8 pr-3 py-2 text-sm outline-none focus:ring-1 focus:ring-[#C5A059]"
             />
           </div>

@@ -73,7 +73,7 @@ const AdminExceptions = () => {
               <c.icon size={18} className="text-primary" />
               <span className="text-ui-kpi text-lg text-primary">{c.count}</span>
             </div>
-            <h3 className="text-ui-h5 text-foreground">{c.label}</h3>
+            <h2 className="text-ui-h5 text-foreground">{c.label}</h2>
           </button>
         ))}
       </div>
