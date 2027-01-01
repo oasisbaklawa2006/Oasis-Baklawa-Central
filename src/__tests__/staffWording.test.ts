@@ -15,6 +15,12 @@ const BANNED: Record<string, string[]> = {
   "pages/admin/ThreePgsProcurementQueue.tsx": ["Core credits"],
   "pages/admin/DisplayManagement.tsx": ["Task 4 Central", "{bootstrap}"],
   "components/WhatsAppPermissionRoute.tsx": ["Core did not grant"],
+  "pages/admin/StockFinalizationBoard.tsx": ["Phase 4G\n", "Code guard patterns"],
+  "pages/admin/DispatchCompletionBoard.tsx": ["Phase 4D —", "(4B)", "(4C)", "(4E)", "{bundle.persistenceMode}"],
+  "pages/admin/ScanTimeline.tsx": ["barcode-scan-ingest edge function"],
+  "pages/admin/CustomerTimelinePreview.tsx": ["in Phase 3H"],
+  "pages/admin/InventoryReceiving.tsx": ["Governed Phase 4", "transactional RPCs"],
+  "lib/operational-search/searchBackfillPlan.ts": ["Run migration"],
 };
 
 describe("staff screens use plain wording", () => {

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Link } from "react-router-dom";
-import { PackageMinus, ShieldCheck, AlertTriangle, ClipboardList } from "lucide-react";
+import { PackageMinus, AlertTriangle, ClipboardList } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,6 @@ import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/useAuth";
 import { requiresStockOverrideReason } from "@/lib/stock-authority/stockAuthorityGuard";
 import {
-  FORBIDDEN_STOCK_UI_PATTERNS,
   projectStockFinalization,
   createStockFinalizationBundle,
   createStockFinalizationService,
@@ -309,10 +308,6 @@ export default function StockFinalizationBoard() {
             Takes dispatched goods out of stock. Staff only.
           </p>
         </div>
-        <Badge variant="outline" className="gap-1">
-          <ShieldCheck className="h-3 w-3" />
-          Phase 4G
-        </Badge>
       </div>
 
       <GovernanceBoardLiveNotice
@@ -543,10 +538,6 @@ export default function StockFinalizationBoard() {
           ))}
         </CardContent>
       </Card>
-
-      <p className="text-xs text-muted-foreground">
-        Code guard patterns blocked: {FORBIDDEN_STOCK_UI_PATTERNS.join(", ")}
-      </p>
 
       {(events.length > 0 || lineageCount > 0) && (
         <Card>

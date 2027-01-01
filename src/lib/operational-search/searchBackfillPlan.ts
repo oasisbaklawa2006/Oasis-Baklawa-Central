@@ -70,7 +70,6 @@ export function buildSearchBackfillDryRunPlan(estimates: Partial<Record<string, 
     sources,
     projectedEntryCount,
     validationWarnings: [
-      "Run migration 20260526020000_execution_os_phase3i_operational_search_index.sql before any manual backfill.",
       "Validate RLS with non-staff account — expect zero rows.",
       "Do not index finance hold / escalation / payment issue into customer_safe_candidate.",
     ],

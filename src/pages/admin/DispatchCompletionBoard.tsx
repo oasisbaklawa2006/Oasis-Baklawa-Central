@@ -257,26 +257,18 @@ export default function DispatchCompletionBoard() {
     <div className="mx-auto max-w-6xl space-y-6 p-4 pb-24">
       <header className="flex flex-wrap items-center gap-2 border-b border-border pb-4">
         <Truck className="h-7 w-7 text-primary" aria-hidden />
-        <h1 className="text-xl font-bold tracking-tight">Dispatch completion governance</h1>
-        <Badge variant="outline" className="text-[10px] uppercase">
-          Phase 4D — attestation only
-        </Badge>
-        {bundle && (
-          <Badge variant="outline" className="text-[10px]">
-            {bundle.persistenceMode}
-          </Badge>
-        )}
+        <h1 className="text-xl font-bold tracking-tight">Dispatch completion</h1>
         <Link to="/admin/dispatch-readiness" className="text-xs text-primary underline-offset-2 hover:underline">
-          Dispatch readiness (4B)
+          Dispatch readiness
         </Link>
         <Link to="/admin/finance-governance" className="text-xs text-primary underline-offset-2 hover:underline">
-          Finance governance (4C)
+          Finance governance
         </Link>
         <Link
           to="/admin/dispatch-finalization"
           className="text-xs text-primary underline-offset-2 hover:underline"
         >
-          Finalization (4E)
+          After the gate
         </Link>
       </header>
 

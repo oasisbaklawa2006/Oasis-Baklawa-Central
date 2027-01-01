@@ -78,7 +78,7 @@ export interface FloorBoard {
 /** The owner's colours. Teal and yellow are darkened or paired with black text so the words stay readable. */
 export const SOURCES: Record<SourceChannel, { label: string; from: string; to: string; ink: string }> = {
   d2c: { label: "Online D2C", from: "#F4511E", to: "#FF7A45", ink: "#160600" },
-  corporate: { label: "Corporate", from: "#97185A", to: "#BD2B72", ink: "#FFFFFF" },
+  corporate: { label: "Corporate", from: "#4B2A7B", to: "#6C46A8", ink: "#FFFFFF" },
   wedding: { label: "Wedding", from: "#6A001B", to: "#8F0F2E", ink: "#FFFFFF" },
   b2b: { label: "B2B", from: "#006A61", to: "#00857A", ink: "#FFFFFF" },
   outlet: { label: "Outlet", from: "#D09C00", to: "#EFC22F", ink: "#1A1300" },

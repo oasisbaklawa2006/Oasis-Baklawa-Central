@@ -93,8 +93,7 @@ export default function ScanTimeline() {
           <CardHeader>
             <CardTitle className="text-base">No operational scan window</CardTitle>
             <CardDescription className="text-sm leading-relaxed">
-              No scan records yet. Verified scans from the
-              barcode-scan-ingest edge function or governed gate flows will appear here — never fabricated events.
+              No scan records yet. Scans appear here once they are checked.
             </CardDescription>
           </CardHeader>
         </Card>

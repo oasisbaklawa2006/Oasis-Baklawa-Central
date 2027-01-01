@@ -156,7 +156,7 @@ export default function InventoryReceiving() {
       </div>
 
       <Card className="border-primary/30 bg-primary/5">
-        <CardContent className="flex gap-3 p-4 text-sm"><ClipboardList className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><div><p className="font-semibold">Governed Phase 4 workflow</p><p className="text-muted-foreground">Put-away scans and GRN finalisation run only through authenticated transactional RPCs. Direct stock and GRN writes remain blocked.</p></div></CardContent>
+        <CardContent className="flex gap-3 p-4 text-sm"><ClipboardList className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><div><p className="font-semibold">Stock changes are checked</p><p className="text-muted-foreground">Stock is added only by scanning goods into a bin and finishing the receipt.</p></div></CardContent>
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(300px,0.85fr)_minmax(0,1.65fr)]">
