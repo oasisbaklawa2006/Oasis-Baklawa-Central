@@ -71,7 +71,7 @@ export default function ThreePgsCommandCentre() {
 
       {readLimitNotice ? <p role="status" data-testid="three-pgs-read-limit" className="rounded-md border border-amber-500/50 p-3 text-sm">{readLimitNotice}</p> : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
         <Metric icon={<Boxes className="h-4 w-4" />} label="Available" value={metrics.available} />
         <Metric icon={<PackageCheck className="h-4 w-4" />} label="Reserved" value={metrics.reserved} />
         <Metric icon={<AlertTriangle className="h-4 w-4" />} label="Exception qty" value={metrics.exceptions} />
