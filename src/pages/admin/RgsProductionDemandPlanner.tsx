@@ -338,13 +338,13 @@ export default function RgsProductionDemandPlanner() {
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2 text-base"><PlusCircle className="h-4 w-4 text-primary" />Raise P&amp;A / outlet / internal demand</CardTitle></CardHeader>
         <CardContent className="flex flex-wrap items-center gap-2">
-          <Input aria-label="SKU" placeholder="SKU" className="h-8 w-36 text-xs" value={raiseForm.sku} onChange={(e) => setRaiseForm((prev) => ({ ...prev, sku: e.target.value }))} />
+          <Input aria-label="SKU" placeholder="SKU" className="h-8 w-36 text-xs" value={raiseForm.sku} onChange={(e) => { setRaiseForm((prev) => ({ ...prev, sku: e.target.value })); }} />
           <Input type="number" step="0.001" aria-label="Quantity" placeholder="Quantity" className="h-8 w-28 text-xs" value={raiseForm.qty} onChange={(e) => setRaiseForm((prev) => ({ ...prev, qty: e.target.value }))} />
           <Select value={raiseForm.demandSourceType} onValueChange={(value) => setRaiseForm((prev) => ({ ...prev, demandSourceType: value as (typeof nonB2bDemandSources)[number] }))}>
             <SelectTrigger className="h-8 w-28 text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>{nonB2bDemandSources.map((type) => <SelectItem key={type} value={type} className="uppercase">{type}</SelectItem>)}</SelectContent>
           </Select>
-          <Input aria-label="Reference" placeholder="Reference (plan id / outlet code / requisition #)" className="h-8 w-64 text-xs" value={raiseForm.reference} onChange={(e) => setRaiseForm((prev) => ({ ...prev, reference: e.target.value }))} />
+          <Input aria-label="Reference" placeholder="Reference (plan id / outlet code / requisition #)" className="h-8 w-64 text-xs" value={raiseForm.reference} onChange={(e) => { setRaiseForm((prev) => ({ ...prev, reference: e.target.value })); }} />
           <Button size="sm" disabled={raising} onClick={() => void handleRaiseDemand()}>{raising ? "Working…" : "Raise demand"}</Button>
         </CardContent>
       </Card>

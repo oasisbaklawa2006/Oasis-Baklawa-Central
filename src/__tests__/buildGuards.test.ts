@@ -16,7 +16,8 @@ describe("build guards", () => {
     expect(() => assertPreviewUsesTestDatabase({ VITE_SUPABASE_URL: live })).not.toThrow();
   });
 
-  it.each(["index.html", "src/pages/admin/AdminSettings.tsx"])("%s carries no live database address", (path) => {
-    expect(readFileSync(path, "utf8")).not.toMatch(/tcxvcatsqqertcnycuop/);
+  it("keeps the live database address out of index.html and Settings", () => {
+    expect(readFileSync("index.html", "utf8")).not.toMatch(/tcxvcatsqqertcnycuop/);
+    expect(readFileSync("src/pages/admin/AdminSettings.tsx", "utf8")).not.toMatch(/tcxvcatsqqertcnycuop/);
   });
 });

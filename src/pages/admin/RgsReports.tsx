@@ -76,7 +76,7 @@ export default function RgsReports() {
           <p className="text-xs text-muted-foreground">Append-only inventory movement ledger — every reservation, pick, issue and release, as it happened</p>
         </div>
         <div className="flex items-center gap-2">
-          <Input aria-label="Filter by SKU" placeholder="Filter by SKU" className="h-8 w-40 text-xs" value={skuFilter} onChange={(e) => setSkuFilter(e.target.value)} />
+          <Input aria-label="Filter by SKU" placeholder="Filter by SKU" className="h-8 w-40 text-xs" value={skuFilter} onChange={(e) => { setSkuFilter(e.target.value); }} />
           <Button size="sm" variant="outline" onClick={() => void load()} disabled={loading}>
             <RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />Refresh
           </Button>

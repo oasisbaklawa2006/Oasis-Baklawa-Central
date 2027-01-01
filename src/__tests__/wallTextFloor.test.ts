@@ -18,7 +18,7 @@ const NAMED_SIZES = /\btext-(?:xs|sm|base|lg)\b/g;
 const PIXEL_SIZES = /\btext-\[([\d.]+)px\]|fontSize:\s*["']?(\d+)/g;
 
 function tooSmall(line: string): string[] {
-  const pixels = [...line.matchAll(PIXEL_SIZES)].filter((hit) => Number(hit[1] ?? hit[2]) < 20).map((hit) => hit[0]);
+  const pixels = [...line.matchAll(PIXEL_SIZES)].filter((hit) => Number(hit.slice(1).join("")) < 20).map((hit) => hit[0]);
   return [...(line.match(NAMED_SIZES) ?? []), ...pixels];
 }
 
