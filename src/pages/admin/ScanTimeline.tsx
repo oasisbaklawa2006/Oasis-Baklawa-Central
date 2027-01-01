@@ -74,7 +74,7 @@ export default function ScanTimeline() {
         <Card className="border-destructive/40">
           <CardContent className="flex items-center gap-2 p-4 text-sm text-destructive">
             <AlertTriangle className="h-4 w-4 shrink-0" />
-            Could not read operational_scan_records: {error}
+            Could not load the scan records: {error}
           </CardContent>
         </Card>
       )}
@@ -93,8 +93,7 @@ export default function ScanTimeline() {
           <CardHeader>
             <CardTitle className="text-base">No operational scan window</CardTitle>
             <CardDescription className="text-sm leading-relaxed">
-              No rows in <code className="text-xs">operational_scan_records</code> yet. Verified scans from the
-              barcode-scan-ingest edge function or governed gate flows will appear here — never fabricated events.
+              No scan records yet. Scans appear here once they are checked.
             </CardDescription>
           </CardHeader>
         </Card>
@@ -159,7 +158,7 @@ export default function ScanTimeline() {
           <CardContent className="space-y-2">
             {anomalies.map((a) => (
               <div key={`${a.kind}:${a.relatedScanIds.join("-")}`} className="rounded-md border border-ops-sunlit-clay/40 bg-ops-sunlit-clay/10 px-3 py-2">
-                <p className="text-xs font-mono font-medium">{a.kind}</p>
+                <p className="text-xs font-medium capitalize">{a.kind.replace(/_/g, " ")}</p>
                 <p className="mt-1 text-[11px] text-muted-foreground">{a.detail}</p>
               </div>
             ))}
@@ -177,7 +176,7 @@ export default function ScanTimeline() {
         <CardContent className="space-y-3">
           {ANOMALY_KIND_REFERENCE.map(({ kind, description }) => (
             <div key={kind} className="rounded-md border border-border/60 bg-muted/20 px-3 py-2">
-              <p className="text-xs font-mono font-medium text-foreground">{kind}</p>
+              <p className="text-xs font-medium capitalize text-foreground">{kind.replace(/_/g, " ")}</p>
               <p className="mt-1 text-[11px] leading-snug text-muted-foreground">{description}</p>
             </div>
           ))}

@@ -236,7 +236,7 @@ export default function SecurityWaExceptions() {
       <section className="flex flex-col gap-2" data-testid="wa-ledger">
         <h2 className="text-base font-medium">Audit ledger (this session)</h2>
         {ledger.length === 0 ? (
-          <p className="text-xs text-muted-foreground">No actions yet. The database also keeps resolved_by, resolved_at and the resolution text on each record.</p>
+          <p className="text-xs text-muted-foreground">No actions yet. Each record also keeps who resolved it, when, and what they wrote.</p>
         ) : (
           <>
             <ul className="space-y-1 text-xs">

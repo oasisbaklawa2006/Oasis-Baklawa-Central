@@ -1,4 +1,5 @@
-import { lazy, Suspense } from "react";
+import { useTitleFromHeading } from "@/hooks/useTitleFromHeading";
+import { lazy, Suspense, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Link, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -40,6 +41,7 @@ const SecurityWaExceptions = lazy(() => import("./pages/SecurityWaExceptions.tsx
 
 const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard.tsx"));
 const AdminClients = lazy(() => import("./pages/admin/AdminClients.tsx"));
+const AdminBoms = lazy(() => import("./pages/admin/AdminBoms.tsx"));
 const Customer360Page = lazy(() => import("./pages/admin/Customer360Page.tsx"));
 const AdminProducts = lazy(() => import("./pages/admin/AdminProducts.tsx"));
 const AdminPricing = lazy(() => import("./pages/admin/AdminPricing.tsx"));
@@ -255,12 +257,20 @@ const CustomerAppRedirect = () => (
   </div>
 );
 
+/** Screens outside the admin shell name their browser tab from their own heading. */
+function PageTitle() {
+  const [root] = useState(() => document.getElementById("root"));
+  useTitleFromHeading(root);
+  return null;
+}
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <ErrorBoundary fallbackTitle="Application connection interrupted">
       <TooltipProvider>
         <Toaster />
         <Sonner />
+        <PageTitle />
         <BrowserRouter>
           <AuthProvider>
             <LanguageProvider>
@@ -393,6 +403,8 @@ const App = () => (
                     <Route path="inventory-risk-board" element={<Navigate to="/admin/inventory" replace />} />
                     <Route path="scan-timeline" element={<ScanTimeline />} />
                     <Route path="assembly-tasks" element={<AssemblyManagement />} />
+                    <Route path="boms/packaging" element={<AdminBoms key="packaging" kind="internal_bom" />} />
+                    <Route path="boms/assembly" element={<AdminBoms key="assembly" kind="hamper_bom" />} />
                     <Route path="assembly-tv" element={<Navigate to="/tv/packing" replace />} />
                     <Route path="ready-goods" element={<ReadyGoodsStore />} />
                     <Route path="ready-goods-day-close" element={<RgsDayClose />} />

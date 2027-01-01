@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { LoadFailed } from "@/components/admin/LoadFailed";
 import { toast } from "sonner";
 import { Plus, Trash2, Eye, Pencil, BarChart3, Loader2 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
@@ -51,6 +52,7 @@ const EMPTY: Partial<Announcement> = {
 const AdminAnnouncements = () => {
   const [items, setItems] = useState<Announcement[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [form, setForm] = useState<Partial<Announcement>>(EMPTY);
@@ -58,10 +60,11 @@ const AdminAnnouncements = () => {
 
   const fetchAll = async () => {
     setLoading(true);
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("premium_announcements")
       .select("*")
       .order("created_at", { ascending: false });
+    setLoadFailed(Boolean(error));
     setItems((data as Announcement[]) ?? []);
     setLoading(false);
   };
@@ -145,7 +148,9 @@ const AdminAnnouncements = () => {
         </button>
       </div>
 
-      {loading ? (
+      {loadFailed ? (
+        <LoadFailed what="the announcements" onRetry={() => void fetchAll()} />
+      ) : loading ? (
         <div className="flex justify-center py-12"><Loader2 className="animate-spin text-muted-foreground" /></div>
       ) : items.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground text-sm">No announcements yet</div>

@@ -21,7 +21,7 @@ export default function AppverseWave1Launchpad({ allowedModules }: Props) {
     <section aria-labelledby="appverse-wave1-title">
       <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[hsl(var(--appverse-olive))]">Core workspaces</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[hsl(var(--appverse-olive))]">Core workspaces</p>
           <h2 id="appverse-wave1-title" className="mt-1 text-lg font-semibold text-[hsl(var(--appverse-espresso))]">Move from signal to action</h2>
         </div>
         <p className="max-w-xl text-xs leading-5 text-muted-foreground">Only workspaces permitted by the existing module authority are shown. Backend state remains authoritative.</p>
@@ -40,7 +40,7 @@ export default function AppverseWave1Launchpad({ allowedModules }: Props) {
                 <span className="grid h-11 w-11 place-items-center rounded-xl border border-[hsl(var(--appverse-gold)/0.28)] bg-[hsl(var(--appverse-premium))] text-[hsl(var(--appverse-olive))]">
                   <Icon className="h-4 w-4" aria-hidden="true" />
                 </span>
-                <span className="rounded-full border border-border/75 bg-background px-2.5 py-1 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Wave 1</span>
+                <span className="rounded-full border border-border/75 bg-background px-2.5 py-1 text-xs uppercase tracking-[0.12em] text-muted-foreground">Wave 1</span>
               </div>
               <div className="mt-6">
                 <h3 className="text-base font-semibold text-[hsl(var(--appverse-espresso))]">{area.label}</h3>

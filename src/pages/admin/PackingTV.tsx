@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { FloorIcon, type FloorIconName } from "@/components/packing/FloorIcon";
 import { TvStage } from "@/components/packing/TvStage";
+import { WALL } from "@/lib/tv/wallTheme";
 import { RoleStrip } from "@/components/tv/RoleStrip";
 import { usePackingFloor } from "@/hooks/usePackingFloor";
 import {
@@ -210,9 +211,9 @@ export default function PackingTV() {
 
   let free = 0;
   return (
-    <TvStage className="pf-stage bg-black text-white">
+    <TvStage className="pf-stage text-white" style={{ background: WALL.shell }}>
       <style>{CSS}</style>
-        <header className="flex h-16 shrink-0 items-center bg-[#1B2429] pr-4">
+        <header className="flex h-16 shrink-0 items-center pr-4" style={{ background: WALL.header }}>
           <h1 className="whitespace-nowrap px-5 text-[25px] font-semibold" style={{ fontFamily: "inherit" }}>Packing &amp; Assembly</h1>
           {FLOOR_FILTERS.map((tab) => {
             const count = board?.orders.filter((o) => matchesFilter(o, tab.key, now, board.emergency_minutes)).length ?? 0;
@@ -222,7 +223,7 @@ export default function PackingTV() {
               <button key={tab.key} type="button" aria-pressed={active} onClick={() => { setFilter(tab.key); setPage(0); }}
                 className="relative flex h-16 items-center gap-2 whitespace-nowrap px-4 text-[20px] font-medium" style={{ background: active ? "#51646E" : "transparent" }}>
                 {tab.label}
-                <b className="min-w-7 px-1.5 text-center text-[20px] font-semibold leading-7" style={{ background: hot === "red" ? "#FF1F3D" : hot === "green" ? "#3DF58A" : "#33444C", color: hot === "green" ? "#00210D" : "#FFFFFF" }}>{count}</b>
+                <b className="min-w-7 px-1.5 text-center text-[20px] font-bold leading-7" style={{ background: hot === "red" ? "#FF1F3D" : hot === "green" ? "#3DF58A" : "#33444C", color: hot === "green" ? "#00210D" : "#FFFFFF" }}>{count}</b>
                 {active && <i className="absolute left-1/2 top-full z-10 -ml-2.5" style={{ borderTop: "10px solid #51646E", borderLeft: "10px solid transparent", borderRight: "10px solid transparent" }} />}
               </button>
             );

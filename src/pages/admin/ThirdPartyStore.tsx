@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
 import TopNavBar from "@/components/TopNavBar";
 import { supabase } from "@/integrations/supabase/client";
+import { LoadFailed } from "@/components/admin/LoadFailed";
 import { threePgsOrderItemRpc } from "@/lib/threePgsOrderItemRpc";
 import { canAccessThreePgsOperator } from "@/lib/threePgsAccess";
 import { getRoleDestination } from "@/lib/auth-routing";
@@ -33,6 +34,7 @@ export default function ThirdPartyStore() {
   const [items, setItems] = useState<QueueItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [actingId, setActingId] = useState<string | null>(null);
   const fetchGuard = useRef(false);
 
@@ -49,10 +51,12 @@ export default function ThirdPartyStore() {
 
       if (error) throw error;
       setItems((data as QueueItem[]) ?? []);
+      setLoadFailed(false);
     } catch (err: unknown) {
       console.error("[3PCS] fetch failed", err);
       toast.error("Failed to load 3PCS queue");
       setItems([]);
+      setLoadFailed(true);
     } finally {
       setLoading(false);
       setLoaded(true);
@@ -110,6 +114,8 @@ export default function ThirdPartyStore() {
           <div className="flex items-center justify-center py-16">
             <Loader2 className="animate-spin text-primary" size={24} />
           </div>
+        ) : loadFailed ? (
+          <LoadFailed what="the third party queue" onRetry={() => void fetchData()} />
         ) : items.length === 0 ? (
           <div className="text-center py-16 text-muted-foreground text-sm">No 3PCS items found.</div>
         ) : (

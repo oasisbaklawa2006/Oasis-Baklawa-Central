@@ -46,7 +46,7 @@ export async function fetchOrderDispatchAttentionItems(
       .limit(MAX_CANDIDATE_ORDERS);
 
     if (candidatesError) {
-      return { items: [], error: "Order dispatch warnings could not be read. The authorized Core triage producer read contract is also unavailable." };
+      return { items: [], error: "Order dispatch warnings could not be loaded. Check dispatch directly before relying on this list." };
     }
 
     const rows = (candidates ?? []) as Array<{
@@ -83,6 +83,6 @@ export async function fetchOrderDispatchAttentionItems(
 
     return { items, error: warnings.join(" ") || null };
   } catch {
-    return { items: [], error: "Order dispatch warnings could not be read. The authorized Core triage producer read contract is also unavailable." };
+    return { items: [], error: "Order dispatch warnings could not be loaded. Check dispatch directly before relying on this list." };
   }
 }

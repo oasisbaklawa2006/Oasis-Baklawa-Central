@@ -175,7 +175,7 @@ export default function AdminCatalogueSyncStatus() {
     <div className="space-y-4 max-w-6xl">
       <OperationalReadOnlyBanner
         warnings={[
-          "Publication status is sourced from Core published_products_v1(). Draft, rejected, or unpublished products never appear in this projection.",
+          "Only published products are listed here. Draft, rejected and unpublished products are not.",
         ]}
       />
 
@@ -186,9 +186,7 @@ export default function AdminCatalogueSyncStatus() {
             Catalogue sync status
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Pilot intake: paste an approved AI Catalogue Builder snapshot (JSON). Connector sync writes
-            operational master data to <code className="text-xs">products</code>; publication visibility is
-            read from Core <code className="text-xs">published_products_v1()</code> only.
+            Paste a product approved in AI Studio to add or update it here. Publishing is still decided in AI Studio.
           </p>
           {publishedIndex && (
             <p className="text-xs text-muted-foreground mt-1">
@@ -217,9 +215,7 @@ export default function AdminCatalogueSyncStatus() {
             Pilot import (manual JSON)
           </CardTitle>
           <CardDescription>
-            One <code className="text-xs">ApprovedCatalogueProductSnapshot</code> per import. Required:
-            external_catalogue_product_id, sku, product_name, category, hsn_code, status, version,
-            updated_at, approved_image_urls.
+            One product at a time, in the format AI Studio exports.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">

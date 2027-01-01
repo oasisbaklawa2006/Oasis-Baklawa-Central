@@ -64,8 +64,7 @@ export default function CartonExplorer() {
       </header>
 
       <p className="text-xs text-muted-foreground">
-        Governed carton and DPL truth from <code className="text-xs">b2b_dispatch_*</code> Core authority — never
-        client-composed. Open, scan, evidence, lock and DPL mutations run only on Dispatch Management.
+        View only. Open, scan, photo, lock and packing-list work is done on Dispatch Management.
       </p>
 
       {error && (

@@ -33,7 +33,7 @@ export default function AppverseAdminHome() {
     !waPermissions.loading &&
     waPermissions.has("wa.intake.read");
   const whatNeedsMeNow = useWhatNeedsMeNow(role, user?.id ?? null, canSeeWhatsAppInbox);
-  const attention = useAttentionItems();
+  const attention = useAttentionItems(role);
   const triage = useTriageSnoozes();
   const coreTriage = useMyTriageItems(user?.id ?? null);
   const triageNames = useTriageItemNames(coreTriage.items);
@@ -45,6 +45,7 @@ export default function AppverseAdminHome() {
 
   return (
     <div className="space-y-8">
+      <h1 className="sr-only">Home</h1>
       {whatNeedsMeNow.enabled ? (
         <WhatNeedsMeNowPanel
           status={whatNeedsMeNow.status}
@@ -140,7 +141,7 @@ export default function AppverseAdminHome() {
                       <h3 className="text-sm font-semibold text-[hsl(var(--appverse-espresso))]">{app.label}</h3>
                       <p className="mt-1 text-xs leading-5 text-muted-foreground">{app.description}</p>
                     </div>
-                    <span className="rounded-full border border-border bg-background/70 px-2 py-1 text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
+                    <span className="rounded-full border border-border bg-background/70 px-2 py-1 text-xs uppercase tracking-[0.1em] text-muted-foreground">
                       {app.status === "active" ? "Active" : "Integration"}
                     </span>
                   </div>

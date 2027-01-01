@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { LoadFailed } from "@/components/admin/LoadFailed";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { Loader2, GripVertical, Tag, Sparkles } from "lucide-react";
@@ -70,6 +71,8 @@ const AdminMerchandising = () => {
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [items, setItems] = useState<MappedProduct[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reload, setReload] = useState(0);
   const [loadingItems, setLoadingItems] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -80,22 +83,26 @@ const AdminMerchandising = () => {
 
   useEffect(() => {
     const loadTags = async () => {
-      const { data } = await supabase.from("product_tags").select("*").eq("is_active", true).order("sort_order");
+      const { data, error } = await supabase.from("product_tags").select("*").eq("is_active", true).order("sort_order");
+      setLoadFailed(Boolean(error));
       setTags(data || []);
       setLoading(false);
     };
     loadTags();
-  }, []);
+  }, [reload]);
 
   const loadMappedProducts = useCallback(async (tagId: string) => {
     setLoadingItems(true);
     setSelectedTag(tagId);
+    setLoadFailed(false);
 
-    const { data: mappings } = await supabase
+    const { data: mappings, error: mappingsError } = await supabase
       .from("product_tag_mapping")
       .select("id, product_id, manual_sort_index")
       .eq("tag_id", tagId)
       .order("manual_sort_index", { ascending: true, nullsFirst: false });
+
+    if (mappingsError) setLoadFailed(true);
 
     if (!mappings || mappings.length === 0) {
       setItems([]);
@@ -158,6 +165,8 @@ const AdminMerchandising = () => {
       <Loader2 size={28} className="animate-spin text-primary" />
     </div>
   );
+
+  if (loadFailed) return <LoadFailed page="Merchandising Controller" what="the merchandising lists" onRetry={() => { setReload((n) => n + 1); if (selectedTag) void loadMappedProducts(selectedTag); }} />;
 
   return (
     <div className="max-w-5xl mx-auto space-y-8">

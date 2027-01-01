@@ -122,6 +122,8 @@ export default function AttentionStrip({
   };
 
   const strip = buckets.needsYouNow.slice(0, STRIP_MAX_CARDS);
+  const cutPinned = buckets.needsYouNow.slice(STRIP_MAX_CARDS).filter((i) => i.pinned);
+  if (cutPinned.length > 0) strip.splice(-cutPinned.length, cutPinned.length, ...cutPinned);
 
   if (isLoading) {
     return (

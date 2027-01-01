@@ -272,13 +272,13 @@ const AdminB2bSecurityGate = () => {
       <aside className="w-full border-l border-ops-border/30 bg-ops-secondary-ink p-5 lg:w-[480px] lg:max-h-screen lg:overflow-auto">
         <h2 className="font-semibold">Scanned today</h2>
         <div className="mt-4 space-y-2">
-          {history.length === 0 && <p className="text-sm text-ops-olive-grey">Nothing scanned yet.</p>}
+          {history.length === 0 && <p className="text-sm text-ops-inverse/70">Nothing scanned yet.</p>}
           {history.map((row) => (
             <div key={row.id} className="rounded-lg border border-ops-border/30 bg-ops-espresso p-3">
               <div className="flex items-center justify-between gap-3"><span className="font-mono text-sm">{row.barcode}</span><span className={row.status === "success" ? "text-ops-gold-highlight" : "text-ops-copperwood"}>{row.status === "success" ? "Out" : row.status === "duplicate" ? "Repeat" : "Stopped"}</span></div>
-              <p className="mt-1 text-xs text-ops-olive-grey">{row.consignment}</p>
+              <p className="mt-1 text-xs text-ops-inverse/70">{row.consignment}</p>
               <p className="mt-1 text-xs text-ops-inverse/80">{row.message}</p>
-              <p className="mt-1 text-xs text-ops-olive-grey">{row.scannedAt.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}</p>
+              <p className="mt-1 text-xs text-ops-inverse/70">{row.scannedAt.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}</p>
             </div>
           ))}
         </div>
@@ -286,7 +286,7 @@ const AdminB2bSecurityGate = () => {
         {canRecordDeparture ? <>
         <div className="mt-6 border-t border-ops-border/30 pt-5" data-testid="macro-security-gate-dispatch-proof">
           <h2 className="flex items-center gap-2 font-semibold"><Truck className="h-4 w-4" aria-hidden /> Record the departure</h2>
-          <p className="mt-1 text-sm text-ops-olive-grey">
+          <p className="mt-1 text-sm text-ops-inverse/70">
             {scannedCarton ? `${scannedCarton.orderLabel}. Do this after every carton of the order is scanned out.` : "Scan the cartons first, then fill this in."}
           </p>
           <div className="mt-3 space-y-2">
@@ -313,7 +313,7 @@ const AdminB2bSecurityGate = () => {
 
         <div className="mt-6 border-t border-ops-border/30 pt-5" data-testid="macro-security-gate-complaint-window">
           <h3 className="font-semibold">Complaint period</h3>
-          <p className="mt-1 text-xs text-ops-olive-grey">The customer has 10 days from the final invoice date. The departure never starts, restarts or extends it.</p>
+          <p className="mt-1 text-xs text-ops-inverse/70">The customer has 10 days from the final invoice date. The departure never starts, restarts or extends it.</p>
           {handoffFacts?.dispatchProofId ? (
             <div className="mt-3 rounded-lg border border-ops-olive-leaf/50 bg-ops-black-forest/40 p-3 text-xs">
               <p className="font-semibold text-ops-gold-highlight">Departure saved</p>
@@ -342,10 +342,10 @@ const AdminB2bSecurityGate = () => {
                 </>
               )}
             </div>
-          ) : <p className="mt-3 text-xs text-ops-olive-grey/70">Shown after the departure is saved.</p>}
+          ) : <p className="mt-3 text-xs text-ops-inverse/70">Shown after the departure is saved.</p>}
         </div>
         </> : (
-          <p className="mt-6 border-t border-ops-border/30 pt-5 text-sm text-ops-olive-grey">When every carton is out, tell Dispatch. They record the departure.</p>
+          <p className="mt-6 border-t border-ops-border/30 pt-5 text-sm text-ops-inverse/70">When every carton is out, tell Dispatch. They record the departure.</p>
         )}
       </aside>
     </div>

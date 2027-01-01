@@ -15,13 +15,13 @@ export default function IntelligenceProductionInventory() {
     <IntelligenceShell
       activeKey="I04"
       title="Production & inventory"
-      subtitle="Open production_jobs (authoritative source) alongside the orders-derived production and packing snapshot."
+      subtitle="Open production jobs, beside the production and packing picture from orders."
       allowedModules={allowedModules}
     >
       {loading ? (
         <p className="text-sm text-ops-olive-grey">Loading...</p>
       ) : error ? (
-        <p className="text-sm text-ops-copperwood">{error}</p>
+        <p role="alert" className="text-sm font-medium text-destructive">Could not load this page: {error}</p>
       ) : !projection ? (
         <p className="text-sm text-ops-olive-grey">No figures available.</p>
       ) : (
@@ -36,7 +36,7 @@ export default function IntelligenceProductionInventory() {
             <p className="mt-2 text-2xl font-semibold tabular-nums text-ops-espresso">
               {openJobsLoading ? "Loading..." : openJobsError || openJobsCount === null ? "Unavailable" : openJobsCount.toLocaleString("en-IN")}
             </p>
-            <p className="mt-1 text-[10px] text-ops-olive-grey">production_jobs (authoritative)</p>
+            <p className="mt-1 text-xs text-ops-olive-grey">From production jobs</p>
           </div>
           <GovernedMetricTile label="Production in flight (orders-derived)" metric={projection.operational.productionInFlight} />
           <GovernedMetricTile label="Packed, awaiting dispatch" metric={projection.operational.packedAwaitingDispatch} />

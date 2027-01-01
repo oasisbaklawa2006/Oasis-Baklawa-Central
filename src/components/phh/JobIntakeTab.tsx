@@ -85,7 +85,7 @@ export default function JobIntakeTab({ jobs, userId, onRefresh }: Props) {
                 )}
               </div>
               <div className="flex-1 min-w-0">
-                <h4 className="font-semibold text-[#1C1915] text-base leading-tight truncate">{job.product?.name || "Unknown SKU"}</h4>
+                <h2 className="font-semibold text-[#1C1915] text-base leading-tight truncate" style={{ fontFamily: "inherit" }}>{job.product?.name || "Unknown SKU"}</h2>
                 <div className="flex items-center gap-2 mt-1 flex-wrap">
                   <span className={`text-xs font-semibold uppercase  px-2 py-0.5 rounded ${pri.bg} ${pri.text}`}>
                     {job.priority === "red" ? <Flame size={10} className="inline mr-1" /> : null}
@@ -108,13 +108,14 @@ export default function JobIntakeTab({ jobs, userId, onRefresh }: Props) {
               <button
                 onClick={() => { void handleAccept(job.id); }}
                 disabled={acting === job.id}
-                className="flex-1 py-3 rounded-xl bg-emerald-600 text-white font-semibold text-xs uppercase  active:scale-95 flex items-center justify-center gap-1.5"
+                className="flex-1 py-3 rounded-xl bg-emerald-700 text-white font-semibold text-xs uppercase  active:scale-95 flex items-center justify-center gap-1.5"
               >
                 {acting === job.id ? <Loader2 size={14} className="animate-spin" /> : <><CheckCircle2 size={14} /> Accept Job</>}
               </button>
               <button
                 onClick={() => { setRejectJobId(job.id); }}
-                className="py-3 px-4 rounded-xl bg-red-50 text-red-600 font-semibold text-xs uppercase  active:scale-95 border border-red-200"
+                aria-label={`Reject ${job.product?.name || "job"}`}
+                className="py-3 px-4 rounded-xl bg-red-50 text-red-700 font-semibold text-xs uppercase  active:scale-95 border border-red-200"
               >
                 <XCircle size={14} />
               </button>

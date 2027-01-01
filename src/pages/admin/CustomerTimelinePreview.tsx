@@ -47,8 +47,7 @@ export default function CustomerTimelinePreview() {
             Not publicly released
           </CardTitle>
           <CardDescription className="text-xs">
-            This preview is for internal validation only. No customer app route, public API, or notification
-            actions are enabled in Phase 3H.
+            This preview is for staff only. Nothing here is shown or sent to customers.
           </CardDescription>
         </CardHeader>
       </Card>

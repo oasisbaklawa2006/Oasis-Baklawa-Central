@@ -16,13 +16,13 @@ export default function IntelligenceFinanceCollections() {
     <IntelligenceShell
       activeKey="I03"
       title="Finance & collections"
-      subtitle="Collections exposure and recoverability, sourced from Core #255 finance bindings. Collections is null where the backend has not supplied this slice."
+      subtitle="What is owed and what can be recovered. A figure shows as unavailable where it is not connected yet."
       allowedModules={allowedModules}
     >
       {loading ? (
         <p className="text-sm text-ops-olive-grey">Loading...</p>
       ) : error ? (
-        <p className="text-sm text-ops-copperwood">{error}</p>
+        <p role="alert" className="text-sm font-medium text-destructive">Could not load this page: {error}</p>
       ) : !canViewFinance ? (
         <p className="text-sm text-ops-olive-grey">Finance figures are gated by role and are not available to your account.</p>
       ) : !collections ? (

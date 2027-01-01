@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { LoadFailed } from "@/components/admin/LoadFailed";
 import { toast } from "sonner";
 import { assertMutationPersisted } from "@/lib/supabaseMutationGuard";
 import {
@@ -90,6 +91,7 @@ const AdminOperations = () => {
 
   const [orders, setOrders] = useState<OpsOrder[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   /** Orders finance has cleared but status is still submitted/approved (upstream of this queue). */
   const [financeReadyCount, setFinanceReadyCount] = useState<number | null>(null);
@@ -142,6 +144,7 @@ const AdminOperations = () => {
     ]);
 
     const { data: orderData, error } = orderRes;
+    if (!silent || !error) setLoadFailed(Boolean(error));
     if (error) {
       toast.error("Failed to load routing data.");
     } else {
@@ -314,6 +317,8 @@ const AdminOperations = () => {
       </div>
     );
   }
+
+  if (loadFailed) return <LoadFailed page="Factory Control" what="the factory work" onRetry={() => void fetchOpsData()} />;
 
   return (
     <div className="min-h-screen bg-background pb-20">

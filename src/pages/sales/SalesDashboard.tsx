@@ -233,7 +233,7 @@ const SalesDashboard = () => {
               <CardTitle className="text-base">Client Roster</CardTitle>
               <div className="relative w-64">
                 <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                <Input placeholder="Search clients…" className="pl-9 h-9 text-sm" value={search} onChange={(e) => setSearch(e.target.value)} />
+                <Input aria-label="Search clients" placeholder="Search clients…" className="pl-9 h-9 text-sm" value={search} onChange={(e) => setSearch(e.target.value)} />
               </div>
             </div>
           </CardHeader>

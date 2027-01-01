@@ -257,26 +257,18 @@ export default function DispatchCompletionBoard() {
     <div className="mx-auto max-w-6xl space-y-6 p-4 pb-24">
       <header className="flex flex-wrap items-center gap-2 border-b border-border pb-4">
         <Truck className="h-7 w-7 text-primary" aria-hidden />
-        <h1 className="text-xl font-bold tracking-tight">Dispatch completion governance</h1>
-        <Badge variant="outline" className="text-[10px] uppercase">
-          Phase 4D — attestation only
-        </Badge>
-        {bundle && (
-          <Badge variant="outline" className="text-[10px]">
-            {bundle.persistenceMode}
-          </Badge>
-        )}
+        <h1 className="text-xl font-bold tracking-tight">Dispatch completion</h1>
         <Link to="/admin/dispatch-readiness" className="text-xs text-primary underline-offset-2 hover:underline">
-          Dispatch readiness (4B)
+          Dispatch readiness
         </Link>
         <Link to="/admin/finance-governance" className="text-xs text-primary underline-offset-2 hover:underline">
-          Finance governance (4C)
+          Finance governance
         </Link>
         <Link
           to="/admin/dispatch-finalization"
           className="text-xs text-primary underline-offset-2 hover:underline"
         >
-          Finalization (4E)
+          After the gate
         </Link>
       </header>
 
@@ -293,8 +285,7 @@ export default function DispatchCompletionBoard() {
         <CardContent className="flex gap-2 pt-4 text-sm">
           <ShieldCheck className="h-5 w-5 shrink-0 text-amber-600" aria-hidden />
           <p>
-            <strong>completion_attested</strong> records append-only governance evidence. It does{" "}
-            <strong>not</strong> set <code>orders.status</code> to dispatched, deduct stock, or generate invoices.
+            Confirming here only records that the order is complete. It does <strong>not</strong> mark it dispatched, take stock out or make an invoice.
           </p>
         </CardContent>
       </Card>
@@ -314,26 +305,6 @@ export default function DispatchCompletionBoard() {
         ))}</ShowFirst>
       </section>
 
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="flex items-center gap-2 text-sm">
-            <AlertTriangle className="h-4 w-4 text-muted-foreground" aria-hidden />
-            Forbidden in Phase 4D
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-2 text-xs">
-          {FORBIDDEN_COMPLETION_UI_LABELS.map((label) => (
-            <Badge key={label} variant="outline">
-              {label}
-            </Badge>
-          ))}
-          {FORBIDDEN_COMPLETION_ACTIONS.map((a) => (
-            <Badge key={a} variant="destructive" className="font-mono text-[10px]">
-              {a}
-            </Badge>
-          ))}
-        </CardContent>
-      </Card>
 
       {timelineOrderId && events.length > 0 && (
         <section>

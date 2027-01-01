@@ -103,6 +103,8 @@ const AdminLayout = () => {
         { to: "/operations-controller", icon: LayoutGrid, label: "Production board", end: false, moduleKey: "production" },
         { to: "/packing-floor", icon: LayoutGrid, label: "Packing & Assembly wall", end: false, moduleKey: "dashboard" },
         { to: "/admin/assembly-tasks", icon: PackageCheck, label: "Assembly", moduleKey: "production" },
+        { to: "/admin/boms/packaging", icon: Boxes, label: "Packaging BOMs", moduleKey: "production" },
+        { to: "/admin/boms/assembly", icon: Boxes, label: "Assembly BOMs", moduleKey: "production" },
         { to: "/admin/order-management?view=production", icon: Factory, label: t("Production"), moduleKey: "production" },
         { to: "/admin/production-demand-planner", icon: Factory, label: "Production demand planner", moduleKey: "production" },
       ],

@@ -95,7 +95,6 @@ function DestinationCard({ destination }: { destination: LaunchDestination }) {
     >
       <div>
         <p className="text-sm font-semibold text-[hsl(var(--appverse-espresso))]">{destination.label}</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">{destination.requirement}</p>
       </div>
       {destination.kind === "separate_session" ? (
         <ExternalLink className="h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden="true" />

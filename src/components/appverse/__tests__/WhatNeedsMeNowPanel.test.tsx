@@ -24,7 +24,7 @@ describe("WhatNeedsMeNowPanel", () => {
     );
 
     expect(screen.getByText(/Some sources could not be read/i)).toBeInTheDocument();
-    expect(screen.queryByText(/Nothing is waiting/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No new messages, complaints or enquiries/i)).not.toBeInTheDocument();
   });
 
   it("renders a row with age and owner", () => {

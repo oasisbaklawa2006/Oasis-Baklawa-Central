@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Inbox, Loader2, Tag, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { LoadFailed } from "@/components/admin/LoadFailed";
 import {
   createCatalogueApprovalService,
   type CatalogueApprovalOutcome,
@@ -157,6 +158,7 @@ export default function ApprovalInbox() {
   const [moqDrafts, setMoqDrafts] = useState<CatalogueDraftView[]>([]);
   const [products, setProducts] = useState<ProductLabels>(new Map());
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("Does not meet catalogue standards");
 
@@ -174,8 +176,10 @@ export default function ApprovalInbox() {
       setAliasDrafts(aliases);
       setPricingDrafts(pricing);
       setMoqDrafts(moq);
+      setLoadFailed(false);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to load approval inbox";
+      setLoadFailed(true);
       toast.error(message);
     } finally {
       setLoading(false);
@@ -221,12 +225,13 @@ export default function ApprovalInbox() {
     const productId = draft.kind === "pricing" || draft.kind === "moq" ? draft.product_id : null;
     return (productId && products.get(productId)?.name) || (productId ?? draft.draftId);
   };
-  const TARGET_TABLE_LABEL: Record<CatalogueDraftKind, string> = {
-    tag: "public.product_tags",
-    alias: "public.product_aliases",
-    pricing: "public.product_pricing_rules",
-    moq: "public.product_moq_rules",
-  };
+  // Where an approval is written (data attribute for support), and what the page calls it.
+  const TARGETS = new Map<CatalogueDraftKind, { table: string; label: string }>([
+    ["tag", { table: "public.product_tags", label: "product tags" }],
+    ["alias", { table: "public.product_aliases", label: "product aliases" }],
+    ["pricing", { table: "public.product_pricing_rules", label: "pricing rules" }],
+    ["moq", { table: "public.product_moq_rules", label: "minimum order rules" }],
+  ]);
 
   function renderDraftTable(
     kind: CatalogueDraftKind,
@@ -241,11 +246,12 @@ export default function ApprovalInbox() {
       );
     }
 
+    if (loadFailed) return <LoadFailed what="the pending drafts" onRetry={() => void load()} />;
+
     if (drafts.length === 0) {
       return (
-        <p className="py-8 text-sm text-muted-foreground">
-          No pending {kind} drafts. Approvals write to{" "}
-          <span className="font-mono">{TARGET_TABLE_LABEL[kind]}</span> via Central RPC.
+        <p className="py-8 text-sm text-muted-foreground" data-target-table={TARGETS.get(kind)?.table}>
+          No pending {kind} drafts. Approved drafts update the {TARGETS.get(kind)?.label}.
         </p>
       );
     }
@@ -348,9 +354,7 @@ export default function ApprovalInbox() {
             Catalogue Approval Inbox
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Review tag, alias, pricing, and MOQ drafts submitted from AI Studio. Pricing and MOQ
-            are Central/Core-governed commercial authority — AI Studio can only propose changes
-            here; approval or rejection in Central is the only way they take effect.
+            Review tag, alias, pricing and MOQ drafts sent from AI Studio. Nothing takes effect until you approve it here.
           </p>
         </div>
         <Button variant="outline" onClick={() => void load()} disabled={loading}>

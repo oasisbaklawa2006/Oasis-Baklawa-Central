@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { LoadFailed } from "@/components/admin/LoadFailed";
 import { executeGovernedUpload, resolveGovernedReferenceAccessUrl } from "@/lib/document-storage";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
@@ -180,6 +181,7 @@ const AdminProducts = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [isPanelOpen, setIsPanelOpen] = useState(false);
   const [panelLoading, setPanelLoading] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -257,6 +259,7 @@ const AdminProducts = () => {
   const fetchProducts = async () => {
     setLoading(true);
     const { data, error } = await supabase.from("products").select("*").order("created_at", { ascending: false });
+    setLoadFailed(Boolean(error));
     if (!error) setProducts((data as Product[]) ?? []);
     setLoading(false);
   };
@@ -847,6 +850,7 @@ const AdminProducts = () => {
         <Loader2 size={28} className="animate-spin text-primary" />
       </div>
     );
+  if (loadFailed) return <LoadFailed page="Product Catalog" what="the products" onRetry={() => void fetchProducts()} />;
   const activeCount = products.filter((p) => p.is_active).length;
 
   return (

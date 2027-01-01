@@ -151,6 +151,7 @@ export default function DayEndSignoffTab({ department, userId }: Props) {
         <textarea
           value={exceptionNotes}
           onChange={(e) => { setExceptionNotes(e.target.value); }}
+          aria-label="Exception notes"
           placeholder="Exception notes (optional)..."
           className="w-full border border-[#E3DCCB] rounded-xl p-3 text-sm min-h-[80px] outline-none focus:border-emerald-500"
         />

@@ -26,12 +26,12 @@
     --secondary-foreground: 0 0% 100%;
 
     --muted: 38 14% 93%;
-    --muted-foreground: 28 5% 47%; /* #7A746E taupe grey */
+    --muted-foreground: 28 5% 39%; /* #68635F: 4.5:1 or better on canvas and white */
 
     --accent: 36 30% 63%; /* Gold accent */
     --accent-foreground: 29 100% 7%; /* dark on gold: white is only 2.3:1 */
 
-    --destructive: 0 84% 60%;
+    --destructive: 0 72% 43%; /* 4.5:1 as text and behind white */
     --destructive-foreground: 0 0% 100%;
 
     --border: 38 14% 91%;
@@ -174,7 +174,7 @@
   .appverse-shell .eyebrow {
     font-family: var(--font-ui);
     font-weight: 600;
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.4;
     letter-spacing: 0.14em;
     text-transform: uppercase;

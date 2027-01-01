@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import { LoadFailed } from "@/components/admin/LoadFailed";
 import type { Database } from "@/integrations/supabase/types";
 import {
   decideFinanceDispatchClearance,
@@ -141,6 +142,8 @@ const AdminAccountsRelease = () => {
   const [ewayReason, setEwayReason] = useState("");
   const [ewayValidUntil, setEwayValidUntil] = useState("");
 
+  const [loadFailed, setLoadFailed] = useState(false);
+
   const loadOrders = useCallback(async (selectedId?: string) => {
     setLoading(true);
     const { data, error } = await supabase
@@ -148,6 +151,7 @@ const AdminAccountsRelease = () => {
       .select("id,order_number,status,company_id,sales_order_value,company:companies(business_name)")
       .not("status", "in", '("draft","cart")')
       .order("created_at", { ascending: false });
+    setLoadFailed(Boolean(error));
     if (error) toast.error(coreErrorText(error, "Could not load the orders."));
     const rows = (data ?? []) as FinanceOrder[];
     setOrders(rows);
@@ -280,7 +284,8 @@ const AdminAccountsRelease = () => {
             {loading && orders.length === 0 ? (
               <p className="p-6 text-sm text-muted-foreground"><Loader2 className="mr-2 inline h-4 w-4 animate-spin" aria-hidden />Loading orders…</p>
             ) : null}
-            {!loading && visibleOrders.length === 0 ? <p role="status" className="p-6 text-sm text-muted-foreground">No packed order is waiting for Finance.</p> : null}
+            {!loading && loadFailed ? <LoadFailed what="the orders" onRetry={() => void loadOrders(selected?.id)} /> : null}
+            {!loading && !loadFailed && visibleOrders.length === 0 ? <p role="status" className="p-6 text-sm text-muted-foreground">No packed order is waiting for Finance.</p> : null}
             {visibleOrders.map((order) => (
               <button
                 key={order.id}

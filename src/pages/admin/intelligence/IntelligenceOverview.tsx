@@ -21,7 +21,7 @@ export default function IntelligenceOverview() {
       {loading ? (
         <p className="text-sm text-ops-olive-grey">Loading governed metrics...</p>
       ) : error ? (
-        <p className="text-sm text-ops-copperwood">{error}</p>
+        <p role="alert" className="text-sm font-medium text-destructive">Could not load this page: {error}</p>
       ) : projection ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <GovernedMetricTile label="Sales orders" metric={projection.operational.salesOrderCount} />

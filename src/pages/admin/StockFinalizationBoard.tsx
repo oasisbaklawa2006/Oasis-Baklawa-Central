@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Link } from "react-router-dom";
-import { PackageMinus, ShieldCheck, AlertTriangle, ClipboardList } from "lucide-react";
+import { PackageMinus, AlertTriangle, ClipboardList } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,6 @@ import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/useAuth";
 import { requiresStockOverrideReason } from "@/lib/stock-authority/stockAuthorityGuard";
 import {
-  FORBIDDEN_STOCK_UI_PATTERNS,
   projectStockFinalization,
   createStockFinalizationBundle,
   createStockFinalizationService,
@@ -212,7 +211,7 @@ export default function StockFinalizationBoard() {
 
   const persistenceLabel =
     bundle?.persistenceMode === "supabase"
-      ? "Supabase persistence"
+      ? "Saved records"
       : bundle?.persistenceMode === "demo"
         ? "Demo in-memory (non-production)"
         : "Persistence unavailable";
@@ -306,13 +305,9 @@ export default function StockFinalizationBoard() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Stock finalization</h1>
           <p className="text-muted-foreground text-sm">
-            Governed physical deduction after dispatch_finalized — internal only.
+            Takes dispatched goods out of stock. Staff only.
           </p>
         </div>
-        <Badge variant="outline" className="gap-1">
-          <ShieldCheck className="h-3 w-3" />
-          Phase 4G
-        </Badge>
       </div>
 
       <GovernanceBoardLiveNotice
@@ -327,8 +322,7 @@ export default function StockFinalizationBoard() {
       <Card className="border-amber-200/60 bg-amber-50/30 dark:bg-amber-950/20">
         <CardContent className="pt-4 text-sm space-y-1">
           <p>
-            <strong>{persistenceLabel}.</strong> Live rows load from Supabase when tables exist; preview cards require{" "}
-            <code className="text-xs">VITE_EXECUTION_PREVIEW_FALLBACK=true</code>.
+            <strong>{persistenceLabel}.</strong>
           </p>
           <p>
             Stock mutations require dispatch finalization, reservation reconciliation, and scan evidence.
@@ -544,10 +538,6 @@ export default function StockFinalizationBoard() {
           ))}
         </CardContent>
       </Card>
-
-      <p className="text-xs text-muted-foreground">
-        Code guard patterns blocked: {FORBIDDEN_STOCK_UI_PATTERNS.join(", ")}
-      </p>
 
       {(events.length > 0 || lineageCount > 0) && (
         <Card>

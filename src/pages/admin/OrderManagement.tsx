@@ -5,6 +5,7 @@ import { normalizeRole } from "@/lib/roleNormalization";
 import { coreErrorText } from "@/lib/coreErrorText";
 import { statusWords } from "@/lib/statusWords";
 import { supabase } from "@/integrations/supabase/client";
+import { LoadFailed } from "@/components/admin/LoadFailed";
 import { toast } from "sonner";
 import { useScopedRealtimeSubscription } from "@/hooks/useScopedRealtimeSubscription";
 import { ORDERS_ALL_CHANGES } from "@/lib/realtime";
@@ -30,6 +31,7 @@ import {
   GOVERNED_DIRECT_STATUSES,
   isGovernedOrderActionAvailable,
 } from "@/utils/governedOrderActions";
+import { canConfirmOrders } from "@/lib/appverse/orderConfirmation";
 
 const STATUS_FLOW = [
   { status: "submitted", label: "Order Placed", action: "Confirm Order", next: "confirmed", color: "bg-amber-100 text-amber-800 border-amber-200" },
@@ -64,12 +66,11 @@ const HANDLED_ELSEWHERE = new Map([
   ["dispatched", { label: "On its way", to: "/admin/dispatch-mgmt" }],
 ]);
 
-const CONFIRM_ROLES = new Set(["SALES_EXECUTIVE", "SALES_EXEC", "OPERATIONS_MANAGER", "ADMIN", "SUPER_ADMIN", "OWNER"]);
 const FINANCE_RELEASE_ROLES = new Set(["FINANCE_HEAD", "FINANCE_EXEC", "ADMIN", "SUPER_ADMIN", "OWNER"]);
 
 /** Mirrors Core's assert_order_transition_role, so nobody is offered a button Core will refuse. */
 function roleCanAct(role: string | null, status: string): boolean {
-  if (status === "submitted") return CONFIRM_ROLES.has(role ?? "");
+  if (status === "submitted") return canConfirmOrders(role);
   if (status === "confirmed") return FINANCE_RELEASE_ROLES.has(role ?? "");
   return true;
 }
@@ -92,11 +93,12 @@ const PIPELINE_VIEW_PACKING_STATUSES = new Set([
   "dispatched",
 ]);
 
-type PipelineView = "all" | "production" | "packing";
+type PipelineView = "all" | "production" | "packing" | "confirm";
 
 function parsePipelineViewParam(raw: string | null): PipelineView {
   if (raw === "production") return "production";
   if (raw === "packing") return "packing";
+  if (raw === "confirm") return "confirm";
   return "all";
 }
 
@@ -135,6 +137,7 @@ const OrderManagement = ({ embedded = false }: { embedded?: boolean }) => {
 
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<string | null>(null);
   const [orderItems, setOrderItems] = useState<OrderItem[]>([]);
@@ -156,6 +159,7 @@ const OrderManagement = ({ embedded = false }: { embedded?: boolean }) => {
     if (generation !== ordersGenerationRef.current) return;
     if (signal?.aborted) { setLoading(false); return; }
 
+    setLoadFailed(Boolean(error) && !signal?.aborted);
     if (error) {
       console.error("OrderManagement fetch error:", error);
       toast.error("Failed to load orders");
@@ -236,6 +240,9 @@ const OrderManagement = ({ embedded = false }: { embedded?: boolean }) => {
   const displayOrders = useMemo(() => {
     if (pipelineView === "production") {
       return orders.filter((o) => PIPELINE_VIEW_PRODUCTION_STATUSES.has(o.status));
+    }
+    if (pipelineView === "confirm") {
+      return orders.filter((o) => o.status === "submitted");
     }
     if (pipelineView === "packing") {
       return orders.filter((o) => PIPELINE_VIEW_PACKING_STATUSES.has(o.status));
@@ -387,6 +394,8 @@ const OrderManagement = ({ embedded = false }: { embedded?: boolean }) => {
     return <div className="flex items-center justify-center py-20"><Loader2 size={24} className="animate-spin text-primary" /></div>;
   }
 
+  if (loadFailed) return <LoadFailed page={embedded ? undefined : "Order Management"} what="the orders" onRetry={() => void fetchOrders()} />;
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -394,7 +403,7 @@ const OrderManagement = ({ embedded = false }: { embedded?: boolean }) => {
           <Heading className="text-xl font-semibold text-foreground">Order Management</Heading>
           <p className="text-sm text-muted-foreground">
             {displayOrders.length} orders
-            {pipelineView === "production" ? " · Production" : pipelineView === "packing" ? " · Packing & Dispatch" : ""}
+            {pipelineView === "production" ? " · Production" : pipelineView === "packing" ? " · Packing & Dispatch" : pipelineView === "confirm" ? " · Waiting to be confirmed" : ""}
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={() => void fetchOrders()} className="gap-2">

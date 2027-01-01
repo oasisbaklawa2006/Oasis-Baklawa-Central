@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, type FormEvent } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { LoadFailed } from "@/components/admin/LoadFailed";
 import { toast } from "sonner";
 import { Loader2, CheckCircle2, Clock, User, Star, ChevronDown, ChevronUp, RefreshCw } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
@@ -84,6 +85,7 @@ const AdminSupport = () => {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [staff, setStaff] = useState<StaffUser[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [resolving, setResolving] = useState<string | null>(null);
   const [tab, setTab] = useState<"active" | "resolved" | "offenders" | "deletions">("active");
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -103,6 +105,7 @@ const AdminSupport = () => {
       supabase.from("support_tickets").select("*").order("created_at", { ascending: false }),
       supabase.from("users").select("id, full_name, email").not("role", "is", null),
     ]);
+    setLoadFailed(Boolean(ticketRes.error));
     setTickets((ticketRes.data as Ticket[]) ?? []);
     setStaff((staffRes.data as StaffUser[]) ?? []);
     setLoading(false);
@@ -190,6 +193,8 @@ const AdminSupport = () => {
     .sort((a, b) => b.count - a.count);
 
   if (loading) return <div className="flex items-center justify-center py-20"><Loader2 size={24} className="animate-spin text-primary" /></div>;
+
+  if (loadFailed) return <LoadFailed page="Support queue" what="the support tickets" onRetry={() => void fetchAll()} />;
 
   const tabs = [
     { key: "active" as const, label: `Active (${activeTickets.length})` },
