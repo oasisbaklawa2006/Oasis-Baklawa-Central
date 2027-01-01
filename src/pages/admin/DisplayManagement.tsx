@@ -152,15 +152,15 @@ const DisplayManagement = () => {
           ) : null}
         </div>
         <div className="rounded-lg border border-border bg-muted/30 p-3">
-          <p className="text-[11px] font-semibold text-foreground mb-2">Provisioning fallback (ADB)</p>
+          <p className="text-[11px] font-semibold text-foreground mb-2">Setting up a screen by cable (for IT)</p>
           <pre className="text-[10px] whitespace-pre-wrap break-all font-mono text-muted-foreground">{provisioningCommand}</pre>
           <Button size="sm" variant="outline" className="mt-3 gap-2" onClick={() => void copyCommand()}>
             {copied ? <Check size={14} /> : <Copy size={14} />}
             {copied ? "Copied" : "Copy command"}
           </Button>
         </div>
-        <p className="text-[10px] text-muted-foreground">
-          Remote assignment API: `{`GET ${"{bootstrap}"}/v1/devices/{deviceId}/assignment`}` — Task 4 Central dependency. PREVIEW surfaces load in the shell but must not be certified as production-ready.
+        <p className="text-xs text-muted-foreground">
+          Screens marked Preview can be opened, but are not ready for use on the floor.
         </p>
       </section>
 

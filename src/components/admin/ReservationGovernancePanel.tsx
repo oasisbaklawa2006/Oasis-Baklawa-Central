@@ -224,8 +224,8 @@ export function ReservationGovernancePanel() {
         writeCtx(),
       );
       setMessage(
-        `Reserved ${result.reservationNumber} · status ${result.reservationStatus} · qty ${result.reservedQty}. ` +
-          `Movements: ${result.movementIds.length}. Continue on Stock finalization.`,
+        `Reserved ${result.reservationNumber} · qty ${result.reservedQty}. ` +
+          `Continue on Stock finalization.`,
       );
       try {
         const refreshed = await loadReservationBoardOrderContext(
@@ -246,7 +246,7 @@ export function ReservationGovernancePanel() {
       }
     } catch (e) {
       if (e instanceof ReservationError) {
-        setMessage(`Reservation blocked (${e.code}): ${e.message}`);
+        setMessage(`Reservation blocked: ${e.message}`);
       } else {
         setMessage(e instanceof Error ? e.message : "Reservation failed");
       }
@@ -265,7 +265,7 @@ export function ReservationGovernancePanel() {
         { orderId: selectedOrderId, barcodeValue: scanBarcode, scanType: "dispatch_gate" },
         writeCtx(),
       );
-      setMessage("Verified gate scan recorded for dispatch readiness / 4G.");
+      setMessage("Gate scan recorded.");
       if (selectedLine) {
         const refreshed = await loadReservationBoardOrderContext(
           supabase,
@@ -292,7 +292,7 @@ export function ReservationGovernancePanel() {
         { orderId: selectedOrderId, barcodeValue: scanBarcode, scanType: "carton" },
         writeCtx(),
       );
-      setMessage("Verified carton scan recorded for 4G scanReference.");
+      setMessage("Carton scan recorded.");
       if (selectedLine) {
         const refreshed = await loadReservationBoardOrderContext(
           supabase,
@@ -313,7 +313,7 @@ export function ReservationGovernancePanel() {
     if (!selectedLine) return;
     const qty = Number(seedAvailableQty);
     if (!Number.isFinite(qty) || qty <= 0) {
-      setMessage("Seed available qty must be positive.");
+      setMessage("Opening quantity must be a positive number.");
       return;
     }
     setBusy("balance");
@@ -371,15 +371,12 @@ export function ReservationGovernancePanel() {
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-base">
             <Package className="h-4 w-4" />
-            Governed reservation create (4F)
+            New reservation
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4 text-sm">
           <p className="text-muted-foreground text-xs">
-            Creates <code className="text-[10px]">inventory_reservations</code> and append-only{" "}
-            <code className="text-[10px]">inventory_movements</code> via{" "}
-            <code className="text-[10px]">createSupabaseReservationService</code> only. Does not finalize stock or
-            write <code className="text-[10px]">stock_consumption_lineage</code>.
+            Holds stock for a dispatched order. It does not take the stock out of the store.
           </p>
 
           {!DIRECT_STOCK_WRITES_OPEN && <DirectStockWritesClosedNotice />}
@@ -387,7 +384,7 @@ export function ReservationGovernancePanel() {
           {tablesOk === false && (
             <p className="text-destructive text-xs flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 shrink-0" />
-              Reservation tables unavailable — apply Phase 4A migration on staging.
+              Reservations are not available right now. Ask an administrator.
             </p>
           )}
 
@@ -482,22 +479,21 @@ export function ReservationGovernancePanel() {
 
           {context && contextMatchesSelection && (
             <>
-              <div className="rounded-md border border-border/60 bg-muted/20 p-3 space-y-2 text-xs font-mono">
-                <p>orderId: {context.order.id}</p>
-                <p>label: {context.order.label}</p>
-                <p>product: {selectedLine?.sku}</p>
+              <div className="rounded-md border border-border/60 bg-muted/20 p-3 space-y-2 text-xs">
+                <p>Order: {context.order.label}</p>
+                <p>Product: {selectedLine?.sku}</p>
                 <p>
-                  availability: physical {context.availabilitySummary?.physicalStock ?? "—"} · open reserved{" "}
+                  In stock {context.availabilitySummary?.physicalStock ?? "—"} · already reserved{" "}
                   {context.availabilitySummary?.reservedOpen ?? "—"} · available{" "}
                   {context.availabilitySummary?.availableQty ?? "—"}
                 </p>
                 <p>
-                  balance @ {context.locationCode}:{" "}
+                  At {context.locationCode}:{" "}
                   {context.balance
-                    ? `avail ${context.balance.availableQty} · reserved ${context.balance.reservedQty} · v${context.balance.version}`
-                    : "— none —"}
+                    ? `available ${context.balance.availableQty} · reserved ${context.balance.reservedQty}`
+                    : "no stock record"}
                 </p>
-                <p>scanReference: {context.scanReference ?? "— missing —"}</p>
+                <p>Carton scan: {context.scanReference ?? "not recorded"}</p>
               </div>
 
               <GovernancePrerequisiteList
@@ -508,7 +504,7 @@ export function ReservationGovernancePanel() {
 
               {context.stockFinalizationHints.length > 0 && (
                 <GovernancePrerequisiteList
-                  title="Stock finalization (4G) prerequisites"
+                  title="Needed before stock finalization"
                   items={context.stockFinalizationHints}
                   variant="default"
                 />
@@ -522,7 +518,6 @@ export function ReservationGovernancePanel() {
                         <span className="font-medium">{r.reservationNumber}</span>
                         <Badge variant="outline">{reservationStatusLabel(r.reservationStatus)}</Badge>
                       </div>
-                      <p className="text-muted-foreground font-mono text-[10px]">id: {r.id}</p>
                       <p>
                         {r.sku} · requested {r.requestedQty} · reserved {r.reservedQty}
                       </p>
@@ -536,7 +531,7 @@ export function ReservationGovernancePanel() {
                   Refresh reservations
                 </Button>
                 <Button variant="outline" size="sm" asChild>
-                  <Link to="/admin/stock-finalization">Open stock finalization (4G)</Link>
+                  <Link to="/admin/stock-finalization">Open stock finalization</Link>
                 </Button>
               </div>
             </>
@@ -552,13 +547,12 @@ export function ReservationGovernancePanel() {
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-sm">
             <ScanLine className="h-4 w-4" />
-            Staging prerequisites (explicit — not bypass)
+            Scans and opening stock
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4 text-sm">
           <p className="text-muted-foreground text-xs">
-            Use only when 4G blockers require scan or balance rows. Writes governed scan ledger and initial balance
-            insert — no stock consumption.
+            Use these only when stock finalization asks for a scan or an opening quantity. No stock is used up.
           </p>
           <div className="grid gap-3 md:grid-cols-2">
             <div className="space-y-2">

@@ -49,10 +49,9 @@ export default function ThreePgsCommandCentre() {
           <div className="flex items-center gap-2">
             <Boxes className="h-6 w-6 text-primary" aria-hidden />
             <h1 className="text-xl font-bold tracking-tight">3PGS Command Centre</h1>
-            <Badge variant="outline">R4.5 governed composition</Badge>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            One read-only operational picture over Core stock, demand, procurement, P&amp;A handoff and inward/GRN truth.
+            Stock, demand, purchasing, assembly hand-over and goods received, in one view.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -90,7 +89,7 @@ export default function ThreePgsCommandCentre() {
         </Card>
 
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm">Stock position</CardTitle><CardDescription className="text-xs">No direct stock writes; buckets are read from inventory_stock_balances.</CardDescription></CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-sm">Stock position</CardTitle><CardDescription className="text-xs">View only.</CardDescription></CardHeader>
           <CardContent>
             <Input className="mb-3 h-8 max-w-xs text-xs" placeholder="Filter SKU" value={skuFilter} onChange={(event) => { setSkuFilter(event.target.value); }} />
             <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>SKU</TableHead><TableHead>Location</TableHead><TableHead className="text-right">Available</TableHead><TableHead className="text-right">Reserved</TableHead><TableHead className="text-right">Quarantine</TableHead></TableRow></TableHeader><TableBody>

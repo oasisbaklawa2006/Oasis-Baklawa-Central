@@ -51,7 +51,7 @@ describe("LiveWorkQueues Production KPI", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText("Production Jobs (Governed)")).toBeInTheDocument();
+    expect(screen.getByText("Production jobs")).toBeInTheDocument();
     expect(screen.getByTestId("production-jobs-governed-card")).toHaveTextContent("6");
 
     expect(screen.getByText("Orders in Production Pipeline")).toBeInTheDocument();

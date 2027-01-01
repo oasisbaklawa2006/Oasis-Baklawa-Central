@@ -705,7 +705,7 @@ export const FACTORY_OPERATIONS_ROUTES: FactoryRouteEntry[] = [
     intendedPrimaryAudience: [],
     status: "FACTORY_RELATED_BUT_OUT_OF_SCOPE",
     deviceClass: "DESKTOP",
-    evidence: "App.tsx: StoreCoordination. Uses readyGoodsVisibility (RGS-adjacent) but also retailLaunchFeed/storeFeed -- a broader multi-department store-coordination screen, not a narrow Factory Operations execution surface.",
+    evidence: "App.tsx: StoreCoordination. Shows factory ready goods grouped by store (readyGoodsVisibility, RGS-adjacent); a view-only store screen, not a narrow Factory Operations execution surface.",
   },
 ];
 

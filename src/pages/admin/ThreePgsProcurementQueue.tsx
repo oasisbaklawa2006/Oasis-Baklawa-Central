@@ -651,8 +651,8 @@ export default function ThreePgsProcurementQueue() {
         <CardHeader className="pb-2">
           <CardTitle className="text-sm">P&amp;A assembly shortfalls awaiting 3PGS fulfilment</CardTitle>
           <CardDescription className="text-xs">
-            Reserve stock, issue it, then have a different receiving actor acknowledge receipt. Core credits the
-            assembly component and resumes eligible P&amp;A work only after the governed acknowledgement.
+            Reserve stock, issue it, then have a different receiving actor acknowledge receipt. The assembly
+            item is counted as received, and the work resumes, only after that acknowledgement.
           </CardDescription>
         </CardHeader>
         <CardContent>
