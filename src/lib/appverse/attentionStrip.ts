@@ -49,6 +49,8 @@ export interface AttentionItem {
   triageItemId?: string;
   /** True when this item became visible to the current actor since their last check. */
   newlyAssigned: boolean;
+  /** Keeps a place among the visible cards even when more urgent items fill the strip. */
+  pinned?: boolean;
   primaryAction: AttentionPrimaryAction | null;
   /**
    * Present only for "Waiting on Others" items: who currently holds it and

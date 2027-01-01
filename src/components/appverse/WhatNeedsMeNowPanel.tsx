@@ -141,7 +141,7 @@ export default function WhatNeedsMeNowPanel({ status, result, loadError, onRetry
 
       {showEmpty ? (
         <p className="rounded-2xl border border-dashed border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground">
-          Nothing is waiting in the queues we could read. If you expected work here, refresh or open the WhatsApp inbox
+          No new messages, complaints or enquiries in what we could read. If you expected one, refresh or open the WhatsApp inbox
           and Support screens directly.
         </p>
       ) : null}
