@@ -33,7 +33,7 @@ const AdminProduction = () => {
             <TabsTrigger value="dispatch" className="flex-1 min-w-[120px]">Dispatch</TabsTrigger>
           </TabsList>
           <Suspense fallback={<Spin />}>
-            <TabsContent value="queue" className="mt-4"><OrderManagement /></TabsContent>
+            <TabsContent value="queue" className="mt-4"><OrderManagement embedded /></TabsContent>
             <TabsContent value="routing" className="mt-4"><AssemblyManagement /></TabsContent>
             <TabsContent value="ready" className="mt-4"><ReadyGoodsStore /></TabsContent>
             <TabsContent value="inventory" className="mt-4"><AdminInventory /></TabsContent>

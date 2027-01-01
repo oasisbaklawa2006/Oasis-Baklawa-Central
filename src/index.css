@@ -345,3 +345,8 @@ html, body, #root {
     display: none;
   }
 }
+
+/* Staff screens keep a 12px floor: 8 to 11px text cannot be read on a phone. */
+.appverse-shell :is(.text-\[8px\], .text-\[9px\], .text-\[10px\], .text-\[11px\]) {
+  font-size: 12px;
+}

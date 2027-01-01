@@ -102,7 +102,7 @@ function MetricCard({
       <CardHeader className="pb-1">
         <CardTitle className="flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
           <span>{label}</span>
-          <SemanticsBadge semantics={metric.semantics} />
+          {metric.semantics === "observed" ? null : <SemanticsBadge semantics={metric.semantics} />}
         </CardTitle>
       </CardHeader>
       <CardContent>

@@ -38,11 +38,14 @@ import AppverseCommandPalette from "@/components/appverse/AppverseCommandPalette
 import { hasOpenModalDialog } from "@/lib/appverse/openModal";
 import AppverseAlertsDrawer from "@/components/appverse/AppverseAlertsDrawer";
 import { AppverseShellContainerProvider } from "@/components/appverse/AppverseShellContainer";
+import { useTitleFromHeading } from "@/hooks/useTitleFromHeading";
 
 const AdminLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [shellNode, setShellNode] = useState<HTMLDivElement | null>(null);
+  const [mainNode, setMainNode] = useState<HTMLElement | null>(null);
+  useTitleFromHeading(mainNode);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -306,7 +309,7 @@ const AdminLayout = () => {
           <AppverseAlertsDrawer />
         </div>
         <PanicAlertBanner />
-        <main className="flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:pb-6 overflow-y-auto overflow-x-hidden max-w-full">
+        <main ref={setMainNode} className="flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:pb-24 overflow-y-auto overflow-x-hidden max-w-full">
           <AdminRouteGuard>
             {isAppverseHome ? (
               <AppverseAdminHome />

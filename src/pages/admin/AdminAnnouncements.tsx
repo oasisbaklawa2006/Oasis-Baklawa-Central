@@ -131,9 +131,9 @@ const AdminAnnouncements = () => {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-bold text-foreground" style={{ fontFamily: "'Playfair Display', serif" }}>
+          <h1 className="text-lg font-bold text-foreground" style={{ fontFamily: "'Playfair Display', serif" }}>
             Premium Announcements
-          </h2>
+          </h1>
           <p className="text-xs text-muted-foreground">Manage full-screen promotional overlays for buyers</p>
         </div>
         <button

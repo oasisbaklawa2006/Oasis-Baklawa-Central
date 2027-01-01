@@ -151,7 +151,7 @@ export default function SecurityWaExceptions() {
 
       {proof?.ok ? (
         <Alert data-testid="wa-aal2-ok">
-          <AlertDescription>AAL2 verified with wa.intake.close. {unlocked} of 5 closed.</AlertDescription>
+          <AlertDescription>Authenticator confirmed. {unlocked} of 5 closed.</AlertDescription>
         </Alert>
       ) : null}
 

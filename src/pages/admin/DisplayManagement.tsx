@@ -89,7 +89,7 @@ const DisplayManagement = () => {
             Device & Display Management
           </h1>
           <p className="text-[11px] text-muted-foreground">
-            Operations TV walls, Oasis Display APK enrollment, and governed surface assignment.
+            Operations TV walls, Oasis Display APK enrollment, and which screen each TV shows.
           </p>
         </div>
       </div>
@@ -102,7 +102,7 @@ const DisplayManagement = () => {
           <h2 className="text-sm font-semibold text-foreground">Oasis Display APK — TV enrollment</h2>
         </div>
         <p className="text-xs text-muted-foreground">
-          TVs show an enrollment code on first launch. Assign a governed read-only surface remotely; the ADB command remains an explicit fallback for commissioning and recovery.
+          TVs show an enrollment code on first launch. Enter it here to choose what the TV shows. Setting up by cable is only needed if that fails.
         </p>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>

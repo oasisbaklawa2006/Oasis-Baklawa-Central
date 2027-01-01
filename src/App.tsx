@@ -57,7 +57,6 @@ const AdminSupport = lazy(() => import("./pages/admin/AdminSupport.tsx"));
 const FinanceComplaintLookup = lazy(() => import("./pages/admin/AdminSupport.tsx").then((module) => ({ default: module.FinanceComplaintLookup })));
 const AdminSettings = lazy(() => import("./pages/admin/AdminSettings.tsx"));
 const AdminAudit = lazy(() => import("./pages/admin/AdminAudit.tsx"));
-const AdminDepartment = lazy(() => import("./pages/admin/AdminDepartment.tsx"));
 const OperationsController = lazy(() => import("./pages/admin/OperationsController.tsx"));
 const AdminSecurityGate = lazy(() => import("./pages/admin/AdminSecurityGate.tsx"));
 const AdminInventory = lazy(() => import("./pages/admin/AdminInventory.tsx"));
@@ -365,7 +364,7 @@ const App = () => (
                     <Route path="whatsapp" element={<WhatsAppPermissionRoute permission="wa.intake.read"><OperatorInbox /></WhatsAppPermissionRoute>} />
                     <Route path="settings" element={<AdminSettings />} />
                     <Route path="audit" element={<AdminAudit />} />
-                    <Route path="department" element={<AdminDepartment />} />
+                    <Route path="department" element={<Navigate to="/department-head" replace />} />
                     <Route path="inventory" element={<AdminInventory />} />
                     <Route path="logistics" element={<AdminLogistics />} />
                     <Route path="sales-hub" element={<SalesPerformanceHub />} />
