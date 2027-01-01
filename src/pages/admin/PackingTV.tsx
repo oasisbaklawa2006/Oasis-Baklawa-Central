@@ -16,7 +16,7 @@ import {
 // The role strip takes STRIP from each column, and every slip carries a next-step line.
 const STRIP = 84;
 const NEXT = 36;
-const SLIP = { column: 916 - STRIP, head: 118 + NEXT, band: 164, gap: 12 };
+const SLIP = { column: 916 - STRIP, head: 118 + NEXT, band: 170, gap: 12 };
 const COLUMNS = 4;
 const SIDE_ROWS = 7;
 const PAGE_MS = 15_000;
@@ -75,24 +75,24 @@ function Band({ order, item, board, now }: { order: FloorOrder; item: FloorItem;
   return (
     <div className="relative border-t-2 border-black/80 px-2 pt-1.5" style={{ height: SLIP.band, background: `linear-gradient(90deg, ${source.from}, ${source.to})`, color: ink }}>
       {off && <div className="absolute inset-0 bg-black/50" />}
-      <div className="relative flex h-[88px] gap-2">
+      <div className="relative flex h-[94px] gap-2">
         <div className="min-w-[34px] shrink-0 text-right">
           <div className="text-[32px] font-semibold leading-[30px]" style={{ textDecoration: strike, textDecorationThickness: 4 }}>
             {formatQty(partial ? itemBalance(item) : item.quantity)}
           </div>
-          {partial && <div className="whitespace-nowrap text-[16px] font-semibold leading-5">left of <s style={{ textDecorationThickness: 2 }}>{formatQty(item.quantity)}</s></div>}
+          {partial && <div className="whitespace-nowrap text-[20px] font-semibold leading-6">left of <s style={{ textDecorationThickness: 2 }}>{formatQty(item.quantity)}</s></div>}
         </div>
         <div className="min-w-0 flex-1 overflow-hidden">
           <div className="line-clamp-2 break-words text-[20px] font-semibold uppercase leading-[23px] tracking-tight" style={{ textDecoration: strike, textDecorationThickness: 3 }}>{item.name}</div>
-          <div className="line-clamp-2 text-[17px] font-medium italic leading-[20px]">{item.customisation ?? item.pack_size}</div>
+          <div className="line-clamp-2 text-[20px] font-medium italic leading-[23px]">{item.customisation ?? item.pack_size}</div>
         </div>
-        <div style={{ opacity: off ? 0.62 : 1 }}><Photo src={item.image_url} name={item.name} size={88} /></div>
+        <div style={{ opacity: off ? 0.62 : 1 }}><Photo src={item.image_url} name={item.name} size={72} /></div>
       </div>
       <div className="relative mt-[5px] grid grid-cols-3 gap-1">
         {itemPills(item).map((pill) => {
           const [pillBg, pillFg, pillIcon] = PILLS[pill.tone];
           return (
-            <div key={pill.label} aria-label={`${pill.label} ${pill.text}`} className="flex h-[26px] items-center justify-center gap-1.5 text-[17px] font-semibold" style={{ background: pillBg, color: pillFg }}>
+            <div key={pill.label} aria-label={`${pill.label} ${pill.text}`} className="flex h-[26px] items-center justify-center gap-1.5 text-[20px] font-semibold" style={{ background: pillBg, color: pillFg }}>
               {pill.tone === "none" ? <span aria-hidden="true">–</span> : <FloorIcon name={pillIcon} size={15} weight={3.6} />}{pill.label}
             </div>
           );
@@ -100,7 +100,7 @@ function Band({ order, item, board, now }: { order: FloorOrder; item: FloorItem;
       </div>
       <div className="relative mt-1 h-7 overflow-hidden" style={{ background: bg, color: fg }}>
         {partial && <div className="absolute inset-y-0 left-0 bg-[#1769C4]" style={{ width: `${Math.min(100, (100 * item.made_qty) / item.quantity)}%` }} />}
-        <div className="relative flex h-7 items-center gap-1.5 whitespace-nowrap px-2 text-[17px] font-semibold uppercase tracking-tight" style={partial ? { color: "#FFFFFF" } : undefined}>
+        <div className="relative flex h-7 items-center gap-1.5 whitespace-nowrap px-2 text-[20px] font-semibold uppercase tracking-tight" style={partial ? { color: "#FFFFFF" } : undefined}>
           <FloorIcon name={icon} size={17} weight={3.4} /><span className="truncate">{itemStatusText(order, item, state, now, board.tables)}</span>
         </div>
       </div>
@@ -120,12 +120,12 @@ function SlipCard({ slip, board, now }: { slip: Slip; board: FloorBoard; now: nu
   return (
     <article className={`relative shrink-0 border-[5px] bg-black ${glow ? "pf-glow" : ""}`} style={{ borderColor: timing.today ? "#FF1F3D" : "#33444C" }} aria-label={`Order ${order.order_number}`}>
       <div className={`h-[108px] text-white ${timing.emergency ? "pf-fire" : ""}`} style={timing.emergency ? undefined : { background: "#263238" }}>
-        <div className="flex h-[31px] items-center justify-between border-b px-2.5 text-[18px] font-semibold" style={timing.emergency ? { borderColor: "rgba(255,255,255,.45)" } : { borderColor: "#51646E", background: "#33444C" }}>
-          <span className="flex items-center gap-1 tracking-wide">
+        <div className="flex h-[31px] items-center justify-between border-b px-2 text-[20px] font-semibold tracking-tighter" style={timing.emergency ? { borderColor: "rgba(255,255,255,.45)" } : { borderColor: "#51646E", background: "#33444C" }}>
+          <span className="flex items-center gap-1">
             {timing.emergency && <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 1c1 4 6 6.5 6 13a7 7 0 0 1-14 0c0-3 1.500-5 3-6.500c0 2 .8 3 2 3.500c-.5-4 1-7.500 3-10z" /></svg>}
             {level}
           </span>
-          <span className="truncate pl-2 font-medium" style={{ color: sub }}>{order.order_number}</span>
+          <span className="truncate pl-1 font-medium" style={{ color: sub }}>{order.order_number}</span>
         </div>
         <div className="flex h-[48px] items-center justify-between pl-2.5">
           <div className="whitespace-nowrap"><b className="text-[34px] font-semibold leading-[44px] tabular-nums">{timing.big}</b> <span className="text-[21px] font-medium">{timing.small}</span></div>
@@ -135,7 +135,7 @@ function SlipCard({ slip, board, now }: { slip: Slip; board: FloorBoard; now: nu
             <span className="absolute right-0 top-full" style={{ borderTop: "7px solid #000", borderRight: "8px solid transparent" }} />
           </div>
         </div>
-        <div className="flex justify-between whitespace-nowrap px-2.5 text-[16px] font-medium leading-[24px]" style={{ color: sub }}>
+        <div className="flex justify-between whitespace-nowrap px-2.5 text-[20px] font-medium leading-[24px]" style={{ color: sub }}>
           <span className="flex items-center gap-1.5 uppercase"><i className="inline-block h-3 w-3" style={{ background: SOURCES[order.source].to }} />{SOURCES[order.source].label}{slip.parts > 1 ? `, part ${slip.part} of ${slip.parts}` : ""}</span>
           <span>{closed ? "" : timing.left}</span>
         </div>
@@ -163,7 +163,7 @@ function SlipCard({ slip, board, now }: { slip: Slip; board: FloorBoard; now: nu
 
 function ToolButton({ icon, label, active, onClick }: { icon: FloorIconName; label: string; active?: boolean; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} aria-pressed={active} className="flex w-[104px] flex-col items-center justify-center gap-1 border-r border-black text-[16px] font-medium leading-[18px]"
+    <button type="button" onClick={onClick} aria-pressed={active} className="flex w-[124px] flex-col items-center justify-center gap-1 border-r border-black text-[20px] font-medium leading-[22px]"
       style={{ background: active ? "#51646E" : "transparent" }}>
       <FloorIcon name={icon} size={27} weight={2.2} />{label}
     </button>
@@ -220,14 +220,14 @@ export default function PackingTV() {
             const hot = count > 0 ? tab.hot : undefined;
             return (
               <button key={tab.key} type="button" aria-pressed={active} onClick={() => { setFilter(tab.key); setPage(0); }}
-                className="relative flex h-16 items-center gap-2 whitespace-nowrap px-4 text-[18px] font-medium" style={{ background: active ? "#51646E" : "transparent" }}>
+                className="relative flex h-16 items-center gap-2 whitespace-nowrap px-4 text-[20px] font-medium" style={{ background: active ? "#51646E" : "transparent" }}>
                 {tab.label}
-                <b className="min-w-7 px-1.5 text-center text-[19px] font-semibold leading-7" style={{ background: hot === "red" ? "#FF1F3D" : hot === "green" ? "#3DF58A" : "#33444C", color: hot === "green" ? "#00210D" : "#FFFFFF" }}>{count}</b>
+                <b className="min-w-7 px-1.5 text-center text-[20px] font-semibold leading-7" style={{ background: hot === "red" ? "#FF1F3D" : hot === "green" ? "#3DF58A" : "#33444C", color: hot === "green" ? "#00210D" : "#FFFFFF" }}>{count}</b>
                 {active && <i className="absolute left-1/2 top-full z-10 -ml-2.5" style={{ borderTop: "10px solid #51646E", borderLeft: "10px solid transparent", borderRight: "10px solid transparent" }} />}
               </button>
             );
           })}
-          <div className="ml-auto whitespace-nowrap text-right text-[16px] leading-5 text-[#C5D1D6]">In charge<br /><b className="font-semibold text-white">{board?.in_charge?.name ?? "Nobody yet"}</b></div>
+          <div className="ml-auto whitespace-nowrap text-right text-[20px] leading-6 text-[#C5D1D6]">In charge<br /><b className="font-semibold text-white">{board?.in_charge?.name ?? "Nobody yet"}</b></div>
           <div className="ml-5 text-[33px] font-medium tabular-nums">{factoryTime(now)}</div>
         </header>
 
@@ -250,12 +250,12 @@ export default function PackingTV() {
             {!board && !error && <p className="col-span-4 self-center text-center text-[34px] font-medium text-[#C5D1D6]">Loading orders</p>}
           </main>
           <aside className="w-[420px] border-l-[3px] border-[#33444C] bg-[#12191D] px-3.5 py-2">
-            <h2 className="text-[26px] font-semibold leading-[38px]" style={{ fontFamily: "inherit" }}>{totals ? "Item totals" : "Extra stock built"}{sidePages > 1 && <span className="text-[18px] font-medium text-[#C5D1D6]">, {(page % sidePages) + 1} of {sidePages}</span>}</h2>
-            <p className="mb-1.5 text-[17px] leading-[23px] text-[#C5D1D6]">{totals ? "Balance to make across all open orders" : "Use this first, before making more"}</p>
+            <h2 className="text-[26px] font-semibold leading-[38px]" style={{ fontFamily: "inherit" }}>{totals ? "Item totals" : "Extra stock built"}{sidePages > 1 && <span className="text-[20px] font-medium text-[#C5D1D6]">, {(page % sidePages) + 1} of {sidePages}</span>}</h2>
+            <p className="mb-1.5 text-[20px] leading-[26px] text-[#C5D1D6]">{totals ? "Balance to make across all open orders" : "Use this first, before making more"}</p>
             {sideRows.map((row) => (
               <div key={row.key} className="flex h-[104px] items-center gap-3 border-t border-[#33444C]">
                 <Photo src={row.image} name={row.name} size={88} />
-                <div className="min-w-0 flex-1"><div className="line-clamp-2 text-[20px] font-semibold uppercase leading-6">{row.name}</div><div className="truncate text-[17px] font-medium" style={{ color: row.hot ? "#3DF58A" : "#C5D1D6" }}>{row.where}</div></div>
+                <div className="min-w-0 flex-1"><div className="line-clamp-2 text-[20px] font-semibold uppercase leading-6">{row.name}</div><div className="truncate text-[20px] font-medium" style={{ color: row.hot ? "#3DF58A" : "#C5D1D6" }}>{row.where}</div></div>
                 <b className="text-[36px] font-semibold text-[#FFE08A]">{formatQty(row.qty)}</b>
               </div>
             ))}
@@ -275,7 +275,7 @@ export default function PackingTV() {
             const job = item ? undefined : nextTableJob(board, now, free++);
             return (
               <div key={table.code} className="min-w-0 flex-1 border-l border-black px-3.5 py-2.5" style={job ? { background: "#59B8FF", color: "#00182B" } : undefined}>
-                <div className="truncate text-[17px] font-medium leading-6">{job ? `${table.label} is free, start this` : table.label}</div>
+                <div className="truncate text-[20px] font-medium leading-6">{job ? `${table.label} is free, start this` : table.label}</div>
                 <div className="truncate text-[20px] font-semibold leading-[30px]">
                   {item && order ? `${order.order_number} ${item.name} ${formatQty(item.made_qty)}/${formatQty(item.quantity)}` : job ? `${job.order.order_number} ${job.item.name}` : "Free"}
                 </div>

@@ -97,7 +97,7 @@ function TvDeviceStatusGate({ group, children, client }: Pick<Props, "group" | "
         <p className="font-ui text-4xl font-semibold">{isStale ? "Display stale / offline" : "Display access unavailable"}</p>
         <p className="font-ui max-w-xl text-xl text-ops-inverse/70">{blockCopy(status)}</p>
         {isStale && (
-          <p className="font-ui text-lg uppercase tracking-[0.18em] text-ops-sunlit-clay">
+          <p className="font-ui text-xl uppercase tracking-[0.18em] text-ops-sunlit-clay">
             Reconnecting · resumes automatically
           </p>
         )}

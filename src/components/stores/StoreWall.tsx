@@ -43,7 +43,7 @@ export function StoreWall({ title, clock, meta, notice, rows, empty, sideTitle, 
     <TvStage className="gap-4 bg-[#2D2420] p-7 text-[#2D2420]">
       <header className="flex h-[92px] shrink-0 items-center justify-between rounded-lg bg-white px-5">
         <h1 className="text-[40px] font-semibold" style={{ fontFamily: "inherit" }}>{title}</h1>
-        <div className="flex items-center gap-6"><div className="text-right text-[18px] font-medium leading-6 text-[#4C443E]">{meta}</div><p className="text-[40px] font-semibold tabular-nums">{clock}</p></div>
+        <div className="flex items-center gap-6"><div className="text-right text-[20px] font-medium leading-6 text-[#4C443E]">{meta}</div><p className="text-[40px] font-semibold tabular-nums">{clock}</p></div>
       </header>
       <div className="flex shrink-0 gap-4">
         {([["READY", count.ready, TONE.ready], ["PARTIAL", count.partial, TONE.part], ["DELAYED", count.delayed, TONE.late], ["ACTIVE", count.active, TONE.wait]] as const).map(([label, value, colour]) => (
@@ -56,18 +56,18 @@ export function StoreWall({ title, clock, meta, notice, rows, empty, sideTitle, 
       <div className="flex min-h-0 flex-1 gap-4">
         <section ref={table} className="flex w-[1390px] flex-col overflow-hidden rounded-lg bg-[#F7F5F1]">
           <h2 className="px-4 py-2.5 text-[24px] font-semibold" style={{ fontFamily: "inherit" }}>Orders and dispatch schedule{pages > 1 && `, ${current + 1} of ${pages}`}</h2>
-          <div className={`${GRID} h-11 shrink-0 bg-[#EDE4CF] text-[17px] font-semibold text-[#4C443E]`}><span>PRI</span><span>ORDER</span><span>FOR</span><span>DISPATCH</span><span>READY</span><span>STATUS</span></div>
+          <div className={`${GRID} h-11 shrink-0 bg-[#EDE4CF] text-[20px] font-semibold text-[#4C443E]`}><span>PRI</span><span>ORDER</span><span>FOR</span><span>DISPATCH</span><span>READY</span><span>STATUS</span></div>
           {rows.slice(current * fits, current * fits + fits).map((row) => (
             <div key={row.key} className={`${GRID} mt-1.5 h-[72px] shrink-0 border-l-8 bg-white text-[23px]`} style={{ borderColor: row.today ? "#FF1F3D" : "transparent" }}>
               <b className="font-semibold">P{row.priority}</b><b className="truncate font-semibold">{row.reference}</b>
-              <span className="min-w-0"><span className="block truncate">{row.destination}</span>{row.item && <span className="block truncate text-[17px] text-[#4C443E]">{row.item}</span>}</span>
+              <span className="min-w-0"><span className="block truncate">{row.destination}</span>{row.item && <span className="block truncate text-[20px] text-[#4C443E]">{row.item}</span>}</span>
               <span className="truncate font-semibold">{row.dispatch || "No date"}</span><span className="truncate tabular-nums">{row.availability}</span>
               <b className="truncate font-semibold" style={{ color: TONE[row.tone] }}>{row.status}</b>
             </div>
           ))}
           {!rows.length && <p className="m-auto text-[30px] font-medium">{empty}</p>}
         </section>
-        <aside className="min-w-0 flex-1 overflow-hidden rounded-lg bg-[#F2EBDB] p-4"><h2 className="text-[26px] font-semibold" style={{ fontFamily: "inherit" }}>{sideTitle}</h2><p className="mb-3 text-[17px] text-[#4C443E]">{sideNote}</p>{side}</aside>
+        <aside className="min-w-0 flex-1 overflow-hidden rounded-lg bg-[#F2EBDB] p-4"><h2 className="text-[26px] font-semibold" style={{ fontFamily: "inherit" }}>{sideTitle}</h2><p className="mb-3 text-[20px] text-[#4C443E]">{sideNote}</p>{side}</aside>
       </div>
     </TvStage>
   );
@@ -76,8 +76,8 @@ export function StoreWall({ title, clock, meta, notice, rows, empty, sideTitle, 
 export function StoreWallCard({ title, line, status, tone, note }: { title: string; line: string; status?: string; tone: StoreRowTone; note?: string }) {
   return (
     <div className="mb-2.5 rounded-lg bg-white px-4 py-2.5">
-      <p className="truncate text-[22px] font-semibold">{title}</p><p className="text-[19px] font-medium">{line}</p>
-      {status && <p className="text-[16px] font-semibold" style={{ color: TONE_COLOUR.get(tone) }}>{status}{note ? <span className="font-medium text-[#4C443E]">, {note}</span> : null}</p>}
+      <p className="truncate text-[22px] font-semibold">{title}</p><p className="text-[20px] font-medium">{line}</p>
+      {status && <p className="text-[20px] font-semibold" style={{ color: TONE_COLOUR.get(tone) }}>{status}{note ? <span className="font-medium text-[#4C443E]">, {note}</span> : null}</p>}
     </div>
   );
 }
