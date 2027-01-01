@@ -7,11 +7,11 @@ jobs:
     working_directory: ~/oasis-baklawa-central
     resource_class: medium
     environment:
-      # These are the same publishable browser-build values used by the
-      # GitHub Release Quality Gate. Never place service-role keys or other
+      # Placeholder browser-build values: a pull-request build must not reach production.
+      # Same values as the GitHub Release Quality Gate. Never place service-role keys or other
       # privileged credentials in CircleCI configuration.
-      VITE_SUPABASE_URL: https://tcxvcatsqqertcnycuop.supabase.co
-      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_UbNV2X25YHY3cupjpoLsjw_RhlDG4f_
+      VITE_SUPABASE_URL: https://ci-placeholder.supabase.invalid
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder_not_a_key
     steps:
       - checkout
 

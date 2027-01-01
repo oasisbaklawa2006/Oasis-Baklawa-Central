@@ -131,17 +131,11 @@ jobs:
       - name: Production build
         if: steps.changes.outputs.app == 'true' || steps.changes.outputs.ui == 'true' || steps.changes.outputs.tooling == 'true'
         env:
-          # Publishable/anon values only (never a service-role key) -- these
-          # are safe to bake into a client bundle by Supabase's own design
-          # (the live production site already ships this exact anon key to
-          # every visitor's browser; real access control is RLS, not secrecy
-          # of this value). Without these the built app's supabase-js client
-          # throws "supabaseUrl is required" at module load in every browser
-          # context, which silently broke this CI build's ability to render
-          # ANY route -- including the ones visual-audit.spec.ts already
-          # screenshots -- before this fix.
-          VITE_SUPABASE_URL: https://tcxvcatsqqertcnycuop.supabase.co
-          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_UbNV2X25YHY3cupjpoLsjw_RhlDG4f_
+          # Placeholder values: a pull-request build must not talk to production.
+          # Some value is needed, otherwise supabase-js throws "supabaseUrl is
+          # required" at module load and no route renders for visual-audit.spec.ts.
+          VITE_SUPABASE_URL: https://ci-placeholder.supabase.invalid
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder_not_a_key
         run: npm run build
 
       - name: Install Chromium
