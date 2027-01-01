@@ -40,6 +40,7 @@ const SecurityWaExceptions = lazy(() => import("./pages/SecurityWaExceptions.tsx
 
 const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard.tsx"));
 const AdminClients = lazy(() => import("./pages/admin/AdminClients.tsx"));
+const AdminBoms = lazy(() => import("./pages/admin/AdminBoms.tsx"));
 const Customer360Page = lazy(() => import("./pages/admin/Customer360Page.tsx"));
 const AdminProducts = lazy(() => import("./pages/admin/AdminProducts.tsx"));
 const AdminPricing = lazy(() => import("./pages/admin/AdminPricing.tsx"));
@@ -393,6 +394,8 @@ const App = () => (
                     <Route path="inventory-risk-board" element={<Navigate to="/admin/inventory" replace />} />
                     <Route path="scan-timeline" element={<ScanTimeline />} />
                     <Route path="assembly-tasks" element={<AssemblyManagement />} />
+                    <Route path="boms/packaging" element={<AdminBoms key="packaging" kind="internal_bom" />} />
+                    <Route path="boms/assembly" element={<AdminBoms key="assembly" kind="hamper_bom" />} />
                     <Route path="assembly-tv" element={<Navigate to="/tv/packing" replace />} />
                     <Route path="ready-goods" element={<ReadyGoodsStore />} />
                     <Route path="ready-goods-day-close" element={<RgsDayClose />} />

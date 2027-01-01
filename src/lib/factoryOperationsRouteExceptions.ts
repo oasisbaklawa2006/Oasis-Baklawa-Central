@@ -24,6 +24,10 @@ export const FACTORY_ROUTE_EXCEPTIONS: Record<string, FactoryRouteException> = {
     expectedTarget: "/admin/assembly-tasks",
     reason: "Legacy Assembly bookmark retained for compatibility; canonical governed P&A work lives at /admin/assembly-tasks.",
   },
+  "/admin/boms/assembly": {
+    kind: "FACTORY_RELATED_BUT_OUT_OF_SCOPE",
+    reason: "Read-only list of hamper bills of materials. It executes no assembly work; that stays at /admin/assembly-tasks.",
+  },
   "/admin/production": {
     kind: "FACTORY_RELATED_BUT_OUT_OF_SCOPE",
     reason: "Broad legacy/admin Production screen; governed floor execution is classified separately at /operations-controller and the canonical production TVs.",

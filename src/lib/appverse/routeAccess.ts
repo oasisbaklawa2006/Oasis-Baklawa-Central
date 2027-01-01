@@ -63,6 +63,7 @@ const ADMIN_ROUTE_MODULES: Array<{ prefix: string; moduleKey: AppVerseModuleKey 
   { prefix: "/admin/exceptions", moduleKey: "exceptions" },
   { prefix: "/admin/production", moduleKey: "production" },
   { prefix: "/admin/assembly-tasks", moduleKey: "production" },
+  { prefix: "/admin/boms", moduleKey: "production" },
   { prefix: "/admin/assembly", moduleKey: "production" },
   { prefix: "/admin/operations", moduleKey: "production" },
   { prefix: "/admin/inventory-command-center", moduleKey: "inventory" },
