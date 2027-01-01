@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { LoadFailed } from "@/components/admin/LoadFailed";
 import { executeGovernedAdvanceRequest } from "@/lib/finance-authority/financeAdvanceNotificationBridge";
 import {
   buildCanonicalFinanceEgressPath,
@@ -208,6 +209,7 @@ const AdminFinance = () => {
   const [creditRequests, setCreditRequests] = useState<CreditRequest[]>([]);
   const [returnRecords, setReturnRecords] = useState<ReturnRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [acting, setActing] = useState<string | null>(null);
   const [activeQueue, setActiveQueue] = useState<FinanceQueue>("validation");
 
@@ -257,6 +259,7 @@ const AdminFinance = () => {
       )
       .order("created_at", { ascending: false });
 
+    setLoadFailed(Boolean(error));
     if (!error && data) setOrders(data as unknown as FinanceOrder[]);
   };
 
@@ -896,6 +899,8 @@ const AdminFinance = () => {
         <p className="text-sm text-slate-500">Loading finance queues…</p>
       </div>
     );
+
+  if (loadFailed) return <LoadFailed page="Finance" what="the finance orders" onRetry={() => void fetchOrders()} />;
 
   return (
     <div className="bg-slate-50 min-h-screen pb-12">

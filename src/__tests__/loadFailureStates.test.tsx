@@ -19,6 +19,7 @@ vi.mock("@/integrations/supabase/client", () => {
       channel: () => channel,
       removeChannel: () => {},
       auth: {
+        mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: null, error: null }), listFactors: async () => ({ data: null, error: null }) },
         getSession: async () => ({ data: { session: null }, error: null }),
         getUser: async () => ({ data: { user: null }, error: null }),
         onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
@@ -49,6 +50,7 @@ const PAGES: [string, () => Promise<{ default: ComponentType }>][] = [
   ["third party store", () => import("@/pages/admin/ThirdPartyStore")],
   ["factory stock", () => import("@/pages/admin/AdminInventory")],
   ["target vs actual", () => import("@/pages/admin/TargetVsActual")],
+  ["finance", () => import("@/pages/admin/AdminFinance")],
 ];
 
 afterEach(cleanup);
