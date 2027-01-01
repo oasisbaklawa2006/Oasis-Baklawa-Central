@@ -1,3 +1,4 @@
+import { LoadFailed } from "@/components/admin/LoadFailed";
 import ReorderRemindersPanel from "@/components/sales/ReorderRemindersPanel";
 import { useCallback, useEffect, useState, useMemo, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -146,6 +147,8 @@ const SalesDashboard = () => {
     c.gst_number?.toLowerCase().includes(search.toLowerCase())
   );
 
+  // A failed read must not read as zero clients, orders or revenue.
+  const rosterMissing = rosterLoadFailed && companies.length === 0;
   const walletUnavailable = rosterLoadFailed || companies.some((c) => c.wallet_balance == null);
   const totalWallet = companies.reduce((s, c) => s + (c.wallet_balance ?? 0), 0);
   const totalCredit = companies.reduce((s, c) => s + (c.credit_limit || 0), 0);
@@ -171,7 +174,7 @@ const SalesDashboard = () => {
               <div className="p-2 rounded-lg bg-primary/10"><Building2 size={18} className="text-primary" /></div>
               <div>
                 <p className="text-xs text-muted-foreground">Clients</p>
-                <p className="text-xl font-semibold text-foreground">{companies.length}</p>
+                <p className="text-xl font-semibold text-foreground">{rosterMissing ? "—" : companies.length}</p>
               </div>
             </CardContent>
           </Card>
@@ -180,7 +183,7 @@ const SalesDashboard = () => {
               <div className="p-2 rounded-lg bg-primary/10"><TrendingUp size={18} className="text-primary" /></div>
               <div>
                 <p className="text-xs text-muted-foreground">Orders (Month)</p>
-                <p className="text-xl font-semibold text-foreground">{monthOrderCount}</p>
+                <p className="text-xl font-semibold text-foreground">{rosterLoadFailed ? "—" : monthOrderCount}</p>
               </div>
             </CardContent>
           </Card>
@@ -189,7 +192,7 @@ const SalesDashboard = () => {
               <div className="p-2 rounded-lg bg-primary/10"><IndianRupee size={18} className="text-primary" /></div>
               <div>
                 <p className="text-xs text-muted-foreground">Revenue (Month)</p>
-                <p className="text-xl font-semibold text-foreground">₹{monthRevenue.toLocaleString("en-IN", { maximumFractionDigits: 0 })}</p>
+                <p className="text-xl font-semibold text-foreground">{rosterLoadFailed ? "—" : `₹${monthRevenue.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`}</p>
               </div>
             </CardContent>
           </Card>
@@ -207,7 +210,7 @@ const SalesDashboard = () => {
               <div className="p-2 rounded-lg bg-primary/10"><Target size={18} className="text-primary" /></div>
               <div>
                 <p className="text-xs text-muted-foreground">Roster touch rate</p>
-                <p className="text-xl font-semibold text-foreground">{rosterTouchRate}%</p>
+                <p className="text-xl font-semibold text-foreground">{rosterLoadFailed ? "—" : `${rosterTouchRate}%`}</p>
               </div>
             </CardContent>
           </Card>
@@ -218,7 +221,7 @@ const SalesDashboard = () => {
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Overdue Tasks</p>
-                <p className={`text-xl font-semibold ${overdueTasks > 0 ? "text-destructive" : "text-foreground"}`}>{overdueTasks}</p>
+                <p className={`text-xl font-semibold ${overdueTasks > 0 ? "text-destructive" : "text-foreground"}`}>{rosterLoadFailed ? "—" : overdueTasks}</p>
               </div>
             </CardContent>
           </Card>
@@ -238,14 +241,16 @@ const SalesDashboard = () => {
             </div>
           </CardHeader>
           <CardContent className="p-0">
-            {rosterLoadFailed && (
+            {rosterLoadFailed && !rosterMissing && (
               <div className="mx-4 mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm">
-                <p className="text-destructive">Could not load your client roster.</p>
+                <p className="text-destructive">Could not load this month's activity.</p>
                 <Button size="sm" variant="outline" onClick={() => void fetchRoster()}>Retry</Button>
               </div>
             )}
             {dataLoading ? (
               <div className="flex justify-center py-12"><Loader2 size={20} className="animate-spin text-primary" /></div>
+            ) : rosterMissing ? (
+              <LoadFailed what="your client roster" onRetry={() => void fetchRoster()} />
             ) : filtered.length === 0 ? (
               <p className="text-center text-sm text-muted-foreground py-12">No approved companies found.</p>
             ) : (

@@ -1,3 +1,4 @@
+import { LoadFailed } from "@/components/admin/LoadFailed";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, PackageSearch, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
@@ -211,6 +212,9 @@ export default function ThreePgsProcurementQueue() {
     receivingCorrelationRef.current = loadReceivingCorrelations();
   }
 
+  // Until one read has succeeded there is nothing to show, so empty lists must not appear.
+  const [loadedOnce, setLoadedOnce] = useState(false);
+
   const fetchData = useCallback(async (): Promise<boolean> => {
     setLoading(true);
     setError(null);
@@ -276,6 +280,7 @@ export default function ThreePgsProcurementQueue() {
       setAssemblyRequirements(assemblyRows);
       setAssemblyReservations(reservationRows);
       setAssemblyIssueEvents(issueEventRows);
+      setLoadedOnce(true);
       return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load the 3PGS procurement queue.");
@@ -646,6 +651,11 @@ export default function ThreePgsProcurementQueue() {
 
       {error ? <p className="text-xs text-destructive">{error}</p> : null}
 
+      {error && !loadedOnce ? (
+        <LoadFailed what="the procurement queue" onRetry={() => void fetchData()} />
+      ) : (
+      <>
+
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="text-sm">P&amp;A assembly shortfalls awaiting 3PGS fulfilment</CardTitle>
@@ -656,7 +666,7 @@ export default function ThreePgsProcurementQueue() {
         </CardHeader>
         <CardContent>
           {!loading && assemblyRequirements.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No open P&amp;A assembly requirements.</p>
+            <p className="text-sm text-muted-foreground">{error ? "Could not refresh this list." : "No open P&A assembly requirements."}</p>
           ) : (
             <div className="space-y-3">
               {assemblyRequirements.map((requirement) => {
@@ -760,7 +770,7 @@ export default function ThreePgsProcurementQueue() {
         </CardHeader>
         <CardContent>
           {!loading && pendingDemand.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No pending demand.</p>
+            <p className="text-sm text-muted-foreground">{error ? "Could not refresh this list." : "No pending demand."}</p>
           ) : (
             <div className="overflow-x-auto">
               <Table>
@@ -810,7 +820,7 @@ export default function ThreePgsProcurementQueue() {
         </CardHeader>
         <CardContent>
           {!loading && requirements.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No procurement requirements yet.</p>
+            <p className="text-sm text-muted-foreground">{error ? "Could not refresh this list." : "No procurement requirements yet."}</p>
           ) : (
             <div className="space-y-3">
               {requirements.map((requirement) => {
@@ -977,6 +987,8 @@ export default function ThreePgsProcurementQueue() {
           )}
         </CardContent>
       </Card>
+      </>
+      )}
     </div>
   );
 }

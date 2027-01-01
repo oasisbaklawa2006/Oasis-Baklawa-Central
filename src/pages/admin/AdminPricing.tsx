@@ -220,7 +220,8 @@ const AdminPricing = () => {
             <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-primary">Finance Control</p>
             <h1 className="text-3xl font-serif tracking-tight text-foreground md:text-4xl">Pricing Matrix</h1>
             <p className="mt-1 text-xs text-muted-foreground">
-              {filteredProducts.length} of {products.length} products. A list price is saved when you leave its box.
+              {loadFailed && products.length === 0 ? null : `${filteredProducts.length} of ${products.length} products. `}
+              A list price is saved when you leave its box.
             </p>
             <p className="mt-2 max-w-2xl text-sm text-foreground">
               Buyers pay only the price in the "Buyer app" column. Change it in AI Studio, then approve it under Catalogue
