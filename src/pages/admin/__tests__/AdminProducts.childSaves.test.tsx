@@ -314,7 +314,7 @@ describe("AdminProducts tag saves", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Tags not saved: row-level security");
     expect(h.toast.success).not.toHaveBeenCalled();
     expect(h.state.tables.product_tag_mapping).toHaveLength(2);
-    expect(screen.getByRole("button", { name: "Eid" }).className).toContain("text-white");
+    expect(screen.getByRole("button", { name: "Eid" }).className).toContain("bg-primary");
   });
 
   it("does not open the editor when the current tags cannot be read", async () => {
