@@ -8,24 +8,23 @@ import { type Bom, type BomKind, loadBoms, rollUp } from "@/lib/boms/boms";
 import { coreErrorText } from "@/lib/coreErrorText";
 
 const SHOWN = 50;
-const PAGES: Record<BomKind, { title: string; about: string; empty: string; other: { to: string; label: string } }> = {
-  internal_bom: {
-    title: "Packaging BOMs",
-    about: "What goes into one ready pack, box, jar or tin.",
-    empty: "No packaging BOM has been entered yet.",
-    other: { to: "/admin/boms/assembly", label: "Assembly BOMs" },
-  },
-  hamper_bom: {
-    title: "Assembly BOMs",
-    about: "What goes into one assembled hamper.",
-    empty: "No assembly BOM has been entered yet.",
-    other: { to: "/admin/boms/packaging", label: "Packaging BOMs" },
-  },
+type PageCopy = { title: string; about: string; empty: string; other: { to: string; label: string } };
+const PACKAGING: PageCopy = {
+  title: "Packaging BOMs",
+  about: "What goes into one ready pack, box, jar or tin.",
+  empty: "No packaging BOM has been entered yet.",
+  other: { to: "/admin/boms/assembly", label: "Assembly BOMs" },
+};
+const ASSEMBLY: PageCopy = {
+  title: "Assembly BOMs",
+  about: "What goes into one assembled hamper.",
+  empty: "No assembly BOM has been entered yet.",
+  other: { to: "/admin/boms/packaging", label: "Packaging BOMs" },
 };
 const fmt = (value: number) => value.toLocaleString("en-IN", { maximumFractionDigits: 3 });
 
 export default function AdminBoms({ kind }: { kind: BomKind }) {
-  const page = PAGES[kind];
+  const page = kind === "internal_bom" ? PACKAGING : ASSEMBLY;
   const [boms, setBoms] = useState<Bom[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");

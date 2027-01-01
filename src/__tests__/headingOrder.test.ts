@@ -11,8 +11,8 @@ describe("heading order", () => {
 
   it("the home page has its h1 before any section, and only one", () => {
     const home = source("pages/admin/AppverseAdminHome.tsx");
-    expect(home.indexOf("<h1")).toBeGreaterThan(-1);
-    expect(home.indexOf("<h1")).toBeLessThan(home.indexOf("<WhatNeedsMeNowPanel\n"));
+    expect(home).toMatch(/<h1[\s\S]*<WhatNeedsMeNowPanel\n/);
+    expect(home.match(/<h1/g)).toHaveLength(1);
     expect(source("components/appverse/AppverseRoleHome.tsx")).not.toMatch(/<h1/);
   });
 
