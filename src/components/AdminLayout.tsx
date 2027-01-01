@@ -116,6 +116,12 @@ const AdminLayout = () => {
         { to: "/admin/inventory", icon: PackageCheck, label: t("Factory Stock"), moduleKey: "inventory" },
         { to: "/admin/3pgs-packing-material", icon: PackageSearch, label: "3PGS packing material", moduleKey: "inventory" },
         { to: "/admin/carton-explorer", icon: Box, label: "Carton explorer", end: false, moduleKey: "inventory" },
+        { to: "/admin/inventory-receiving", icon: PackageCheck, label: "Goods receiving", moduleKey: "inventory" },
+        { to: "/admin/inventory-bins", icon: Boxes, label: "Racks and bins", moduleKey: "inventory" },
+        { to: "/admin/3pgs-procurement-queue", icon: PackageSearch, label: "3PGS procurement", moduleKey: "inventory" },
+        { to: "/admin/3pgs-visibility", icon: PackageSearch, label: "3PGS satellite stores", moduleKey: "inventory" },
+        { to: "/admin/3pgs-mobile-urgent", icon: AlertCircle, label: "3PGS urgent", moduleKey: "inventory" },
+        { to: "/admin/3pcs-store", icon: Store, label: "3PCS booking", moduleKey: "inventory" },
       ],
     },
     {
@@ -157,6 +163,9 @@ const AdminLayout = () => {
         { to: "/admin/live-work-queues", icon: ListOrdered, label: "Live work queues", end: false, moduleKey: "cmd_war_room" },
         { to: "/admin/ready-goods-reports", icon: ScrollText, label: "RGS reports & audit", moduleKey: "inventory_audit" },
         { to: "/admin/operational-search", icon: Search, label: "Operational search", moduleKey: "cmd_war_room" },
+        { to: "/admin/intelligence", icon: Gauge, label: "Intelligence", moduleKey: "management_reporting" },
+        { to: "/admin/target-vs-actual", icon: BarChart3, label: "Target vs actual", moduleKey: "cmd_war_room" },
+        { to: "/admin/sales-hub", icon: BarChart3, label: "Sales performance", moduleKey: "cmd_war_room" },
       ],
     },
     {

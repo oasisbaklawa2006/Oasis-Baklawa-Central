@@ -41,3 +41,21 @@ describe("help and wall screens", () => {
     expect(source(path)).not.toMatch(/TvStage className="[^"]*bg-\[#2D2420\]/);
   });
 });
+
+// Audit P2-03, P2-07.
+describe("long pages and the menu", () => {
+  it.each([
+    "inventory-receiving", "inventory-bins", "3pgs-procurement-queue", "3pgs-visibility", "3pgs-mobile-urgent",
+    "3pcs-store", "intelligence", "target-vs-actual", "sales-hub",
+  ])("lists %s in the menu", (path) => {
+    expect(source("components/AdminLayout.tsx")).toContain(`to: "/admin/${path}"`);
+  });
+
+  it.each([
+    "pages/admin/DisplayManagement.tsx",
+    "pages/admin/LiveWorkQueues.tsx",
+    "pages/admin/ThreePgsCommandCentre.tsx",
+  ])("%s folds reference sections away", (path) => {
+    expect(source(path)).toMatch(/<details\b/);
+  });
+});

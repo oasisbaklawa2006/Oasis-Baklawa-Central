@@ -164,8 +164,9 @@ const DisplayManagement = () => {
         </p>
       </section>
 
-      <section className="bg-card border border-border rounded-2xl p-4">
-        <h2 className="text-sm font-semibold text-foreground mb-3">Operations TV Walls</h2>
+      <details className="bg-card border border-border rounded-2xl p-4">
+        <summary className="min-h-10 cursor-pointer py-2 text-sm font-semibold text-foreground">Operations TV Walls</summary>
+        <div className="pt-3">
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="w-full">
             <TabsTrigger value="assembly" className="flex-1 gap-1">
@@ -184,10 +185,12 @@ const DisplayManagement = () => {
             <TabsContent value="rgs" className="mt-3"><ReadyGoodsTV /></TabsContent>
           </Suspense>
         </Tabs>
-      </section>
+        </div>
+      </details>
 
-      <section className="bg-card border border-border rounded-2xl p-4">
-        <h2 className="text-sm font-semibold text-foreground mb-3">Factory Line TVs</h2>
+      <details className="bg-card border border-border rounded-2xl p-4">
+        <summary className="min-h-10 cursor-pointer py-2 text-sm font-semibold text-foreground">Factory Line TVs</summary>
+        <div className="pt-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
           {FACTORY_TVS.map((tv) => (
             <button
@@ -200,7 +203,8 @@ const DisplayManagement = () => {
             </button>
           ))}
         </div>
-      </section>
+        </div>
+      </details>
     </div>
   );
 };

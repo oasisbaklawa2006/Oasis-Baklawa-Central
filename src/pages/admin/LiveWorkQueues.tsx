@@ -55,6 +55,57 @@ export default function LiveWorkQueues() {
 
   const feedForItem = selectedItem ? feeds?.byQueue[selectedItem.queueId] ?? null : null;
 
+  const hasItems = (queueId: string) => filteredItems.some((i) => i.queueId === queueId);
+  // While loading, every queue stays in view so the page does not jump about.
+  const busyQueues = snapshots.filter((q) => loading || hasItems(q.queueId));
+  const emptyQueues = snapshots.filter((q) => !busyQueues.includes(q));
+
+  const queueCard = (q: (typeof snapshots)[number]) => {
+      const feed = feeds?.byQueue[q.queueId];
+      const queueItems = filteredItems.filter((i) => i.queueId === q.queueId);
+      return (
+        <Card key={q.queueId} className="border-border/80">
+          <CardHeader className="pb-2">
+            <div className="flex items-start justify-between gap-2">
+              <CardTitle className="text-sm">{q.label}</CardTitle>
+              <Badge variant="secondary" className="shrink-0 font-mono text-[10px]">
+                {q.pressureCount === null ? "pending" : q.pressureCount}
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-2 text-[11px]">
+            {loading ? (
+              <p className="text-muted-foreground">Loading…</p>
+            ) : queueItems.length === 0 ? (
+              <p className="text-muted-foreground">No items match filters.</p>
+            ) : (
+              queueItems.slice(0, 8).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="w-full rounded-md border border-border/70 bg-muted/20 px-2 py-1.5 text-left transition hover:bg-muted/40"
+                  onClick={() => openDetail(item)}
+                >
+                  <p className="font-medium">{item.title}</p>
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    <Badge variant="outline" className="text-[9px]">
+                      {item.priority}
+                    </Badge>
+                    <Badge variant="outline" className="text-[9px]">
+                      {interpretQueueReadiness(item.readiness)}
+                    </Badge>
+                    <Badge variant="outline" className="text-[9px]">
+                      {formatOwnerRole(item.ownerRole)}
+                    </Badge>
+                  </div>
+                </button>
+              ))
+            )}
+          </CardContent>
+        </Card>
+      );
+  };
+
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-4 pb-24">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
@@ -202,53 +253,15 @@ export default function LiveWorkQueues() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {snapshots.map((q) => {
-          const feed = feeds?.byQueue[q.queueId];
-          const queueItems = filteredItems.filter((i) => i.queueId === q.queueId);
-          return (
-            <Card key={q.queueId} className="border-border/80">
-              <CardHeader className="pb-2">
-                <div className="flex items-start justify-between gap-2">
-                  <CardTitle className="text-sm">{q.label}</CardTitle>
-                  <Badge variant="secondary" className="shrink-0 font-mono text-[10px]">
-                    {q.pressureCount === null ? "pending" : q.pressureCount}
-                  </Badge>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-2 text-[11px]">
-                {loading ? (
-                  <p className="text-muted-foreground">Loading…</p>
-                ) : queueItems.length === 0 ? (
-                  <p className="text-muted-foreground">No items match filters.</p>
-                ) : (
-                  queueItems.slice(0, 8).map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className="w-full rounded-md border border-border/70 bg-muted/20 px-2 py-1.5 text-left transition hover:bg-muted/40"
-                      onClick={() => openDetail(item)}
-                    >
-                      <p className="font-medium">{item.title}</p>
-                      <div className="mt-1 flex flex-wrap gap-1">
-                        <Badge variant="outline" className="text-[9px]">
-                          {item.priority}
-                        </Badge>
-                        <Badge variant="outline" className="text-[9px]">
-                          {interpretQueueReadiness(item.readiness)}
-                        </Badge>
-                        <Badge variant="outline" className="text-[9px]">
-                          {formatOwnerRole(item.ownerRole)}
-                        </Badge>
-                      </div>
-                    </button>
-                  ))
-                )}
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{busyQueues.map(queueCard)}</div>
+      {emptyQueues.length > 0 && (
+        <details>
+          <summary className="min-h-10 cursor-pointer py-2 text-sm font-semibold">
+            Queues with nothing to show ({emptyQueues.length})
+          </summary>
+          <div className="grid gap-3 pt-2 sm:grid-cols-2 lg:grid-cols-3">{emptyQueues.map(queueCard)}</div>
+        </details>
+      )}
 
       <QueueItemDetailDrawer item={selectedItem} feed={feedForItem} open={drawerOpen} onOpenChange={setDrawerOpen} />
 

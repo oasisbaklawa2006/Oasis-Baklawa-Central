@@ -341,7 +341,7 @@ export default function ManagementCommandCenter() {
         <TabsContent value="overview" className="space-y-4">
           {p ? (
             <>
-              <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+              <section className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
                 <MetricCard label="Active orders" metric={p.operational.salesOrderCount} />
                 <MetricCard label="Order value" metric={p.operational.salesOrderValue} formatValue={format} />
                 <MetricCard label="In production" metric={p.operational.productionInFlight} />
