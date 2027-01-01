@@ -6,8 +6,7 @@ import {
   Headphones, Users, Package, BarChart3, Scale, Globe, Settings, Shield, MessageCircle,
   Factory, PackageCheck, Landmark, AlertCircle, Languages, Bell, Sparkles, Monitor, Megaphone, Store,
   ScanLine, CalendarDays, Warehouse, Box, Boxes, ListOrdered, AlertOctagon, ScanBarcode, Network, Gauge, LayoutGrid, Search, PackageMinus,
-  Workflow, Link2, Inbox, Brain, CalendarCheck2, ScrollText, PackageSearch, Receipt,
-} from "lucide-react";
+  Workflow, Link2, Inbox, Brain, CalendarCheck2, ScrollText, PackageSearch, Receipt, HelpCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { canResolveCommercialComplaint, COMPLAINT_FINANCE_ROUTE } from "@/lib/support/complaintBridge";
@@ -43,6 +42,7 @@ import { useTitleFromHeading } from "@/hooks/useTitleFromHeading";
 const AdminLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [shellNode, setShellNode] = useState<HTMLDivElement | null>(null);
   const [mainNode, setMainNode] = useState<HTMLElement | null>(null);
   useTitleFromHeading(mainNode);
@@ -301,15 +301,21 @@ const AdminLayout = () => {
             <span className="block text-ui-h5 text-primary">Oasis App-Verse</span>
             <span className="block text-[10px] text-muted-foreground">Role-based command view</span>
           </div>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-1">
+            <button type="button" aria-label="Help" onClick={() => { setHelpOpen(true); }} className="grid h-11 w-11 place-items-center rounded-md hover:bg-muted">
+              <HelpCircle size={20} aria-hidden />
+            </button>
             <AppverseAlertsDrawer />
           </div>
         </header>
-        <div className="hidden lg:flex items-center justify-end gap-3 px-5 h-7 bg-card/60 border-b border-border text-[10px] font-medium tracking-wide">
+        <div className="hidden lg:flex items-center justify-end gap-3 px-5 h-9 bg-card/60 border-b border-border text-[10px] font-medium tracking-wide">
+          <button type="button" aria-label="Help" onClick={() => { setHelpOpen(true); }} className="grid h-8 w-8 place-items-center rounded-md hover:bg-muted">
+            <HelpCircle size={16} aria-hidden />
+          </button>
           <AppverseAlertsDrawer />
         </div>
         <PanicAlertBanner />
-        <main ref={setMainNode} className="flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:pb-24 overflow-y-auto overflow-x-hidden max-w-full">
+        <main ref={setMainNode} className="flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:pb-6 overflow-y-auto overflow-x-hidden max-w-full">
           <AdminRouteGuard>
             {isAppverseHome ? (
               <AppverseAdminHome />
@@ -322,7 +328,7 @@ const AdminLayout = () => {
         </main>
       </div>
       <AppverseMobileNav sections={filteredSections} role={role} onOpenMenu={() => { setSidebarOpen(true); }} />
-      <AdminHelpSidebar />
+      <AdminHelpSidebar open={helpOpen} onOpenChange={setHelpOpen} />
       <OnboardingOverlay />
       </AppverseShellContainerProvider>
     </div>

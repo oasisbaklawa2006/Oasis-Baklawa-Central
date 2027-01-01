@@ -101,7 +101,7 @@ export default function ThreePgsTV() {
 
   if (snapshot === null) {
     return (
-      <TvStage className="items-center justify-center gap-6 bg-[#2D2420] p-10 text-center text-white">
+      <TvStage className="items-center justify-center gap-6 bg-[#0F1115] p-10 text-center text-white">
         <h1 className="text-[40px] font-semibold" style={{ fontFamily: "inherit" }}>3PGS store</h1>
         <p className="text-[22px]">{status}</p>
         {alert}

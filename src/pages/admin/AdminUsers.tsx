@@ -1,3 +1,4 @@
+import { PhoneCards } from "@/components/admin/PhoneCards";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -430,7 +431,7 @@ const AdminUsers = () => {
           ) : (
             <div className="rounded-xl overflow-hidden border border-border bg-card shadow-sm">
               <div className="overflow-x-auto">
-                <table className="w-full">
+                <PhoneCards><table className="w-full">
                   <thead>
                     <tr className="bg-muted/30 whitespace-nowrap">
                       <th className="text-left px-5 py-4 text-xs font-bold uppercase tracking-wider text-muted-foreground">
@@ -610,7 +611,7 @@ const AdminUsers = () => {
                       );
                     })}
                   </tbody>
-                </table>
+                </table></PhoneCards>
               </div>
             </div>
           )}

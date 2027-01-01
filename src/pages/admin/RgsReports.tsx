@@ -1,3 +1,4 @@
+import { PhoneCards } from "@/components/admin/PhoneCards";
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, RefreshCw, ScrollText } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -87,7 +88,7 @@ export default function RgsReports() {
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2 text-base"><ScrollText className="h-4 w-4 text-primary" />Movement ledger</CardTitle></CardHeader>
         <CardContent className="overflow-x-auto">
-          <Table>
+          <PhoneCards><Table>
             <TableHeader><TableRow><TableHead>When</TableHead><TableHead>Type</TableHead><TableHead>SKU</TableHead><TableHead className="text-right">Qty</TableHead><TableHead>From</TableHead><TableHead>To</TableHead><TableHead>Correlation</TableHead></TableRow></TableHeader>
             <TableBody>
               {movements.map((movement) => (
@@ -102,7 +103,7 @@ export default function RgsReports() {
                 </TableRow>
               ))}
             </TableBody>
-          </Table>
+          </Table></PhoneCards>
           {!loading && !movements.length && <p className="py-8 text-center text-sm text-muted-foreground">No movements match this filter.</p>}
         </CardContent>
       </Card>

@@ -37,7 +37,7 @@ describe("admin shell layout rules", () => {
   });
 
   it("names the help button", () => {
-    expect(source("components/AdminHelpSidebar.tsx")).toContain('aria-label="Help"');
+    expect(source("components/AdminLayout.tsx")).toContain('aria-label="Help"');
   });
 
   it("keeps staff text at 12px or more", () => {

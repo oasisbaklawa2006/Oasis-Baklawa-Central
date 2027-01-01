@@ -297,7 +297,6 @@
  * Z-INDEX SCALE (admin shell — do not deviate without updating this comment)
  *   z-40   : mobile sidebar scrim
  *   z-50   : sidebar (mobile fixed / desktop static)
- *   z-[160]: AdminHelpSidebar FAB       ← always below dialogs/sheets
  *   z-[170]: AdminHelpSidebar backdrop
  *   z-[180]: AdminHelpSidebar panel  |  page-level custom backdrops
  *   z-[190]: page-level custom drawers / panels
@@ -339,14 +338,37 @@ html, body, #root {
   }
 }
 
-/* The help button would sit on top of the reply box when a conversation fills a phone or tablet screen. */
-@media (max-width: 1023px) {
-  body:has([data-conversation-open]) [data-help-fab] {
-    display: none;
-  }
-}
 
 /* Staff screens keep a 12px floor: 8 to 11px text cannot be read on a phone. */
 .appverse-shell :is(.text-\[8px\], .text-\[9px\], .text-\[10px\], .text-\[11px\]) {
   font-size: 12px;
+}
+
+/* Wide tables become one card per row on a phone, so no column starts off screen. */
+@media (max-width: 639px) {
+  .phone-cards :is(table, tbody, tr, td) {
+    display: block;
+    width: 100%;
+    min-width: 0 !important;
+  }
+  .phone-cards thead {
+    display: none;
+  }
+  .phone-cards tbody tr {
+    border-bottom: 1px solid hsl(var(--border));
+    padding: 0.5rem 0;
+  }
+  .phone-cards tbody td {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.25rem 0.75rem;
+    text-align: right;
+  }
+  .phone-cards tbody td[data-label]:not([data-label=""])::before {
+    content: attr(data-label);
+    text-align: left;
+    color: hsl(var(--muted-foreground));
+    font-size: 12px;
+  }
 }

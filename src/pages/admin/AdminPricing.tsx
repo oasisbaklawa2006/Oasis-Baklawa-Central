@@ -1,3 +1,4 @@
+import { PhoneCards } from "@/components/admin/PhoneCards";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -259,7 +260,7 @@ const AdminPricing = () => {
 
         <div className="rounded-2xl border bg-card shadow-sm">
           <div className="overflow-x-auto">
-            <table className="min-w-[1100px] w-full border-collapse text-left">
+            <PhoneCards><table className="min-w-[1100px] w-full border-collapse text-left">
               <thead>
                 <tr className="border-b bg-muted/50">
                   <th className="p-4 pl-6 text-[10px] font-bold uppercase tracking-widest text-primary">Product</th>
@@ -377,7 +378,7 @@ const AdminPricing = () => {
                   })
                 )}
               </tbody>
-            </table>
+            </table></PhoneCards>
           </div>
           {pageCount > 1 && (
             <div className="flex items-center justify-between gap-3 border-t p-3">

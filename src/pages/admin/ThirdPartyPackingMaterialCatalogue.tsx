@@ -1,3 +1,4 @@
+import { PhoneCards } from "@/components/admin/PhoneCards";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Boxes, PackageSearch, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -207,7 +208,7 @@ export default function ThirdPartyPackingMaterialCatalogue() {
           />
         </CardHeader>
         <CardContent>
-          <Table>
+          <PhoneCards><Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Item</TableHead>
@@ -269,7 +270,7 @@ export default function ThirdPartyPackingMaterialCatalogue() {
                 </TableRow>
               )}
             </TableBody>
-          </Table>
+          </Table></PhoneCards>
         </CardContent>
       </Card>
 
@@ -278,7 +279,7 @@ export default function ThirdPartyPackingMaterialCatalogue() {
           <CardTitle className="text-base">Recent bookings</CardTitle>
         </CardHeader>
         <CardContent>
-          <Table>
+          <PhoneCards><Table>
             <TableHeader>
               <TableRow>
                 <TableHead>SKU</TableHead>
@@ -314,7 +315,7 @@ export default function ThirdPartyPackingMaterialCatalogue() {
                 </TableRow>
               )}
             </TableBody>
-          </Table>
+          </Table></PhoneCards>
         </CardContent>
       </Card>
 

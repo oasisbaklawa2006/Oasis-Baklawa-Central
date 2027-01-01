@@ -40,7 +40,7 @@ export function StoreWall({ title, clock, meta, notice, rows, empty, sideTitle, 
   const count = storeCounters(rows);
   const urgent = rows.find((r) => r.tone === "late" && r.today) ?? rows.find((r) => r.tone === "late");
   return (
-    <TvStage className="gap-4 bg-[#2D2420] p-7 text-[#2D2420]">
+    <TvStage className="gap-4 bg-[#0F1115] p-7 text-[#2D2420]">
       <header className="flex h-[92px] shrink-0 items-center justify-between rounded-lg bg-white px-5">
         <h1 className="text-[40px] font-semibold" style={{ fontFamily: "inherit" }}>{title}</h1>
         <div className="flex items-center gap-6"><div className="text-right text-[20px] font-medium leading-6 text-[#4C443E]">{meta}</div><p className="text-[40px] font-semibold tabular-nums">{clock}</p></div>

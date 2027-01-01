@@ -1,3 +1,4 @@
+import { PhoneCards } from "@/components/admin/PhoneCards";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Factory, PlusCircle, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -351,7 +352,7 @@ export default function RgsProductionDemandPlanner() {
       <Card>
         <CardHeader><CardTitle className="text-base">Consolidated demand by SKU</CardTitle></CardHeader>
         <CardContent className="overflow-x-auto">
-          <Table>
+          <PhoneCards><Table>
             <TableHeader><TableRow><TableHead>Product</TableHead><TableHead>SKU</TableHead><TableHead>Department</TableHead><TableHead className="text-right">Shortage</TableHead><TableHead className="text-right">Reservations</TableHead><TableHead /></TableRow></TableHeader>
             <TableBody>
               {skuDemand.map((row) => (
@@ -372,7 +373,7 @@ export default function RgsProductionDemandPlanner() {
                 </TableRow>
               ))}
             </TableBody>
-          </Table>
+          </Table></PhoneCards>
           {!loading && !error && !skuDemand.length && <p className="py-8 text-center text-sm text-muted-foreground">No open RGS shortage observed in this read. Live reservation states can change; refresh before planning.</p>}
         </CardContent>
       </Card>
