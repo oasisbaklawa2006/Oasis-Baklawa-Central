@@ -7,9 +7,11 @@ function source(path: string) {
 }
 
 describe("Point 80 finance hold/release surface guard", () => {
-  it("FinanceGovernanceBoard routes clearance writes through the authority client and holds through Core's hold contract", () => {
+  it("FinanceGovernanceBoard has no clearance lane of its own and holds go through Core's hold contract", () => {
     const page = source("src/pages/admin/FinanceGovernanceBoard.tsx");
-    expect(page).toContain("executeFinanceControlWrite");
+    // The owner approved removing the old clearance cards (1 Jan 2027). Clearance is granted in Finance.
+    expect(page).not.toContain("executeFinanceControlWrite");
+    expect(page).not.toContain("createFinanceGovernanceBundle");
     expect(page).toContain("<FinanceHoldsPanel />");
     expect(page).not.toContain("aal2Verified: false");
     expect(page).not.toContain("place_finance_commercial_hold_v1");
