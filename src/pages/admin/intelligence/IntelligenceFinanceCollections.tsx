@@ -22,7 +22,7 @@ export default function IntelligenceFinanceCollections() {
       {loading ? (
         <p className="text-sm text-ops-olive-grey">Loading...</p>
       ) : error ? (
-        <p className="text-sm text-ops-copperwood">{error}</p>
+        <p role="alert" className="text-sm font-medium text-destructive">Could not load this page: {error}</p>
       ) : !canViewFinance ? (
         <p className="text-sm text-ops-olive-grey">Finance figures are gated by role and are not available to your account.</p>
       ) : !collections ? (
