@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Loader2, MessageSquare, ShieldCheck } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { PRODUCTION_SUPABASE_URL } from "@/lib/dispatchRbacRlsCert/support";
 
 interface Setting {
   id: string;
@@ -10,6 +9,8 @@ interface Setting {
   setting_value: unknown;
   updated_at: string;
 }
+
+const LIVE_DATABASE_URL = "https://tcxvcatsqqertcnycuop.supabase.co";
 
 const AdminSettings = () => {
   const [settings, setSettings] = useState<Setting[]>([]);
@@ -36,7 +37,7 @@ const AdminSettings = () => {
 
   // Only the live database has a webhook. A test copy must not offer an address that answers nothing.
   const databaseUrl = import.meta.env.VITE_SUPABASE_URL;
-  const webhookUrl = databaseUrl === PRODUCTION_SUPABASE_URL ? `${databaseUrl}/functions/v1/whatsapp-webhook` : null;
+  const webhookUrl = databaseUrl === LIVE_DATABASE_URL ? `${databaseUrl}/functions/v1/whatsapp-webhook` : null;
 
   if (loading) return <div className="flex justify-center py-20"><Loader2 size={24} className="animate-spin text-primary" /></div>;
 
