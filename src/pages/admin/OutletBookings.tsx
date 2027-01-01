@@ -10,7 +10,7 @@ const message = (error: unknown) => (error instanceof Error ? error.message : "S
 export default function OutletBookings() {
   const [bookings, setBookings] = useState<Booking[] | null>(null);
   const [canAssign, setCanAssign] = useState(false);
-  const [sendQty, setSendQty] = useState<Record<string, string>>({});
+  const [sendQty, setSendQty] = useState<Partial<Record<string, string>>>({});
   const [confirming, setConfirming] = useState<string | null>(null);
   const [showClosed, setShowClosed] = useState(false);
   const [error, setError] = useState<string | null>(null);

@@ -14,8 +14,8 @@ export default function OutletBooking() {
   const [context, setContext] = useState<OutletContext | null>(null);
   const [items, setItems] = useState<StockItem[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
-  const [quantities, setQuantities] = useState<Record<string, string>>({});
-  const [received, setReceived] = useState<Record<string, string>>({});
+  const [quantities, setQuantities] = useState<Partial<Record<string, string>>>({});
+  const [received, setReceived] = useState<Partial<Record<string, string>>>({});
   const [confirming, setConfirming] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -83,7 +83,7 @@ export default function OutletBooking() {
             <h1 className="text-2xl font-bold text-[#1C1915]">{context?.outlet_name ?? "Outlet"}</h1>
             <p className="text-sm text-[#6B6358]">Stock from the 3PGS store</p>
           </div>
-          <button type="button" className={plainButton} onClick={() => { void signOutAndClearSession().then(() => navigate("/splash")); }}>Sign out</button>
+          <button type="button" className={plainButton} onClick={() => { void signOutAndClearSession().then(() => { navigate("/splash"); }); }}>Sign out</button>
         </header>
 
         {error && (

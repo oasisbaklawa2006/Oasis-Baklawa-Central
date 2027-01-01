@@ -28,7 +28,7 @@ beforeEach(() => {
     outlet_3pgs_context_v1: ok(own), outlet_3pgs_items_v1: ok([item]), list_outlet_3pgs_bookings_v1: ok([booking]),
     book_outlet_3pgs_v1: ok({}), cancel_outlet_3pgs_booking_v1: ok({}), confirm_outlet_3pgs_receipt_v1: ok({}),
   };
-  rpc.mockImplementation((name: string) => Promise.resolve(answers[name]));
+  rpc.mockImplementation((name: string) => Promise.resolve(new Map(Object.entries(answers)).get(name)));
 });
 
 describe("outlet booking screen", () => {
