@@ -223,7 +223,7 @@ export default function PackingTV() {
               <button key={tab.key} type="button" aria-pressed={active} onClick={() => { setFilter(tab.key); setPage(0); }}
                 className="relative flex h-16 items-center gap-2 whitespace-nowrap px-4 text-[20px] font-medium" style={{ background: active ? "#51646E" : "transparent" }}>
                 {tab.label}
-                <b className="min-w-7 px-1.5 text-center text-[20px] font-semibold leading-7" style={{ background: hot === "red" ? "#FF1F3D" : hot === "green" ? "#3DF58A" : "#33444C", color: hot === "green" ? "#00210D" : "#FFFFFF" }}>{count}</b>
+                <b className="min-w-7 px-1.5 text-center text-[20px] font-bold leading-7" style={{ background: hot === "red" ? "#FF1F3D" : hot === "green" ? "#3DF58A" : "#33444C", color: hot === "green" ? "#00210D" : "#FFFFFF" }}>{count}</b>
                 {active && <i className="absolute left-1/2 top-full z-10 -ml-2.5" style={{ borderTop: "10px solid #51646E", borderLeft: "10px solid transparent", borderRight: "10px solid transparent" }} />}
               </button>
             );

@@ -29,7 +29,7 @@ export default function IntelligenceShell({
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ops-gold-muted">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[hsl(var(--primary-text))]">
           {eyebrow}
         </p>
         <h1 className="text-2xl font-semibold text-ops-espresso">{title}</h1>
@@ -78,7 +78,7 @@ export default function IntelligenceShell({
         </section>
 
         <aside aria-label="Tools" className="flex flex-col gap-2">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ops-olive-grey">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ops-olive-grey">
             TOOLS
           </p>
           {tools.length > 0 ? (

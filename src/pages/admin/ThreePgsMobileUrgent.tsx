@@ -35,7 +35,7 @@ export default function ThreePgsMobileUrgent() {
         <div className="flex items-center justify-between gap-3">
           <div>
             <h1 className="text-lg font-bold tracking-tight">3PGS urgent queue</h1>
-            <p className="text-xs text-muted-foreground">Mobile operator subset over governed Core truth.</p>
+            <p className="text-xs text-muted-foreground">The urgent 3PGS items, for use on a phone.</p>
           </div>
           <Button size="sm" variant="outline" className="min-h-12 min-w-12" onClick={() => { void load(); }} disabled={loading} aria-label="Refresh urgent queue">
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />

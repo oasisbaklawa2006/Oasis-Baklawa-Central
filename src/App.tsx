@@ -1,4 +1,5 @@
-import { lazy, Suspense } from "react";
+import { useTitleFromHeading } from "@/hooks/useTitleFromHeading";
+import { lazy, Suspense, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Link, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -256,12 +257,20 @@ const CustomerAppRedirect = () => (
   </div>
 );
 
+/** Screens outside the admin shell name their browser tab from their own heading. */
+function PageTitle() {
+  const [root] = useState(() => document.getElementById("root"));
+  useTitleFromHeading(root);
+  return null;
+}
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <ErrorBoundary fallbackTitle="Application connection interrupted">
       <TooltipProvider>
         <Toaster />
         <Sonner />
+        <PageTitle />
         <BrowserRouter>
           <AuthProvider>
             <LanguageProvider>

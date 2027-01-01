@@ -212,7 +212,7 @@ export default function StockFinalizationBoard() {
 
   const persistenceLabel =
     bundle?.persistenceMode === "supabase"
-      ? "Supabase persistence"
+      ? "Saved records"
       : bundle?.persistenceMode === "demo"
         ? "Demo in-memory (non-production)"
         : "Persistence unavailable";
@@ -306,7 +306,7 @@ export default function StockFinalizationBoard() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Stock finalization</h1>
           <p className="text-muted-foreground text-sm">
-            Governed physical deduction after dispatch_finalized — internal only.
+            Takes dispatched goods out of stock. Staff only.
           </p>
         </div>
         <Badge variant="outline" className="gap-1">
@@ -327,8 +327,7 @@ export default function StockFinalizationBoard() {
       <Card className="border-amber-200/60 bg-amber-50/30 dark:bg-amber-950/20">
         <CardContent className="pt-4 text-sm space-y-1">
           <p>
-            <strong>{persistenceLabel}.</strong> Live rows load from Supabase when tables exist; preview cards require{" "}
-            <code className="text-xs">VITE_EXECUTION_PREVIEW_FALLBACK=true</code>.
+            <strong>{persistenceLabel}.</strong>
           </p>
           <p>
             Stock mutations require dispatch finalization, reservation reconciliation, and scan evidence.

@@ -293,8 +293,7 @@ export default function DispatchCompletionBoard() {
         <CardContent className="flex gap-2 pt-4 text-sm">
           <ShieldCheck className="h-5 w-5 shrink-0 text-amber-600" aria-hidden />
           <p>
-            <strong>completion_attested</strong> records append-only governance evidence. It does{" "}
-            <strong>not</strong> set <code>orders.status</code> to dispatched, deduct stock, or generate invoices.
+            Confirming here only records that the order is complete. It does <strong>not</strong> mark it dispatched, take stock out or make an invoice.
           </p>
         </CardContent>
       </Card>
@@ -314,26 +313,6 @@ export default function DispatchCompletionBoard() {
         ))}</ShowFirst>
       </section>
 
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="flex items-center gap-2 text-sm">
-            <AlertTriangle className="h-4 w-4 text-muted-foreground" aria-hidden />
-            Forbidden in Phase 4D
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-2 text-xs">
-          {FORBIDDEN_COMPLETION_UI_LABELS.map((label) => (
-            <Badge key={label} variant="outline">
-              {label}
-            </Badge>
-          ))}
-          {FORBIDDEN_COMPLETION_ACTIONS.map((a) => (
-            <Badge key={a} variant="destructive" className="font-mono text-[10px]">
-              {a}
-            </Badge>
-          ))}
-        </CardContent>
-      </Card>
 
       {timelineOrderId && events.length > 0 && (
         <section>

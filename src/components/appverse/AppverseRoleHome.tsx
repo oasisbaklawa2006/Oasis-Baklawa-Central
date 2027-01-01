@@ -61,7 +61,7 @@ export default function AppverseRoleHome({
           >
             <Icon className="h-4 w-4" aria-hidden="true" />
           </span>
-          <span className="rounded-full border border-border/70 bg-background/60 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+          <span className="rounded-full border border-border/70 bg-background/60 px-2.5 py-1 text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">
             {meta.label}
           </span>
         </span>
@@ -85,7 +85,7 @@ export default function AppverseRoleHome({
     <section aria-labelledby="appverse-role-home-title" className="mx-auto w-full max-w-7xl space-y-8">
       <header className="flex flex-col gap-3 border-b border-border/70 pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[hsl(var(--appverse-olive))]">
+          <p className="text-xs font-medium uppercase tracking-[0.18em] text-[hsl(var(--appverse-olive))]">
             {userName ? `Welcome, ${userName}` : "Oasis App-Verse"}
           </p>
           <h2 id="appverse-role-home-title" className="mt-2 text-3xl text-[hsl(var(--appverse-espresso))] sm:text-4xl">
@@ -96,7 +96,7 @@ export default function AppverseRoleHome({
           </p>
         </div>
         {role && (
-          <span className="w-fit rounded-full border border-[hsl(var(--appverse-gold)/0.3)] bg-[hsl(var(--appverse-premium))] px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-[hsl(var(--appverse-espresso))]">
+          <span className="w-fit rounded-full border border-[hsl(var(--appverse-gold)/0.3)] bg-[hsl(var(--appverse-premium))] px-3 py-1.5 text-xs font-medium uppercase tracking-[0.12em] text-[hsl(var(--appverse-espresso))]">
             {role.replace(/_/g, " ")}
           </span>
         )}

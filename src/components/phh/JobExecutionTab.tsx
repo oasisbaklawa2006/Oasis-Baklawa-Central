@@ -565,7 +565,7 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
     <div className="space-y-3">
       {unsentJobs.map((job) => (
         <div key={job.id} className="rounded-2xl border-l-[6px] border-amber-500 bg-white p-4 shadow-sm">
-          <h4 className="text-sm font-semibold text-[#1C1915]">{job.product?.name}</h4>
+          <h2 className="text-sm font-semibold text-[#1C1915]" style={{ fontFamily: "inherit" }}>{job.product?.name}</h2>
           <p className="mt-1 text-sm text-[#6B6358]">{formatJobQuantity(job, job.produced_qty)} made. Waiting to leave for Ready Goods.</p>
           {job.batch_number?.startsWith("OAS-") && <div className="mt-2"><TrayTags batchCode={job.batch_number} product={job.product?.name ?? ""} /></div>}
           <button
@@ -602,7 +602,7 @@ export default function JobExecutionTab({ jobs, userId, department, onRefresh }:
                 )}
               </div>
               <div className="flex-1 min-w-0">
-                <h4 className="font-semibold text-[#1C1915] text-sm truncate">{job.product?.name}</h4>
+                <h2 className="font-semibold text-[#1C1915] text-sm truncate" style={{ fontFamily: "inherit" }}>{job.product?.name}</h2>
                 <p className="text-xs text-[#6B6358] font-bold">Batch: {job.batch_number || "—"} • To make: {formatJobQuantity(job)}</p>
                 <div className="flex items-center gap-2 mt-1.5">
                   <div className="flex-1 h-1.5 bg-[#F1EDE3] rounded-full">

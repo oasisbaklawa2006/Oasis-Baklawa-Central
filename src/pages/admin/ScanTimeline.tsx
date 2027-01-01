@@ -159,7 +159,7 @@ export default function ScanTimeline() {
           <CardContent className="space-y-2">
             {anomalies.map((a) => (
               <div key={`${a.kind}:${a.relatedScanIds.join("-")}`} className="rounded-md border border-ops-sunlit-clay/40 bg-ops-sunlit-clay/10 px-3 py-2">
-                <p className="text-xs font-mono font-medium">{a.kind}</p>
+                <p className="text-xs font-medium capitalize">{a.kind.replace(/_/g, " ")}</p>
                 <p className="mt-1 text-[11px] text-muted-foreground">{a.detail}</p>
               </div>
             ))}
@@ -177,7 +177,7 @@ export default function ScanTimeline() {
         <CardContent className="space-y-3">
           {ANOMALY_KIND_REFERENCE.map(({ kind, description }) => (
             <div key={kind} className="rounded-md border border-border/60 bg-muted/20 px-3 py-2">
-              <p className="text-xs font-mono font-medium text-foreground">{kind}</p>
+              <p className="text-xs font-medium capitalize text-foreground">{kind.replace(/_/g, " ")}</p>
               <p className="mt-1 text-[11px] leading-snug text-muted-foreground">{description}</p>
             </div>
           ))}

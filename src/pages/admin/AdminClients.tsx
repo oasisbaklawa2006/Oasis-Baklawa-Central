@@ -455,7 +455,6 @@ const AdminClients = () => {
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
             Review applications and manage active B2B directories.{" "}
-            <span className="text-muted-foreground/80">Route alias: /admin/approvals uses this screen.</span>
           </p>
         </motion.div>
 

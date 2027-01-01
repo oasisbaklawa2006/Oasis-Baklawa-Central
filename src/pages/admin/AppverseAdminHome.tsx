@@ -141,7 +141,7 @@ export default function AppverseAdminHome() {
                       <h3 className="text-sm font-semibold text-[hsl(var(--appverse-espresso))]">{app.label}</h3>
                       <p className="mt-1 text-xs leading-5 text-muted-foreground">{app.description}</p>
                     </div>
-                    <span className="rounded-full border border-border bg-background/70 px-2 py-1 text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
+                    <span className="rounded-full border border-border bg-background/70 px-2 py-1 text-xs uppercase tracking-[0.1em] text-muted-foreground">
                       {app.status === "active" ? "Active" : "Integration"}
                     </span>
                   </div>

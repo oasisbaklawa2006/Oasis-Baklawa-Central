@@ -16,7 +16,7 @@ export default function IntelligenceFinanceCollections() {
     <IntelligenceShell
       activeKey="I03"
       title="Finance & collections"
-      subtitle="Collections exposure and recoverability, sourced from Core #255 finance bindings. Collections is null where the backend has not supplied this slice."
+      subtitle="What is owed and what can be recovered. A figure shows as unavailable where it is not connected yet."
       allowedModules={allowedModules}
     >
       {loading ? (

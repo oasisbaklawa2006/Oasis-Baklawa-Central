@@ -74,7 +74,7 @@ export default function TargetVsActual() {
       };
     });
 
-    (jobs || []).forEach((j: any) => {
+    (jobs || []).forEach((j) => {
       const d = deptMap[j.department];
       if (!d) return;
       d.totalAssigned += j.assigned_qty || 0;
@@ -85,7 +85,7 @@ export default function TargetVsActual() {
     });
 
     // Also add from daily logs
-    (logs || []).forEach((l: any) => {
+    (logs || []).forEach((l) => {
       const dept = (l.department || "").toLowerCase().replace(/\s+/g, "_");
       const d = deptMap[dept];
       if (!d) return;
@@ -143,25 +143,25 @@ export default function TargetVsActual() {
         <Card>
           <CardContent className="p-4 text-center">
             <p className="text-3xl font-black text-foreground">{totalAssigned.toLocaleString()}</p>
-            <p className="text-[10px] font-bold text-muted-foreground uppercase">Target</p>
+            <p className="text-xs font-bold text-muted-foreground uppercase">Target</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4 text-center">
-            <p className="text-3xl font-black text-emerald-600">{totalProduced.toLocaleString()}</p>
-            <p className="text-[10px] font-bold text-muted-foreground uppercase">Produced</p>
+            <p className="text-3xl font-black text-emerald-700">{totalProduced.toLocaleString()}</p>
+            <p className="text-xs font-bold text-muted-foreground uppercase">Produced</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4 text-center">
             <p className="text-3xl font-black text-red-600">{totalWasted.toLocaleString()}</p>
-            <p className="text-[10px] font-bold text-muted-foreground uppercase">Wasted</p>
+            <p className="text-xs font-bold text-muted-foreground uppercase">Wasted</p>
           </CardContent>
         </Card>
         <Card className={overallEfficiency >= 90 ? "bg-emerald-500/10" : overallEfficiency >= 70 ? "bg-amber-500/10" : "bg-red-500/10"}>
           <CardContent className="p-4 text-center">
             <p className="text-3xl font-black text-foreground">{overallEfficiency}%</p>
-            <p className="text-[10px] font-bold text-muted-foreground uppercase">Efficiency</p>
+            <p className="text-xs font-bold text-muted-foreground uppercase">Efficiency</p>
           </CardContent>
         </Card>
       </div>
@@ -176,10 +176,10 @@ export default function TargetVsActual() {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData}>
                 <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                <XAxis dataKey="name" className="text-xs" tick={{ fontSize: 11 }} />
-                <YAxis className="text-xs" tick={{ fontSize: 11 }} />
+                <XAxis dataKey="name" className="text-xs" tick={{ fontSize: 12 }} />
+                <YAxis className="text-xs" tick={{ fontSize: 12 }} />
                 <Tooltip />
-                <Legend />
+                <Legend formatter={(value: string) => <span className="text-foreground">{value}</span>} />
                 <Bar dataKey="Target" fill="hsl(var(--muted-foreground))" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="Actual" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="Waste" fill="hsl(var(--destructive))" radius={[4, 4, 0, 0]} />
@@ -203,7 +203,7 @@ export default function TargetVsActual() {
                 </div>
                 <div className="flex items-center gap-2">
                   {dept.efficiency >= 90 ? <TrendingUp size={14} className="text-emerald-500" /> : <TrendingDown size={14} className="text-red-500" />}
-                  <span className={`text-sm font-black ${dept.efficiency >= 90 ? "text-emerald-600" : dept.efficiency >= 70 ? "text-amber-600" : "text-red-600"}`}>
+                  <span className={`text-sm font-black ${dept.efficiency >= 90 ? "text-emerald-700" : dept.efficiency >= 70 ? "text-amber-700" : "text-red-600"}`}>
                     {dept.efficiency}%
                   </span>
                 </div>
@@ -211,9 +211,9 @@ export default function TargetVsActual() {
               <Progress value={dept.efficiency} className="h-2 mb-2" />
               <div className="flex gap-4 text-xs text-muted-foreground">
                 <span>Target: <strong className="text-foreground">{dept.totalAssigned}</strong></span>
-                <span>Produced: <strong className="text-emerald-600">{dept.totalProduced}</strong></span>
+                <span>Produced: <strong className="text-emerald-700">{dept.totalProduced}</strong></span>
                 <span>Wasted: <strong className="text-red-600">{dept.totalWasted}</strong></span>
-                <span>Active: <Badge variant="outline" className="text-[10px] ml-1">{dept.activeJobs}</Badge></span>
+                <span>Active: <Badge variant="outline" className="text-xs ml-1">{dept.activeJobs}</Badge></span>
               </div>
             </CardContent>
           </Card>
