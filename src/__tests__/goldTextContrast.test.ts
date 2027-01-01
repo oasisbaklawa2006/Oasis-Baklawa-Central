@@ -39,7 +39,7 @@ describe("gold text", () => {
   });
 
   it("is never written as a raw light-gold colour, faded, or put under white", () => {
-    const bad = /text-\[#C5A059\]|\btext-primary\/\d+|bg-\[#C5A059\](?![\/\w])[^"'`]*\btext-white\b/gi;
+    const bad = /text-\[#C5A059\]|\btext-primary\/\d+|bg-\[#C5A059\](?![/\w])[^"'`]*\btext-white\b/gi;
     const found = sources("src").flatMap((file) => (readFileSync(file, "utf8").match(bad) ?? []).map((hit) => `${file}: ${hit}`));
     expect(found).toEqual([]);
   });
