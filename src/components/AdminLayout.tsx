@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import OtherAppLinks from "@/components/appverse/OtherAppLinks";
 import { isAuthorizedForAdminPath } from "@/lib/appverse/routeAccess";
+import { isThreePgsLinkRefused } from "@/lib/threePgsMenu";
 import {
   LayoutDashboard, UserCheck, ClipboardList, Truck, DollarSign, LogOut, Menu, X, Loader2,
   Headphones, Users, Package, BarChart3, Scale, Globe, Settings, Shield, MessageCircle,
@@ -228,6 +229,7 @@ const AdminLayout = () => {
         if (hideAdvancedGovernance && item.moduleKey.endsWith("_audit")) return false;
         // Never list a tool the route guard would refuse.
         if (!isAuthorizedForAdminPath(item.to.split("?")[0], role)) return false;
+        if (isThreePgsLinkRefused(item.to, role)) return false;
         return true;
       }),
     }))

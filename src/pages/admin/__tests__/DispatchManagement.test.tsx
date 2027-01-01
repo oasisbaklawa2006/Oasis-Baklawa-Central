@@ -602,6 +602,13 @@ describe("DispatchManagement (FACT-C3 governed operator workflow)", () => {
     expect(rpcMock.mock.calls[1][1].p_correlation_id).toBe(rpcMock.mock.calls[0][1].p_correlation_id);
   });
 
+  it("does not claim there are no shipments when they cannot be read", async () => {
+    fixtureErrors.set("b2b_dispatch_shipment_execution_view", "read refused");
+    renderPage();
+    await screen.findByText("Shipments could not be read. Refresh to try again.");
+    expect(screen.queryByText("No shipments yet.")).toBeNull();
+  });
+
   it("clears the previous consignment's carton/line/DPL state immediately when switching to a new consignment", async () => {
     const secondConsignment = {
       ...consignmentRow,

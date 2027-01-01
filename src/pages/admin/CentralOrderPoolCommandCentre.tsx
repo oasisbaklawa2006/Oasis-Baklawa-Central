@@ -48,12 +48,15 @@ export default function CentralOrderPoolCommandCentre() {
   const [priorityFacts, setPriorityFacts] = useState<Map<string, OrderPriorityOwnerSlaFacts>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Until one read succeeds the counts are unknown, not zero.
+  const [hasRead, setHasRead] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     const result = await loadCentralOrderPoolSnapshot();
     setSnapshot((previous) => applyCentralOrderPoolSnapshotLoadResult(previous, result));
     setError(result.error);
+    if (!result.error) setHasRead(true);
     const orderIds = result.snapshot.recentOrders.map((order) => order.id);
     if (orderIds.length > 0) {
       try {
@@ -102,10 +105,10 @@ export default function CentralOrderPoolCommandCentre() {
       ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Metric icon={<Inbox className="h-4 w-4" />} label="New from WhatsApp" value={metrics.intakeOpen} />
-        <Metric icon={<ClipboardList className="h-4 w-4" />} label="To confirm or pay" value={metrics.pipelineOpen} />
-        <Metric icon={<PackageCheck className="h-4 w-4" />} label="In production" value={metrics.productionOpen} />
-        <Metric icon={<PackageCheck className="h-4 w-4" />} label="Packing and dispatch" value={metrics.packingOpen} />
+        <Metric icon={<Inbox className="h-4 w-4" />} label="New from WhatsApp" value={hasRead ? metrics.intakeOpen : "—"} />
+        <Metric icon={<ClipboardList className="h-4 w-4" />} label="To confirm or pay" value={hasRead ? metrics.pipelineOpen : "—"} />
+        <Metric icon={<PackageCheck className="h-4 w-4" />} label="In production" value={hasRead ? metrics.productionOpen : "—"} />
+        <Metric icon={<PackageCheck className="h-4 w-4" />} label="Packing and dispatch" value={hasRead ? metrics.packingOpen : "—"} />
       </div>
 
       <section aria-labelledby="cop-lenses-heading" className="space-y-3">
@@ -114,7 +117,7 @@ export default function CentralOrderPoolCommandCentre() {
         </div>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {lenses.map((lens) => {
-            const count = lensMetric(lens, metrics);
+            const count = hasRead ? lensMetric(lens, metrics) : null;
             return (
               <Card key={lens.key}>
                 <CardHeader className="pb-2">
@@ -154,7 +157,7 @@ export default function CentralOrderPoolCommandCentre() {
                 Loading recent orders…
               </div>
             ) : snapshot.recentOrders.length === 0 ? (
-              <p className="py-4 text-sm text-muted-foreground">No orders yet.</p>
+              <p className="py-4 text-sm text-muted-foreground">{hasRead ? "No orders yet." : "Orders could not be read. Refresh to try again."}</p>
             ) : (
               <Table>
                 <TableHeader>
@@ -205,7 +208,7 @@ export default function CentralOrderPoolCommandCentre() {
   );
 }
 
-function Metric({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
+function Metric({ icon, label, value }: { icon: React.ReactNode; label: string; value: number | string }) {
   return (
     <Card>
       <CardContent className="flex items-center gap-3 p-4">

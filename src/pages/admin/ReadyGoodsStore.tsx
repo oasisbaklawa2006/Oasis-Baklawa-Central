@@ -791,10 +791,10 @@ export default function ReadyGoodsStore() {
       {error && <Card className="border-destructive/40"><CardContent className="flex items-center gap-2 p-4 text-sm text-destructive"><AlertTriangle className="h-4 w-4" />RGS contracts could not be read: {error}</CardContent></Card>}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Metric label="Open demand" value={states.filter((row) => row.requestedQty > 0).length} note={`${shortageCount} shortage`} tone={shortageCount ? "bad" : "good"} />
-        <Metric label="Ready stock" value={sum(availability.map((row) => row.available_for_b2b_qty))} note={`${availability.filter((row) => row.available_for_b2b_qty > 0).length} SKUs`} tone="good" />
-        <Metric label="Pending receipt" value={pendingReceipts.length} note={`${receiptVariances} variance`} tone={receiptVariances ? "warn" : "good"} />
-        <Metric label="Pick / issue" value={toPick} note={`${waitingAck} waiting ack`} tone={waitingAck ? "warn" : "good"} />
+        <Metric label="Open demand" value={error ? "—" : states.filter((row) => row.requestedQty > 0).length} note={error ? "Not read" : `${shortageCount} shortage`} tone={error ? "warn" : shortageCount ? "bad" : "good"} />
+        <Metric label="Ready stock" value={error ? "—" : sum(availability.map((row) => row.available_for_b2b_qty))} note={error ? "Not read" : `${availability.filter((row) => row.available_for_b2b_qty > 0).length} SKUs`} tone={error ? "warn" : "good"} />
+        <Metric label="Pending receipt" value={error ? "—" : pendingReceipts.length} note={error ? "Not read" : `${receiptVariances} variance`} tone={error || receiptVariances ? "warn" : "good"} />
+        <Metric label="Pick / issue" value={error ? "—" : toPick} note={error ? "Not read" : `${waitingAck} waiting ack`} tone={error || waitingAck ? "warn" : "good"} />
       </div>
 
       <section aria-label="Scan a tray tag" className={PANEL}>
@@ -835,7 +835,7 @@ export default function ReadyGoodsStore() {
               </button>
             );
           })}
-          {!loading && !filtered.length && <Empty text="No RGS demand matches this queue." />}
+          {!loading && !filtered.length && <Empty text={error ? "Demand could not be read. Refresh to try again." : "No RGS demand matches this queue."} />}
           <p className="mt-4 text-xs text-[#6B6358]">Quantities are packs. Only the quantity Ready Goods accepts is added to stock.</p>
         </section>
 
@@ -952,5 +952,5 @@ function StatusBadge({ status }: { status: string }) { return <Badge variant={st
 function Detail({ label, value }: { label: string; value: string }) { return <div className="flex items-baseline justify-between gap-4 border-b border-[#E3DCCB] py-3 text-sm"><span className="text-[#6B6358]">{label}</span><b className="text-right font-semibold">{value}</b></div>; }
 function Small({ children }: { children: string }) { return <span className="mr-1 text-xs font-medium text-[#6B6358] sm:hidden">{children}</span>; }
 function Pill({ tone, children }: { tone: PillTone; children: string }) { return <span className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${PILL_CLASS.get(tone) ?? ""}`}>{children}</span>; }
-function Metric({ label, value, note, tone }: { label: string; value: number; note: string; tone: PillTone }) { return <div className={`${PANEL} !p-4`}><p className="text-xs font-medium uppercase text-[#6B6358]">{label}</p><div className="mt-1 flex flex-wrap items-end justify-between gap-2"><b className="text-3xl font-bold tabular-nums">{formatQty(value)}</b><Pill tone={tone}>{note}</Pill></div></div>; }
+function Metric({ label, value, note, tone }: { label: string; value: number | string; note: string; tone: PillTone }) { return <div className={`${PANEL} !p-4`}><p className="text-xs font-medium uppercase text-[#6B6358]">{label}</p><div className="mt-1 flex flex-wrap items-end justify-between gap-2"><b className="text-3xl font-bold tabular-nums">{typeof value === "number" ? formatQty(value) : value}</b><Pill tone={tone}>{note}</Pill></div></div>; }
 function Empty({ text }: { text: string }) { return <p className="py-8 text-center text-sm text-muted-foreground">{text}</p>; }

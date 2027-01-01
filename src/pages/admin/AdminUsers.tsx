@@ -540,6 +540,7 @@ const AdminUsers = () => {
                               {u.is_sales_executive || staffRoleKey(u.role) === "sales_executive" ? (
                                 <Input
                                   type="number"
+                                  aria-label={`Commission percentage for ${u.full_name || u.email}`}
                                   min="0"
                                   max="100"
                                   step="0.5"
