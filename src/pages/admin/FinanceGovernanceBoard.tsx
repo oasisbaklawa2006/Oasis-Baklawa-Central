@@ -1,6 +1,7 @@
 import { Landmark } from "lucide-react";
 import { Link } from "react-router-dom";
 import FinanceHoldsPanel from "@/components/admin/FinanceHoldsPanel";
+import OperationsClearancePanel from "@/components/admin/OperationsClearancePanel";
 
 export const FORBIDDEN_FINANCE_UI_LABELS = [
   "Capture Payment",
@@ -24,10 +25,11 @@ export default function FinanceGovernanceBoard() {
         <Link to="/admin/finance" className="underline">
           Finance
         </Link>
-        . Withdrawing a clearance is not available in this app yet.
+        , and can be withdrawn below.
       </p>
 
       <FinanceHoldsPanel />
+      <OperationsClearancePanel />
     </div>
   );
 }
