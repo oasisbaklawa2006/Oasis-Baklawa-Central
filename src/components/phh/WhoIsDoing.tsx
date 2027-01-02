@@ -28,8 +28,14 @@ export default function WhoIsDoing({ department, refreshKey }: { department: str
       .eq("canonical_department", department).in("status", ["pending", "accepted", "in_production", "paused"])
       .order("created_at", { ascending: true });
     // 42703: the database has no name column yet, so there is nothing to show.
-    if (result.error?.code === "42703") return setJobs(null);
-    if (result.error) return setError(result.error.message || "Could not load the jobs");
+    if (result.error?.code === "42703") {
+      setJobs(null);
+      return;
+    }
+    if (result.error) {
+      setError(result.error.message || "Could not load the jobs");
+      return;
+    }
     setError("");
     setJobs((result.data ?? []) as Job[]);
   }, [department]);
@@ -40,7 +46,10 @@ export default function WhoIsDoing({ department, refreshKey }: { department: str
     setSaving(job.id);
     const { error: failed } = await db.rpc("set_production_job_worker_v1", { p_job_id: job.id, p_worker_name: name });
     setSaving(null);
-    if (failed) return setError(failed.message || "Could not save the name");
+    if (failed) {
+      setError(failed.message || "Could not save the name");
+      return;
+    }
     setTyped((map) => { const next = new Map(map); next.delete(job.id); return next; });
     await load();
   };
