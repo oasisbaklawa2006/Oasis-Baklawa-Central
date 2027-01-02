@@ -3,7 +3,7 @@ import { TvStage } from "@/components/packing/TvStage";
 import { WallHeader } from "@/components/tv/WallHeader";
 import { usePackingFloor } from "@/hooks/usePackingFloor";
 import { supabase } from "@/integrations/supabase/client";
-import { factoryDay, factoryTime, SOURCE_KEYS, SOURCES } from "@/lib/packingFloor/packingFloor";
+import { factoryDay, factoryTime, SOURCES } from "@/lib/packingFloor/packingFloor";
 import { cmdSummary, departmentLines, CMD_OPEN_STATUSES, type JobRow } from "@/lib/tv/cmdRoom";
 import { withTvTimeout } from "@/lib/tvDevice";
 import { WALL, WALL_STATUS } from "@/lib/tv/wallTheme";
@@ -130,8 +130,8 @@ export default function CmdRoomTV() {
           </section>
         </div>
         <footer className="flex h-[46px] shrink-0 items-center gap-6 px-8 text-[18px] text-[#A9B3C1]" style={{ background: WALL.header }}>
-          {SOURCE_KEYS.map((key) => (
-            <span key={key} className="flex items-center gap-2"><i className="inline-block h-4 w-4 rounded" style={{ background: SOURCES[key].from }} />{SOURCES[key].label}</span>
+          {Object.values(SOURCES).map((source) => (
+            <span key={source.label} className="flex items-center gap-2"><i className="inline-block h-4 w-4 rounded" style={{ background: source.from }} />{source.label}</span>
           ))}
         </footer>
       </TvStage>
