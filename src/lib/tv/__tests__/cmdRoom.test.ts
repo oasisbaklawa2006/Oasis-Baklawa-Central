@@ -28,7 +28,7 @@ describe("cmdSummary", () => {
     ]), NOW);
     expect(summary).toMatchObject({ dueToday: 3, sentToday: 1, blocked: 1, overdue: 1, newToday: 3 });
     expect(summary.due.map((row) => row.number).sort()).toEqual(["SO-1", "SO-3", "SO-4"]);
-    expect(summary.attention.map((a) => a.waitingOn)).toEqual(["3PGS", "Packing"]);
+    expect(summary.attention.map((a) => a.waitingOn)).toEqual(["3PGS", null]);
   });
 });
 

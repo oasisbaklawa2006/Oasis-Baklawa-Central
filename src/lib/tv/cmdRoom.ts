@@ -3,7 +3,7 @@ import { isSameFactoryDay, itemState, orderTiming, sortOrders, type FloorBoard, 
 /** The CMD room wall: one day at a glance, derived from the packing board and the production jobs. No customer names. */
 export type DueState = "Sent" | "Ready" | "Blocked" | "Packing" | "Making";
 export interface DueRow { id: string; number: string; source: SourceChannel; when: string; late: boolean; state: DueState }
-export interface Attention { key: string; title: string; detail: string; waitingOn: string }
+export interface Attention { key: string; title: string; detail: string; waitingOn: string | null }
 
 export interface CmdSummary { newToday: number; dueToday: number; sentToday: number; blocked: number; overdue: number; due: DueRow[]; attention: Attention[] }
 
@@ -38,7 +38,7 @@ export function cmdSummary(board: FloorBoard, now: number): CmdSummary {
     }),
   );
   for (const order of overdue) {
-    attention.push({ key: `late-${order.id}`, title: `${order.order_number} is overdue`, detail: orderTiming(order, now, board.emergency_minutes).left, waitingOn: "Packing" });
+    attention.push({ key: `late-${order.id}`, title: `${order.order_number} is overdue`, detail: orderTiming(order, now, board.emergency_minutes).left, waitingOn: null });
   }
 
   return {

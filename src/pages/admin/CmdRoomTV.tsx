@@ -89,7 +89,7 @@ export default function CmdRoomTV() {
               <div key={item.key} className={`${panel} px-5 py-3`} style={{ border: `3px solid ${WALL_STATUS.urgent.mark}` }}>
                 <p className="truncate text-[26px] font-bold">{item.title}</p>
                 <p className="text-[20px] text-[#A9B3C1]">{item.detail}</p>
-                <p className="text-[20px] font-bold">Waiting on: {item.waitingOn}</p>
+                {item.waitingOn ? <p className="text-[20px] font-bold">Waiting on: {item.waitingOn}</p> : null}
               </div>
             ))}
             {day && day.attention.length === 0 ? <p className="text-[24px] text-[#A9B3C1]">Nothing is blocked or overdue.</p> : null}
