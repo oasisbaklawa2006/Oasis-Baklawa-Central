@@ -114,6 +114,7 @@ const ThreePgsProcurementQueue = lazy(() => import("./pages/admin/ThreePgsProcur
 const ThreePgsSatelliteVisibility = lazy(() => import("./pages/admin/ThreePgsSatelliteVisibility.tsx"));
 const ThreePgsMobileUrgent = lazy(() => import("./pages/admin/ThreePgsMobileUrgent.tsx"));
 const ThreePgsTV = lazy(() => import("./pages/admin/ThreePgsTV.tsx"));
+const CmdRoomTV = lazy(() => import("./pages/admin/CmdRoomTV.tsx"));
 const ProductIntelligencePrototype = lazy(
   () => import("./pages/admin/ProductIntelligencePrototype.tsx"),
 );
@@ -680,6 +681,7 @@ const App = () => (
                   <Route path="/tv/packing" element={<TvDeviceRoute group="PACKING_ASSEMBLY" staffRoles={["HOD_ASSEMBLY", "ASSEMBLY_MANAGER", "PACKING_SUPERVISOR", "OPERATIONS_MANAGER", "SUPER_ADMIN", "ADMIN"]}><PackingTV /></TvDeviceRoute>} />
                   <Route path="/tv/dispatch" element={<TvDeviceRoute group="DISPATCH" staffRoles={["DISPATCH_HEAD", "DISPATCH_MANAGER", "DISPATCH_INCHARGE", "OPERATIONS_MANAGER", "SUPER_ADMIN", "ADMIN"]}><DispatchWallTV /></TvDeviceRoute>} />
                   <Route path="/tv/3pgs" element={<RoleProtectedRoute allowedRoles={["STORE_3RD_PARTY", "OPERATIONS_MANAGER", "TV_3PGS", "SUPER_ADMIN", "ADMIN"]}><ThreePgsTV /></RoleProtectedRoute>} />
+                  <Route path="/tv/cmd" element={<RoleProtectedRoute allowedRoles={["OPERATIONS_MANAGER", "SUPER_ADMIN", "ADMIN"]}><CmdRoomTV /></RoleProtectedRoute>} />
                   <Route path="*" element={<NotFound />} />
                 </Routes>
                 </Suspense>

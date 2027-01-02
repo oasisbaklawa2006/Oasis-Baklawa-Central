@@ -152,6 +152,7 @@ export const CENTRAL_ADMIN_MODULE_AUTHORITY_MATRIX: CentralModuleAuthorityEntry[
   { route: "/tv/packing", label: "Packing and Assembly TV", surface: "FACTORY_TV", owner: "Central / RGS", routeGuardModuleKey: null, disposition: "CANONICAL", guard: "ROLE_PROTECTED", readAuthority: "SUPABASE", writeAuthority: "NONE", programmeOwnership: "FACTORY_OPS" },
   { route: "/tv/dispatch", label: "Dispatch wall TV", surface: "FACTORY_TV", owner: "Central / Dispatch", routeGuardModuleKey: null, disposition: "CANONICAL", guard: "ROLE_PROTECTED", readAuthority: "SUPABASE", writeAuthority: "NONE", programmeOwnership: "FACTORY_OPS" },
   { route: "/tv/3pgs", label: "3PGS TV kiosk", surface: "FACTORY_TV", owner: "Central / R4 3PGS", routeGuardModuleKey: null, disposition: "CANONICAL", guard: "ROLE_PROTECTED", readAuthority: "SUPABASE", writeAuthority: "NONE", programmeOwnership: "R4_3PGS" },
+  { route: "/tv/cmd", label: "CMD room TV", surface: "FACTORY_TV", owner: "Central / Mission Control", routeGuardModuleKey: null, disposition: "CANONICAL", guard: "ROLE_PROTECTED", readAuthority: "SUPABASE", writeAuthority: "NONE", programmeOwnership: "FACTORY_OPS" },
 
   // ── Admin home / command ───────────────────────────────────────────────
   { route: "/admin", label: "App-Verse home", surface: "CENTRAL_ADMIN", owner: "Central / Command", routeGuardModuleKey: "dashboard", disposition: "CANONICAL", guard: "ADMIN_ROUTE_GUARD", readAuthority: "MIXED", writeAuthority: "NONE", programmeOwnership: "POINT57" },
