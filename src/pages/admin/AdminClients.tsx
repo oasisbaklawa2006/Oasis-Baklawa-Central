@@ -38,6 +38,8 @@ import { Separator } from "@/components/ui/separator";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/useAuth";
+import { CustomerUploadDialog } from "@/components/admin/CustomerUploadDialog";
+import { fetchAllCompanies } from "@/lib/client-governance/fetchAllCompanies";
 import {
   buildAccountManagerUsersOrFilter,
   isAccountManagerEligibleUser,
@@ -95,6 +97,7 @@ interface Company {
   created_at?: string | null;
 }
 
+const DIRECTORY_PAGE = 60;
 const STATUS_TABS = ["pending", "approved", "rejected", "directory"] as const;
 
 const statusBadgeClass = (status: string) => {
@@ -112,7 +115,8 @@ const statusBadgeClass = (status: string) => {
 
 /* ─── Component ─── */
 const AdminClients = () => {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
+  const canUploadCustomers = ["admin", "super_admin"].includes((role ?? "").toLowerCase());
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const customerIdParam = searchParams.get("customerId");
@@ -143,6 +147,7 @@ const AdminClients = () => {
 
   // Directory State
   const [searchQuery, setSearchQuery] = useState("");
+  const [shownCount, setShownCount] = useState(DIRECTORY_PAGE);
   const [selectedCompany, setSelectedCompany] = useState<Company | null>(null);
   const [editCreditLimit, setEditCreditLimit] = useState<number>(0);
   const [editDiscount, setEditDiscount] = useState<number>(0);
@@ -209,9 +214,7 @@ const AdminClients = () => {
     setListError(null);
     try {
       if (status === "directory") {
-        const { data, error } = await supabase.from("companies").select("*").order("created_at", { ascending: false });
-        if (error) throw error;
-        setActiveCompanies((data as unknown as Company[]) ?? []);
+        setActiveCompanies((await fetchAllCompanies(supabase)) as unknown as Company[]);
       } else {
         const { data, error } = await supabase
           .from("b2b_applications")
@@ -444,6 +447,7 @@ const AdminClients = () => {
   const filteredCompanies = activeCompanies.filter((c) =>
     (c.business_name?.toLowerCase() || "").includes(searchQuery.toLowerCase()),
   );
+  const visibleCompanies = filteredCompanies.slice(0, shownCount);
 
   /* ─── Render ─── */
   return (
@@ -456,6 +460,11 @@ const AdminClients = () => {
           <p className="text-sm text-muted-foreground mt-1">
             Review applications and manage active B2B directories.{" "}
           </p>
+          {canUploadCustomers && (
+            <div className="mt-3">
+              <CustomerUploadDialog onAdded={() => void refreshAfterPipelineMutation()} />
+            </div>
+          )}
         </motion.div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -543,7 +552,7 @@ const AdminClients = () => {
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {filteredCompanies.map((client) => (
+                      {visibleCompanies.map((client) => (
                         <div
                           key={client.id}
                           className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col justify-between"
@@ -599,6 +608,18 @@ const AdminClients = () => {
                         </div>
                       ))}
                     </div>
+                    {filteredCompanies.length > visibleCompanies.length && (
+                      <div className="mt-4 text-center">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="min-h-11"
+                          onClick={() => setShownCount((count) => count + DIRECTORY_PAGE)}
+                        >
+                          Show more ({visibleCompanies.length} of {filteredCompanies.length} shown)
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 ) : apps.length === 0 ? (
                   /* EMPTY PIPELINE */
