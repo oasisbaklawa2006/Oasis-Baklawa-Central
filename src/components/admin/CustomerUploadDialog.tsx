@@ -111,7 +111,12 @@ export function CustomerUploadDialog({ onAdded }: { onAdded: () => void }) {
       >
         Upload customer list
       </Button>
-      <Dialog open={open} onOpenChange={(next) => !busy && setOpen(next)}>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!busy) setOpen(next);
+        }}
+      >
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Upload customer list</DialogTitle>
