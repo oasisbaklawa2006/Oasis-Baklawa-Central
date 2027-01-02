@@ -6,6 +6,7 @@ import { normalizeRole } from "@/lib/auth-routing";
 import TopNavBar from "@/components/TopNavBar";
 import TodaySoFar from "@/components/phh/TodaySoFar";
 import TrayTags from "@/components/phh/TrayTags";
+import WhoIsDoing from "@/components/phh/WhoIsDoing";
 import DayEndSignoffTab from "@/components/phh/DayEndSignoffTab";
 import { DEPARTMENTS, HOD_DEPARTMENT_MAP } from "@/components/phh/types";
 import { needsAttention, type Group, type HeadJob, type InTransit, type OpenIssue, type OpenPause } from "@/lib/departmentHead/attention";
@@ -152,6 +153,7 @@ export default function DepartmentHead() {
               ))}
             </ul>
           </div>
+          <WhoIsDoing key={`who-${department}`} department={department} refreshKey={board?.at.getTime()} />
           <DayEndSignoffTab key={department} department={department} userId={user?.id} />
         </section>
       </main>
