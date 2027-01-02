@@ -21,6 +21,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -31,7 +32,10 @@ import com.oasisbaklawa.centraltv.R
 import com.oasisbaklawa.centraltv.net.AllowlistPolicy
 import com.oasisbaklawa.centraltv.net.NetworkStateMonitor
 import com.oasisbaklawa.centraltv.session.DeviceConfig
+import com.oasisbaklawa.centraltv.session.DisplayAssignment
 import com.oasisbaklawa.centraltv.session.DisplayConfigClient
+import com.oasisbaklawa.centraltv.session.DisplaySurfaceRegistry
+import com.oasisbaklawa.centraltv.session.WebOriginKind
 import com.oasisbaklawa.centraltv.util.EnrollmentQrEncoder
 import com.oasisbaklawa.centraltv.util.OasisDeviceAdminReceiver
 import kotlinx.coroutines.Dispatchers
@@ -59,6 +63,8 @@ class MainActivity : AppCompatActivity() {
     private var assignmentRefreshJob: Job? = null
     private var lastSuccessfulLoadAt: Long = 0L
     private var kioskInitialized = false
+    private var screenPicker: AlertDialog? = null
+    private var lastVisitedPath: String? = null
 
     private val backPressTimestamps = ArrayDeque<Long>()
 
@@ -123,6 +129,30 @@ class MainActivity : AppCompatActivity() {
         findViewById<ImageView>(R.id.enrollmentQr).setImageBitmap(
             EnrollmentQrEncoder.encode(payload, 512),
         )
+        if (BuildConfig.DEBUG) showScreenPicker()
+    }
+
+    /** Test builds only: no enrollment service is live, so the screen is chosen with the remote. */
+    private fun showScreenPicker() {
+        if (screenPicker?.isShowing == true) return
+        val surfaces = DisplaySurfaceRegistry.surfaces.filter {
+            it.originKind == WebOriginKind.CENTRAL && it.key != "assembly"
+        }
+        screenPicker = AlertDialog.Builder(this)
+            .setTitle("Choose the screen for this TV")
+            .setItems(surfaces.map { it.label }.toTypedArray()) { _, index ->
+                val surface = surfaces[index]
+                deviceConfig.assignment = DisplayAssignment(
+                    version = DisplayAssignment.CURRENT_VERSION,
+                    surfaceKey = surface.key,
+                    friendlyName = surface.label,
+                    location = null,
+                    configVersion = 1L,
+                    assignedAtEpochMs = System.currentTimeMillis(),
+                )
+                ensureAssignedAndEnterKiosk(forceReload = true)
+            }
+            .show()
     }
 
     private fun ensureAssignedAndEnterKiosk(forceReload: Boolean): Boolean {
@@ -141,6 +171,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (forceReload) loadTarget(targetUrl)
+        webView.requestFocus()
         return true
     }
 
@@ -183,6 +214,19 @@ class MainActivity : AppCompatActivity() {
                 return true
             }
             return false
+        }
+
+        // Sign-in lands on the home page; bring the display back to its assigned screen.
+        override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+            super.doUpdateVisitedHistory(view, url, isReload)
+            val path = url?.let { android.net.Uri.parse(it).path } ?: return
+            val previous = lastVisitedPath
+            lastVisitedPath = path
+            val target = deviceConfig.targetUrl() ?: return
+            val targetPath = android.net.Uri.parse(target).path
+            if (previous == "/login" && path != "/login" && path != targetPath) {
+                view.post { view.loadUrl(target) }
+            }
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
