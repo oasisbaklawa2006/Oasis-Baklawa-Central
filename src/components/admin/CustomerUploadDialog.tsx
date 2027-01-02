@@ -125,7 +125,9 @@ export function CustomerUploadDialog({ onAdded }: { onAdded: () => void }) {
             accept=".xlsx"
             aria-label="Customer list file"
             disabled={busy}
-            onChange={(event) => void choose(event)}
+            onChange={(event) => {
+              void choose(event);
+            }}
             className="text-sm"
           />
           {busy && (
@@ -169,7 +171,9 @@ export function CustomerUploadDialog({ onAdded }: { onAdded: () => void }) {
                 type="button"
                 className="min-h-11 w-full"
                 disabled={busy || preview.result.add === 0}
-                onClick={() => void confirm()}
+                onClick={() => {
+                  void confirm();
+                }}
               >
                 Add {preview.result.add} customers
               </Button>

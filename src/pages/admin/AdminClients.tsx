@@ -614,7 +614,9 @@ const AdminClients = () => {
                           type="button"
                           variant="outline"
                           className="min-h-11"
-                          onClick={() => setShownCount((count) => count + DIRECTORY_PAGE)}
+                          onClick={() => {
+                            setShownCount((count) => count + DIRECTORY_PAGE);
+                          }}
                         >
                           Show more ({visibleCompanies.length} of {filteredCompanies.length} shown)
                         </Button>
