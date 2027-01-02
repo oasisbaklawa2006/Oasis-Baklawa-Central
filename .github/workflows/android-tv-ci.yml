@@ -52,3 +52,18 @@ jobs:
           name: oasis-tv-unsigned-release
           path: android-tv/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+
+      # Installable test build for a real TV: signed with the runner's debug key,
+      # pointed at the deployed web apps. Not a distributable release.
+      - name: Assemble installable test APK
+        run: gradle :app:assembleDebug --no-daemon
+        env:
+          CENTRAL_WEB_ORIGIN: https://oasis-baklawa-central.vercel.app
+          TRACE_WEB_ORIGIN: https://oasis-trace.vercel.app
+
+      - name: Upload installable test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: oasis-tv-test-apk
+          path: android-tv/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
